@@ -18,14 +18,16 @@ export function ListingForm({ typed, onType, units }: ListingFormProps) {
   });
   return (
     <div className="form">
-      <div id="listing-unitId">
-        <UnitSelect
-          units={units}
-          value={typed.unitId}
-          onChange={(unitId) => onType({ ...typed, unitId })}
-          whole="The whole place"
-        />
-      </div>
+      {units.length > 0 && (
+        <div id="listing-unitId">
+          <UnitSelect
+            units={units}
+            value={typed.unitId}
+            onChange={(unitId) => onType({ ...typed, unitId })}
+            whole="The whole place"
+          />
+        </div>
+      )}
       <div id="listing-headline">
         <Field label="Headline">
           {(ids) => (

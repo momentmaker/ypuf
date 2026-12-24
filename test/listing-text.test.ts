@@ -219,6 +219,18 @@ describe('the prompt for the owner’s AI', () => {
     }
   });
 
+  it('says what is still missing, but not what would only be nice', () => {
+    // #given
+    const gaps = [
+      { field: 'rent', isNeeded: true, text: 'Set the rent.' },
+      { field: 'pets', isNeeded: false, text: 'Say whether pets are OK.' },
+    ];
+    // #when
+    const prompt = postingPrompt(posting({ gaps }));
+    // #then
+    expect(prompt).toContain('STILL MISSING, SO ASK ME\n- Set the rent.\n\n');
+  });
+
   it('leaves out the list of photos when there are none', () => {
     expect(postingPrompt(posting({ photos: [] }))).not.toContain('PHOTOS, IN THIS ORDER');
   });

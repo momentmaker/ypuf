@@ -1395,6 +1395,47 @@ form + .section,
   margin-top: 0;
 }
 
+.section + .columns,
+.nothing + .section,
+.after + .section {
+  margin-top: 52px;
+}
+
+.listing-rows .row .grow {
+  flex-basis: 130px;
+}
+
+.photo-actions {
+  display: flex;
+  align-items: center;
+  margin-left: -10px;
+}
+
+.photo-actions .text-button {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.move {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 99px;
+}
+
+.move:hover:enabled {
+  background: var(--panel);
+}
+
+.move:disabled {
+  color: var(--border);
+}
+
+.move.later svg {
+  transform: scaleX(-1);
+}
+
 .listing-preview {
   position: relative;
 }
@@ -1436,6 +1477,14 @@ mark {
 
 .wording {
   margin-top: 24px;
+}
+
+.wording li {
+  padding: 12px 0;
+}
+
+.wording .name {
+  font-weight: 500;
 }
 
 .wording .hint {

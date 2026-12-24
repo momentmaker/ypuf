@@ -40,7 +40,7 @@ export function EmailedReceipts({ clusterId, title }: { clusterId: string; title
       {lastEmailAt && (
         <p className="soft">Last email: {dayName(dayOf(lastEmailAt), localDate(new Date()))}.</p>
       )}
-      <p className="row-actions">
+      <div className="row-actions">
         <Confirm
           label="Replace it"
           isQuiet
@@ -59,7 +59,7 @@ export function EmailedReceipts({ clusterId, title }: { clusterId: string; title
         >
           The address stops working for good. Receipts that already came stay.
         </Confirm>
-      </p>
+      </div>
     </Section>
   );
 }

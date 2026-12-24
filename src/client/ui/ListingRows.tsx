@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
-import { dollars } from '../../shared/money.ts';
+import { wholeDollars } from '../../shared/listings.ts';
 import type { ListingDetail } from '../../shared/records.ts';
 import { statusWords } from '../listings.ts';
 import { FileThumb } from './FileThumb.tsx';
@@ -32,7 +32,7 @@ export function ListingRows({ listings, nameFor }: ListingRowsProps) {
               </Link>
               <span className="soft">{statusWords(listing)}</span>
             </span>
-            {listing.rent && <span className="number">{dollars(listing.rent)}</span>}
+            {listing.rent && <span className="number">{wholeDollars(listing.rent)}</span>}
           </li>
         );
       })}

@@ -1,6 +1,7 @@
 import { type ListingWording, listingAddress, listingFacts, listingWording } from '../../shared/listings.ts';
 import type { Listing } from '../../shared/records.ts';
 import { WORDING_NOTE } from '../../shared/wording.ts';
+import { listOf } from '../format.ts';
 import { markFlags } from '../listings.ts';
 import { FileThumb } from './FileThumb.tsx';
 
@@ -48,22 +49,28 @@ function Marked({ text, flags }: { text: string; flags: ListingWording[] }) {
 
 /** Says what is wrong with the marked words, and always that it can't promise anything. */
 export function WordingNotes({ wording }: { wording: ListingWording[] }) {
+  const byReason = [...Map.groupBy(wording, ({ why }) => why)];
   return (
     <div className="wording">
       <ul className="rows" aria-live="polite">
-        {wording.map(({ field, start, words, level, why, instead, source }) => (
-          <li key={`${field} ${start}`} className="row">
-            <span className="grow">
-              <span className="name">
-                {level === 'change' ? 'Change' : 'Look at'} “{words}”
-              </span>
-              <span>{why}</span> <span>{instead}</span>{' '}
-              <a href={source} target="_blank" rel="noreferrer">
-                The rule
-              </a>
-            </span>
-          </li>
-        ))}
+        {byReason.map(([why, flags]) => {
+          const [first] = flags;
+          return (
+            <li key={why}>
+              <p className="name">
+                {first?.level === 'change' ? 'Change' : 'Look at'}{' '}
+                {listOf([...new Set(flags.map(({ words }) => `“${words}”`))])}
+              </p>
+              <p>
+                {why}{' '}
+                <a href={first?.source} target="_blank" rel="noreferrer">
+                  See the rule
+                </a>
+              </p>
+              <p className="soft">Instead: {first?.instead}</p>
+            </li>
+          );
+        })}
       </ul>
       <p className="hint">{WORDING_NOTE}</p>
     </div>

@@ -21,7 +21,7 @@ const TEXAS_VOUCHERS = 'https://codes.findlaw.com/tx/local-government-code/loc-g
 
 /** Shown wherever the check is. */
 export const WORDING_NOTE =
-  'This catches common problem wording. It can’t tell you that a listing is legal. When in doubt, describe the place, not who should live there.';
+  'ypuf points out common wording that can break fair housing rules. It can’t tell you that a listing is legal. When in doubt, describe the place, not who should live there.';
 
 export interface WordingFlag {
   /** Where the words are in the text. */

@@ -5,6 +5,7 @@ import { movePhoto } from '../listings.ts';
 import { Problem } from './Field.tsx';
 import { ACCEPTED_PHOTOS, FilePicker } from './FilePicker.tsx';
 import { FileThumb, fileUrl } from './FileThumb.tsx';
+import { Icon } from './Icon.tsx';
 import { Section } from './Section.tsx';
 
 export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; canWrite: boolean }) {
@@ -51,25 +52,34 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
           <li key={photo.id}>
             <Photo photo={photo} label={i === 0 ? `First: ${photo.name}` : photo.name} />
             {canWrite && (
-              <span className="row-actions">
-                <PhotoButton
-                  words="Earlier"
-                  photo={photo}
-                  isOff={arrange.isBusy || i === 0}
+              <span className="photo-actions">
+                <button
+                  type="button"
+                  className="move"
+                  disabled={arrange.isBusy || i === 0}
+                  aria-label={`Move ${photo.name} earlier`}
                   onClick={() => arrange.run(movePhoto(photos, photo.id, -1))}
-                />
-                <PhotoButton
-                  words="Later"
-                  photo={photo}
-                  isOff={arrange.isBusy || i === photos.length - 1}
+                >
+                  <Icon name="back" />
+                </button>
+                <button
+                  type="button"
+                  className="move later"
+                  disabled={arrange.isBusy || i === photos.length - 1}
+                  aria-label={`Move ${photo.name} later`}
                   onClick={() => arrange.run(movePhoto(photos, photo.id, 1))}
-                />
-                <PhotoButton
-                  words="Leave out"
-                  photo={photo}
-                  isOff={arrange.isBusy}
+                >
+                  <Icon name="back" />
+                </button>
+                <button
+                  type="button"
+                  className="text-button quiet"
+                  disabled={arrange.isBusy}
+                  aria-label={`Leave out ${photo.name}`}
                   onClick={() => arrange.run(ids.filter((id) => id !== photo.id))}
-                />
+                >
+                  Leave out
+                </button>
               </span>
             )}
           </li>
@@ -82,14 +92,15 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
             {others.map((photo) => (
               <li key={photo.id}>
                 <Photo photo={photo} label={photo.name} />
-                <span className="row-actions">
-                  <PhotoButton
-                    words="Use it"
-                    photo={photo}
-                    isOff={arrange.isBusy}
-                    onClick={() => arrange.run([...ids, photo.id])}
-                  />
-                </span>
+                <button
+                  type="button"
+                  className="text-button quiet"
+                  disabled={arrange.isBusy}
+                  aria-label={`Use ${photo.name}`}
+                  onClick={() => arrange.run([...ids, photo.id])}
+                >
+                  Use it
+                </button>
               </li>
             ))}
           </ul>
@@ -105,26 +116,5 @@ function Photo({ photo, label }: { photo: ListingPhoto; label: string }) {
       <FileThumb file={{ ...photo, kind: 'photo' }} />
       <span>{label}</span>
     </a>
-  );
-}
-
-interface PhotoButtonProps {
-  words: string;
-  photo: ListingPhoto;
-  isOff: boolean;
-  onClick: () => void;
-}
-
-function PhotoButton({ words, photo, isOff, onClick }: PhotoButtonProps) {
-  return (
-    <button
-      type="button"
-      className="text-button quiet"
-      disabled={isOff}
-      aria-label={`${words}: ${photo.name}`}
-      onClick={onClick}
-    >
-      {words}
-    </button>
   );
 }

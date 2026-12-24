@@ -47,7 +47,8 @@ export function listingWording(listing: Pick<Listing, WrittenField>): ListingWor
   return WRITTEN.flatMap((field) => checkWording(listing[field] ?? '').map((flag) => ({ field, ...flag })));
 }
 
-const quoted = (words: string[]) => [...new Set(words)].map((one) => `“${one}”`).join(', ');
+const quoted = (words: string[]) =>
+  new Intl.ListFormat('en-US').format([...new Set(words)].map((one) => `“${one}”`));
 
 export function listingGaps(listing: Listing): ListingGap[] {
   if (listing.status === 'closed') return stillUp(listing);
@@ -117,7 +118,7 @@ function stillUp({ posts }: Listing): ListingGap[] {
     .map(({ site }) => ({ field: 'posts', isNeeded: true, text: `Take it down on ${site}.` }));
 }
 
-const wholeDollars = (amount: string) => dollars(amount).replace(/\.00$/, '');
+export const wholeDollars = (amount: string) => dollars(amount).replace(/\.00$/, '');
 
 function dayWords(date: string): string {
   return new Date(date).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
@@ -178,6 +179,10 @@ export function postingPrompt(posting: PostingPackage): string {
     [null, 'If you can’t use a browser, tell me what to type, one section at a time.'],
     ['RULES', bullets([...posting.rules, ...playbook.rules])],
     ['THE LISTING', listingText(posting)],
+    [
+      'STILL MISSING, SO ASK ME',
+      bullets(posting.gaps.filter(({ isNeeded }) => isNeeded).map(({ text }) => text)),
+    ],
     ['PHOTOS, IN THIS ORDER', numbered(posting.photos.map(({ name }) => name))],
     ['WHAT YOU NEED', bullets(playbook.needs)],
     ['STEPS', numbered(playbook.start ? [`Start at ${playbook.start}`, ...playbook.steps] : playbook.steps)],

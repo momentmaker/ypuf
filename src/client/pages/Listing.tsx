@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import { listingWording } from '../../shared/listings.ts';
-import type { ListingDetail, PropertyWithOwners } from '../../shared/records.ts';
+import type { ListingDetail, ListingStatus, PropertyWithOwners } from '../../shared/records.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -42,7 +42,7 @@ function OneListing({ listing, property }: { listing: ListingDetail; property: P
       subtitle={`For rent in ${property.city}, ${property.state}`}
       back={{ to: '/listings', label: 'Listings' }}
       house={houseOf(property)}
-      isAwake={listing.status !== 'closed'}
+      isAwake={listing.gaps.some(({ isNeeded }) => isNeeded)}
     >
       {canWrite && <Gaps listing={listing} propertyId={property.id} />}
       <div className="columns listing">
@@ -62,15 +62,21 @@ function OneListing({ listing, property }: { listing: ListingDetail; property: P
   );
 }
 
+const GAPS_TITLE: Record<ListingStatus, string> = {
+  draft: 'Before it goes up',
+  posted: 'Worth fixing',
+  closed: 'One more thing',
+};
+
 function Gaps({ listing, propertyId }: { listing: ListingDetail; propertyId: string }) {
   const linkTo = (field: string) =>
     field === 'place' ? `/properties/${propertyId}/edit` : `#listing-${field}`;
   const needed = listing.gaps.filter(({ isNeeded }) => isNeeded);
   const better = listing.gaps.filter(({ isNeeded }) => !isNeeded);
-  if (listing.status === 'closed' && needed.length === 0) return null;
+  if (listing.status !== 'draft' && listing.gaps.length === 0) return null;
   return (
-    <Section title={listing.status === 'closed' ? 'One more thing' : 'Before it goes up'}>
-      {needed.length === 0 && <p>Everything a site asks for is here.</p>}
+    <Section title={GAPS_TITLE[listing.status]}>
+      {listing.status === 'draft' && needed.length === 0 && <p>Everything a site asks for is here.</p>}
       <ul className="gaps">
         {needed.map(({ field, text }) => (
           <li key={text}>
