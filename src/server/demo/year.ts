@@ -1,5 +1,6 @@
 import type { CategoryId } from '../../shared/categories.ts';
 import { daysAfter } from '../../shared/dates.ts';
+import type { AssetKind } from '../../shared/depreciation.ts';
 import { fromCents } from '../../shared/money.ts';
 import type { BankLineList } from '../../shared/records.ts';
 import { type Homes, LATE_DAYS, type Leases, TOM_LEFT_DAYS_AGO } from './homes.ts';
@@ -12,8 +13,11 @@ interface Spent {
   home: Home | null;
   amount: string;
   category: CategoryId;
+  /** The owner's own word for it. */
+  name?: string;
   vendor: string;
   what: string;
+  depreciatesAs?: AssetKind;
 }
 
 interface BankLine {
@@ -26,73 +30,100 @@ interface AnsweredLine extends BankLine {
   answer: Record<string, unknown>;
 }
 
-/** Money that goes out every month. Interest shrinks a little as the loans are paid down. */
-const MONTHLY: {
+/** The payment stays the same every month, while more and more of it pays down the loan. */
+const LOANS: {
   home: Home;
   day: number;
-  cents: number;
+  payment: number;
+  interest: number;
   shrinksBy: number;
-  category: CategoryId;
-  vendor: string;
-  what: string;
+  bank: string;
 }[] = [
   {
     home: 'oakline',
     day: 5,
-    cents: 1012_40,
+    payment: 1574_55,
+    interest: 1012_40,
     shrinksBy: 2_15,
-    category: 'mortgage_interest',
-    vendor: 'Pecan Valley Bank',
-    what: 'Mortgage interest',
+    bank: 'Pecan Valley Bank',
   },
   {
     home: 'fourth',
     day: 5,
-    cents: 2284_75,
+    payment: 3419_25,
+    interest: 2284_75,
     shrinksBy: 4_80,
-    category: 'mortgage_interest',
-    vendor: 'Pecan Valley Bank',
-    what: 'Mortgage interest',
+    bank: 'Pecan Valley Bank',
   },
+];
+
+interface Monthly extends Omit<Spent, 'daysAgo' | 'amount'> {
+  day: number;
+  cents: number;
+}
+
+const MONTHLY: Monthly[] = [
   {
+    // Nobody split this loan yet. The year-end check notices.
     home: 'cedar',
     day: 8,
-    cents: 988_10,
-    shrinksBy: 1_95,
+    cents: 1512_60,
     category: 'mortgage_interest',
+    name: 'Mortgage',
     vendor: 'Hill Country Credit Union',
-    what: 'Mortgage interest',
+    what: 'Townhouse loan',
   },
   {
     home: 'oakline',
     day: 12,
     cents: 95_00,
-    shrinksBy: 0,
     category: 'cleaning_maintenance',
+    name: 'Yard guy',
     vendor: 'Green Thumb Lawn Care',
-    what: 'Yard',
+    what: 'Mowing',
   },
   {
     home: 'fourth',
-    day: 12,
+    day: 13,
     cents: 120_00,
-    shrinksBy: 0,
     category: 'cleaning_maintenance',
+    name: 'Yard guy',
     vendor: 'Green Thumb Lawn Care',
-    what: 'Yard',
+    what: 'Mowing',
   },
   {
     home: 'fourth',
     day: 18,
     cents: 186_30,
-    shrinksBy: 0,
     category: 'utilities',
+    name: 'Water and trash',
     vendor: 'City utilities',
-    what: 'Water and trash for the building',
+    what: 'For the whole building',
   },
 ];
 
+/** The yard at Fourth Street has no bill for this month, counted back from now. */
+const SKIPPED_MONTHS_AGO = 4;
+
 const NOW_AND_THEN: Spent[] = [
+  {
+    daysAgo: 61,
+    home: 'cedar',
+    amount: '1149.00',
+    category: 'improvement',
+    vendor: 'Capital Appliance',
+    what: 'New refrigerator',
+    depreciatesAs: 'five_year',
+  },
+  {
+    // It counts as a repair for now. A new roof usually isn't one, and the year-end check asks.
+    daysAgo: 203,
+    home: 'fourth',
+    amount: '5400.00',
+    category: 'repairs',
+    vendor: 'Longhorn Roofing',
+    what: 'New roof over the porch',
+  },
   {
     daysAgo: 24,
     home: 'fourth',
@@ -106,6 +137,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'cedar',
     amount: '285.00',
     category: 'other',
+    name: 'HOA dues',
     vendor: 'Cedar Bend HOA',
     what: 'HOA dues',
   },
@@ -114,6 +146,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'oakline',
     amount: '148.00',
     category: 'cleaning_maintenance',
+    name: 'Pest guy',
     vendor: 'Lone Star Pest',
     what: 'Ants, inside and out',
   },
@@ -130,6 +163,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'fourth',
     amount: '1240.00',
     category: 'insurance',
+    name: 'Insurance',
     vendor: 'Bluebonnet Mutual',
     what: 'Flood policy',
   },
@@ -138,6 +172,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'cedar',
     amount: '1386.00',
     category: 'insurance',
+    name: 'Insurance',
     vendor: 'Bluebonnet Mutual',
     what: 'Landlord policy',
   },
@@ -146,6 +181,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'cedar',
     amount: '285.00',
     category: 'other',
+    name: 'HOA dues',
     vendor: 'Cedar Bend HOA',
     what: 'HOA dues',
   },
@@ -170,6 +206,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'fourth',
     amount: '3960.00',
     category: 'insurance',
+    name: 'Insurance',
     vendor: 'Bluebonnet Mutual',
     what: 'Landlord policy',
   },
@@ -178,6 +215,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'cedar',
     amount: '285.00',
     category: 'other',
+    name: 'HOA dues',
     vendor: 'Cedar Bend HOA',
     what: 'HOA dues',
   },
@@ -194,6 +232,7 @@ const NOW_AND_THEN: Spent[] = [
     home: null,
     amount: '475.00',
     category: 'legal_professional',
+    name: 'Accountant',
     vendor: 'Ortega Tax & Books',
     what: 'Tax return, Schedule E',
   },
@@ -210,6 +249,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'cedar',
     amount: '285.00',
     category: 'other',
+    name: 'HOA dues',
     vendor: 'Cedar Bend HOA',
     what: 'HOA dues',
   },
@@ -218,6 +258,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'fourth',
     amount: '14310.55',
     category: 'taxes',
+    name: 'Property tax',
     vendor: 'Williamson County',
     what: 'Property tax',
   },
@@ -226,6 +267,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'cedar',
     amount: '6884.20',
     category: 'taxes',
+    name: 'Property tax',
     vendor: 'Williamson County',
     what: 'Property tax',
   },
@@ -234,6 +276,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'oakline',
     amount: '9127.85',
     category: 'taxes',
+    name: 'Property tax',
     vendor: 'Travis County',
     what: 'Property tax',
   },
@@ -242,6 +285,7 @@ const NOW_AND_THEN: Spent[] = [
     home: 'oakline',
     amount: '2145.00',
     category: 'insurance',
+    name: 'Insurance',
     vendor: 'Bluebonnet Mutual',
     what: 'Landlord policy',
   },
@@ -313,26 +357,45 @@ function rentLines(leases: Leases, months: string[], day: (days: number) => stri
 }
 
 function spendingLines(homes: Homes, months: string[], day: (days: number) => string): AnsweredLine[] {
-  const line = (postedOn: string, cost: string, spent: Omit<Spent, 'daysAgo' | 'amount'>): AnsweredLine => ({
-    postedOn,
-    description: spent.vendor.toUpperCase(),
-    amount: `-${cost}`,
-    answer: {
-      as: 'expense',
-      propertyId: spent.home && homes.properties[spent.home],
-      category: spent.category,
-      vendor: spent.vendor,
-      description: spent.what,
-    },
-  });
-  const monthly = MONTHLY.flatMap(({ day: dayOfMonth, cents, shrinksBy, ...spent }) =>
+  const line = (postedOn: string, cost: string, spent: Omit<Spent, 'daysAgo' | 'amount'>): AnsweredLine => {
+    const { home, what, ...rest } = spent;
+    return {
+      postedOn,
+      description: spent.vendor.toUpperCase(),
+      amount: `-${cost}`,
+      answer: { as: 'expense', propertyId: home && homes.properties[home], description: what, ...rest },
+    };
+  };
+  const loans = LOANS.flatMap(({ home, day: dayOfMonth, payment, interest, shrinksBy, bank }) =>
     months.map((month, i) => {
-      const drift = spent.category === 'utilities' ? ((i * 37) % 41) * 100 : 0;
-      return line(dateIn(month, dayOfMonth), fromCents(cents - i * shrinksBy + drift), spent);
+      const interestNow = interest - i * shrinksBy;
+      return {
+        postedOn: dateIn(month, dayOfMonth),
+        description: bank.toUpperCase(),
+        amount: fromCents(-payment),
+        answer: {
+          as: 'payment',
+          propertyId: homes.properties[home],
+          vendor: bank,
+          parts: [
+            { amount: fromCents(interestNow), category: 'mortgage_interest', name: 'Mortgage' },
+            { amount: fromCents(payment - interestNow), category: 'principal', name: 'Loan principal' },
+          ],
+        },
+      };
     }),
   );
+  const skipped = months.at(-1 - SKIPPED_MONTHS_AGO);
+  const monthly = MONTHLY.flatMap(({ day: dayOfMonth, cents, ...spent }) =>
+    months
+      .filter((month) => !(month === skipped && spent.home === 'fourth' && spent.name === 'Yard guy'))
+      .map((month, i) => {
+        const drift = spent.category === 'utilities' ? ((i * 37) % 41) * 100 : 0;
+        return line(dateIn(month, dayOfMonth), fromCents(cents + drift), spent);
+      }),
+  );
   const others = NOW_AND_THEN.map(({ daysAgo, amount, ...spent }) => line(day(-daysAgo), amount, spent));
-  return [...monthly, ...others];
+  return [...loans, ...monthly, ...others];
 }
 
 /** Everything the bank saw, brought in as statements and sorted the way an owner would, or their AI. */

@@ -83,6 +83,7 @@ const RECEIPTS: Record<string, string> = {
   'Ants, inside and out': 'receipt-pest.jpg',
   'Garbage disposal jammed': 'receipt-plumber.jpg',
   'Fence boards and posts': 'receipt-lumber.jpg',
+  'New AC': 'receipt-air.jpg',
 };
 
 async function keepReceipts({ clusterId, landlord, addPicture }: Stage): Promise<void> {

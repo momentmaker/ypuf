@@ -40,6 +40,7 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
     yearBuilt: 1998,
     purchasedOn: day(-2380),
     purchasePrice: '385000.00',
+    landSharePercent: 38,
     house: paint('#dfe6e2', '#4a5560', '#b4532a', 'bungalow', 'oak'),
   });
   const units = ['A', 'B', 'C', 'D'].map((name) => ({ name, bedrooms: 2, bathrooms: 1, squareFeet: 860 }));
@@ -57,6 +58,7 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
     yearBuilt: 1984,
     purchasedOn: day(-1690),
     purchasePrice: '720000.00',
+    landSharePercent: 24,
     units,
     house: paint('#d9c7a5', '#3f5c4b', '#c99a2e', 'fourplex', 'oak'),
   });

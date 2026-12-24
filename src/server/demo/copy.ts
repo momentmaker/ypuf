@@ -23,16 +23,16 @@ export async function copyCluster({ db, files }: Storage, from: Place, to: Place
       db.prepare(`SELECT * FROM ${table} WHERE cluster_id = ? ORDER BY rowid`).bind(from.clusterId),
     ),
   );
-  const ids = new Map([[from.clusterId, to.clusterId]]);
-  for (const { id } of tables.flatMap(({ results }) => results)) {
-    if (id) ids.set(String(id), crypto.randomUUID());
-  }
-  const renamed = (rows: Row[]): Row[] =>
-    JSON.parse(
-      JSON.stringify(rows)
-        .replace(UUID, (id) => ids.get(id) ?? id)
-        .replaceAll(from.userId, to.userId),
-    );
+  const ids = new Map([
+    [from.clusterId, to.clusterId],
+    [from.userId, to.userId],
+  ]);
+  const newIdFor = (id: string): string => {
+    const known = ids.get(id) ?? crypto.randomUUID();
+    ids.set(id, known);
+    return known;
+  };
+  const renamed = (rows: Row[]): Row[] => JSON.parse(JSON.stringify(rows).replace(UUID, newIdFor));
   const statements = tables.flatMap(({ results }, i) => {
     const table = CLUSTER_TABLES[i];
     if (!table) return [];
