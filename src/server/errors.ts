@@ -5,6 +5,7 @@ export type ErrorCode =
   | 'not_found'
   | 'conflict'
   | 'limit_reached'
+  | 'too_many_tries'
   | 'unavailable';
 
 export class AppError extends Error {

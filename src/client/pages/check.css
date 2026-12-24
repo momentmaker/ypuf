@@ -1,5 +1,16 @@
+/* An answer can be long, so the street moves down to make room for it. */
 .check-page {
   --info: 64px;
+  height: auto;
+  min-height: max(100svh, 640px);
+}
+
+.check-page .say {
+  position: relative;
+  inset: auto;
+  margin: 0 var(--side);
+  padding-top: clamp(92px, 14svh, 126px);
+  padding-bottom: calc(var(--below) + 200px);
 }
 
 .check-page .top-bar {
@@ -66,6 +77,11 @@
 }
 
 @media (max-width: 760px) {
+  .check-page .say {
+    padding-top: 76px;
+    padding-bottom: calc(var(--below) + 160px);
+  }
+
   .check-page .zip-field {
     flex: 1 1 100%;
   }

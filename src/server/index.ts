@@ -6,6 +6,7 @@ import { refreshSample } from './demo/sample.ts';
 import { emailSender, senderName } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
 import { receiveEmail } from './inbox.ts';
+import { forgetUnconfirmed, sendDueReminders } from './reminders.ts';
 import { sendDueReports } from './report-emails.ts';
 import { readSettings } from './settings.ts';
 import { checkTaxes } from './taxes/checks.ts';
@@ -53,6 +54,8 @@ export default {
       forgetOldVisits(env.DB, now),
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
       sendDueReports(baseContext(env, dependencies)),
+      forgetUnconfirmed(env.DB, now),
+      sendDueReminders(baseContext(env, dependencies)),
       backUpWhoeverIsDue(
         {
           db: env.DB,

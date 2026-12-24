@@ -153,6 +153,24 @@ export function checkAddress(
   return postJson('/api/check', question);
 }
 
+export interface ReminderList {
+  homes: string[];
+  wantsOpening: boolean;
+}
+
+interface ReminderRequest {
+  email: string;
+  home?: { county: string; account: string };
+  wantsOpening: boolean;
+}
+
+/** For people without an account who want to hear from us once. `id` comes from the link in their email. */
+export const reminders = {
+  ask: (request: ReminderRequest) => postJson<{ ok: true }>('/api/reminders', request),
+  open: (id: string) => postJson<ReminderList>(`/api/reminders/${encodeURIComponent(id)}`, {}),
+  drop: (id: string) => send(`/api/reminders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
 interface UploadOptions {
   clusterId: string;
   kind: FileKind;

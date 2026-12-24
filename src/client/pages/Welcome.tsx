@@ -1,6 +1,6 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { DEMO_ASKS, type DemoAskId, type Site } from '../../shared/demo.ts';
+import { DEMO_ASKS, DEMO_URL, type DemoAskId, REAL_URL, type Site } from '../../shared/demo.ts';
 import type { ApiError } from '../api.ts';
 import { useAction } from '../data.ts';
 import { openDemo } from '../demo/open.ts';
@@ -11,16 +11,17 @@ import { Problem } from '../ui/Field.tsx';
 import { Icon, LitWindow } from '../ui/Icon.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
+import { TellMe } from '../ui/TellMe.tsx';
 import { LightsOut } from './LightsOut.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './welcome.css';
 
 const NAME = 'your property, unf*ed';
-const DEMO_URL = 'https://demo.ypuf.com';
 const OWN_PATH = '/welcome';
 
 interface Door {
   isDemo: boolean;
+  isOpeningSoon: boolean;
   /** Where the visitor was headed when they landed here. */
   next: string;
   go: (to: string) => void;
@@ -42,6 +43,7 @@ export function WelcomePage() {
   if (!site) return <Backdrop>{null}</Backdrop>;
   const door: Door = {
     isDemo: site.isDemo,
+    isOpeningSoon: site.isOpeningSoon,
     next: pathname === OWN_PATH ? '/' : pathname + search,
     go: (to) => void enter.run(to),
     isBusy: enter.isBusy,
@@ -75,7 +77,41 @@ function DemoLink({ door, to, children }: { door: Door; to: string; children: Re
   );
 }
 
+/** The doors are still closed, so there's the demo, and a way to hear when they aren't. */
+function SoonWayIn() {
+  const [isAsking, setAsking] = useState(false);
+  const [askedFrom, setAskedFrom] = useState<string | null>(null);
+  if (isAsking && askedFrom === null) {
+    return (
+      <TellMe home={null} label="Tell me" onAsked={setAskedFrom}>
+        One email, the day ypuf opens. Then we forget your address. Until then, there’s{' '}
+        <a href={DEMO_URL}>the demo</a>.
+      </TellMe>
+    );
+  }
+  return (
+    <>
+      <a href={DEMO_URL} className="button">
+        Look around the demo
+      </a>
+      {askedFrom === null ? (
+        <p className="small-print">
+          Made-up rentals, no sign-up. ypuf opens for yours soon.{' '}
+          <button type="button" onClick={() => setAsking(true)}>
+            Tell me when
+          </button>
+        </p>
+      ) : (
+        <p className="small-print" role="status">
+          Check your email. We sent a link to {askedFrom}. Click it, and you’re on the list.
+        </p>
+      )}
+    </>
+  );
+}
+
 function WayIn({ door }: { door: Door }) {
+  if (door.isOpeningSoon) return <SoonWayIn />;
   if (!door.isDemo) {
     return (
       <>
@@ -105,7 +141,7 @@ function Hero({ door }: { door: Door }) {
       <header className="top-bar on-sky">
         <span className="name">ypuf</span>
         <Link to="/check" className="come-in">
-          Is your property tax too high?
+          Property tax too high?
         </Link>
         {!door.isDemo && (
           <Link to="/sign-in" className="come-in">
@@ -271,7 +307,7 @@ function Everything({ door }: { door: Door }) {
   );
 }
 
-function Yours({ site: { contactEmail, sourceUrl } }: { site: Site }) {
+function Yours({ site: { isDemo, contactEmail, sourceUrl } }: { site: Site }) {
   return (
     <section className="yours-to-keep">
       <h2>Yours to keep.</h2>
@@ -300,7 +336,12 @@ function Yours({ site: { contactEmail, sourceUrl } }: { site: Site }) {
           </div>
         )}
       </dl>
-      {contactEmail && (
+      {isDemo && (
+        <p className="ask-us">
+          Want it for your own rentals? That’s <a href={REAL_URL}>ypuf.com</a>.
+        </p>
+      )}
+      {!isDemo && contactEmail && (
         <p className="ask-us">
           Want it for your own rentals? Write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
         </p>

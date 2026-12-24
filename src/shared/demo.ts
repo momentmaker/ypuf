@@ -1,3 +1,7 @@
+/** Where the demo leaves off, and where it is. */
+export const REAL_URL = 'https://ypuf.com';
+export const DEMO_URL = 'https://demo.ypuf.com';
+
 /** What a visitor can ask the demo's scripted AI. */
 export const DEMO_ASKS = {
   week: 'What needs me this week?',
@@ -37,6 +41,8 @@ export interface Site {
   isDemo: boolean;
   /** Anyone may make an account here. */
   isOpen: boolean;
+  /** Not yet, but strangers can ask to be told when they may. */
+  isOpeningSoon: boolean;
   contactEmail: string | null;
   /** Where anyone can read the code. */
   sourceUrl: string | null;

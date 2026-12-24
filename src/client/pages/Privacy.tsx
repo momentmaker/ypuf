@@ -1,8 +1,11 @@
 import { FEWEST_LANDLORDS } from '../../shared/repairs.ts';
+import { useSite } from '../site.tsx';
 import { Mail, Part, PolicyPage } from './Policy.tsx';
 
 /** Every line is something the code does. Change them together. */
 export function PrivacyPage() {
+  const site = useSite();
+  const writesToStrangers = site !== null && !site.isDemo && (site.isOpen || site.isOpeningSoon);
   return (
     <PolicyPage title="Privacy" next={{ to: '/terms', label: 'Read the terms' }}>
       {({ runBy, contactEmail, isDemo }) => (
@@ -71,7 +74,7 @@ export function PrivacyPage() {
               </li>
               <li>
                 <strong>Resend</strong> delivers our emails: sign-in codes, invitations, your Monday report,
-                and what you send to tenants. If it can’t, Cloudflare does.
+                the reminders people ask for, and what you send to tenants. If it can’t, Cloudflare does.
               </li>
               <li>
                 <strong>People you invite.</strong> You choose what they can do, and you can take it back.
@@ -100,6 +103,14 @@ export function PrivacyPage() {
               Anyone can check an address without an account. We hold it up against the county’s public
               records, which we load without the owners’ names. We don’t save the address you typed.
             </p>
+            {writesToStrangers && (
+              <p>
+                If you ask us to write when the new values are out, or when ypuf opens, we keep your email
+                address and the homes you asked about until we’ve written. Then we delete them. Before that,
+                the link in our first email takes you off the list, and if you never open it, your address is
+                gone after 3 days. We don’t use it for anything else.
+              </p>
+            )}
           </Part>
           <Part title="How long we keep it">
             <p>

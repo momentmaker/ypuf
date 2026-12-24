@@ -78,7 +78,28 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Now: the demo at demo.ypuf.com
+## Next: five more reasons to come and stay
+
+Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this order, then shipped to ypuf.com and the demo.
+
+| Slice            | What                                                                                                                           | Migration            | Status      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ----------- |
+| Tell me in April | A stranger checks an address, leaves an email address, and hears once when the county's new values are out, or when ypuf opens | `0015_reminders.sql` | Complete    |
+| Repeating bills  | Mortgage, insurance, HOA, and lawn care fill themselves in. A bill can belong to every property, such as umbrella insurance    | `0016_repeats.sql`   | Not started |
+| House rules      | The owner writes once what an AI may do without asking. ypuf enforces it, whichever AI it is                                   | `0017_rules.sql`     | Not started |
+| Your year        | The street with every light out, what got handled, and what a manager would have cost. No addresses, so it's safe to share     |                      | Not started |
+| Better sticker   | Trash day, Wi-Fi, parking, and how to pay rent, next to the water shutoff and the repair report                                | `0018_sticker.sql`   | Not started |
+
+**How reminders work**
+
+- Off by default, because a private install shouldn't email strangers. On when anyone may sign up, or with `isOpeningSoon` in `hosting.json`.
+- Nothing is kept or sent before the person clicks the link in a first email. That protects people from others typing their address, and our sending address from bounces.
+- Resend's free plan sends 100 emails a day, shared with sign-ins. So at most 30 first emails a day and 2 reminders an hour.
+- The reminder goes out when a newer tax year is loaded for the county. Someone has to run `pnpm counties` in April.
+
+---
+
+## Done: the demo at demo.ypuf.com
 
 Owner's goal (2026-12-24): a demo that shows the complete app with everything we discussed. Whatever is missing goes into the app first. A landlord who tries it should want it for themselves, above all because an AI agent can help with every part.
 

@@ -1,15 +1,16 @@
-import { type FormEvent, useState } from 'react';
-import { Link } from 'react-router';
-import { dayName, localDate } from '../../shared/format.ts';
-import { wholeDollars } from '../../shared/packet.ts';
-import { readable } from '../../shared/street.ts';
-import { COUNTIES, type PublicAnswer, type PublicCheck, type PublicHome } from '../../shared/taxes.ts';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
+import { REAL_URL } from '../../shared/demo.ts';
+import { localDate } from '../../shared/format.ts';
+import { headlineOf, signUpPath, standingOf, whatItMeans } from '../../shared/public-answer.ts';
+import type { PublicAnswer, PublicCheck, PublicHome } from '../../shared/taxes.ts';
 import { checkAddress } from '../api.ts';
 import { useAction } from '../data.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
+import { TellMe } from '../ui/TellMe.tsx';
 import { homeFacts, homePlace } from './CountyRecord.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
@@ -23,6 +24,13 @@ export function CheckPage() {
     setResult(await checkAddress(question));
   });
   useDocumentTitle('Is your property tax too high?');
+  const linked = homeInLink(useLocation().hash);
+  const hasStarted = useRef(false);
+  useEffect(() => {
+    if (!linked || hasStarted.current) return;
+    hasStarted.current = true;
+    void check.run(linked);
+  }, [linked, check.run]);
   const startOver = () => {
     check.clearError();
     setResult(null);
@@ -63,6 +71,12 @@ export function CheckPage() {
       </main>
     </Backdrop>
   );
+}
+
+/** A link can name a home, such as #travis/123456. The part after # stays out of server logs. */
+function homeInLink(hash: string): { county: string; account: string } | null {
+  const [, county, account] = /^#([a-z]+)\/(\w+)$/.exec(hash) ?? [];
+  return county && account ? { county, account } : null;
 }
 
 type OnAsk = (question: Parameters<typeof checkAddress>[0]) => Promise<boolean>;
@@ -118,69 +132,72 @@ function Ask({ onAsk, isBusy }: { onAsk: OnAsk; isBusy: boolean }) {
   );
 }
 
-function headlineOf({ verdict, home, opinion }: PublicAnswer): string {
-  if (verdict === 'protest') return `${wholeDollars(home.marketValue - (opinion ?? 0))} too high.`;
-  return {
-    small: 'Close enough.',
-    capped: 'Your cap has it covered.',
-    fair: 'Looks fair.',
-    unknown: 'Hard to say.',
-  }[verdict];
-}
-
-function whatItMeans(
-  { verdict, savings, season, nextSeason, comparedWith }: PublicAnswer,
-  today: string,
-): string {
-  const next = `the next deadline is ${dayName(nextSeason.deadline, today)}`;
-  if (verdict === 'protest') {
-    const saving = `Protesting could save about ${wholeDollars(savings?.usually ?? 0)} a year.`;
-    return season.isOpen
-      ? `${saving} The last day is ${dayName(season.deadline, today)}.`
-      : `${saving} It’s too late for ${season.taxYear}, but new values come in April, and ${next}.`;
-  }
-  if (verdict === 'unknown') return 'There aren’t enough homes like it nearby to hold it up against.';
-  if (comparedWith > 0 && verdict !== 'capped')
-    return `Nothing to protest here. We’ll all look again in April, and ${next}.`;
-  return 'Homes like it are lower, but a cap already keeps the tax below that.';
-}
-
-/** Takes the address along, so nobody has to type it twice. */
-function signUpPath({ address, city, zip }: PublicHome): string {
-  const known = new URLSearchParams({
-    street: readable(address),
-    city: readable(city ?? ''),
-    state: 'TX',
-    zip: zip ?? '',
-  });
-  return `/sign-in?${new URLSearchParams({ next: `/properties/new?${known}` })}`;
-}
+/** New values come out in April, and people protest them until the middle of May. */
+const tellMeWords = (today: string): string =>
+  ['04', '05'].includes(today.slice(5, 7)) ? 'Tell me next April' : 'Tell me in April';
 
 function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void }) {
-  const { home, opinion, range, comparedWith, taxYear, verdict } = answer;
+  const { home, verdict } = answer;
+  const site = useSite();
   const today = localDate(new Date());
+  const [isAsking, setAsking] = useState(site?.isOpeningSoon ?? false);
+  const [askedFrom, setAskedFrom] = useState<string | null>(null);
+  if (askedFrom !== null) return <CheckEmail email={askedFrom} onAgain={onAgain} />;
+  const again = (
+    <button type="button" onClick={onAgain}>
+      Check another
+    </button>
+  );
   return (
     <>
       <h1>{headlineOf(answer)}</h1>
-      <p>
-        {COUNTIES[home.county].name} County values {readable(home.address)} at{' '}
-        {wholeDollars(home.marketValue)} for {taxYear}.
-        {opinion !== null &&
-          range &&
-          ` The middle of ${comparedWith} homes like it is ${wholeDollars(opinion)}, and they run from ${wholeDollars(range[0])} to ${wholeDollars(range[1])}.`}
-      </p>
+      <p>{standingOf(answer)}</p>
       <p>{whatItMeans(answer, today)}</p>
+      {isAsking ? (
+        <>
+          <TellMe home={home} label={tellMeWords(today)} onAsked={setAskedFrom}>
+            One email when the new values are out. Then we forget your address.
+          </TellMe>
+          <p>{again}</p>
+        </>
+      ) : (
+        <p className="next">
+          <Link to={signUpPath(home)} className="button">
+            {verdict === 'protest' ? 'Get the case and the letter' : 'Let ypuf watch it for me'}
+          </Link>
+          {site?.isDemo && (
+            <a href={`${REAL_URL}/check#${home.county}/${home.account}`}>{tellMeWords(today)}</a>
+          )}
+          {site?.isOpen && !site.isDemo && (
+            <button type="button" onClick={() => setAsking(true)}>
+              {tellMeWords(today)}
+            </button>
+          )}
+          {again}
+        </p>
+      )}
+      {verdict === 'protest' && (
+        <p className="small">
+          {!isAsking && 'It’s free. '}Savings are estimates at $2 for each $100 of value.
+        </p>
+      )}
+    </>
+  );
+}
+
+function CheckEmail({ email, onAgain }: { email: string; onAgain: () => void }) {
+  return (
+    <>
+      <h1>Check your email.</h1>
+      <p>
+        We sent a link to {email}. Click it, and you’re on the list. Asking about more homes? One click covers
+        them all.
+      </p>
       <p className="next">
-        <Link to={signUpPath(home)} className="button">
-          {verdict === 'protest' ? 'Get the case and the letter' : 'Let ypuf watch it for me'}
-        </Link>
-        <button type="button" onClick={onAgain}>
-          Check another
+        <button type="button" className="button" onClick={onAgain}>
+          Check another home
         </button>
       </p>
-      {verdict === 'protest' && (
-        <p className="small">It’s free. Savings are estimates at $2 for each $100 of value.</p>
-      )}
     </>
   );
 }

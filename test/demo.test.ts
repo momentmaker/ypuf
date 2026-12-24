@@ -72,6 +72,7 @@ describe('a regular install', () => {
     expect(site).toEqual({
       isDemo: false,
       isOpen: true,
+      isOpeningSoon: false,
       contactEmail: 'more@example.com',
       sourceUrl: null,
       runBy: null,

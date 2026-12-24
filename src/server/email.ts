@@ -56,6 +56,19 @@ export function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 }
 
+const FONT = "16px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+
+/** The parts are HTML already, so whatever people typed has to be escaped by then. */
+export function emailPage(parts: string[], width = 440): string {
+  return `<div style="font:${FONT};color:#16203a;max-width:${width}px;margin:0 auto;padding:32px 16px">
+${parts.join('\n')}
+</div>`;
+}
+
+export function emailButton(url: string, label: string): string {
+  return `<a href="${escapeHtml(url)}" style="display:inline-block;background:#ffd27a;color:#16203a;font-weight:600;text-decoration:none;border-radius:99px;padding:14px 28px">${escapeHtml(label)}</a>`;
+}
+
 /** The part after # never leaves the browser, so the code stays out of server logs. */
 export function signInEmail(appUrl: string, email: string, code: string): EmailMessage {
   const link = new URL('/sign-in', appUrl);
@@ -65,11 +78,11 @@ export function signInEmail(appUrl: string, email: string, code: string): EmailM
     to: email,
     subject: `Your ypuf code is ${code}`,
     text: `Sign in to ypuf:\n${link}\n\nOr type this code: ${code}\n\nBoth work for 10 minutes. ${ignore}`,
-    html: `<div style="font:16px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16203a;max-width:440px;margin:0 auto;padding:32px 16px">
-<p style="margin:0 0 24px"><a href="${escapeHtml(link.toString())}" style="display:inline-block;background:#ffd27a;color:#16203a;font-weight:600;text-decoration:none;border-radius:99px;padding:14px 28px">Sign in to ypuf</a></p>
-<p style="margin:0 0 8px">Or type this code:</p>
-<p style="margin:0 0 24px;font-size:32px;font-weight:600;letter-spacing:4px">${code}</p>
-<p style="margin:0;color:#4c5875;font-size:14px">Both work for 10 minutes. ${ignore}</p>
-</div>`,
+    html: emailPage([
+      `<p style="margin:0 0 24px">${emailButton(link.toString(), 'Sign in to ypuf')}</p>`,
+      '<p style="margin:0 0 8px">Or type this code:</p>',
+      `<p style="margin:0 0 24px;font-size:32px;font-weight:600;letter-spacing:4px">${code}</p>`,
+      `<p style="margin:0;color:#4c5875;font-size:14px">Both work for 10 minutes. ${ignore}</p>`,
+    ]),
   };
 }

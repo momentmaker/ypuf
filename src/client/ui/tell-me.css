@@ -1,0 +1,70 @@
+.say .tell-me {
+  display: block;
+  margin-top: 24px;
+}
+
+.tell-me-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.say .tell-me-line label {
+  flex: 1 1 280px;
+  max-width: 380px;
+}
+
+.tell-me .input {
+  min-height: 54px;
+  border: 0;
+  border-radius: 99px;
+  padding: 0 24px;
+  background: #fff;
+  color: #16203a;
+  font-size: 1.1875rem;
+  box-shadow: 0 10px 30px rgb(7 14 38 / 0.18);
+}
+
+.tell-me .input::placeholder {
+  color: #5f6b88;
+  opacity: 1;
+}
+
+.say .tell-me .button {
+  min-height: 54px;
+  margin: 0;
+  padding: 0 28px;
+  font-size: 1.125rem;
+}
+
+.say .tell-me-too {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: none;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 1.0625rem;
+}
+
+.tell-me-too input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--gold);
+}
+
+.say .tell-me .tell-me-small {
+  margin-top: 8px;
+  font-size: 1.0625rem;
+}
+
+@media (max-width: 760px) {
+  .tell-me-line label {
+    max-width: none;
+  }
+
+  .say .tell-me .button {
+    flex: 1 1 100%;
+  }
+}

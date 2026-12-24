@@ -28,6 +28,7 @@ import { PacketPage, PacketsPage } from './pages/Packet.tsx';
 import { PrivacyPage } from './pages/Privacy.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
+import { ReminderPage } from './pages/Reminder.tsx';
 import { RentPage } from './pages/Rent.tsx';
 import { RepairPage } from './pages/Repair.tsx';
 import { RepairsPage } from './pages/Repairs.tsx';
@@ -57,6 +58,7 @@ export function App() {
             <Route path="welcome" element={<WelcomePage />} />
             <Route path="sign-in" element={<SignInPage />} />
             <Route path="check" element={<CheckPage />} />
+            <Route path="reminders/:id" element={<ReminderPage />} />
             <Route path="unit/:token" element={<UnitPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
             <Route path="terms" element={<TermsPage />} />
@@ -142,12 +144,12 @@ function SignedIn() {
   );
 }
 
-/** A demo opens from any page. Elsewhere, only the front page has something for a stranger. */
+/** A demo opens from any page. Elsewhere, only the front page has something for a stranger, once there's a way in. */
 function SignedOut() {
   const site = useSite();
   const { pathname, search } = useLocation();
   const isFront = pathname === '/';
-  if (!site || site.isDemo || (site.isOpen && isFront)) return <WelcomePage />;
+  if (!site || site.isDemo || ((site.isOpen || site.isOpeningSoon) && isFront)) return <WelcomePage />;
   const next = isFront ? '' : `?${new URLSearchParams({ next: pathname + search })}`;
   return <Navigate to={`/sign-in${next}`} replace />;
 }

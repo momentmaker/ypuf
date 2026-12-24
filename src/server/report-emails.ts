@@ -11,7 +11,7 @@ import {
   type WeekReport,
 } from '../shared/report.ts';
 import type { AccountContext, EmailMessage } from './context.ts';
-import { escapeHtml } from './email.ts';
+import { emailButton, emailPage, escapeHtml } from './email.ts';
 import { readReport } from './operations/reports.ts';
 import { nextMonday } from './time-zones.ts';
 
@@ -118,14 +118,17 @@ function reportEmail(
       `See it on ypuf: ${linkTo(`/report?through=${through}`)}`,
       `You asked for this on Mondays. Stop it here: ${stop}`,
     ].join('\n\n'),
-    html: `<div style="font:16px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16203a;max-width:560px;margin:0 auto;padding:32px 16px">
-<p style="margin:0 0 4px;color:#4c5875">${days}</p>
-<p style="margin:0 0 4px;font-size:20px;font-weight:600">${escapeHtml(summary[0] ?? '')}</p>
-${summary[1] ? `<p style="margin:0;color:#4c5875">${escapeHtml(summary[1])}</p>` : ''}
-${sections.map((section) => htmlSection(section, linkTo)).join('\n')}
-<p style="margin:32px 0 24px"><a href="${escapeHtml(linkTo('/'))}" style="display:inline-block;background:#ffd27a;color:#16203a;font-weight:600;text-decoration:none;border-radius:99px;padding:14px 28px">Open ypuf</a></p>
-<p style="margin:0;color:#4c5875;font-size:14px">You asked for this on Mondays. <a href="${escapeHtml(stop)}" style="color:#4c5875">Stop it here</a>.</p>
-</div>`,
+    html: emailPage(
+      [
+        `<p style="margin:0 0 4px;color:#4c5875">${days}</p>`,
+        `<p style="margin:0 0 4px;font-size:20px;font-weight:600">${escapeHtml(summary[0] ?? '')}</p>`,
+        ...(summary[1] ? [`<p style="margin:0;color:#4c5875">${escapeHtml(summary[1])}</p>`] : []),
+        ...sections.map((section) => htmlSection(section, linkTo)),
+        `<p style="margin:32px 0 24px">${emailButton(linkTo('/'), 'Open ypuf')}</p>`,
+        `<p style="margin:0;color:#4c5875;font-size:14px">You asked for this on Mondays. <a href="${escapeHtml(stop)}" style="color:#4c5875">Stop it here</a>.</p>`,
+      ],
+      560,
+    ),
   };
 }
 

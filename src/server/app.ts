@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { DEMO_ASK_IDS, type Site } from '../shared/demo.ts';
@@ -19,6 +19,7 @@ import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
 import { downloadListingPhotos } from './listing-photos.ts';
 import { handleAgentRequest } from './mcp.ts';
+import { askForReminder, confirmReminder, dropReminder } from './reminders.ts';
 import { readSettings } from './settings.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { checkAddress } from './taxes/public-check.ts';
@@ -31,6 +32,7 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   not_found: 404,
   conflict: 409,
   limit_reached: 403,
+  too_many_tries: 429,
   unavailable: 503,
 };
 
@@ -152,12 +154,25 @@ export function createApp(dependencies: AppDependencies) {
 
   /** Anyone may ask, so each network address gets a few a minute. It is a POST to keep addresses out of the logs. */
   app.post('/api/check', async (c) => {
-    const { success } = await c.env.CHECKS.limit({ key: c.req.header('cf-connecting-ip') ?? 'unknown' });
-    if (!success) {
-      const error = { code: 'too_many_tries', message: 'Too many tries. Wait a minute, then try again.' };
-      return c.json({ error }, 429, { 'X-Retry-After': String(CHECK_PERIOD_SECONDS) });
-    }
+    await slowDown(c);
     return c.json(await checkAddress(c.env.COUNTIES ?? null, await readJson(c.req.raw), new Date()));
+  });
+
+  /** Never says what the link is, or whether the address was already on the list. That's for its owner's mailbox. */
+  app.post('/api/reminders', async (c) => {
+    await slowDown(c);
+    await askForReminder(baseContext(c.env, dependencies), await readJson(c.req.raw));
+    return c.json({ ok: true });
+  });
+
+  /** A POST, because mail programs open links ahead of time to check them. */
+  app.post('/api/reminders/:id', async (c) =>
+    c.json(await confirmReminder(baseContext(c.env, dependencies), c.req.param('id'))),
+  );
+
+  app.delete('/api/reminders/:id', async (c) => {
+    await dropReminder(c.env.DB, c.req.param('id'));
+    return c.json({ ok: true });
   });
 
   /** For whoever scans the sticker inside a rental. They have no account. */
@@ -168,8 +183,17 @@ export function createApp(dependencies: AppDependencies) {
   );
 
   app.get('/api/site', (c) => {
-    const { isDemo, people, contactEmail, sourceUrl, runBy, lawOf } = readSettings(c.env);
-    return c.json({ isDemo, isOpen: people === null, contactEmail, sourceUrl, runBy, lawOf } satisfies Site);
+    const { isDemo, people, isOpeningSoon, contactEmail, sourceUrl, runBy, lawOf } = readSettings(c.env);
+    const isOpen = people === null;
+    return c.json({
+      isDemo,
+      isOpen,
+      isOpeningSoon,
+      contactEmail,
+      sourceUrl,
+      runBy,
+      lawOf,
+    } satisfies Site);
   });
 
   app.post('/api/demo', async (c) =>
@@ -190,6 +214,7 @@ export function createApp(dependencies: AppDependencies) {
 
   app.onError((error, c) => {
     if (error instanceof AppError) {
+      if (error.code === 'too_many_tries') c.header('X-Retry-After', String(CHECK_PERIOD_SECONDS));
       return c.json({ error: { code: error.code, message: error.message } }, STATUS[error.code]);
     }
     console.error(error);
@@ -197,6 +222,12 @@ export function createApp(dependencies: AppDependencies) {
   });
 
   return app;
+}
+
+/** For what anyone may do without an account. */
+async function slowDown(c: Context<{ Bindings: Env }>): Promise<void> {
+  const { success } = await c.env.CHECKS.limit({ key: c.req.header('cf-connecting-ip') ?? 'unknown' });
+  if (!success) throw new AppError('too_many_tries', 'Too many tries. Wait a minute, then try again.');
 }
 
 function refuseOtherSites(env: Env, request: Request): void {

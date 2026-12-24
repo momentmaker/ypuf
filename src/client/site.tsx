@@ -5,6 +5,7 @@ import { readSite } from './api.ts';
 const PRIVATE: Site = {
   isDemo: false,
   isOpen: false,
+  isOpeningSoon: false,
   contactEmail: null,
   sourceUrl: null,
   runBy: null,

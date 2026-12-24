@@ -29,6 +29,11 @@ const HostingSettings = z
     people: z
       .union([z.literal(ANYONE), z.array(z.email()).min(1)], `Use a list of email addresses, or "${ANYONE}"`)
       .transform((people) => (people === ANYONE ? people : people.join(', '))),
+    /** Shows the front page to strangers, who can ask to hear when you change `people` to "anyone". That sends the email. */
+    isOpeningSoon: z
+      .boolean()
+      .default(false)
+      .transform((isOpeningSoon) => (isOpeningSoon ? 'on' : '')),
     /** Shown to people who reach a limit. Empty when nobody will. */
     contactEmail: z.union([z.literal(''), z.email()], 'Use an email address, or leave it empty').default(''),
     /** Where receipts can be emailed. Empty when email isn't set up to come in. */
@@ -70,6 +75,10 @@ const HostingSettings = z
   .refine(({ runBy, contactEmail }) => runBy === '' || contactEmail !== '', {
     path: ['contactEmail'],
     message: 'Fill this in too: the privacy policy and the terms tell people to write there',
+  })
+  .refine(({ isOpeningSoon, people }) => isOpeningSoon === '' || people !== ANYONE, {
+    path: ['isOpeningSoon'],
+    message: 'Take this out: anyone may already make an account',
   });
 
 /** What one install of ypuf needs to know about itself. */

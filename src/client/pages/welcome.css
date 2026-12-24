@@ -21,6 +21,7 @@
   min-height: 44px;
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
+  white-space: nowrap;
 }
 
 .welcome-hero .button {
@@ -32,6 +33,12 @@
 .welcome-hero .say .small-print {
   margin-top: 12px;
   font-size: 1.0625rem;
+}
+
+.welcome-hero .say .small-print button {
+  min-height: 0;
+  margin-block: -11px;
+  padding-block: 11px;
 }
 
 .welcome-hero .say .problem {

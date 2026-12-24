@@ -19,6 +19,7 @@ describe('the settings of an install', () => {
       name: 'ypuf',
       isDemo: '',
       people: 'owner@example.com',
+      isOpeningSoon: '',
       countiesDatabaseId: null,
       contactEmail: '',
       inboxDomain: '',
@@ -56,6 +57,7 @@ describe('the settings of an install', () => {
     ['source code that is not at a web address', { sourceUrl: 'my-code' }, 'sourceUrl'],
     ['a region without its provider', { runNear: 'us-east-1' }, 'runNear'],
     ['a privacy policy with nobody to write to', { runBy: 'Sam Rivera' }, 'contactEmail'],
+    ['opening soon when it is open already', { people: 'anyone', isOpeningSoon: true }, 'isOpeningSoon'],
     ['a misspelled setting', { propertyLimits: 5 }, 'propertyLimits'],
   ])('refuses %s, and names the setting', (_what, changes, name) => {
     expect(() => parse(changes)).toThrow(name);

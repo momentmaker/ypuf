@@ -16,6 +16,7 @@ export const ON_THIS_COMPUTER: Hosting = {
   countiesDatabaseId: '00000000-0000-4000-8000-000000000001',
   emailFrom: 'ypuf@localhost',
   people: 'anyone',
+  isOpeningSoon: '',
   contactEmail: 'upgrade@ypuf.com',
   inboxDomain: '',
   sourceUrl: '',

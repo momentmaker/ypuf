@@ -30,6 +30,7 @@ export default defineConfig(({ mode }) => {
         APP_URL: bindings.text(hosting.address),
         EMAIL_FROM: bindings.text(hosting.emailFrom),
         PEOPLE: bindings.text(hosting.people),
+        OPENING_SOON: bindings.text(hosting.isOpeningSoon),
         CONTACT_EMAIL: bindings.text(hosting.contactEmail),
         INBOX_DOMAIN: bindings.text(hosting.inboxDomain),
         SOURCE_URL: bindings.text(hosting.sourceUrl),

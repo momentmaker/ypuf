@@ -9,6 +9,8 @@ export interface Settings {
   backupRequestsPerHour: number;
   /** Who may make an account. Null when anyone may. */
   people: ReadonlySet<string> | null;
+  /** Strangers see the front page and can ask to hear when it opens, but only `people` can sign in. */
+  isOpeningSoon: boolean;
   contactEmail: string | null;
   emailFrom: string;
   /** Where emailed receipts arrive. Null when email isn't set up to come in. */
@@ -29,6 +31,7 @@ type SettingVars = Record<
   | 'STORAGE_LIMIT_MB'
   | 'BACKUP_REQUESTS_PER_HOUR'
   | 'PEOPLE'
+  | 'OPENING_SOON'
   | 'CONTACT_EMAIL'
   | 'EMAIL_FROM'
   | 'INBOX_DOMAIN'
@@ -55,6 +58,7 @@ export function readSettings(vars: SettingVars): Settings {
     storageLimitBytes: storageLimitMb === UNLIMITED ? UNLIMITED : storageLimitMb * BYTES_PER_MB,
     backupRequestsPerHour: readLimit('BACKUP_REQUESTS_PER_HOUR', vars.BACKUP_REQUESTS_PER_HOUR),
     people: vars.PEOPLE === 'anyone' ? null : new Set(vars.PEOPLE.toLowerCase().split(/\s*,\s*/)),
+    isOpeningSoon: vars.OPENING_SOON === 'on',
     contactEmail: vars.CONTACT_EMAIL || null,
     emailFrom: vars.EMAIL_FROM,
     inboxDomain: vars.INBOX_DOMAIN || null,

@@ -65,22 +65,25 @@ ypuf is fastest when it runs in the same city, which is what `runNear` below is 
 cp hosting.example.json hosting.json
 ```
 
-| Setting                 | What to put there                                                                                                                                 |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `address`               | Where you'll open ypuf, such as `https://rentals.example.com`                                                                                     |
-| `databaseId`            | The `uuid` from step 3                                                                                                                            |
-| `countiesDatabaseId`    | Only for [property taxes](#property-taxes), and not in the example file. Leave it out to go without them                                          |
-| `emailFrom`             | The address sign-in emails come from. Its domain has to be the one you set up for sending                                                         |
-| `people`                | Who can make an account, such as `["you@example.com"]`. Others get in when someone inside invites them. `"anyone"` opens it to the whole internet |
-| `contactEmail`          | Shown to people who reach a limit. Leave it empty if there are no limits                                                                          |
-| `inboxDomain`           | Where people can email receipts, such as `example.com`. Leave it empty until you've [set that up](#take-receipts-by-email)                        |
-| `sourceUrl`             | Where people can read your copy's code, if you share it. The landing page then says it's open source, with a link. Leave it empty otherwise       |
-| `runNear`               | A cloud region close to your database, such as `aws:us-east-1`, which makes every page faster. Not in the example file                            |
-| `runBy`                 | You or your company, if other people will use your ypuf. It adds `/privacy` and `/terms`, which name you. Not in the example file. See below      |
-| `lawOf`                 | The state whose law your terms follow, such as `Texas`. Leave it out and the terms don't say                                                      |
-| `propertyLimit`         | Properties for each account, or `"unlimited"`                                                                                                     |
-| `storageLimitMb`        | Megabytes of files for each account, or `"unlimited"`                                                                                             |
-| `backupRequestsPerHour` | Keep 40 on the free plan. On the paid plan, 1000 is fine                                                                                          |
+| Setting                 | What to put there                                                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `address`               | Where you'll open ypuf, such as `https://rentals.example.com`                                                                                              |
+| `databaseId`            | The `uuid` from step 3                                                                                                                                     |
+| `countiesDatabaseId`    | Only for [property taxes](#property-taxes), and not in the example file. Leave it out to go without them                                                   |
+| `emailFrom`             | The address sign-in emails come from. Its domain has to be the one you set up for sending                                                                  |
+| `people`                | Who can make an account, such as `["you@example.com"]`. Others get in when someone inside invites them. `"anyone"` opens it to the whole internet          |
+| `isOpeningSoon`         | Set it to `true` to show strangers the front page and let them leave an email address, while only `people` can sign in. Not in the example file. See below |
+| `contactEmail`          | Shown to people who reach a limit. Leave it empty if there are no limits                                                                                   |
+| `inboxDomain`           | Where people can email receipts, such as `example.com`. Leave it empty until you've [set that up](#take-receipts-by-email)                                 |
+| `sourceUrl`             | Where people can read your copy's code, if you share it. The landing page then says it's open source, with a link. Leave it empty otherwise                |
+| `runNear`               | A cloud region close to your database, such as `aws:us-east-1`, which makes every page faster. Not in the example file                                     |
+| `runBy`                 | You or your company, if other people will use your ypuf. It adds `/privacy` and `/terms`, which name you. Not in the example file. See below               |
+| `lawOf`                 | The state whose law your terms follow, such as `Texas`. Leave it out and the terms don't say                                                               |
+| `propertyLimit`         | Properties for each account, or `"unlimited"`                                                                                                              |
+| `storageLimitMb`        | Megabytes of files for each account, or `"unlimited"`                                                                                                      |
+| `backupRequestsPerHour` | Keep 40 on the free plan. On the paid plan, 1000 is fine                                                                                                   |
+
+**People who want to hear from you.** With `isOpeningSoon`, or when `people` is `"anyone"`, someone who checks an address on `/check` can ask for one email when the county's new values are out. That email goes out after you load them, two an hour, so it shares Resend's 100 free emails a day with sign-ins. With `isOpeningSoon` they can also ask to hear when you open. Changing `people` to `"anyone"` (and taking `isOpeningSoon` out) sends those, so only do it when you mean it. `pnpm waiting --remote` says how many are on the list.
 
 If you set `runBy`, read both pages before you let anyone in. They describe ypuf as it comes: Cloudflare's paid plan, with the data in the United States, and Resend for email. If yours is different, change `src/client/pages/Privacy.tsx` and `Terms.tsx`. No lawyer has checked them.
 
@@ -160,7 +163,7 @@ It needs Cloudflare's paid plan while you load it. Both counties together come t
 
 If a load stops partway, run the same command again with `--resume`. Until it's done, that county says it has no records.
 
-**When to load again.** Twice a year. In April, once the counties send out notices, load the new values with `--preliminary` at the end. In fall, when the final ones are out, load them without it. The deadline and the tax year follow what you loaded, so don't load spring values before the notices go out.
+**When to load again.** Twice a year. In April, once the counties send out notices, load the new values with `--preliminary` at the end. In fall, when the final ones are out, load them without it. The deadline and the tax year follow what you loaded, so don't load spring values before the notices go out. Loading them is also what sends the emails that strangers asked for on `/check`.
 
 **Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file and run `pnpm counties made-up <the file> --remote`. `scripts/counties/made-up.example.json` has the demo's three rentals. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county takes its made-up homes away, so put them back afterwards. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
 
