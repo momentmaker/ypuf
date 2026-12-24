@@ -26,6 +26,8 @@ interface Fixture {
   billId: string;
   draftId: string;
   unitId: string;
+  listingId: string;
+  postId: string;
   bystander: TestUser;
 }
 
@@ -104,6 +106,17 @@ const CLUSTER_RULES: Record<string, Rule> = {
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_approval: { role: 'viewer', input: (f) => ({ approvalId: f.approvalId }) },
   decide_approval: { role: 'manager', input: (f) => ({ approvalId: f.approvalId, approve: false }) },
+  list_listings: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  get_listing: { role: 'viewer', input: (f) => ({ listingId: f.listingId }) },
+  create_listing: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, unitId: f.unitId }) },
+  update_listing: { role: 'manager', input: (f) => ({ listingId: f.listingId, rent: '1900.00' }) },
+  delete_listing: { role: 'manager', input: (f) => ({ listingId: f.listingId }) },
+  record_listing_post: {
+    role: 'manager',
+    input: (f) => ({ listingId: f.listingId, site: 'Zillow', postedOn: '2026-12-23' }),
+  },
+  update_listing_post: { role: 'manager', input: (f) => ({ postId: f.postId, takenDownOn: '2026-12-23' }) },
+  get_posting_package: { role: 'viewer', input: (f) => ({ listingId: f.listingId }) },
   draft_records: {
     role: 'manager',
     input: (f) => ({
@@ -129,6 +142,8 @@ const ACCOUNT_OPERATIONS = [
   'connect_backup',
   'run_backup',
   'disconnect_backup',
+  'list_playbooks',
+  'check_wording',
 ];
 const PERSON_ONLY = [
   'accept_invitation',
@@ -168,6 +183,12 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     amount: '1910.00',
     dueOn: '2027-01-10',
   });
+  const listing = await call('create_listing', { propertyId: property.id, rent: '1850.00' });
+  const post = await call('record_listing_post', {
+    listingId: listing.id,
+    site: 'Nextdoor',
+    postedOn: '2026-12-20',
+  });
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
@@ -187,6 +208,8 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     billId: bill.id,
     draftId: drafts.expenses[0].id,
     unitId: units[0].id,
+    listingId: listing.id,
+    postId: post.id,
     bystander,
   };
 }

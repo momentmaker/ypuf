@@ -114,8 +114,10 @@ const DONE: Record<string, string> = {
   Invite: 'Invited',
   Join: 'Joined',
   Pay: 'Paid',
+  Post: 'Posted',
   Remove: 'Removed',
   Rename: 'Renamed',
+  Take: 'Took',
   Transfer: 'Transferred',
 };
 

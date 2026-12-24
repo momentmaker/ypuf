@@ -2,6 +2,8 @@ import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
+import type { ListingGap, ListingWording } from './listings.ts';
+import type { Playbook } from './playbook.ts';
 import type { Role } from './roles.ts';
 
 export const PROPERTY_KINDS = [
@@ -153,6 +155,8 @@ export interface FileRecord {
   contentType: string;
   sizeBytes: number;
   createdAt: string;
+  /** Who an emailed receipt says it is from. Anyone can write anything there. Null when it was not emailed. */
+  emailedBy: string | null;
 }
 
 /** Says which expense or property the file is for. Null when it is waiting to be filed. */
@@ -281,4 +285,91 @@ export interface BackupProgress {
   isDone: boolean;
   filesWaiting: number;
   problem: string | null;
+}
+
+/** draft: not up yet. posted: up somewhere. closed: rented, or not for rent after all. */
+export const LISTING_STATUSES = ['draft', 'posted', 'closed'] as const;
+
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+export type ListingPhoto = Pick<FileRecord, 'id' | 'name' | 'contentType' | 'sizeBytes'>;
+
+/** One place a listing is, or was, up. */
+export interface ListingPost {
+  id: string;
+  site: string;
+  url: string | null;
+  postedOn: string;
+  takenDownOn: string | null;
+}
+
+/** What a listing says that the property already knows. For a unit, these are the unit's own. */
+export interface ListingPlace
+  extends Pick<
+    Property,
+    'street' | 'city' | 'state' | 'zip' | 'kind' | 'bedrooms' | 'bathrooms' | 'squareFeet' | 'yearBuilt'
+  > {
+  /** What people call it, such as "Duplex". */
+  type: string;
+  hasUnits: boolean;
+}
+
+export interface Listing {
+  id: string;
+  clusterId: string;
+  propertyId: string;
+  /** Null when the whole place is for rent. */
+  unitId: string | null;
+  unit: string | null;
+  status: ListingStatus;
+  headline: string | null;
+  description: string | null;
+  rent: string | null;
+  deposit: string | null;
+  availableOn: string | null;
+  leaseMonths: number | null;
+  pets: string | null;
+  parking: string | null;
+  laundry: string | null;
+  utilitiesIncluded: string | null;
+  otherFacts: string | null;
+  contact: string | null;
+  createdAt: string;
+  updatedAt: string;
+  place: ListingPlace;
+  /** In the order to show them. */
+  photos: ListingPhoto[];
+  posts: ListingPost[];
+}
+
+export interface ListingDetail extends Listing {
+  /** What to fix or add before it goes up. */
+  gaps: ListingGap[];
+  wording: ListingWording[];
+}
+
+/** Everything someone needs to post a listing on one site. */
+export interface PostingPackage {
+  listingId: string;
+  address: string;
+  headline: string | null;
+  description: string | null;
+  facts: { label: string; value: string }[];
+  /** `url` opens in the browser where the owner is signed in to ypuf. */
+  photos: (ListingPhoto & { url: string })[];
+  posts: ListingPost[];
+  gaps: ListingGap[];
+  wording: ListingWording[];
+  playbook: Playbook;
+  /** They come before the playbook's own rules. */
+  rules: string[];
+  afterwards: string;
+}
+
+/** Where receipts can be emailed. */
+export interface Inbox {
+  /** False when whoever runs this ypuf hasn't set up email. */
+  isAvailable: boolean;
+  address: string | null;
+  lastEmailAt: string | null;
 }

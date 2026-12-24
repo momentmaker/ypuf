@@ -15,6 +15,9 @@ const CLUSTER_TABLES = [
   'expenses',
   'bills',
   'files',
+  'listings',
+  'listing_photos',
+  'listing_posts',
   'approvals',
   'drafts',
   'activity_log',
@@ -40,6 +43,7 @@ export const NOT_EXPORTED = [
   'deleted_files',
   'backups',
   'backed_up_files',
+  'inboxes',
 ];
 
 type Row = Record<string, string | number | null>;
@@ -56,6 +60,7 @@ const READ_ME = `This is everything you have in ypuf.
 One folder per cluster:
   Properties.csv, Owners.csv, Expenses.csv    open in Excel, Numbers, or Google Sheets
   Bills.csv                                   what is due, and what was paid
+  Listings.csv                                what you wrote to rent a place out, and where it was posted
   Schedule E summary.csv                      each year's expenses by property and tax form line
   Activity.csv                                who changed what, and when
   A folder per property                       receipts, photos, and documents
@@ -177,6 +182,7 @@ class ClusterExport {
       { name: `${this.folder}/Owners.csv`, input: this.#ownersCsv() },
       { name: `${this.folder}/Expenses.csv`, input: this.#expensesCsv() },
       { name: `${this.folder}/Bills.csv`, input: this.#billsCsv() },
+      { name: `${this.folder}/Listings.csv`, input: this.#listingsCsv() },
       { name: `${this.folder}/Schedule E summary.csv`, input: this.#scheduleECsv() },
       { name: `${this.folder}/Activity.csv`, input: this.#activityCsv() },
     ];
@@ -285,6 +291,65 @@ class ClusterExport {
         dollars(bill.amount_cents),
         category(bill).label,
         this.#expenses.get(bill.expense_id ?? null)?.spent_on ?? null,
+      ]),
+    );
+  }
+
+  #listingsCsv(): string {
+    const files = new Map(this.#data.files.map((file) => [file.id, file]));
+    const photosOf = (listing: Row) =>
+      this.#data.listing_photos
+        .filter((photo) => photo.listing_id === listing.id)
+        .toSorted((a, b) => Number(a.position) - Number(b.position))
+        .map((photo) => this.pathOf(files.get(photo.file_id ?? null) ?? {}))
+        .join('; ');
+    const postsOf = (listing: Row) =>
+      this.#data.listing_posts
+        .filter((post) => post.listing_id === listing.id)
+        .map(({ site, url, posted_on, taken_down_on }) =>
+          [site, url, `posted ${posted_on}`, taken_down_on && `taken down ${taken_down_on}`]
+            .filter(Boolean)
+            .join(', '),
+        )
+        .join('; ');
+    return toCsv(
+      [
+        'Property',
+        'Unit',
+        'Status',
+        'Headline',
+        'Description',
+        'Rent',
+        'Deposit',
+        'Available on',
+        'Lease months',
+        'Pets',
+        'Parking',
+        'Laundry',
+        'Utilities included',
+        'Other facts',
+        'Contact',
+        'Photos',
+        'Posts',
+      ],
+      this.#data.listings.map((listing) => [
+        this.#propertyName(listing.property_id),
+        this.#data.units.find((unit) => unit.id === listing.unit_id)?.name,
+        listing.status,
+        listing.headline,
+        listing.description,
+        dollars(listing.rent_cents),
+        dollars(listing.deposit_cents),
+        listing.available_on,
+        listing.lease_months,
+        listing.pets,
+        listing.parking,
+        listing.laundry,
+        listing.utilities_included,
+        listing.other_facts,
+        listing.contact,
+        photosOf(listing),
+        postsOf(listing),
       ]),
     );
   }

@@ -9,6 +9,7 @@ import { draftOperations } from './drafts.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
 import { homeOperation } from './home.ts';
+import { listingOperations } from './listings.ts';
 import { memberOperations } from './members.ts';
 import { ownerOperations } from './owners.ts';
 import { propertyOperations } from './properties.ts';
@@ -26,6 +27,7 @@ const all: Operation[] = [
   ...expenseOperations,
   ...billOperations,
   ...fileOperations,
+  ...listingOperations,
   ...draftOperations,
   ...activityOperations,
   listApprovals,

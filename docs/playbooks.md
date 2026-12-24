@@ -8,11 +8,11 @@ ypuf itself never posts anything. The owner is signed in to the site, sees the f
 
 ## The ones that come with ypuf
 
-| File | For |
-| --- | --- |
-| [`zillow.md`](../playbooks/zillow.md) | Zillow Rental Manager, which also puts a listing on Trulia and HotPads |
-| [`hotpads.md`](../playbooks/hotpads.md) | HotPads, which takes its listings from Zillow |
-| [`anywhere.md`](../playbooks/anywhere.md) | Any other site |
+| File                                      | For                                                                    |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| [`zillow.md`](../playbooks/zillow.md)     | Zillow Rental Manager, which also puts a listing on Trulia and HotPads |
+| [`hotpads.md`](../playbooks/hotpads.md)   | HotPads, which takes its listings from Zillow                          |
+| [`anywhere.md`](../playbooks/anywhere.md) | Any other site                                                         |
 
 ## The format
 
@@ -20,6 +20,7 @@ One Markdown file in `playbooks/`. Its name is its id: `my-site.md` is `my-site`
 
 ```markdown
 ---
+
 title: My Site
 summary: One sentence on what the site is, or where a post shows up.
 start: https://example.com/post-a-rental
