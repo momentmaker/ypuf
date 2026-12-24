@@ -1,14 +1,16 @@
 import { type ReactNode, useId } from 'react';
-import { HOUSE_STYLES, type House, TREES } from '../../shared/house.ts';
+import { HOUSE_STYLES, type House, SIDINGS, TREES } from '../../shared/house.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import {
   DOOR_PAINTS,
   type Paint,
   ROOF_PAINTS,
+  SIDING_NAMES,
   STYLE_NAMES,
   TREE_NAMES,
   WALL_PAINTS,
 } from '../street/paint.ts';
+import { PhotoMatch } from './PhotoMatch.tsx';
 import './house-picker.css';
 
 interface HousePickerProps {
@@ -36,6 +38,22 @@ export function HousePicker({ house, onChange }: HousePickerProps) {
           ))}
         </div>
       </fieldset>
+      <PhotoMatch house={house} onChange={change} />
+      <fieldset>
+        <legend>Made of</legend>
+        <div className="trees">
+          {SIDINGS.map((siding) => (
+            <Choice
+              key={siding}
+              group="siding"
+              isChosen={(house.siding ?? 'boards') === siding}
+              onChoose={() => change({ siding })}
+            >
+              <span>{SIDING_NAMES[siding]}</span>
+            </Choice>
+          ))}
+        </div>
+      </fieldset>
       <PaintPicker
         label="Walls"
         paints={WALL_PAINTS}
@@ -59,6 +77,14 @@ export function HousePicker({ house, onChange }: HousePickerProps) {
           ))}
         </div>
       </fieldset>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={house.hasFence ?? false}
+          onChange={(event) => change({ hasFence: event.target.checked })}
+        />
+        A picket fence
+      </label>
     </div>
   );
 }

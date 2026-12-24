@@ -19,7 +19,7 @@ const question = z.union([
   z.strictObject({ county: z.enum(COUNTY_IDS), account: z.string().min(1).max(30) }),
 ]);
 
-function toPublic(home: CountyHome): PublicHome {
+export function toPublic(home: CountyHome): PublicHome {
   const { county, account, address, city, zip, building, livingArea, yearBuilt, marketValue } = home;
   return { county, account, address, city, zip, building, livingArea, yearBuilt, marketValue };
 }

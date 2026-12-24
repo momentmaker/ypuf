@@ -1,5 +1,5 @@
 import type { Trees } from '../../shared/house.ts';
-import type { Drawing } from './shapes.tsx';
+import { Box, type Drawing } from './shapes.tsx';
 import type { Season } from './sky.ts';
 
 function Oak() {
@@ -58,11 +58,62 @@ function Palm() {
   );
 }
 
+function CrapeMyrtle() {
+  return (
+    <g transform="translate(-124 0)">
+      <path
+        d="M-2 0C-6-24-14-40-22-56M0 0c0-26 2-42 0-64M2 0c4-24 12-38 21-52"
+        stroke="#9a7f6b"
+        strokeWidth={4}
+        fill="none"
+      />
+      <path
+        d="M-40-56c-12-12-2-32 14-32 4-16 26-22 36-10 16-6 32 8 27 23 10 12 0 28-15 26-12 9-26 8-33 0-10 6-24 4-29-7z"
+        fill="#c9688f"
+      />
+      <path
+        d="M-28-74c4-10 14-14 22-10 6-10 20-12 27-4-10 0-16 3-20 10-10-4-20-3-29 4z"
+        fill="#fff"
+        opacity={0.2}
+      />
+    </g>
+  );
+}
+
+function Agave() {
+  const leaves = [-64, -42, -20, 0, 20, 42, 64];
+  return (
+    <g transform="translate(-122 2)" fill="#7f9f94">
+      {leaves.map((turn) => (
+        <path key={turn} transform={`rotate(${turn})`} d="M-6 0C-8-16-3-30 0-40 3-30 8-16 6 0z" />
+      ))}
+      <path d="M22 2c-3-14 3-26 12-26s13 12 10 26z" fill="#6f9560" />
+      <path d="M30-22c-6-12 0-20 8-19s10 12 3 19z" fill="#7da36b" />
+    </g>
+  );
+}
+
+/** Open in the middle, for the path to the door. */
+export function PicketFence() {
+  const pickets = Array.from({ length: 26 }, (_, i) => -128 + i * 10).filter((x) => Math.abs(x + 3) > 24);
+  return (
+    <g fill="#fbf9f3">
+      <Box x={-130} y={-12} width={104} height={3} />
+      <Box x={20} y={-12} width={106} height={3} />
+      {pickets.map((x) => (
+        <path key={x} d={`M${x} 6v-24l2.500-3 2.500 3v24z`} />
+      ))}
+    </g>
+  );
+}
+
 const TREE: Record<Trees, () => React.ReactNode> = {
   oak: Oak,
   cypress: Cypress,
   pine: Pine,
   palm: Palm,
+  crape_myrtle: CrapeMyrtle,
+  agave: Agave,
   none: () => null,
 };
 

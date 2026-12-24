@@ -9,16 +9,18 @@ import {
   PROTEST_STATUSES,
   type PropertyTaxes,
   type ProtestStatus,
+  type PublicHome,
   type TaxOverview,
 } from '../../shared/taxes.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
-import { clusterChange, clusterRead } from '../operation.ts';
+import { accountRead, clusterChange, clusterRead } from '../operation.ts';
 import { summarize } from '../taxes/case.ts';
 import { rememberChecks } from '../taxes/checks.ts';
 import { nextSeason } from '../taxes/deadline.ts';
 import { findHome } from '../taxes/match.ts';
 import { findByAccount, findCandidates } from '../taxes/parcels.ts';
+import { toPublic } from '../taxes/public-check.ts';
 import {
   readRolls,
   readTaxes,
@@ -198,6 +200,19 @@ export const taxOperations = [
     findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),
     read: (ctx, input): Promise<PreparedPacket> =>
       preparePacket(ctx, input.propertyId, dayOf(ctx, input.today)),
+  }),
+
+  accountRead({
+    name: 'look_up_address',
+    description:
+      "See what the county's records say about an address before adding it with create_property: the kind of building, its size, and the year it was built. Only for counties this ypuf has records of. An empty list means there is nothing to go by, or that several homes share the address.",
+    input: z.strictObject({ street: line(200), zip: z.string().regex(/^\d{5}(-\d{4})?$/) }),
+    async read(ctx, address): Promise<PublicHome[]> {
+      if (!ctx.counties) return [];
+      const [candidates = []] = await findCandidates(ctx.counties, [address]);
+      const found = findHome(address, candidates);
+      return found.kind === 'matched' ? [toPublic(found.home)] : [];
+    },
   }),
 
   clusterRead({

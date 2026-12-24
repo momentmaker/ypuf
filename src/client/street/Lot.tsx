@@ -2,9 +2,9 @@ import { memo } from 'react';
 import type { House } from '../../shared/house.ts';
 import type { Outside } from '../../shared/outside.ts';
 import { BUILDINGS } from './buildings.tsx';
-import { Bush, SeasonGlow, SeasonOnGround, Tree } from './nature.tsx';
+import { Bush, PicketFence, SeasonGlow, SeasonOnGround, Tree } from './nature.tsx';
 import { OutsideHouse } from './outside.tsx';
-import { Box, PaneByDay, PaneLit } from './shapes.tsx';
+import { Box, PaneByDay, PaneLit, WallsOf } from './shapes.tsx';
 import type { Season } from './sky.ts';
 
 interface HouseOnLotProps {
@@ -20,7 +20,7 @@ function Unlit({ house, season }: { house: House; season: Season }) {
   return (
     <g filter="url(#daylight)">
       <Tree kind={house.trees} />
-      {behind}
+      <WallsOf value={house.siding ?? 'boards'}>{behind}</WallsOf>
       {panes.map((pane) => (
         <PaneByDay key={`${pane.x},${pane.y}`} pane={pane} trim={trim} />
       ))}
@@ -31,6 +31,7 @@ function Unlit({ house, season }: { house: House; season: Season }) {
           <Bush x={house.style === 'modern' ? -60 : 88} fill="#8fae7a" />
         </>
       )}
+      {house.hasFence && <PicketFence />}
       <SeasonOnGround season={season} />
     </g>
   );

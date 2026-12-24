@@ -43,7 +43,7 @@ import type {
 } from '../shared/repairs.ts';
 import type { WeekReport } from '../shared/report.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
-import type { CountyHome, PropertyTaxes, PublicCheck, TaxOverview } from '../shared/taxes.ts';
+import type { CountyHome, PropertyTaxes, PublicCheck, PublicHome, TaxOverview } from '../shared/taxes.ts';
 import type { YearInReview } from '../shared/year.ts';
 import type { YearEndCheck } from '../shared/year-end.ts';
 
@@ -79,6 +79,7 @@ export interface Reads {
   get_tax_case: PropertyTaxes;
   get_protest_packet: PreparedPacket;
   find_county_record: CountyHome[];
+  look_up_address: PublicHome[];
   get_backup: { backup: Backup | null };
   list_repairs: Repair[];
   get_repair: Repair;

@@ -16,9 +16,13 @@ export const HOUSE_STYLES = [
 
 export type HouseStyle = (typeof HOUSE_STYLES)[number];
 
-export const TREES = ['oak', 'cypress', 'pine', 'palm', 'none'] as const;
+export const TREES = ['oak', 'cypress', 'pine', 'palm', 'crape_myrtle', 'agave', 'none'] as const;
 
 export type Trees = (typeof TREES)[number];
+
+export const SIDINGS = ['boards', 'brick', 'stone', 'smooth'] as const;
+
+export type SidingKind = (typeof SIDINGS)[number];
 
 export const COLOR_PATTERN = /^#[0-9a-f]{6}$/;
 
@@ -29,4 +33,8 @@ export interface House {
   roof: string;
   door: string;
   trees: Trees;
+  /** What the walls are made of. Boards when nobody said. */
+  siding?: SidingKind | undefined;
+  /** A white picket fence. */
+  hasFence?: boolean | undefined;
 }

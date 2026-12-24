@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CATEGORIES, CATEGORY_IDS } from '../../shared/categories.ts';
-import { COLOR_PATTERN, HOUSE_STYLES, TREES } from '../../shared/house.ts';
+import { COLOR_PATTERN, HOUSE_STYLES, SIDINGS, TREES } from '../../shared/house.ts';
 import { AMOUNT_PATTERN, toCents } from '../../shared/money.ts';
 
 const NO_CONTROL_CHARACTERS = /^\P{Cc}*$/u;
@@ -51,7 +51,14 @@ export const house = z
     walls: color,
     roof: color,
     door: color,
-    trees: z.enum(TREES).describe('oak stands for any broad tree, cypress for any narrow one'),
+    trees: z
+      .enum(TREES)
+      .describe('oak stands for any broad tree, cypress for any narrow one, agave for any desert plant'),
+    siding: z
+      .enum(SIDINGS)
+      .optional()
+      .describe('What the walls are made of. smooth is stucco. Boards when left out.'),
+    hasFence: z.boolean().optional().describe('Whether there is a picket fence in front'),
   })
   .describe(
     "How the property is drawn on the owner's home screen, which shows their houses on one street. When you have a photo of the front, choose the closest style and the real colors as they look in daylight.",

@@ -1,5 +1,5 @@
 import type { Building } from '../../shared/buildings.ts';
-import type { House, HouseStyle, Trees } from '../../shared/house.ts';
+import type { House, HouseStyle, SidingKind, Trees } from '../../shared/house.ts';
 import type { PropertyKind } from '../../shared/records.ts';
 
 export interface Paint {
@@ -63,7 +63,16 @@ export const TREE_NAMES: Record<Trees, string> = {
   cypress: 'Cypress',
   pine: 'Pine',
   palm: 'Palm',
+  crape_myrtle: 'Crape myrtle',
+  agave: 'Agave',
   none: 'No trees',
+};
+
+export const SIDING_NAMES: Record<SidingKind, string> = {
+  boards: 'Boards',
+  brick: 'Brick',
+  stone: 'Stone',
+  smooth: 'Stucco',
 };
 
 const LIKELY_STYLES: Record<Building | PropertyKind, HouseStyle[]> = {
@@ -89,12 +98,60 @@ function pick<T>(options: readonly T[], seed: number): T {
   return option;
 }
 
+/** What a county knows about a home. */
+export interface HomeFacts {
+  yearBuilt: number | null;
+  squareFeet: number;
+}
+
+interface Era {
+  until: number;
+  styles: (squareFeet: number) => HouseStyle[];
+  sidings: SidingKind[];
+  walls: string[];
+}
+
+/** What houses around Austin looked like when they were built. */
+const ERAS: Era[] = [
+  {
+    until: 1946,
+    styles: () => ['bungalow', 'cottage'],
+    sidings: ['boards'],
+    walls: ['White', 'Yellow', 'Sage', 'Blue', 'Gray'],
+  },
+  {
+    until: 1980,
+    styles: () => ['ranch'],
+    sidings: ['brick'],
+    walls: ['Tan brick', 'Red brick', 'Limestone', 'Dark brick'],
+  },
+  {
+    until: 2012,
+    styles: (squareFeet) => (squareFeet < 1700 ? ['ranch', 'cottage'] : ['two_story']),
+    sidings: ['brick', 'stone'],
+    walls: ['Limestone', 'Tan brick', 'Cream', 'Red brick'],
+  },
+  {
+    until: Number.POSITIVE_INFINITY,
+    styles: (squareFeet) =>
+      squareFeet < 1500 ? ['modern', 'farmhouse'] : ['farmhouse', 'modern', 'two_story'],
+    sidings: ['boards', 'smooth', 'stone'],
+    walls: ['White', 'Cream', 'Gray', 'Limestone', 'Charcoal'],
+  },
+];
+
+const paintNamed = (names: string[]) => WALL_PAINTS.filter(({ name }) => names.includes(name));
+
 /** A house nobody has described yet. The same property always gets the same one. */
-export function guessHouse(type: Building | PropertyKind, id: string): House {
+export function guessHouse(type: Building | PropertyKind, id: string, facts?: HomeFacts): House {
   const seed = [...id].reduce((sum, character) => (sum * 31 + character.charCodeAt(0)) >>> 0, 7);
+  const { yearBuilt = null, squareFeet = 0 } = facts ?? {};
+  const isHouse = LIKELY_STYLES[type].length > 2;
+  const era = isHouse && yearBuilt !== null ? ERAS.find(({ until }) => yearBuilt < until) : undefined;
   return {
-    style: pick(LIKELY_STYLES[type], seed),
-    walls: pick(WALL_PAINTS, seed >>> 3).color,
+    style: pick(era?.styles(squareFeet) ?? LIKELY_STYLES[type], seed),
+    walls: pick(era ? paintNamed(era.walls) : WALL_PAINTS, seed >>> 3).color,
+    ...(era && { siding: pick(era.sidings, seed >>> 5) }),
     roof: pick(ROOF_PAINTS, seed >>> 7).color,
     door: pick(DOOR_PAINTS, seed >>> 11).color,
     trees: pick(['oak', 'oak', 'cypress'] as const, seed >>> 15),

@@ -319,6 +319,7 @@ const ACCOUNT_OPERATIONS = [
   'connect_backup',
   'run_backup',
   'disconnect_backup',
+  'look_up_address',
   'look_up_price',
   'set_price_sharing',
   'list_playbooks',

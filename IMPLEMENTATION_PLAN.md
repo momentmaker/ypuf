@@ -82,13 +82,13 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 Owner's yes (2026-12-24): "yeah fix it and then do those", to these five, in this order, live on ypuf.com and the demo.
 
-| Slice              | What                                                                                                                                                                                     | Status      |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| One evening        | The front page starts at sunset and ends at midnight. Every feature is a house whose light goes out                                                                                      | Complete    |
-| Street life        | A van on the day of a visit, a sign while a listing is up, a truck on move-in day, bins the night before trash day. Many rentals fit as a neighborhood                                   | Complete    |
-| A scene for a page | Rent, Repairs, Expenses, Property tax, Listings, and the mailbox each get a drawing of their own. On Rent, it's a front door for every lease, with the porch light on where rent is late | Complete    |
-| Your actual house  | More to choose from, drawn from county records or from the owner's own photo by their AI. Zillow and Google don't allow using their pictures                                             | Not started |
-| Real weather       | Rain on the street when it rains there. Before a hard freeze, a message ready for every tenant, to send by email or as a text                                                            | Not started |
+| Slice              | What                                                                                                                                                                                                                                                                     | Status      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| One evening        | The front page starts at sunset and ends at midnight. Every feature is a house whose light goes out                                                                                                                                                                      | Complete    |
+| Street life        | A van on the day of a visit, a sign while a listing is up, a truck on move-in day, bins the night before trash day. Many rentals fit as a neighborhood                                                                                                                   | Complete    |
+| A scene for a page | Rent, Repairs, Expenses, Property tax, Listings, and the mailbox each get a drawing of their own. On Rent, it's a front door for every lease, with the porch light on where rent is late                                                                                 | Complete    |
+| Your actual house  | Type an address, and the county's records fill in the type, size, and year, and pick a house that fits. Tap a photo to take its colors, without sending it anywhere. Brick, stone, stucco, a fence, and Texas plants. Zillow and Google don't allow using their pictures | Complete    |
+| Real weather       | Rain on the street when it rains there. Before a hard freeze, a message ready for every tenant, to send by email or as a text                                                                                                                                            | Not started |
 
 ## Done: five more reasons to come and stay
 

@@ -1,4 +1,6 @@
-import type { ReactNode, SVGProps } from 'react';
+import { createContext, type ReactNode, type SVGProps, use } from 'react';
+import type { SidingKind } from '../../shared/house.ts';
+import { scatter } from './scatter.ts';
 
 export type Point = [x: number, y: number];
 
@@ -102,13 +104,66 @@ export function PaneLit({ pane, order }: { pane: Pane; order: number }) {
   );
 }
 
-export function Siding({
-  x,
-  y,
-  width,
-  height,
-  step,
-}: Record<'x' | 'y' | 'width' | 'height' | 'step', number>) {
+type Wall = Record<'x' | 'y' | 'width' | 'height', number>;
+
+/** What the walls of the house around it are made of. */
+export const WallsOf = createContext<SidingKind>('boards');
+
+export function Siding({ step, ...wall }: Wall & { step: number }) {
+  const kind = use(WallsOf);
+  if (kind === 'brick') return <Masonry wall={wall} course={5.5} longest={13} shortest={13} />;
+  if (kind === 'stone') return <Masonry wall={wall} course={10} longest={27} shortest={11} hasTints />;
+  return kind === 'boards' ? <Boards {...wall} step={step} /> : null;
+}
+
+interface MasonryProps {
+  wall: Wall;
+  /** How high one row is. */
+  course: number;
+  longest: number;
+  shortest: number;
+  /** Some stones are lighter or darker than others. */
+  hasTints?: boolean;
+}
+
+/** Rows of bricks or stones, each row shifted against the one below. */
+function Masonry({ wall, course, longest, shortest, hasTints = false }: MasonryProps) {
+  const { x, y, width, height } = wall;
+  const blocks = range(Math.ceil(height / course)).flatMap((row) => {
+    const top = y + row * course;
+    const tall = Math.min(course, y + height - top);
+    const inRow: { left: number; wide: number; top: number; tall: number; id: number }[] = [];
+    let left = x - (row % 2) * (shortest / 2);
+    while (left < x + width) {
+      const id = row * 97 + inRow.length;
+      const wide = shortest + (longest - shortest) * scatter(id);
+      const from = Math.max(x, left);
+      inRow.push({ left: from, wide: Math.min(left + wide, x + width) - from, top, tall, id });
+      left += wide;
+    }
+    return inRow;
+  });
+  const joints = blocks.map(({ left, top, wide, tall }) => `M${left} ${top}h${wide}M${left} ${top}v${tall}`);
+  const tinted = hasTints ? blocks.filter(({ id }) => scatter(id + 0.5) > 0.6) : [];
+  return (
+    <>
+      {tinted.map(({ left, top, wide, tall, id }) => (
+        <rect
+          key={id}
+          x={left}
+          y={top}
+          width={wide}
+          height={tall}
+          fill={scatter(id + 0.25) > 0.5 ? '#fff' : '#3b2f22'}
+          opacity={0.13}
+        />
+      ))}
+      <path d={joints.join('')} stroke="#fff" strokeOpacity={0.24} strokeWidth={0.8} fill="none" />
+    </>
+  );
+}
+
+function Boards({ x, y, width, height, step }: Wall & { step: number }) {
   return (
     <g fill="#000" opacity={0.09}>
       {range(Math.ceil(height / step) - 1).map((i) => (

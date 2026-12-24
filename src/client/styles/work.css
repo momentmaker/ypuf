@@ -1779,6 +1779,13 @@ form + .section,
   flex-basis: 100%;
 }
 
+.county-found {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  color: var(--soft);
+}
+
 /* What the sticker opens */
 
 .public h2 {

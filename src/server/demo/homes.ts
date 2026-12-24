@@ -42,7 +42,7 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
     purchasedOn: day(-2380),
     purchasePrice: '385000.00',
     landSharePercent: 38,
-    house: paint('#dfe6e2', '#4a5560', '#b4532a', 'bungalow', 'oak'),
+    house: { ...paint('#dfe6e2', '#4a5560', '#b4532a', 'bungalow', 'oak'), hasFence: true },
   });
   const units = ['A', 'B', 'C', 'D'].map((name) => ({ name, bedrooms: 2, bathrooms: 1, squareFeet: 860 }));
   const fourth = await act('create_property', {
@@ -79,7 +79,7 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
     yearBuilt: 2016,
     purchasedOn: day(-1370),
     purchasePrice: '342000.00',
-    house: paint('#a9574a', '#38404d', '#21486b', 'townhouse', 'cypress'),
+    house: { ...paint('#a9574a', '#38404d', '#21486b', 'townhouse', 'cypress'), siding: 'brick' },
   });
   const owned = (propertyId: string, ownerId: string) =>
     act('set_property_owners', { propertyId, owners: [{ ownerId, percent: 100 }] });
