@@ -80,7 +80,7 @@ export function Bills({ clusterId, propertyId, today, canWrite, dueSoon }: Bills
                         type="button"
                         className={dueSoon.includes(bill.id) ? 'do' : 'text-button'}
                         onClick={() => setOpen(`pay ${bill.id}`)}
-                        aria-label={`Mark ${bill.title} as paid`}
+                        aria-label={`Mark as paid: ${bill.title}`}
                       >
                         Mark as paid
                       </button>

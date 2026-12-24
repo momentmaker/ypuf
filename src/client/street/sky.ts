@@ -256,8 +256,10 @@ export function contrast(a: string, b: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-export function inkOn(background: string): string {
-  return contrast(LIGHT_INK, background) >= contrast(DARK_INK, background) ? LIGHT_INK : DARK_INK;
+/** Picks the ink that is easier to read where it is hardest to read. */
+export function inkOn(...backgrounds: string[]): string {
+  const worst = (ink: string) => Math.min(...backgrounds.map((background) => contrast(ink, background)));
+  return worst(LIGHT_INK) >= worst(DARK_INK) ? LIGHT_INK : DARK_INK;
 }
 
 export function seasonAt(at: Date, state: string): Season {

@@ -5,7 +5,7 @@ import { ROLES, type Role } from '../../shared/roles.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, dayOf, localDate } from '../format.ts';
+import { asDone, dayName, dayOf, localDate } from '../format.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { OWNER_KIND_NAMES } from '../ui/OwnerShares.tsx';
@@ -243,7 +243,7 @@ function Changes({ clusterId }: { clusterId: string }) {
       <ul className="rows changes">
         {entries?.map(({ id, person, agent, summary, createdAt }) => (
           <li key={id} className="row">
-            <span className="grow">{summary}</span>
+            <span className="grow">{asDone(summary)}</span>
             <span className="soft">
               {agent ? `${agent}, for ${person ?? 'someone who left'}` : (person ?? 'Someone who left')},{' '}
               {dayName(dayOf(createdAt), today)}

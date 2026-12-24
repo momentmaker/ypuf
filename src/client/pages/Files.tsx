@@ -146,7 +146,7 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
   const today = localDate(new Date());
   const move = useAction((propertyId: string) => op('update_file', { fileId: file.id, propertyId }));
   return (
-    <li className="row">
+    <li className="row file-row">
       <a href={fileUrl(file.id)} target="_blank" rel="noreferrer" className="grow file">
         <FileThumb file={file} />
         <span>

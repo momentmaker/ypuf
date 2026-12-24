@@ -115,6 +115,10 @@
   overflow-wrap: break-word;
 }
 
+.info h2.long {
+  font-size: 1.1875rem;
+}
+
 .info h2 a {
   text-decoration: none;
 }
@@ -274,11 +278,35 @@ a.do:hover {
     font-size: 1.1875rem;
   }
 
+  /* The house may shrink to leave room for the words. The text under it does not. */
+  .scene:not(.sign-in) .lot:not(.small) {
+    width: 78vw;
+  }
+
+  .scene:not(.sign-in) .lot:not(.small) svg {
+    width: calc(270px * var(--scale, 1));
+  }
+
   .street {
     bottom: 64px;
     justify-content: flex-start;
     padding: 0 9vw;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
+  }
+}
+
+@media (max-width: 760px) and (max-height: 720px) {
+  .scene {
+    min-height: 730px;
+  }
+
+  .say h1 {
+    font-size: 2.25rem;
+  }
+
+  .say p,
+  .say button:not(.button) {
+    font-size: 1.0625rem;
   }
 }

@@ -27,10 +27,15 @@ import {
 } from './words.ts';
 
 const NAME = 'your property, unf*ed';
+const LONG_NAME = 26;
 const LOT_WIDTH = 270;
+const LOT_HEIGHT = 264;
 const SMALL_LOT_WIDTH = 130;
 const SMALL_LOT_PADDING = 24;
 const PHONE_WIDTH = 760;
+/** These match street.css: where the words start, with a little room under them, and the text below a house. */
+const PHONE_WORDS_TOP = 84;
+const PHONE_INFO_HEIGHT = 244;
 
 type Done = Finished & { propertyId: string };
 
@@ -78,11 +83,17 @@ function Scene({ children, className, style }: SceneProps) {
   );
 }
 
-function layOut({ width, height }: Size, houses: number, smallLots: number): { scale: number; gap: number } {
+function layOut(
+  { width, height }: Size,
+  wordsHeight: number,
+  houses: number,
+  smallLots: number,
+): { scale: number; gap: number } {
   if (width === 0) return { scale: 1, gap: 0 };
   if (width <= PHONE_WIDTH) {
-    const roomForHouse = height - 64 - 236 - 150;
-    return { scale: Math.max(0.7, Math.min((width * 0.78) / LOT_WIDTH, roomForHouse / 235)), gap: 0 };
+    const roomForHouse = height - PHONE_WORDS_TOP - wordsHeight - PHONE_INFO_HEIGHT;
+    const fits = Math.min((width * 0.78) / LOT_WIDTH, roomForHouse / LOT_HEIGHT);
+    return { scale: Math.max(0.55, fits), gap: 0 };
   }
   const largest = houses <= 1 ? 1.5 : houses <= 3 ? 1.2 : 1.12;
   const gap = houses <= 3 ? 36 : 0;
@@ -99,6 +110,7 @@ function Street({ home, today }: { home: Home; today: string }) {
   const [order, setOrder] = useState<string[]>([]);
   const [done, setDone] = useState<Done[]>([]);
   const [ref, size] = useSize<HTMLUListElement>();
+  const [words, { height: wordsHeight }] = useSize<HTMLElement>();
   const mailbox = useRef<HTMLLIElement>(null);
 
   const ids = keepOrder(
@@ -116,12 +128,12 @@ function Street({ home, today }: { home: Home; today: string }) {
   const isMailDone = isMailEmpty(home.mailbox);
   const isAsleep = isMailDone && homes.every(({ needs }) => needs.length === 0);
   const smallLots = 1 + Number(canAdd);
-  const { scale, gap } = layOut(size, homes.length, smallLots);
+  const { scale, gap } = layOut(size, wordsHeight, homes.length, smallLots);
   const style = { '--scale': scale, '--gap': `${gap}px` } as CSSProperties;
 
   return (
     <Scene className={isAsleep ? 'asleep' : ''} style={style}>
-      <section className="say" aria-live="polite">
+      <section className="say" aria-live="polite" ref={words}>
         {homes.length === 0 ? (
           <NoHousesYet canAdd={canAdd} invitations={home.mailbox.invitations} />
         ) : (
@@ -287,9 +299,10 @@ function Greeting({ home, isAsleep, lastDone, onUndo, isUndoing, onOpenMail }: G
 function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean; children: ReactNode }) {
   const { home, year, isAsleep, children } = props;
   const { spent } = home;
+  const label = home.nickname ?? home.street;
   const name = (
-    <h2>
-      <Link to={`/properties/${home.id}`}>{home.nickname ?? home.street}</Link>
+    <h2 className={label.length > LONG_NAME ? 'long' : ''}>
+      <Link to={`/properties/${home.id}`}>{label}</Link>
     </h2>
   );
   if (isAsleep) {

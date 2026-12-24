@@ -51,6 +51,11 @@
   max-width: 128px;
 }
 
+/* Paint is chosen by daylight, even at night. */
+.thumbnail > g {
+  filter: none;
+}
+
 .thumbnail .halo,
 .thumbnail .lit,
 .thumbnail .pool {

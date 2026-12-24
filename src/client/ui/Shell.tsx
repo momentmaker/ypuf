@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, NavLink } from 'react-router';
 import type { House } from '../../shared/house.ts';
 import { useWritableClusters } from '../account.tsx';
+import { Words } from '../street/Backdrop.tsx';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
@@ -68,30 +69,33 @@ interface PageProps {
 
 export function Page({ title, subtitle, back, house, isAwake = false, children }: PageProps) {
   const { season } = useSky();
-  const ink = useSkyInk<HTMLDivElement>();
   useDocumentTitle(title);
   return (
-    <div className="page">
-      <div className={`strip ${house ? 'with-house' : ''}`} data-sky>
-        <Sky isStrip />
-        <TopBar name="ypuf" />
-        {house && (
-          <div className={`strip-house ${isAwake ? '' : 'off'}`}>
-            <HouseOnLot house={house} season={season} />
-          </div>
-        )}
-        <div className="page-title" ref={ink}>
-          {back && (
-            <Link to={back.to} className="back">
-              <Icon name="back" size={18} />
-              {back.label}
-            </Link>
+    <div className="page" data-sky>
+      <TopBar name="ypuf" />
+      <main>
+        <div className={`strip ${house ? 'with-house' : ''}`}>
+          <Sky isStrip />
+          {house && (
+            <div className={`strip-house ${isAwake ? '' : 'off'}`}>
+              <HouseOnLot house={house} season={season} />
+            </div>
           )}
-          <h1>{title}</h1>
-          {subtitle && <p>{subtitle}</p>}
+          <div className="page-title">
+            {back && (
+              <Words>
+                <Link to={back.to} className="back">
+                  <Icon name="back" size={18} />
+                  {back.label}
+                </Link>
+              </Words>
+            )}
+            <Words as="h1">{title}</Words>
+            {subtitle && <Words>{subtitle}</Words>}
+          </div>
         </div>
-      </div>
-      <main className="work">{children}</main>
+        <div className="work">{children}</div>
+      </main>
       <Tabs />
     </div>
   );

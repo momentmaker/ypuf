@@ -94,3 +94,25 @@ export function capitalize(text: string): string {
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+const DONE: Record<string, string> = {
+  Add: 'Added',
+  Cancel: 'Canceled',
+  Change: 'Changed',
+  Create: 'Created',
+  Delete: 'Deleted',
+  Disconnect: 'Disconnected',
+  Edit: 'Edited',
+  Invite: 'Invited',
+  Join: 'Joined',
+  Pay: 'Paid',
+  Remove: 'Removed',
+  Rename: 'Renamed',
+  Transfer: 'Transferred',
+};
+
+/** A change is described the way it is asked for ("Add bill"). In the log it has already happened. */
+export function asDone(summary: string): string {
+  const [verb = '', ...rest] = summary.split(' ');
+  return [DONE[verb] ?? verb, ...rest].join(' ');
+}

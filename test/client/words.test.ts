@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayName, deadline, fileSize, listOf } from '../../src/client/format.ts';
+import { asDone, dayName, deadline, fileSize, listOf } from '../../src/client/format.ts';
 import {
   count,
   finishedWords,
@@ -173,5 +173,16 @@ describe('houses stay where they are', () => {
     expect(keepOrder(['c', 'a', 'b'], ['a', 'b', 'c', 'd'])).toEqual(['c', 'a', 'b', 'd']);
     expect(keepOrder(['c', 'a', 'b'], ['b', 'c'])).toEqual(['c', 'b']);
     expect(keepOrder([], ['b', 'a'])).toEqual(['b', 'a']);
+  });
+});
+
+describe('the change log', () => {
+  it.each([
+    ['Add expense $45.10, Home Depot, Supplies', 'Added expense $45.10, Home Depot, Supplies'],
+    ['Pay bill Property tax, $6,412.08', 'Paid bill Property tax, $6,412.08'],
+    ['Cancel the invitation for ana@example.com', 'Canceled the invitation for ana@example.com'],
+    ['Set the owners of 9 Elm St, Austin', 'Set the owners of 9 Elm St, Austin'],
+  ])('says what happened: %s', (summary, words) => {
+    expect(asDone(summary)).toBe(words);
   });
 });

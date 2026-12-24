@@ -98,3 +98,11 @@ describe('the season', () => {
     expect(seasonAt(new Date(2026, 3, 15), 'GA')).toBeNull();
   });
 });
+
+describe('ink that works across a whole line', () => {
+  it('picks the color that reads best where it reads worst', () => {
+    expect(inkOn('#101a3a', '#1c2f60')).toBe('#ffffff');
+    expect(inkOn('#bfe0f5', '#4a90d0')).toBe('#02060f');
+    expect(inkOn('#4a90d0', '#101a3a')).toBe('#ffffff');
+  });
+});

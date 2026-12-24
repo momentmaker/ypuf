@@ -172,8 +172,8 @@ export function useSkyInk<T extends HTMLElement>(): RefObject<T | null> {
     if (!element || !sky) return;
     const paint = () => {
       const [own, behind] = [element.getBoundingClientRect(), sky.getBoundingClientRect()];
-      const middle = (own.top + own.height / 2 - behind.top) / behind.height;
-      element.style.color = inkOn(skyColorAt(light, middle));
+      const colorAt = (y: number) => skyColorAt(light, (y - behind.top) / behind.height);
+      element.style.color = inkOn(colorAt(own.top), colorAt(own.bottom));
     };
     paint();
     const observer = new ResizeObserver(paint);

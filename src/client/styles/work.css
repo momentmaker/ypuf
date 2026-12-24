@@ -206,6 +206,15 @@
   color: var(--soft);
 }
 
+.sheet th:has(> .line) {
+  padding-left: 2.6em;
+  text-indent: -2.6em;
+}
+
+.sheet th > .line {
+  text-indent: 0;
+}
+
 .text-button.quiet {
   color: var(--soft);
   font-weight: 400;
@@ -278,6 +287,22 @@
 .schedule-e tbody th,
 .schedule-e tfoot th {
   min-width: 260px;
+}
+
+/* The lines stay in view while the properties scroll by, like a frozen column. */
+.schedule-e tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--page);
+}
+
+.schedule-e tr > :first-child::before {
+  content: "";
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: var(--side);
+  background: var(--page);
 }
 
 .cluster-name {
@@ -991,9 +1016,20 @@ form + .section {
     bottom: 64px;
   }
 
-  .file-facts {
+  .file-facts,
+  .file-row .row-actions {
     flex: 1 1 100%;
     padding-left: 72px;
+  }
+
+  .file-row .row-actions {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .file-row .input {
+    flex: 1 1 0;
+    max-width: none;
   }
 
   .preview .thumb,
