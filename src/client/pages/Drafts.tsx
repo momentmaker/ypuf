@@ -7,7 +7,7 @@ import { roleAllows } from '../../shared/roles.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, listOf, localDate, plural, recordWords } from '../format.ts';
+import { dayName, listOf, localDate, plural, recordWords, taxLineWords } from '../format.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { type DraftGroup, groupDrafts, leftovers, type Selection, select, toAdd } from '../selection.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
@@ -281,7 +281,7 @@ interface DraftRowProps {
 }
 
 function DraftRow({ expense, isTicked, isDisabled, onTick }: DraftRowProps) {
-  const { spentOn, vendor, description, category, amount, source, duplicateOf } = expense;
+  const { spentOn, vendor, name = null, description, category, amount, source, duplicateOf } = expense;
   return (
     <li>
       <label className={isTicked ? '' : 'left-out'}>
@@ -294,7 +294,8 @@ function DraftRow({ expense, isTicked, isDisabled, onTick }: DraftRowProps) {
         <span className="date">{dayName(spentOn, localDate(new Date()))}</span>
         <span className="vendor">{vendor ?? description ?? 'No name'}</span>
         <span className="category">
-          {CATEGORIES[category].label}
+          {name ?? CATEGORIES[category].label}
+          <span className="soft">{taxLineWords(category, name !== null)}</span>
           {vendor && description && <span className="soft">{description}</span>}
         </span>
         <span className="source">{source}</span>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CATEGORIES, CATEGORY_IDS } from '../../shared/categories.ts';
 import { COLOR_PATTERN, HOUSE_STYLES, TREES } from '../../shared/house.ts';
 import { AMOUNT_PATTERN, toCents } from '../../shared/money.ts';
 
@@ -34,6 +35,13 @@ export const positivePrice = price.refine(
 export const amount = price
   .refine((value) => !AMOUNT_PATTERN.test(value) || toCents(value) !== 0, 'Must not be zero')
   .describe('Dollars as text, such as "45.10". Negative for a refund.');
+
+export const category = z
+  .enum(CATEGORY_IDS)
+  .describe(CATEGORY_IDS.map((name) => `${name}: ${CATEGORIES[name].covers}`).join('. '));
+
+/** The owner's own word for an expense. */
+export const expenseName = line(80);
 
 const color = z.string().regex(COLOR_PATTERN, 'Use a lowercase color such as #e2cfa8');
 

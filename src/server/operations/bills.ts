@@ -167,8 +167,10 @@ export const billOperations = [
           ctx.db
             .prepare(
               `INSERT INTO expenses
-                 (id, cluster_id, property_id, spent_on, amount_cents, category, description, created_by, created_at, updated_at)
-               SELECT ?1, cluster_id, property_id, ?2, ?3, category, title, ?4, ?5, ?5
+                 (id, cluster_id, property_id, spent_on, amount_cents, category, name_id, description, created_by, created_at, updated_at)
+               SELECT ?1, cluster_id, property_id, ?2, ?3, category,
+                      (SELECT id FROM expense_names n WHERE n.cluster_id = bills.cluster_id AND n.name = bills.title),
+                      title, ?4, ?5, ?5
                FROM bills WHERE id = ?6 AND cluster_id = ?7 AND expense_id IS NULL`,
             )
             .bind(expenseId, paidOn, cents, ctx.actor.userId, now, billId, ctx.clusterId),

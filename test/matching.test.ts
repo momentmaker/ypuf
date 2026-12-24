@@ -105,6 +105,7 @@ describe('money that went out', () => {
         description: 'POS PURCHASE LOWES #0042',
         propertyId: 'creek',
         category: 'supplies' as const,
+        name: 'Hardware store',
         vendor: "Lowe's",
       },
     ];
@@ -112,6 +113,7 @@ describe('money that went out', () => {
       as: 'expense',
       propertyId: 'creek',
       category: 'supplies',
+      name: 'Hardware store',
       vendor: "Lowe's",
       isSure: false,
     });

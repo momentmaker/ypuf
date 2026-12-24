@@ -12,13 +12,12 @@
   max-width: 62ch;
 }
 
-.work .ask {
+.tax-says {
   max-width: 30em;
   font: 400 1.75rem / 1.3 var(--display);
 }
 
-.ask + .soft,
-.ask + p {
+.tax-says + p {
   margin-top: 6px;
 }
 
@@ -258,38 +257,38 @@
   margin: 36px 0 12px;
 }
 
-.paper {
+.packet {
   max-width: 7.5in;
   padding: 26px 0 40px;
   border-top: 1px solid var(--line);
   line-height: 1.45;
 }
 
-.paper h3 {
+.packet h3 {
   margin-bottom: 14px;
   font-size: 1.5rem;
   line-height: 1.25;
 }
 
-.paper section + section {
+.packet section + section {
   margin-top: 44px;
 }
 
-.paper address {
+.packet address {
   display: grid;
   margin-bottom: 20px;
   font-style: normal;
 }
 
-.paper p {
+.packet p {
   margin-top: 12px;
 }
 
-.paper .facts > div {
+.packet .facts > div {
   grid-template-columns: 11em 1fr;
 }
 
-.paper .facts dd {
+.packet .facts dd {
   font-weight: 600;
 }
 
@@ -312,7 +311,7 @@
   font-size: 0.9375rem;
 }
 
-.paper table {
+.packet table {
   width: 100%;
   margin-top: 18px;
   border-collapse: collapse;
@@ -320,33 +319,33 @@
   line-height: 1.3;
 }
 
-.paper table :is(th, td) {
+.packet table :is(th, td) {
   padding: 6px 0 6px 10px;
   border-top: 1px solid var(--line);
   text-align: right;
   white-space: nowrap;
 }
 
-.paper table :is(th, td):first-child {
+.packet table :is(th, td):first-child {
   padding-left: 0;
   text-align: left;
   white-space: normal;
 }
 
-.paper tbody th {
+.packet tbody th {
   font-weight: 400;
 }
 
-.paper thead th {
+.packet thead th {
   border-top: 0;
   font-weight: 600;
 }
 
-.paper tfoot :is(th, td) {
+.packet tfoot :is(th, td) {
   font-weight: 600;
 }
 
-.paper tfoot tr:first-child > * {
+.packet tfoot tr:first-child > * {
   border-top: 2px solid var(--ink);
 }
 
@@ -453,23 +452,18 @@
     content: " a sq ft";
   }
 
-  .paper .evidence {
+  .packet .evidence {
     overflow-x: auto;
   }
 
-  .paper table {
+  .packet table {
     min-width: 640px;
   }
 }
 
 @media print {
-  @page {
-    size: letter;
-    margin: 0.7in;
-  }
-
-  :root,
-  :root[data-theme="night"] {
+  :root:has(.packet),
+  :root[data-theme="night"]:has(.packet) {
     --page: #fff;
     --ink: #000;
     --soft: #333;
@@ -477,37 +471,35 @@
     color-scheme: light;
   }
 
-  .page:has(.paper) :is(.top-bar, .strip, .tabs),
-  .screen-only {
+  .page:has(.packet) .strip {
     display: none;
   }
 
-  .page:has(.paper) .work {
+  .page:has(.packet) .work {
     padding: 0;
   }
 
-  .paper {
+  .packet {
     max-width: none;
     padding: 0;
     border: 0;
     font-size: 11pt;
   }
 
-  .paper + :is(.paper, .screen-only),
-  .screen-only + .paper {
+  .packet-name + .packet {
     break-before: page;
   }
 
-  .paper .evidence {
+  .packet .evidence {
     break-before: page;
     margin-top: 0;
   }
 
-  .paper tr {
+  .packet tr {
     break-inside: avoid;
   }
 
-  .paper table {
+  .packet table {
     font-size: 8.5pt;
   }
 }

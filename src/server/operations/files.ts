@@ -19,7 +19,7 @@ import {
   sweepDeletedFiles,
 } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
-import { expenseLabel } from './expenses.ts';
+import { expenseLabel, paymentLabel } from './expenses.ts';
 import { id, line, room } from './fields.ts';
 import { propertyLabel } from './properties.ts';
 import { repairIfAny } from './repairs.ts';
@@ -39,15 +39,18 @@ type FileRow = FileRecord & StoredFile;
 
 interface ListedRow extends FileRecord {
   cents: number | null;
+  /** How many parts the payment has. None when the expense isn't split. */
+  parts: number;
   category: CategoryId | null;
   vendor: string | null;
   street: string | null;
   city: string | null;
 }
 
-function presentListed({ cents, category, vendor, street, city, ...file }: ListedRow): ListedFile {
+function presentListed({ cents, parts, category, vendor, street, city, ...file }: ListedRow): ListedFile {
   let belongsTo: string | null = null;
-  if (cents !== null && category) belongsTo = expenseLabel({ cents, category, vendor });
+  if (cents !== null && parts > 0) belongsTo = paymentLabel({ cents, vendor }, parts);
+  else if (cents !== null && category) belongsTo = expenseLabel({ cents, category, vendor });
   else if (street && city) belongsTo = propertyLabel({ street, city });
   return { ...file, belongsTo };
 }
@@ -215,10 +218,14 @@ export const fileOperations = [
           `SELECT f.id, f.cluster_id AS clusterId, f.property_id AS propertyId, f.expense_id AS expenseId,
                   f.repair_id AS repairId, f.kind, f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes,
                   f.created_at AS createdAt, f.emailed_by AS emailedBy,
-                  e.amount_cents AS cents, e.category, e.vendor, p.street, p.city
+                  COALESCE((SELECT sum(amount_cents) FROM expenses WHERE payment_id = e.payment_id), e.amount_cents) AS cents,
+                  (SELECT count(*) FROM expenses WHERE payment_id = e.payment_id) AS parts,
+                  e.category, e.vendor, p.street, p.city
            FROM files f LEFT JOIN expenses e ON e.id = f.expense_id LEFT JOIN properties p ON p.id = f.property_id
-           WHERE f.cluster_id = ?1 AND (?2 IS NULL OR f.expense_id = ?2) AND (?3 IS NULL OR f.kind = ?3)
-             AND (?4 IS NULL OR f.property_id = ?4 OR e.property_id = ?4)
+           WHERE f.cluster_id = ?1 AND (?3 IS NULL OR f.kind = ?3)
+             AND (?2 IS NULL OR e.id = ?2 OR e.payment_id = (SELECT payment_id FROM expenses WHERE id = ?2))
+             AND (?4 IS NULL OR f.property_id = ?4 OR e.property_id = ?4
+                  OR e.payment_id IN (SELECT payment_id FROM expenses WHERE property_id = ?4))
              AND (?5 = 0 OR (f.expense_id IS NULL AND f.property_id IS NULL))
              AND (?6 IS NULL OR f.repair_id = ?6)
              AND (?9 IS NULL OR (f.lease_id = ?9 AND f.room IS NULL))

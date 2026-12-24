@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { DEMO_ASK_IDS } from '../shared/demo.ts';
+import type { TaxWorksheet } from '../shared/tax-time.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
 import { type Auth, createAuth } from './auth.ts';
 import { type AppDependencies, baseContext, demoContext, type Env } from './base-context.ts';
@@ -21,6 +22,7 @@ import { handleAgentRequest } from './mcp.ts';
 import { readSettings } from './settings.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { checkAddress } from './taxes/public-check.ts';
+import { worksheetCsv } from './worksheet-csv.ts';
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_input: 400,
@@ -127,6 +129,18 @@ export function createApp(dependencies: AppDependencies) {
   });
 
   app.get('/api/export', async (c) => exportEverything(await signedInContext(c.env, c.req.raw.headers)));
+
+  app.get('/api/tax-time/:clusterId/:year', async (c) => {
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const { clusterId, year } = c.req.param();
+    const worksheet = await execute(ctx, 'get_tax_worksheet', { clusterId, year: Number(year) });
+    return new Response(worksheetCsv(worksheet as TaxWorksheet), {
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="Tax worksheet ${Number(year)}.csv"`,
+      },
+    });
+  });
 
   app.get('/api/listings/:id/photos', async (c) =>
     downloadListingPhotos(await signedInContext(c.env, c.req.raw.headers), c.req.param('id')),

@@ -6,6 +6,7 @@ import { hasRoomForProperties, propertyLimitReached, propertyUsage } from '../ac
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
+import { tieNames } from './expense-names.ts';
 import { expenseColumns, expenseFields } from './expenses.ts';
 import { id, line } from './fields.ts';
 import { propertyColumns, propertyFields } from './properties.ts';
@@ -372,6 +373,12 @@ export const draftOperations = [
               ]
             : []),
           ...(expenseRows.length > 0 ? [insertMany(ctx.db, 'expenses', expenseRows, stillThere)] : []),
+          ...tieNames(
+            ctx,
+            newExpenses.flatMap(({ id: expenseId, name, category }) =>
+              name ? [{ expenseId, name, category }] : [],
+            ),
+          ),
           ctx.db
             .prepare(
               `UPDATE drafts SET property = named.value ->> '$.id' FROM json_each(?2) AS named

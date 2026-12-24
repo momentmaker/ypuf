@@ -13,7 +13,7 @@ import { usePropertyNames } from '../properties.ts';
 import { namesOf } from '../rent.ts';
 import { readStatement } from '../statement.ts';
 import { SayToAi } from '../ui/CopyText.tsx';
-import { CategorySelect } from '../ui/ExpenseInputs.tsx';
+import { CategorySelect, NameInput } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -183,6 +183,7 @@ interface BankLineProps {
 function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
   const { data: leases } = useRead('list_leases', { clusterId, today });
   const { data: bills } = useRead('list_bills', { clusterId });
+  const { data: names = [] } = useRead('list_expense_names', { clusterId });
   const properties = usePropertyNames(clusterId) ?? [];
   const cameIn = toCents(line.amount) > 0;
   const { suggestion } = line;
@@ -199,7 +200,7 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
     }
     if (suggestion?.as !== 'expense') return '';
     const place = properties.find(({ id }) => id === suggestion.propertyId)?.name ?? 'all of them';
-    return `${CATEGORIES[suggestion.category].label} for ${place}, like last time`;
+    return `${suggestion.name ?? CATEGORIES[suggestion.category].label} for ${place}, like last time`;
   };
   return (
     <li className="row">
@@ -259,6 +260,16 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
               ))}
               <option value={SHARED}>Shared by all</option>
             </select>
+            <NameInput
+              className="input"
+              label="What for"
+              names={names}
+              value={answer.name}
+              onChange={(name) => {
+                const known = names.find((one) => one.name.toLowerCase() === name.trim().toLowerCase());
+                onAnswer({ ...answer, name, category: known?.category ?? answer.category });
+              }}
+            />
             <span className="category-pick">
               <CategorySelect
                 value={answer.category}

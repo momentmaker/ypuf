@@ -57,6 +57,7 @@ export function alongWith(...contents: [count: number, one: string, many?: strin
 type ScopedTable =
   | 'properties'
   | 'expenses'
+  | 'expense_names'
   | 'bills'
   | 'owners'
   | 'invitations'

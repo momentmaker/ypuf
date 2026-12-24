@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BankLineList } from '../src/shared/records.ts';
+import type { BankLineList, Expense } from '../src/shared/records.ts';
 import { asPerson, createUser, errorCode, leaseInput, propertyInput } from './support.ts';
 
 const RENT = { postedOn: '2026-12-02', description: 'ZELLE FROM DANA RUIZ REF 88213', amount: '1850.00' };
@@ -80,10 +80,88 @@ describe('bank lines', () => {
     expect((await call('list_expenses', { clusterId })).count).toBe(1);
   });
 
+  it('ties a payment to a split one that is already in the books, as a whole', async () => {
+    // #given
+    const { call, clusterId, propertyId, list, lineIds, settle } = await setUp([PLUMBER]);
+    const { expenseIds } = await call('create_payment', {
+      clusterId,
+      propertyId,
+      spentOn: '2026-12-04',
+      amount: '180.00',
+      parts: [
+        { amount: '150.00', category: 'repairs' },
+        { amount: '30.00', category: 'supplies' },
+      ],
+    });
+    // #when
+    const { suggestion } = (await list()).lines[0] ?? {};
+    await settle({ lineId: lineIds[0], as: 'booked', expenseId: expenseIds[0] });
+    // #then
+    expect(suggestion).toEqual({ as: 'booked', expenseId: expenseIds[0], isSure: true });
+    expect((await list('all')).lines[0]?.record).toContain('$180.00');
+  });
+
+  it('splits a payment that covers several things', async () => {
+    // #given
+    const loan = { postedOn: '2026-12-01', description: 'LONE STAR HOME LOANS', amount: '-1500.00' };
+    const { call, clusterId, propertyId, lineIds, settle, list } = await setUp([loan]);
+    const parts = [
+      { amount: '900.00', category: 'mortgage_interest', name: 'Mortgage' },
+      { amount: '250.00', category: 'principal' },
+      { amount: '350.00', category: 'taxes' },
+    ];
+    // #when
+    await settle({ lineId: lineIds[0], as: 'payment', propertyId, vendor: 'Lone Star Home Loans', parts });
+    // #then
+    const { expenses } = await call('list_expenses', { clusterId });
+    expect(expenses.map((one: Expense) => [one.amount, one.category, one.name, one.paymentTotal])).toEqual([
+      ['900.00', 'mortgage_interest', 'Mortgage', '1500.00'],
+      ['250.00', 'principal', null, '1500.00'],
+      ['350.00', 'taxes', null, '1500.00'],
+    ]);
+    expect((await list('all')).lines[0]?.status).toBe('booked');
+  });
+
+  it('doesn’t take parts that add up to something else', async () => {
+    const { propertyId, lineIds, settle } = await setUp([PLUMBER]);
+    const parts = [
+      { amount: '100.00', category: 'repairs' },
+      { amount: '50.00', category: 'supplies' },
+    ];
+    const attempt = settle({ lineId: lineIds[0], as: 'payment', propertyId, parts });
+    expect(await errorCode(attempt)).toBe('invalid_input');
+  });
+
+  it('doesn’t suggest one tax line for a payment that was split last time', async () => {
+    // #given
+    const { call, clusterId, propertyId, lineIds, settle, list } = await setUp([PLUMBER]);
+    const parts = [
+      { amount: '100.00', category: 'repairs' },
+      { amount: '80.00', category: 'supplies' },
+    ];
+    await settle({ lineId: lineIds[0], as: 'payment', propertyId, parts });
+    // #when
+    const next = { ...PLUMBER, postedOn: '2027-02-01' };
+    await call('import_bank_lines', { clusterId, lines: [next] });
+    // #then
+    expect((await list()).lines[0]?.suggestion).toBeNull();
+  });
+
+  it('takes the owner’s own name, which already knows its tax line', async () => {
+    // #given
+    const { call, clusterId, propertyId, lineIds, settle, list } = await setUp([PLUMBER]);
+    await call('create_expense_name', { clusterId, name: 'Plumber', category: 'repairs' });
+    // #when
+    await settle({ lineId: lineIds[0], as: 'expense', propertyId, name: 'plumber' });
+    await call('import_bank_lines', { clusterId, lines: [{ ...PLUMBER, postedOn: '2027-02-01' }] });
+    // #then
+    expect((await list()).lines[0]?.suggestion).toMatchObject({ name: 'Plumber', category: 'repairs' });
+  });
+
   it('remembers what a seller was for', async () => {
     // #given
     const { settle, lineIds, propertyId, list, call, clusterId } = await setUp([PLUMBER]);
-    const as = { as: 'expense', propertyId, category: 'repairs', vendor: 'Ace Plumbing' };
+    const as = { as: 'expense', propertyId, category: 'repairs', name: null, vendor: 'Ace Plumbing' };
     await settle({ lineId: lineIds[0], ...as });
     // #when
     const next = { ...PLUMBER, postedOn: '2027-02-01', amount: '-95.00' };

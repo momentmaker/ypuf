@@ -9,7 +9,9 @@
 ## What works today
 
 - **Your street.** Each rental is a house drawn in its real colors under the real sky of its town. A lit window means that house needs you: a bill, a missing receipt, or a question from your AI. Handle it and the light goes out.
-- **Expenses you can type like a spreadsheet**, and totals laid out like Schedule E. Every total opens to its rows.
+- **Expenses you can type like a spreadsheet**, in your own words. Say "pool guy" once and ypuf remembers which tax line that is. See the totals your way or the IRS way; both open to the same rows.
+- **One payment, several lines.** Split a mortgage payment into interest, principal, taxes, and insurance, and it's still one payment with one receipt.
+- **Tax time.** Your year laid out like Schedule E, with depreciation worked out, a list of what to check before you file, and plain answers to "is this a repair or an improvement?" Print it or download the spreadsheet. It's a worksheet for you and your tax preparer: not tax advice, and nothing gets filed.
 - **Your old records, brought in for you.** Your AI goes through your spreadsheets, email, and folders and drafts every property and expense, with where it found each one. You tick what's right, and only that counts.
 - **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
 - **Receipts by email.** Get your own address and forward receipts to it. Their PDFs and photos wait in your mailbox. (When you host ypuf yourself, this is a setting.)

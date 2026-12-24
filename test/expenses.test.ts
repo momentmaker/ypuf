@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { asPerson, createUser, errorCode, propertyInput } from './support.ts';
+import { JPEG } from './samples.ts';
+import { asPerson, createUser, errorCode, propertyInput, sendFile } from './support.ts';
 
 async function setUp() {
   const sam = await createUser();
@@ -100,6 +101,25 @@ describe('expenses', () => {
     expect(total).toBe('100.00');
   });
 
+  it('can show only what has no receipt, or one vendor however it was typed', async () => {
+    // #given
+    const { call, sam, spend } = await setUp();
+    const { clusterId } = sam;
+    await spend({ vendor: 'Miguel Ortiz' });
+    await spend({ vendor: 'miguel ortiz' });
+    const { id: expenseId } = await spend({ vendor: 'Home Depot' });
+    const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg', expenseId });
+    await sendFile(link.uploadUrl, JPEG);
+
+    // #when
+    const without = await call('list_expenses', { clusterId, hasReceipt: false });
+    const withOne = await call('list_expenses', { clusterId, hasReceipt: true });
+    const miguel = await call('list_expenses', { clusterId, vendor: 'MIGUEL ORTIZ' });
+
+    // #then
+    expect([without.count, withOne.count, miguel.count]).toEqual([2, 1, 2]);
+  });
+
   it('reports the full total when only one page is shown', async () => {
     const { call, sam, spend } = await setUp();
     for (let i = 0; i < 3; i++) await spend();
@@ -126,8 +146,19 @@ describe('yearly summary', () => {
           { category: 'insurance', label: 'Insurance', scheduleELine: '9', total: '1200.00' },
           { category: 'repairs', label: 'Repairs', scheduleELine: '14', total: '130.25' },
         ],
+        names: [
+          {
+            nameId: null,
+            category: 'insurance',
+            label: 'Insurance',
+            categories: ['insurance'],
+            total: '1200.00',
+          },
+          { nameId: null, category: 'repairs', label: 'Repairs', categories: ['repairs'], total: '130.25' },
+        ],
         deductibleTotal: '1330.25',
         improvementTotal: '0.00',
+        principalTotal: '0.00',
       },
     ]);
   });

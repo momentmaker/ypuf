@@ -1,22 +1,18 @@
 import { Link, useSearchParams } from 'react-router';
-import {
-  CATEGORIES,
-  CATEGORY_IDS,
-  type CategoryId,
-  DEDUCTIBLE,
-  isDeductible,
-} from '../../shared/categories.ts';
 import type { HomeProperty } from '../../shared/home.ts';
-import { dollars, fromCents, toCents } from '../../shared/money.ts';
+import { dollars } from '../../shared/money.ts';
 import type { Cluster, PropertySummary } from '../../shared/records.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
+import { addUp, type SpendingRow } from '../spending.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { SpendingHead } from '../ui/SpendingHead.tsx';
+import { useWay, WaySwitch } from '../ui/WaySwitch.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 
 export function PropertiesPage() {
@@ -29,6 +25,7 @@ export function PropertiesPage() {
     <Page title="Properties">
       <div className="toolbar">
         <YearSteps year={year} />
+        <WaySwitch />
         {canAdd && (
           <Link to="/properties/new" className="button quiet last">
             Add a property
@@ -85,7 +82,7 @@ function ClusterYear({ cluster, homes, year, hasTitle }: ClusterYearProps) {
       <Problem error={error} />
       {data && (
         <>
-          <ScheduleE columns={columns} year={year} clusterId={cluster.id} />
+          <YearSheet columns={columns} year={year} clusterId={cluster.id} />
           <Totals columns={columns} year={year} clusterId={cluster.id} />
         </>
       )}
@@ -93,35 +90,24 @@ function ClusterYear({ cluster, homes, year, hasTitle }: ClusterYearProps) {
   );
 }
 
-const sum = (amounts: string[]) => fromCents(amounts.reduce((cents, amount) => cents + toCents(amount), 0));
-
-/** Laid out like Schedule E: a column for each property, and a row for each line. */
-function ScheduleE({ columns, year, clusterId }: { columns: Column[]; year: number; clusterId: string }) {
-  const amountIn = ({ summary }: Column, category: CategoryId) =>
-    summary?.lines.find((line) => line.category === category)?.total;
-  const used = CATEGORY_IDS.filter((category) => columns.some((column) => amountIn(column, category)));
-  const deductible = used.filter(isDeductible);
+/** Laid out like Schedule E: a column for each property, and a row for each line or each name. */
+function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: number; clusterId: string }) {
+  const { isYours, add } = useWay();
+  const { rows, totals } = add(columns.map(({ summary }) => summary));
   const hasTotal = columns.length > 1;
-  const expensesFor = (property: string | null, category: CategoryId | typeof DEDUCTIBLE) =>
-    expensesPath({ cluster: clusterId, year, property, category });
 
-  const row = (category: CategoryId) => {
-    const amounts = columns.map((column) => amountIn(column, category));
+  const cells = ({ amounts, filter }: SpendingRow) => {
+    const linkTo = (property: string | null) =>
+      expensesPath({ cluster: clusterId, year, property, ...filter });
     return (
       <>
-        {columns.map((column, i) => (
-          <Amount key={column.id} amount={amounts[i]} to={expensesFor(column.id, category)} />
+        {columns.map(({ id }, i) => (
+          <Amount key={id} amount={amounts[i]} to={linkTo(id)} />
         ))}
-        {hasTotal && (
-          <Amount
-            amount={sum(amounts.filter((amount) => amount !== undefined))}
-            to={expensesFor(null, category)}
-          />
-        )}
+        {hasTotal && <Amount amount={addUp(amounts)} to={linkTo(null)} />}
       </>
     );
   };
-  const toDeduct = columns.map(({ summary }) => summary?.deductibleTotal ?? '0.00');
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table has to scroll by keyboard too
@@ -142,7 +128,7 @@ function ScheduleE({ columns, year, clusterId }: { columns: Column[]; year: numb
             {hasTotal && <td />}
           </tr>
           <tr>
-            <th scope="col">Schedule E line</th>
+            <th scope="col">{isYours ? 'What for' : 'Schedule E line'}</th>
             {columns.map(({ id, name, home }) => (
               <th key={id} scope="col" className="number">
                 {home ? <Link to={`/properties/${id}`}>{name}</Link> : name}
@@ -156,38 +142,28 @@ function ScheduleE({ columns, year, clusterId }: { columns: Column[]; year: numb
           </tr>
         </thead>
         <tbody>
-          {deductible.map((category) => (
-            <tr key={category}>
-              <th scope="row">
-                <span className="line">{CATEGORIES[category].scheduleELine}</span>
-                {CATEGORIES[category].label}
-              </th>
-              {row(category)}
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <SpendingHead row={row} isYours={isYours} />
+              {cells(row)}
             </tr>
           ))}
         </tbody>
         <tfoot>
-          <tr className="sum">
-            <th scope="row">To deduct</th>
-            {columns.map(({ id }, i) => (
-              <Amount key={id} amount={toDeduct[i]} to={expensesFor(id, DEDUCTIBLE)} />
-            ))}
-            {hasTotal && <Amount amount={sum(toDeduct)} to={expensesFor(null, DEDUCTIBLE)} />}
-          </tr>
-          {used.includes('improvement') && (
-            <tr>
-              <th scope="row">Improvements, depreciated over years</th>
-              {row('improvement')}
+          {totals.map((row, i) => (
+            <tr key={row.key} className={i === 0 ? 'sum' : ''}>
+              <th scope="row">{row.label}</th>
+              {cells(row)}
             </tr>
-          )}
+          ))}
         </tfoot>
       </table>
     </section>
   );
 }
 
-function Amount({ amount, to }: { amount: string | undefined; to: string }) {
-  return <td className="number">{amount === undefined ? null : <Link to={to}>{dollars(amount)}</Link>}</td>;
+function Amount({ amount, to }: { amount: string | null | undefined; to: string }) {
+  return <td className="number">{amount ? <Link to={to}>{dollars(amount)}</Link> : null}</td>;
 }
 
 /** On a phone each property shows one number. The lines are a tap away. */
@@ -195,7 +171,7 @@ function Totals({ columns, year, clusterId }: { columns: Column[]; year: number;
   return (
     <ul className="house-list">
       {columns.map(({ id, name, home, summary }) => {
-        const spent = sum([summary?.deductibleTotal ?? '0.00', summary?.improvementTotal ?? '0.00']);
+        const spent = addUp(summary?.lines.map(({ total }) => total) ?? []);
         const words = (
           <span>
             <span className="name">{name}</span>

@@ -1,3 +1,4 @@
+import { CATEGORIES, type CategoryId } from '../shared/categories.ts';
 import { daysBetween } from '../shared/dates.ts';
 import { dollars } from '../shared/money.ts';
 
@@ -99,6 +100,14 @@ export function capitalize(text: string): string {
 
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Where a cost goes on the form, under what it was for. Says which line that is when the owner named it. */
+export function taxLineWords(category: CategoryId, isNamed: boolean): string {
+  const { label, scheduleELine } = CATEGORIES[category];
+  if (category === 'principal') return 'Not deducted';
+  if (category === 'improvement') return 'Improvement, depreciated over years';
+  return isNamed ? `Line ${scheduleELine}, ${label}` : `Line ${scheduleELine}`;
 }
 
 /** Such as "2 properties and 211 expenses". */

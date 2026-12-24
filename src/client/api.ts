@@ -12,6 +12,7 @@ import type {
   Bill,
   DraftList,
   ExpenseList,
+  ExpenseName,
   FileKind,
   FileRecord,
   Inbox,
@@ -29,6 +30,7 @@ import type {
   UploadLink,
   YearSummary,
 } from '../shared/records.ts';
+import type { Advice, WorkOnBuilding } from '../shared/repair-or-improvement.ts';
 import type {
   PriceAnswer,
   Repair,
@@ -37,7 +39,9 @@ import type {
   Sticker,
   Vendor,
 } from '../shared/repairs.ts';
+import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, TaxOverview } from '../shared/taxes.ts';
+import type { YearEndCheck } from '../shared/year-end.ts';
 
 /** What each read returns. Every other operation is a change. */
 export interface Reads {
@@ -47,6 +51,10 @@ export interface Reads {
   list_properties: Property[];
   list_expenses: ExpenseList;
   summarize_expenses: YearSummary;
+  list_expense_names: ExpenseName[];
+  get_tax_worksheet: TaxWorksheet;
+  check_tax_year: YearEndCheck[];
+  advise_on_work: Advice & { building: WorkOnBuilding | null };
   list_bills: Bill[];
   list_leases: Lease[];
   get_lease: LeaseDetail;

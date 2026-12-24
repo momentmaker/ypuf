@@ -14,3 +14,17 @@ export function ordinal(day: number): string {
   const isTeen = day % 100 >= 11 && day % 100 <= 13;
   return `${day}${(!isTeen && { 1: 'st', 2: 'nd', 3: 'rd' }[day % 10]) || 'th'}`;
 }
+
+/** Such as "February 1, 2027". */
+export function longDate(date: string): string {
+  return new Date(date).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function monthName(month: number): string {
+  return new Date(Date.UTC(2000, month, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+}

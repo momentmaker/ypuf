@@ -69,7 +69,7 @@ function Summary({ overview: { properties, nextSeason }, clusterId, today }: Sum
   return (
     <div className="tax-summary">
       <div>
-        <p className="ask">
+        <p className="tax-says">
           {takenOff > 0 && `You got ${wholeDollars(takenOff)} taken off your values. `}
           {worth.length === 0
             ? takenOff === 0 && 'Nothing here is worth protesting.'

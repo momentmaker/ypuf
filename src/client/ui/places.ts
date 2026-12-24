@@ -43,7 +43,7 @@ export const PLACES: Place[] = [
   },
   {
     to: '/taxes',
-    label: 'Taxes',
+    label: 'Property tax',
     icon: 'taxes',
     about: 'Is the county charging you too much? Your case, and the letter to send',
     shownIn: 'bar',
@@ -54,6 +54,13 @@ export const PLACES: Place[] = [
     label: 'Listings',
     icon: 'listings',
     about: 'Write the ad, check it, and get it posted',
+    shownIn: 'more',
+  },
+  {
+    to: '/tax-time',
+    label: 'Tax time',
+    icon: 'worksheet',
+    about: 'Your year laid out like Schedule E, for you or your tax preparer',
     shownIn: 'more',
   },
   {

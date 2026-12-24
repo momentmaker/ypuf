@@ -63,7 +63,7 @@ function Unmatched({ taxes, today }: { taxes: PropertyTaxes; today: string }) {
   const canLookUp = taxes.match === 'choose' || taxes.match === 'not_found';
   return (
     <>
-      <p className="ask">{title}</p>
+      <p className="tax-says">{title}</p>
       <p>{text}</p>
       {canLookUp && <CountyRecord taxes={taxes} isOpen />}
     </>
@@ -82,7 +82,7 @@ function Case({ taxes, taxCase, today }: CaseProps) {
   const { title, text } = isSettled ? standingWords(taxes, today) : verdictWords(taxCase);
   return (
     <>
-      <p className="ask">{title}.</p>
+      <p className="tax-says">{title}.</p>
       <p className="verdict">
         {!isSettled &&
           `${COUNTIES[home.county].name} County values this home at ${wholeDollars(home.marketValue)} for ${home.taxYear}. `}

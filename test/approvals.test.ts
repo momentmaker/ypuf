@@ -33,6 +33,7 @@ describe('approvals', () => {
       'delete_bill',
       'delete_cluster',
       'delete_expense',
+      'delete_expense_name',
       'delete_file',
       'delete_lease',
       'delete_listing',

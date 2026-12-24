@@ -35,7 +35,7 @@ export function PacketPage() {
 
 function PacketNote({ isPractice, taxYear }: { isPractice: boolean; taxYear: number }) {
   return (
-    <div className="tax-summary screen-only">
+    <div className="tax-summary no-print">
       <p>
         {isPractice
           ? `This one is for practice. The ${taxYear} deadline has passed, so make a new one when your next notice comes.`
@@ -73,7 +73,7 @@ function OnePacket({ propertyId, today }: { propertyId: string; today: string })
   return (
     <>
       {home && (
-        <h2 className="screen-only packet-name">
+        <h2 className="no-print packet-name">
           <Link to={`/taxes/${propertyId}`}>{nameOf(home)}</Link>
         </h2>
       )}
@@ -86,7 +86,7 @@ function OnePacket({ propertyId, today }: { propertyId: string; today: string })
 function PacketPaper({ packet }: { packet: Packet }) {
   const { home, owners, sendTo, comparables } = packet;
   return (
-    <article className="paper">
+    <article className="packet">
       <section>
         <h3>Notice of protest, tax year {packet.taxYear}</h3>
         <address>

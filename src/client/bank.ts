@@ -8,10 +8,12 @@ export interface Answer {
   what: string;
   propertyId: string;
   category: CategoryId | '';
+  /** In the owner's own words. */
+  name: string;
   vendor: string | null;
 }
 
-export const NO_ANSWER: Answer = { what: '', propertyId: '', category: '', vendor: null };
+export const NO_ANSWER: Answer = { what: '', propertyId: '', category: '', name: '', vendor: null };
 
 /** The answer ypuf would give. */
 export function suggestedAnswer({ suggestion }: BankLineRecord): Answer | null {
@@ -23,8 +25,8 @@ export function suggestedAnswer({ suggestion }: BankLineRecord): Answer | null {
     case 'booked':
       return { ...NO_ANSWER, what: `booked ${suggestion.expenseId}` };
     case 'expense': {
-      const { propertyId, category, vendor } = suggestion;
-      return { what: 'expense', propertyId: propertyId ?? SHARED, category, vendor };
+      const { propertyId, category, name, vendor } = suggestion;
+      return { what: 'expense', propertyId: propertyId ?? SHARED, category, name: name ?? '', vendor };
     }
     default:
       return null;
@@ -32,7 +34,7 @@ export function suggestedAnswer({ suggestion }: BankLineRecord): Answer | null {
 }
 
 /** The answer to send, or null while something is still missing. */
-export function decisionFor(lineId: string, { what, propertyId, category, vendor }: Answer) {
+export function decisionFor(lineId: string, { what, propertyId, category, name, vendor }: Answer) {
   const [as, id] = what.split(' ');
   switch (as) {
     case 'rent':
@@ -43,7 +45,14 @@ export function decisionFor(lineId: string, { what, propertyId, category, vendor
       return { lineId, as, expenseId: id };
     case 'expense':
       if (propertyId === '' || category === '') return null;
-      return { lineId, as, propertyId: propertyId === SHARED ? null : propertyId, category, vendor };
+      return {
+        lineId,
+        as,
+        propertyId: propertyId === SHARED ? null : propertyId,
+        category,
+        name: name.trim() || null,
+        vendor,
+      };
     case 'ignore':
       return { lineId, as };
     default:
