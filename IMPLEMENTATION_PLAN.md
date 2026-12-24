@@ -171,7 +171,8 @@ Moving money, tenant screening, legal advice, filing on anyone's behalf, full do
 - [ ] Renew ypuf.com (expires 2027-02-24).
 - [ ] Two or three real addresses per county for testing (keep them out of the public repo).
 - [x] Pick from the proposed additions: all of them (2026-12-23).
-- [ ] An address for "I need more than 3 properties" emails, such as hello@ypuf.com.
+- [x] An address for "I need more than 3 properties" emails: upgrade@ypuf.com (2026-12-24).
+- [ ] Make sure upgrade@ypuf.com actually receives mail before launch.
 - [ ] The storage limit per account (1 GB proposed).
 - [ ] Workers Paid ($5/month) before launch: the free plan can only email addresses verified in your own Cloudflare account, so sign-in codes for other people need it.
 - [ ] Privacy policy and terms before anyone else's tenant data goes into the hosted version.

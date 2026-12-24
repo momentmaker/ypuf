@@ -20,6 +20,8 @@ Landlords who manage their own rentals because they don't want to pay a property
 
 People they invite share a cluster of properties as admin, manager, or viewer.
 
+The owner of this project tracks their rentals mainly in Excel today. That is the tool to beat.
+
 ## Product Purpose
 
 Everything a property manager does, without the property manager. Success means an owner runs their rentals from ypuf and never needs to hire one.
@@ -27,7 +29,7 @@ Everything a property manager does, without the property manager. Success means 
 ## Positioning
 
 The owner's own AI agent can run the whole product. Everything a person can do on the site, an agent they authorize can do too, within the role it was given.
-ypuf is open source (MIT) and can be self-hosted. The hosted version is free for up to 3 properties. Owners who need more ask by email, and paid plans come later. Users bring their own AI.
+ypuf is open source (MIT) and can be self-hosted. The hosted version is free for up to 3 properties. Owners who need more write to upgrade@ypuf.com, and paid plans come later. Users bring their own AI.
 Leaving is easy: one export holds every record, receipt, and photo in formats that open without ypuf.
 
 ## Operating Context
@@ -44,14 +46,27 @@ Leaving is easy: one export holds every record, receipt, and photo in formats th
 - ypuf never moves money and never files a protest for the owner.
 - Terms: "cluster" (a shared group of properties), "playbook" (step-by-step instructions any agent can follow).
 - Nothing is built yet.
-- Undecided: the storage limit per account, the contact address for limit requests, and future prices. Do not show prices.
+- Undecided: the storage limit per account and future prices. Do not show prices.
 
 ## Brand Commitments
 
 - Full name: "your property, unf*ed", spelled with the asterisk. Domain: ypuf.com.
 - The full name and any swearing appear only on the landing page and the home screen. Everywhere else the product is "ypuf".
 - Nothing sent to a county, tenant, or accountant swears.
-- The owner wants the design to be "super clean".
+- The owner wants the design to be "super clean", "simple and very chic and elegant", and "super awesome": something "a boomer would love" that also appeals to Gen Z and Gen Alpha (2026-12-24).
+
+## Home Screen
+
+- First, what needs the owner, ranked by dollars and deadline.
+- When nothing does, how the year is going for each property.
+
+What would make it feel wrong (Claude's proposal when the owner asked for it, 2026-12-23; not yet confirmed):
+
+- Slower than Excel for adding a row.
+- Numbers hidden behind big cards, when Excel shows every row at once.
+- Decoration posing as help: charts nobody asked for, greetings, badges for things that aren't urgent.
+- Jokes next to real money.
+- Totals that don't open to the rows behind them.
 
 ## Evidence on Hand
 

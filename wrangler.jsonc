@@ -22,8 +22,8 @@
     // Properties each account may hold. "unlimited" suits a self-hosted install.
     "PROPERTY_LIMIT": "3",
     "STORAGE_LIMIT_MB": "1024",
-    // Shown to people who reach a limit.
-    "CONTACT_EMAIL": "",
+    // Shown to people who reach a limit. Change it to your own if you host ypuf yourself.
+    "CONTACT_EMAIL": "upgrade@ypuf.com",
     "EMAIL_FROM": "ypuf@localhost"
   }
 }
