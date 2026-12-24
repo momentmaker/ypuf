@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import type { BackupLook } from '../../shared/records.ts';
-import type { Role } from '../../shared/roles.ts';
 import { propertyLimitReached, propertyUsage } from '../accounts.ts';
 import type { AccountContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { CLUSTER_TABLES } from '../export.ts';
 import { storageUsed } from '../files.ts';
 import { id, line } from '../operations/fields.ts';
-import { inParts, type Row } from '../operations/sql.ts';
+import type { Row } from '../operations/sql.ts';
 import { newToken } from '../sticker.ts';
+import { type ClusterState, nameOf, type Records, settleIds } from './ids.ts';
 import { TABLES, type TableName } from './tables.ts';
 
 /** One cluster of a backup file, and whose backup it is. */
@@ -27,7 +27,9 @@ const SHARED: ReadonlySet<TableName> = new Set(['owners', 'vendors', 'expense_na
 const IN_ORDER = CLUSTER_TABLES.filter((table): table is TableName => table in TABLES);
 
 export interface Plan {
-  state: BackupLook['state'];
+  /** Where it goes. Another id than in the backup when that one is somebody else's now. */
+  clusterId: string;
+  state: ClusterState;
   /** What goes back, except for files. Those wait for their bytes. */
   rows: Map<TableName, Row[]>;
   files: Row[];
@@ -35,15 +37,13 @@ export interface Plan {
   bankLinks: Row[];
   rentals: BackupLook['rentals'];
   stickersToPrint: number;
-  stopsReminders: boolean;
+  stopsMessages: boolean;
   problem: AppError | null;
 }
 
-type Records = Map<TableName, Row[]>;
-
 function readTable(table: TableName, value: unknown): Row[] {
   const rows = z.array(TABLES[table].columns).safeParse(value ?? []);
-  if (rows.success) return rows.data as Row[];
+  if (rows.success) return (rows.data as Row[]).map(TABLES[table].fillIn ?? ((row) => row));
   const [issue] = rows.error.issues;
   const [row, column] = issue?.path ?? [];
   const isNewer = issue?.code === 'unrecognized_keys';
@@ -55,32 +55,6 @@ function readTable(table: TableName, value: unknown): Row[] {
       : `Something in this backup isn’t right, so nothing was changed. It’s in ${where}.`,
   );
 }
-
-/** Which of these records exist now, in any cluster. The keys are made by `nameOf`, and the values are clusters. */
-async function findRecords(db: D1Database, records: Records): Promise<Map<string, string>> {
-  const questions = [...records].flatMap(([table, rows]) => {
-    const ids = rows.flatMap((row) => row.id ?? []);
-    const tables = table === 'files' ? ['files', 'files_to_come'] : [table];
-    return tables.flatMap((from) => inParts(ids).map((part) => ({ table, from, part })));
-  });
-  if (questions.length === 0) return new Map();
-  const answers = await db.batch<{ id: string; clusterId: string }>(
-    questions.map(({ from, part }) =>
-      db
-        .prepare(
-          `SELECT id, cluster_id AS clusterId FROM ${from} WHERE id IN (SELECT value FROM json_each(?))`,
-        )
-        .bind(JSON.stringify(part)),
-    ),
-  );
-  return new Map(
-    questions.flatMap(({ table }, i) =>
-      (answers[i]?.results ?? []).map((row) => [nameOf(table, row.id), row.clusterId] as const),
-    ),
-  );
-}
-
-const nameOf = (table: TableName, rowId: Row[string]) => `${table} ${rowId}`;
 
 /** What is missing now and goes back. While the cluster is here, that's only what a missing rental had or needs. */
 class Choice {
@@ -94,7 +68,7 @@ class Choice {
   constructor(
     records: Records,
     places: ReadonlyMap<string, string>,
-    { clusterId, state }: { clusterId: string; state: Plan['state'] },
+    { clusterId, state }: Pick<Plan, 'clusterId' | 'state'>,
   ) {
     this.#records = records;
     this.#places = places;
@@ -151,13 +125,11 @@ class Choice {
 /** Decides what goes back. What is here now always wins, so nothing is ever changed or doubled. */
 export async function planRestore(ctx: AccountContext, input: BackupInput): Promise<Plan> {
   const { db, actor } = ctx;
-  const clusterId = input.cluster.id;
-  const records: Records = new Map(IN_ORDER.map((table) => [table, readTable(table, input.cluster[table])]));
-  const [places, state, members] = await Promise.all([
-    findRecords(db, records),
-    stateOf(ctx, clusterId),
-    membersOf(db, clusterId),
-  ]);
+  const { clusterId, state, records, places } = await settleIds(ctx, {
+    clusterId: input.cluster.id,
+    records: new Map(IN_ORDER.map((table) => [table, readTable(table, input.cluster[table])])),
+  });
+  const members = await membersOf(db, clusterId);
   const choice = new Choice(records, places, { clusterId, state });
   const sameNames = await findSameNames(db, clusterId, choice.settled('expense_names', new Map()));
   const rows: Records = new Map(IN_ORDER.map((table) => [table, choice.settled(table, sameNames)]));
@@ -169,7 +141,6 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
     }
   }
   for (const row of rows.get('properties') ?? []) row.account_id = actor.userId;
-  await refuseBorrowedPayments(db, clusterId, rows.get('expenses') ?? []);
 
   const files = filesToCome(rows.get('files') ?? [], rows.get('listing_photos') ?? [], {
     folder: input.folder,
@@ -185,10 +156,11 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
   );
 
   const rules = rows.get('house_rules') ?? [];
-  const remindsTenants = rules.some((rule) => rule.reminder_days !== null) || (await reminds(db, clusterId));
-  for (const rule of rules) rule.reminder_days = null;
+  const writesToTenants = rules.some(sendsMessages) || (await stillSendsMessages(db, clusterId));
+  for (const rule of rules) Object.assign(rule, NO_MESSAGES);
 
   return {
+    clusterId,
     state,
     rows,
     files,
@@ -201,25 +173,9 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
       isHere: !choice.isBack('properties', row.id ?? null),
     })),
     stickersToPrint: stickers.filter(({ isNew }) => isNew).length,
-    stopsReminders: remindsTenants && (rows.get('leases') ?? []).length > 0,
+    stopsMessages: writesToTenants && (rows.get('leases') ?? []).length > 0,
     problem: await problemWith(ctx, rows.get('properties')?.length ?? 0, files),
   };
-}
-
-/** Someone else's payment could only get in here on purpose. */
-async function refuseBorrowedPayments(db: D1Database, clusterId: string, expenses: Row[]): Promise<void> {
-  const payments = [...new Set(expenses.flatMap((row) => row.payment_id ?? []))];
-  for (const part of inParts(payments)) {
-    const borrowed = await db
-      .prepare(
-        `SELECT 1 FROM expenses WHERE cluster_id <> ? AND payment_id IN (SELECT value FROM json_each(?)) LIMIT 1`,
-      )
-      .bind(clusterId, JSON.stringify(part))
-      .first();
-    if (borrowed) {
-      throw new AppError('invalid_input', 'Something in this backup isn’t right, so nothing was changed.');
-    }
-  }
 }
 
 interface Link {
@@ -241,18 +197,6 @@ const needs = (table: TableName, row: Row): string[] =>
     ({ target, id: rowId }) => nameOf(target, rowId),
   );
 
-async function stateOf({ db, actor }: AccountContext, clusterId: string): Promise<Plan['state']> {
-  const row = await db
-    .prepare(
-      `SELECT m.role FROM clusters c LEFT JOIN memberships m ON m.cluster_id = c.id AND m.user_id = ?
-       WHERE c.id = ?`,
-    )
-    .bind(actor.userId, clusterId)
-    .first<{ role: Role | null }>();
-  if (!row) return 'gone';
-  return row.role === 'admin' ? 'here' : 'not_yours';
-}
-
 async function membersOf(db: D1Database, clusterId: string): Promise<string[]> {
   const { results } = await db
     .prepare('SELECT user_id AS id FROM memberships WHERE cluster_id = ?')
@@ -261,12 +205,18 @@ async function membersOf(db: D1Database, clusterId: string): Promise<string[]> {
   return results.map((member) => member.id);
 }
 
-async function reminds(db: D1Database, clusterId: string): Promise<boolean> {
-  const row = await db
-    .prepare('SELECT 1 FROM house_rules WHERE cluster_id = ? AND reminder_days IS NOT NULL')
+/** House rules that let ypuf write to tenants by itself. It would go by leases and visits from the day of the backup. */
+export const NO_MESSAGES = { reminder_days: null, tells_of_visits: 0, warns_of_freeze: 0 };
+
+const sendsMessages = (rule: Row) =>
+  rule.reminder_days !== null || rule.tells_of_visits === 1 || rule.warns_of_freeze === 1;
+
+async function stillSendsMessages(db: D1Database, clusterId: string): Promise<boolean> {
+  const rule = await db
+    .prepare('SELECT reminder_days, tells_of_visits, warns_of_freeze FROM house_rules WHERE cluster_id = ?')
     .bind(clusterId)
-    .first();
-  return row !== null;
+    .first<Row>();
+  return rule !== null && sendsMessages(rule);
 }
 
 /** Names someone made again since. The old ids, and the ones to use instead. */
@@ -319,9 +269,9 @@ function filesToCome(
   { folder, accountId }: { folder: string | null; accountId: string },
 ): Row[] {
   const listings = Map.groupBy(photos, (photo) => photo.file_id);
-  return files.map(({ content_type: _, ...file }) => ({
+  return files.map((file) => ({
     ...file,
-    folder,
+    folder: file.folder ?? folder,
     account_id: accountId,
     listings_json: JSON.stringify(
       (listings.get(file.id) ?? []).map(({ listing_id, position }) => ({ listing_id, position })),

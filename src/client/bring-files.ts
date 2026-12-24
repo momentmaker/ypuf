@@ -10,15 +10,15 @@ type Backup = Pick<OpenBackup, 'find'>;
 
 /** Goes on until every file has had its turn, even if the person opens another page. Returns how many weren't there. */
 export async function bringFiles(backup: Backup | null, onProgress: (left: number) => void): Promise<number> {
-  const { files, canFetch } = await op<FilesToCome>('list_files_to_come');
+  const { files, hasBucket } = await op<FilesToCome>('list_files_to_come');
   const waiting = [...files];
   let left = files.length;
   let missing = 0;
 
-  async function bring({ id, path }: FilesToCome['files'][number]): Promise<void> {
+  async function bring({ id, path, isInBucket }: FilesToCome['files'][number]): Promise<void> {
     const open = backup?.find(path);
     if (open) await comingFile.send(id, await open());
-    else if (canFetch) await comingFile.fetch(id);
+    else if (isInBucket && hasBucket) await comingFile.fetch(id);
     else missing += 1;
   }
 

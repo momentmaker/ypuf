@@ -49,6 +49,7 @@ export const TABLES_IN_EXPORT = [
   'clusters',
   'memberships',
   ...CLUSTER_TABLES,
+  'files_to_come',
 ];
 
 /** Secrets, short-lived links, and what ypuf keeps for its own chores. None of it is the person's own records. */
@@ -77,11 +78,10 @@ export const NOT_EXPORTED = [
   'reminder_homes',
   'tax_checks',
   'demo_accounts',
-  'files_to_come',
 ];
 
 type Row = Record<string, string | number | null>;
-type ClusterData = { id: string; name: string; role: string; memberships: Row[] } & Record<
+type ClusterData = { id: string; name: string; role: string; memberships: Row[]; coming: Row[] } & Record<
   (typeof CLUSTER_TABLES)[number],
   Row[]
 >;
@@ -126,20 +126,27 @@ async function loadCluster(
   cluster: { id: string; name: string; role: string },
   email: string,
 ): Promise<ClusterData> {
-  const [memberships, ...tables] = await ctx.db.batch<Row>([
+  const [memberships, coming, ...tables] = await ctx.db.batch<Row>([
     ctx.db
       .prepare(
         `SELECT m.user_id, u.name, u.email, m.role, m.created_at
          FROM memberships m JOIN "user" u ON u.id = m.user_id WHERE m.cluster_id = ? ORDER BY m.rowid`,
       )
       .bind(cluster.id),
+    ctx.db.prepare('SELECT * FROM files_to_come WHERE cluster_id = ? ORDER BY rowid').bind(cluster.id),
     ...CLUSTER_TABLES.map((table) =>
       ctx.db.prepare(`SELECT * FROM ${table} WHERE cluster_id = ? ORDER BY rowid`).bind(cluster.id),
     ),
   ]);
   const rows = Object.fromEntries(CLUSTER_TABLES.map((table, i) => [table, tables[i]?.results ?? []]));
   const stickers = await Promise.all((rows.stickers ?? []).map((sticker) => sealed(sticker, ctx, email)));
-  return { ...cluster, memberships: memberships?.results ?? [], ...rows, stickers } as ClusterData;
+  return {
+    ...cluster,
+    memberships: memberships?.results ?? [],
+    ...rows,
+    stickers,
+    coming: coming?.results ?? [],
+  } as ClusterData;
 }
 
 export function safeName(name: string): string {
@@ -646,10 +653,23 @@ class ClusterExport {
     return this.#paths.get(file.id ?? null) ?? '';
   }
 
-  /** The complete records, with where each file is in this export. */
+  /** The complete records, with where each file is. One that an earlier restore still waits for is in that backup. */
   records() {
-    const files = this.#data.files.map((file) => ({ ...file, path: this.pathOf(file) }));
-    return { ...this.#data, files };
+    const { coming, ...data } = this.#data;
+    const files = data.files.map((file) => ({ ...file, path: this.pathOf(file) }));
+    const comingFiles = coming.map(({ listings_json: _, ...file }) => file);
+    const comingPhotos = coming.flatMap(({ id, cluster_id, listings_json }) =>
+      (JSON.parse(String(listings_json)) as Row[]).map((listing) => ({
+        ...listing,
+        file_id: id,
+        cluster_id,
+      })),
+    );
+    return {
+      ...data,
+      files: [...files, ...comingFiles],
+      listing_photos: [...data.listing_photos, ...comingPhotos],
+    };
   }
 
   files(): ExportedFile[] {

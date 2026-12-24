@@ -103,7 +103,7 @@ describe('what a restore knows about', () => {
 
   it.each(names)('knows every column of %s', async (table) => {
     const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-    const notStored = { stickers: ['seal'], files: ['path'] }[table as string] ?? [];
+    const notStored = { stickers: ['seal'], files: ['path', 'folder'] }[table as string] ?? [];
     const known = Object.keys(TABLES[table].columns.shape).filter((column) => !notStored.includes(column));
     expect(known.sort()).toEqual(results.map(({ name }) => name).sort());
   });
@@ -120,8 +120,35 @@ describe('what a restore knows about', () => {
           .filter((link) => link.on_delete === rule && link.from !== 'cluster_id' && link.table !== 'user')
           .map((link) => [link.from, link.table]),
       );
+    // The bill that a repeating one follows. The database only keeps two from following the same one.
+    const unchecked = table === 'bills' ? { previous_id: 'bills' } : {};
     const { partOf = {}, pointsTo = {} } = TABLES[table];
-    expect({ partOf, pointsTo }).toEqual({ partOf: pointing('CASCADE'), pointsTo: pointing('SET NULL') });
+    expect({ partOf, pointsTo }).toEqual({
+      partOf: pointing('CASCADE'),
+      pointsTo: { ...pointing('SET NULL'), ...unchecked },
+    });
+  });
+
+  it.each(names)('knows about every column of %s that holds an id', (table) => {
+    const { columns, partOf = {}, pointsTo = {}, people = [] } = TABLES[table];
+    const known = ['cluster_id', ...Object.keys(partOf), ...Object.keys(pointsTo), ...people];
+    const others = Object.keys(columns.shape).filter(
+      (column) => /_id$/.test(column) && !known.includes(column),
+    );
+    const settledElsewhere = ['payment_id', 'target_id'];
+    expect(others.filter((column) => !settledElsewhere.includes(column))).toEqual([]);
+  });
+
+  it.each(names)('takes a fraction wherever %s may have one', async (table) => {
+    const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{
+      name: string;
+      type: string;
+    }>();
+    const fractions = results.filter(({ type }) => type === 'REAL').map(({ name }) => name);
+    const refused = fractions.filter(
+      (column) => !TABLES[table].columns.shape[column]?.safeParse(2.5).success,
+    );
+    expect(refused).toEqual([]);
   });
 
   it.each(names)('puts back whatever %s hangs on first', (table) => {
@@ -350,6 +377,36 @@ describe('looking at a backup first', () => {
   });
 });
 
+describe('a backup from before a column was added', () => {
+  it('still goes back, with what the column starts out with', async () => {
+    // #given
+    const { sam, call, clusterId, property } = await setUp();
+    await call('create_sticker', { propertyId: property.id });
+    await call('create_bill', {
+      propertyId: property.id,
+      title: 'HOA',
+      category: 'other',
+      dueOn: '2027-01-17',
+    });
+    const { accountId, cluster } = await backupOf(sam);
+    const older = JSON.parse(
+      JSON.stringify(cluster, (key, value) =>
+        /^(seal|in_service_on|due_day)$/.test(key) ? undefined : value,
+      ),
+    );
+    await call('delete_cluster', { clusterId });
+    // #when
+    await call('restore_backup', { accountId, cluster: older });
+    // #then
+    const { properties, stickers, bills } = await recordsIn(clusterId);
+    expect({ properties, stickers, bills }).toMatchObject({
+      properties: [{ id: property.id, in_service_on: null }],
+      stickers: [{ property_id: property.id }],
+      bills: [{ due_day: 17 }],
+    });
+  });
+});
+
 describe('the files of a backup', () => {
   async function loseEverything(meanwhile = async (_fileId: string) => {}) {
     const setup = await setUp();
@@ -366,7 +423,10 @@ describe('the files of a backup', () => {
   it('are not in the books until they arrive', async () => {
     const { call, clusterId, photo } = await loseEverything();
     expect((await recordsIn(clusterId)).files).toEqual([]);
-    expect(await call('list_files_to_come')).toMatchObject({ files: [{ id: photo.id }], canFetch: false });
+    expect(await call('list_files_to_come')).toEqual({
+      files: [{ id: photo.id, path: expect.stringContaining('front.jpg'), isInBucket: false }],
+      hasBucket: false,
+    });
   });
 
   it('go back where they were, with the listings that show them', async () => {
@@ -402,10 +462,27 @@ describe('the files of a backup', () => {
     expect(await env.FILES.head(photo.id)).not.toBeNull();
   });
 
-  it('can’t be swapped for something else', async () => {
+  it.each([
+    ['a page', HTML],
+    ['a paper in place of a photo', PDF],
+    ['another photo', new Uint8Array([...JPEG, 1])],
+  ])('can’t be swapped for %s', async (_what, bytes) => {
     const { photo, ctx } = await loseEverything();
-    expect(await errorCode(receiveFileToCome(ctx, photo.id, HTML))).toBe('invalid_input');
-    expect(await errorCode(receiveFileToCome(ctx, photo.id, PDF))).toBe('invalid_input');
+    expect(await errorCode(receiveFileToCome(ctx, photo.id, bytes))).toBe('invalid_input');
+  });
+
+  it('are in the next backup, too, while they are still to come', async () => {
+    // #given
+    const { sam, call, clusterId, photo, property } = await loseEverything();
+    const next = await backupOf(sam);
+    await call('delete_cluster', { clusterId });
+    // #when
+    await call('restore_backup', next);
+    await receiveFileToCome(personal(sam), photo.id, JPEG);
+    // #then
+    const { files, listing_photos: shown } = await recordsIn(clusterId);
+    expect(files).toMatchObject([{ id: photo.id, property_id: property.id }]);
+    expect(shown).toMatchObject([{ file_id: photo.id }]);
   });
 
   it('only come from the person who is putting them back', async () => {
@@ -452,7 +529,10 @@ describe('a weekly backup', () => {
     // #given
     const { sam, call, photo, backup, clusterId, tools } = await backUpAndLoseEverything();
     await call('restore_backup', backup);
-    expect(await call('list_files_to_come')).toMatchObject({ canFetch: true });
+    expect(await call('list_files_to_come')).toMatchObject({
+      files: [{ isInBucket: true }],
+      hasBucket: true,
+    });
     // #when
     await fetchFileToCome(personal(sam, tools), photo.id);
     // #then
@@ -473,11 +553,31 @@ describe('a weekly backup', () => {
     expect((await recordsIn(clusterId)).files).toMatchObject([{ id: photo.id, account_id: again.id }]);
   });
 
-  it('says when a file is no longer in the bucket', async () => {
+  it.each([
+    [404, 'NoSuchKey'],
+    [403, 'AccessDenied'],
+  ])('says when a file is no longer in the bucket (%d)', async (status, code) => {
     const { sam, call, bucket, photo, backup, tools } = await backUpAndLoseEverything();
     await call('restore_backup', backup);
-    for (const path of bucket.objects.keys()) if (path.endsWith('front.jpg')) bucket.objects.delete(path);
+    bucket.refuse(status, code);
     expect(await errorCode(fetchFileToCome(personal(sam, tools), photo.id))).toBe('not_found');
+  });
+
+  it('remembers where a file is that hadn’t come yet when the next one was made', async () => {
+    // #given
+    const { sam, call, bucket, photo, backup, clusterId, tools } = await backUpAndLoseEverything();
+    await call('restore_backup', backup);
+    await call('disconnect_backup');
+    await call('connect_backup', BUCKET);
+    await call('run_backup');
+    const newest = [...bucket.objects].filter(([path]) => path.endsWith('.zip')).at(-1)?.[1];
+    const next = readBackup(strFromU8(unzipSync(newest ?? JPEG)['everything.json'] ?? JPEG), clusterId);
+    await call('delete_cluster', { clusterId });
+    // #when
+    await call('restore_backup', next);
+    await fetchFileToCome(personal(sam, tools), photo.id);
+    // #then
+    expect((await recordsIn(clusterId)).files).toMatchObject([{ id: photo.id }]);
   });
 
   it('doesn’t send the files to the bucket again', async () => {
@@ -522,7 +622,8 @@ describe('a file that someone changed', () => {
   const lose = async () => {
     const setup = await setUp();
     await setup.spend();
-    await setup.call('create_lease', leaseInput(setup.property.id));
+    const lease = await setup.call('create_lease', leaseInput(setup.property.id));
+    await setup.call('draft_message', { leaseId: lease.id, subject: 'Hi', body: 'Hello' });
     const backup = await backupOf(setup.sam);
     await setup.call('delete_cluster', { clusterId: setup.clusterId });
     return { ...setup, backup };
@@ -539,6 +640,10 @@ describe('a file that someone changed', () => {
     ['an amount that isn’t one', (b) => Object.assign(first(b, 'expenses'), { amount_cents: 'lots' })],
     ['tenants nobody can read', (b) => Object.assign(first(b, 'leases'), { tenants_json: '{"a":' })],
     ['an id that isn’t one', (b) => Object.assign(first(b, 'expenses'), { id: 'mine' })],
+    [
+      'a second header in an email',
+      (b) => Object.assign(first(b, 'messages'), { subject: 'Hi\r\nBcc: all' }),
+    ],
     ['a category that doesn’t exist', (b) => Object.assign(first(b, 'expenses'), { category: 'fun' })],
     ['something else instead of a table', (b) => Object.assign(b.cluster, { expenses: 'none' })],
   ])('is turned away when it has %s', async (_what, change) => {
@@ -582,7 +687,7 @@ describe('a file that someone changed', () => {
     expect((await recordsIn(clusterId)).repairs).toMatchObject([{ vendor_id: null }]);
   });
 
-  it('can’t change a record that is someone else’s now', async () => {
+  it('gets a copy of a record whose id is someone else’s, and leaves theirs alone', async () => {
     // #given
     const victim = await setUp('Victim');
     const { id: expenseId } = await victim.spend();
@@ -591,13 +696,15 @@ describe('a file that someone changed', () => {
     // #when
     await call('restore_backup', backup);
     // #then
-    expect((await recordsIn(clusterId)).expenses).toEqual([]);
+    const [mine] = (await recordsIn(clusterId)).expenses ?? [];
+    expect(mine?.id).not.toBe(expenseId);
     expect((await recordsIn(victim.clusterId)).expenses).toMatchObject([
       { id: expenseId, amount_cents: 4510 },
     ]);
   });
 
   it('can’t join someone else’s payment', async () => {
+    // #given
     const victim = await setUp('Victim');
     await victim.call('create_payment', {
       clusterId: victim.clusterId,
@@ -610,9 +717,29 @@ describe('a file that someone changed', () => {
       ],
     });
     const [part] = (await recordsIn(victim.clusterId)).expenses ?? [];
-    const { call, backup } = await lose();
+    const { call, backup, clusterId } = await lose();
     Object.assign(first(backup, 'expenses'), { payment_id: part?.payment_id ?? null });
-    expect(await errorCode(call('restore_backup', backup))).toBe('invalid_input');
+    // #when
+    await call('restore_backup', backup);
+    // #then
+    const [mine] = (await recordsIn(clusterId)).expenses ?? [];
+    expect(mine?.payment_id).not.toBe(part?.payment_id);
+  });
+
+  it('can’t take the place of someone else’s next bill', async () => {
+    // #given
+    const victim = await setUp('Victim');
+    const bill = { title: 'HOA', category: 'other', dueOn: '2027-01-17', amount: '10.00' };
+    const theirs = await victim.call('create_bill', { ...bill, propertyId: victim.property.id });
+    const { sam, call, clusterId, property } = await setUp();
+    await call('create_bill', { ...bill, propertyId: property.id });
+    const backup = await backupOf(sam);
+    await call('delete_cluster', { clusterId });
+    Object.assign(first(backup, 'bills'), { previous_id: theirs.id });
+    // #when
+    await call('restore_backup', backup);
+    // #then
+    expect((await recordsIn(clusterId)).bills).toMatchObject([{ previous_id: null }]);
   });
 
   it('can’t say that someone else did something', async () => {
@@ -636,6 +763,81 @@ describe('who may put a cluster back', () => {
     expect((await asPerson(ana)('look_at_backup', backup)).state).toBe('not_yours');
     expect(await errorCode(asPerson(ana)('restore_backup', backup))).toBe('forbidden');
     expect((await asPerson(sam)('look_at_backup', backup)).state).toBe('here');
+  });
+
+  describe('after a former partner restored the same rentals first', () => {
+    async function getThereSecond(loss: 'delete_cluster' | 'delete_property') {
+      const setup = await setUp();
+      const { sam, call, clusterId, property } = setup;
+      await call('create_lease', leaseInput(property.id));
+      await call('create_sticker', { propertyId: property.id });
+      const backup = await backupOf(sam);
+      await call(loss, loss === 'delete_cluster' ? { clusterId } : { propertyId: property.id });
+      const partner = await createUser('Partner');
+      const asPartner = JSON.parse(JSON.stringify(backup));
+      if (loss === 'delete_property') asPartner.cluster.id = crypto.randomUUID();
+      await asPerson(partner)('restore_backup', asPartner);
+      const theirs = await recordsIn(asPartner.cluster.id);
+      return { ...setup, backup, theirs, theirCluster: asPartner.cluster.id as string };
+    }
+
+    it.each(['delete_cluster', 'delete_property'] as const)(
+      'still works, with ids of their own (%s)',
+      async (loss) => {
+        // #given
+        const { sam, call, backup, theirs, theirCluster } = await getThereSecond(loss);
+        expect((await call('look_at_backup', backup)).rentals).toMatchObject([{ isHere: false }]);
+        // #when
+        await call('restore_backup', backup);
+        // #then
+        const { clusters, propertiesUsed } = await call('get_account');
+        const mine = await recordsIn(clusters.at(-1).id);
+        expect(propertiesUsed).toBe(1);
+        expect(mine.leases).toMatchObject([{ property_id: mine.properties?.[0]?.id }]);
+        expect(mine.leases?.[0]?.id).not.toBe(theirs.leases?.[0]?.id);
+        expect(await recordsIn(theirCluster)).toEqual(theirs);
+        expect(sam.id).toBe(mine.properties?.[0]?.account_id);
+      },
+    );
+
+    it.each(['delete_cluster', 'delete_property'] as const)(
+      'adds nothing the second time (%s)',
+      async (loss) => {
+        const { call, backup } = await getThereSecond(loss);
+        await call('restore_backup', backup);
+        expect(await errorCode(call('restore_backup', backup))).toBe('conflict');
+      },
+    );
+
+    it('adds nothing even after the partner deleted theirs', async () => {
+      const { call, backup, theirCluster } = await getThereSecond('delete_property');
+      await call('restore_backup', backup);
+      await env.DB.prepare('DELETE FROM clusters WHERE id = ?').bind(theirCluster).run();
+      expect(await errorCode(call('restore_backup', backup))).toBe('conflict');
+    });
+  });
+
+  it('is never someone who was a moment too late', async () => {
+    // #given
+    const { sam, call, clusterId } = await setUp();
+    const backup = await backupOf(sam);
+    await call('delete_cluster', { clusterId });
+    const late = await createUser('Late');
+    const empty = { ...backup, cluster: { id: clusterId, name: 'My rentals' } };
+    const overtaken = new Proxy(env.DB, {
+      get(db, key) {
+        if (key !== 'batch') return Reflect.get(db, key).bind(db);
+        return async (statements: D1PreparedStatement[]) => {
+          await call('restore_backup', backup);
+          return db.batch(statements);
+        };
+      },
+    });
+    // #when
+    const attempt = asPerson(late, { tools: { db: overtaken } })('restore_backup', empty);
+    // #then
+    expect(await errorCode(attempt)).toBe('conflict');
+    expect((await call('list_members', { clusterId })).members).toMatchObject([{ email: sam.email }]);
   });
 
   it('becomes its only member, and its rentals count for them', async () => {
@@ -675,20 +877,23 @@ describe('who may put a cluster back', () => {
 
 describe('messages to tenants after a restore', () => {
   it.each(['delete_cluster', 'delete_property'])(
-    'wait for the owner, because the rent since the backup isn’t written down (%s)',
+    'wait for the owner, because what happened since the backup isn’t written down (%s)',
     async (loss) => {
       // #given
       const { sam, call, clusterId, property } = await setUp();
       await call('create_lease', leaseInput(property.id));
-      await call('set_house_rules', { clusterId, reminderDays: 5, repairs: null, notes: null });
+      const messages = { reminderDays: 5, tellsOfVisits: true, warnsOfFreeze: true };
+      await call('set_house_rules', { clusterId, ...messages, repairs: null, notes: null });
       const backup = await backupOf(sam);
       await call(loss, loss === 'delete_cluster' ? { clusterId } : { propertyId: property.id });
       // #when
       const look = await call('look_at_backup', backup);
       await call('restore_backup', backup);
       // #then
-      expect(look.stopsReminders).toBe(true);
-      expect((await recordsIn(clusterId)).house_rules).toMatchObject([{ reminder_days: null }]);
+      expect(look.stopsMessages).toBe(true);
+      expect((await recordsIn(clusterId)).house_rules).toMatchObject([
+        { reminder_days: null, tells_of_visits: 0, warns_of_freeze: 0 },
+      ]);
     },
   );
 });

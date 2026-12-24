@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createVault } from '../src/server/vault.ts';
 
 const vault = createVault('a secret that is long enough');
@@ -29,5 +30,21 @@ describe('the vault', () => {
     ],
   ])('stays shut for %s', async (_who, attempt) => {
     await expect(attempt()).rejects.toThrow();
+  });
+
+  it('makes the same new id each time', async () => {
+    const id = crypto.randomUUID();
+    expect(await vault.ownId(id, 'sam')).toBe(await vault.ownId(id, 'sam'));
+  });
+
+  it('makes ids that nobody else gets', async () => {
+    const id = crypto.randomUUID();
+    const others = [vault.ownId(id, 'ana'), createVault('a different secret, also long').ownId(id, 'sam')];
+    expect(await Promise.all(others)).not.toContain(await vault.ownId(id, 'sam'));
+  });
+
+  it('makes ids that look like any other', async () => {
+    const ids = await Promise.all(Array.from({ length: 50 }, (_, i) => vault.ownId(String(i), 'sam')));
+    expect(ids.filter((id) => !z.uuid().safeParse(id).success)).toEqual([]);
   });
 });

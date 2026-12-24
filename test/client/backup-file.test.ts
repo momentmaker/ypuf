@@ -83,6 +83,16 @@ describe('a backup someone chose', () => {
     expect(await (await backup.find(`Files/${PHOTO}`)?.())?.text()).toBe('a photo');
   });
 
+  it('is found among other ZIPs, even broken ones', async () => {
+    const zip = await zipOf({ 'everything.json': everything(), [PHOTO]: 'a photo' });
+    const files = [
+      chosen(text('half of a download'), 'Downloads/zoom.zip'),
+      chosen(zip, 'Downloads/ypuf-export-2026-12-23.zip'),
+      chosen(await zipOf({ 'photo.jpg': 'a photo' }), 'Downloads/album.zip'),
+    ];
+    expect(await textAt(files, PHOTO)).toBe('a photo');
+  });
+
   it.each([
     ['another ZIP', async () => chosen(await zipOf({ 'photo.jpg': 'a photo' }))],
     ['something that isn’t a ZIP', async () => chosen(text('hello'))],

@@ -4,6 +4,7 @@ import { JOB_IDS } from '../../shared/repairs.ts';
 import type { CLUSTER_TABLES } from '../export.ts';
 import { FILE_TYPES } from '../files.ts';
 import { house, id, webAddress } from '../operations/fields.ts';
+import type { Row } from '../operations/sql.ts';
 
 /** Invitations and approvals were for that moment. Bringing them back could let someone in, or do something twice. */
 export const IS_LEFT_OUT = ['invitations', 'approvals'] as const;
@@ -19,6 +20,8 @@ export interface Table {
   pointsTo?: Record<string, TableName>;
   /** Columns with the id of a person. */
   people?: string[];
+  /** For a column that came later and started out with something that depends on the row. */
+  fillIn?: (row: Row) => Row;
 }
 
 /** Older backups don't have the columns that came later, so a new one needs a default, as in the database. */
@@ -26,8 +29,11 @@ const maybe = <Type extends z.ZodType>(type: Type) => type.nullable().default(nu
 
 const text = z.string().max(100_000);
 const maybeText = maybe(text);
+/** It ends up in the headers of an email. */
+const oneLine = text.regex(/^\P{Cc}*$/u);
 const whole = z.number().int();
 const maybeWhole = maybe(whole);
+const maybeNumber = maybe(z.number());
 const flag = z.literal([0, 1]);
 const day = z.iso.date();
 const maybeDay = maybe(day);
@@ -79,8 +85,8 @@ export const TABLES: Record<TableName, Table> = {
       kind: text,
       building: maybeText,
       nickname: maybeText,
-      bedrooms: maybeWhole,
-      bathrooms: maybe(z.number()),
+      bedrooms: maybeNumber,
+      bathrooms: maybeNumber,
       square_feet: maybeWhole,
       year_built: maybeWhole,
       purchased_on: maybeDay,
@@ -99,8 +105,8 @@ export const TABLES: Record<TableName, Table> = {
       ...inCluster,
       property_id: id,
       name: text,
-      bedrooms: maybeWhole,
-      bathrooms: maybe(z.number()),
+      bedrooms: maybeNumber,
+      bathrooms: maybeNumber,
       square_feet: maybeWhole,
       position: whole,
     }),
@@ -157,7 +163,7 @@ export const TABLES: Record<TableName, Table> = {
       estimate_cents: maybeWhole,
       due_on: day,
       every_months: maybeWhole,
-      due_day: whole,
+      due_day: maybeWhole,
       pays_itself: flag.default(0),
       loan_rate: maybeWhole,
       loan_balance_cents: maybeWhole,
@@ -167,7 +173,8 @@ export const TABLES: Record<TableName, Table> = {
       ...madeAndChanged,
     }),
     partOf: { property_id: 'properties' },
-    pointsTo: { expense_id: 'expenses' },
+    pointsTo: { expense_id: 'expenses', previous_id: 'bills' },
+    fillIn: (row) => ({ ...row, due_day: row.due_day ?? Number(String(row.due_on).slice(8, 10)) }),
   },
   vendors: {
     columns: z.strictObject({
@@ -291,7 +298,7 @@ export const TABLES: Record<TableName, Table> = {
       id,
       ...inCluster,
       lease_id: id,
-      subject: text,
+      subject: oneLine,
       body: text,
       to_json: emails,
       phones_json: phones.default('[]'),
@@ -321,7 +328,7 @@ export const TABLES: Record<TableName, Table> = {
       property_id: id,
       county: maybeText,
       county_account: maybeText,
-      tax_rate: maybe(z.number()),
+      tax_rate: maybeNumber,
       lender_pays: flag.default(0),
       billed_year: maybeWhole,
       updated_at: moment,
@@ -360,6 +367,8 @@ export const TABLES: Record<TableName, Table> = {
       kind: text,
       name: text,
       path: text,
+      /** Where a file of an even earlier backup is, when it hadn't come yet. */
+      folder: maybeText,
       content_type: z.enum(Object.keys(FILE_TYPES)),
       size_bytes: whole.positive(),
       emailed_by: maybeText,
@@ -436,7 +445,7 @@ export const TABLES: Record<TableName, Table> = {
       record_json: anyRecord,
       agent_name: maybeText,
       created_at: moment,
-      is_taken: flag.default(0),
+      is_taken: z.literal(0).default(0),
     }),
   },
   activity_log: {

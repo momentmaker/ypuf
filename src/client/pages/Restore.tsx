@@ -39,7 +39,7 @@ export function RestorePage() {
         <p>{t`Choose a backup, and ypuf puts back the rentals that are missing, with everything that belongs to them. What you have now stays just as it is.`}</p>
         <div className="form-actions after">
           <FilePicker
-            className={backup || coming?.canFetch ? 'button quiet' : 'button'}
+            className={backup || (coming && canFetchSome(coming)) ? 'button quiet' : 'button'}
             accept=".zip"
             onPick={open.run}
           >
@@ -67,6 +67,9 @@ export function RestorePage() {
   );
 }
 
+const canFetchSome = ({ files, hasBucket }: FilesToCome) =>
+  hasBucket && files.some((file) => file.isInBucket);
+
 function WhereItIs() {
   return (
     <Section title={t`Where to find it`}>
@@ -93,7 +96,9 @@ interface ComingFilesProps {
 
 /** The records are back by now. Their files come one at a time, and can come later. */
 function ComingFiles({ coming, hasBackup, bring, progress }: ComingFilesProps) {
-  const { files, isInBucket, canFetch } = coming;
+  const { files, hasBucket } = coming;
+  const isInBucket = files.some((file) => file.isInBucket);
+  const canFetch = canFetchSome(coming);
   const count = plural(files.length, 'file');
   if (bring.isBusy || files.length === 0) {
     return (
@@ -106,7 +111,7 @@ function ComingFiles({ coming, hasBackup, bring, progress }: ComingFilesProps) {
       </Section>
     );
   }
-  const needsBucket = isInBucket && !canFetch;
+  const needsBucket = isInBucket && !hasBucket;
   const canTry = canFetch || (hasBackup && !(needsBucket && progress.missing > 0));
   return (
     <Section title={t`Your files`}>
@@ -201,7 +206,7 @@ interface WhatComesBackProps {
 }
 
 function WhatComesBack({ look, wasShared, children }: WhatComesBackProps) {
-  const { state, rentals, stickersToPrint, stopsReminders, problem } = look;
+  const { state, rentals, stickersToPrint, stopsMessages, problem } = look;
   const gone = rentals.filter(({ isHere }) => !isHere);
   const here = rentals.filter(({ isHere }) => isHere);
   if (state === 'not_yours') {
@@ -229,8 +234,8 @@ function WhatComesBack({ look, wasShared, children }: WhatComesBackProps) {
       {here.length > 0 && (
         <p className="after">{t`Still in ypuf, so nothing changes there: ${listOf(here.map(({ nickname, street }) => nickname ?? street))}.`}</p>
       )}
-      {stopsReminders && (
-        <p className="after">{t`Rent reminders to tenants turn off, because ypuf can’t know who paid since that day. Write down the rent first, then turn them on again in your house rules.`}</p>
+      {stopsMessages && (
+        <p className="after">{t`Automatic messages to tenants turn off, because ypuf can’t know what happened since that day. Bring rent and repairs up to date first, then turn them on again in your house rules.`}</p>
       )}
       {stickersToPrint > 0 && <p className="after">{t`The stickers get new codes, so print them again.`}</p>}
       {state === 'gone' && wasShared && (

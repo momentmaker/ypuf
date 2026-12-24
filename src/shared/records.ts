@@ -523,20 +523,18 @@ export interface BackupLook {
   files: number;
   /** Stickers that need a new code, because this isn't the ypuf or the person that made the old one. */
   stickersToPrint: number;
-  /** Rent since the backup isn't written down, so nobody should be reminded of it yet. */
-  stopsReminders: boolean;
+  /** ypuf writes to these tenants by itself. That turns off, because it can't know what happened since the backup. */
+  stopsMessages: boolean;
   /** Why it can't be put back now. */
   problem: string | null;
 }
 
 /** Files whose records are back and whose bytes aren't. */
 export interface FilesToCome {
-  /** `path` is where each one is in the backup. */
-  files: { id: string; path: string }[];
-  /** They are in the bucket of a weekly backup, instead of inside the ZIP. */
-  isInBucket: boolean;
-  /** That bucket may be the one that is connected now, so ypuf can get them from there. */
-  canFetch: boolean;
+  /** `path` is where each one is in the backup, and `isInBucket` is for a weekly one, which isn't in the ZIP. */
+  files: { id: string; path: string; isInBucket: boolean }[];
+  /** A bucket is connected. It may be the one with the backup. */
+  hasBucket: boolean;
 }
 
 /** draft: not up yet. posted: up somewhere. closed: rented, or not for rent after all. */

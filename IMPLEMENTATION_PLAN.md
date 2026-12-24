@@ -90,11 +90,12 @@ Owner (2026-12-24): "great let's do that. yeah we can use backblaze", when asked
 **How it works**
 
 - What is in ypuf now always wins. While a cluster is there, only whole rentals that are missing from it come back. When the cluster is gone, all of it does. So nothing is overwritten or doubled, and restoring twice does nothing. To take a rental back to an older day, the owner deletes it first.
-- Every record keeps its id. Links in old emails work again, and the weekly backup doesn't send the same files twice.
+- Records keep their ids, so links in old emails work again and the weekly backup doesn't send the same files twice. Where an id belongs to someone else by now, such as a former partner who restored the same rentals first, the person gets an id of their own, and always the same one.
 - The browser opens the ZIP, so its size doesn't matter to the Worker. It sends the records in one request and the files one by one.
 - A backup is a file that anyone can edit. So every column has a rule in `restore/tables.ts`, tests compare that list with the database, and a row that points to someone else's record loses the link or stays out.
 - Whoever restores a cluster becomes its admin, and its rentals and files count toward their limits. Invitations, approvals, and other members don't come back.
-- Rent reminders to tenants turn off, because ypuf can't know who paid since the backup.
+- The messages that ypuf sends to tenants by itself turn off, because it can't know what happened since the backup.
+- A file that hasn't come yet is in the next export and backup, with where it is. Its bytes have to be as long as the backup says, so a photo from another day can't take its place.
 - A printed sticker keeps its code only for the person whose ypuf made the backup. The export has a seal that proves it. Otherwise someone who photographed a sticker could take over its page.
 - A column that is added later needs a default in `restore/tables.ts`, because older backups don't have it.
 

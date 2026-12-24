@@ -14,6 +14,7 @@ const LISTED_SIZE = 46;
 const LOCAL_SIZE = 30;
 const STORED = 0;
 const DEFLATED = 8;
+const TOO_BIG = 'too_big';
 
 export interface BackupCluster {
   id: string;
@@ -62,7 +63,7 @@ async function readZip(zip: Blob): Promise<Entry[]> {
   if (end < 0) throw notABackup();
   const [size, start] = [tail.getUint32(end + 12, true), tail.getUint32(end + 16, true)];
   if (start === IN_ZIP64) {
-    throw problem(t`That ZIP is too big to look into. Unpack it, then choose the folder.`);
+    throw new ApiError(TOO_BIG, t`That ZIP is too big to look into. Unpack it, then choose the folder.`);
   }
   const list = await viewOf(zip.slice(start, start + size));
   const entries: Entry[] = [];
@@ -118,12 +119,19 @@ async function findData(loose: Entry[]): Promise<{ data: Open; entries: Entry[] 
   const zips = loose
     .filter(({ path }) => path.toLowerCase().endsWith('.zip'))
     .sort((a, b) => nameOf(b.path).localeCompare(nameOf(a.path)));
+  let reason = notABackup();
   for (const zip of zips) {
-    const entries = await readZip(await zip.open());
-    const data = finder(entries)(DATA_FILE);
-    if (data) return { data, entries: [...entries, ...loose] };
+    try {
+      const entries = await readZip(await zip.open());
+      const data = finder(entries)(DATA_FILE);
+      if (data) return { data, entries: [...entries, ...loose] };
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      // A folder can have other ZIPs in it, and the next one may be the backup.
+      if (error.code === TOO_BIG) reason = error;
+    }
   }
-  throw notABackup();
+  throw reason;
 }
 
 interface Everything {

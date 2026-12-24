@@ -10,6 +10,7 @@ interface FileToCome {
   name: string;
   path: string;
   folder: string | null;
+  sizeBytes: number;
 }
 
 /** Files whose records are back, and that this person may still add to. */
@@ -20,7 +21,9 @@ export const COMING_FROM = `
 
 async function findFile({ db, actor }: AccountContext, fileId: string): Promise<FileToCome> {
   const file = await db
-    .prepare(`SELECT c.id, c.kind, c.name, c.path, c.folder ${COMING_FROM} AND c.id = ?2`)
+    .prepare(
+      `SELECT c.id, c.kind, c.name, c.path, c.folder, c.size_bytes AS sizeBytes ${COMING_FROM} AND c.id = ?2`,
+    )
     .bind(actor.userId, fileId)
     .first<FileToCome>();
   if (!file) throw notFound('file');
@@ -33,8 +36,11 @@ export async function receiveFileToCome(
   fileId: string,
   bytes: Uint8Array,
 ): Promise<StoredFile> {
-  const { id, kind, name } = await findFile(ctx, fileId);
-  const file: StoredFile = { id, name, contentType: typeOf(bytes, kind), sizeBytes: bytes.length };
+  const { id, kind, name, sizeBytes } = await findFile(ctx, fileId);
+  if (bytes.length !== sizeBytes) {
+    throw new AppError('invalid_input', 'This isn’t the file that the backup had.');
+  }
+  const file: StoredFile = { id, name, contentType: typeOf(bytes, kind), sizeBytes };
   await ctx.files.put(id, bytes, { httpMetadata: { contentType: file.contentType } });
   if (!(await addToBooks(ctx, file))) {
     await ctx.files.delete(id);

@@ -677,8 +677,8 @@ export const zh: Dictionary = {
       '什么都没少。这个备份里的出租房都还在 ypuf 里。',
     'Along with {0}.': '还包括 {0}。',
     'Still in ypuf, so nothing changes there: {0}.': '还在 ypuf 里、不会变的：{0}。',
-    'Rent reminders to tenants turn off, because ypuf can’t know who paid since that day. Write down the rent first, then turn them on again in your house rules.':
-      '给租客的房租提醒会关掉，因为 ypuf 不知道那天之后谁付过房租。请先把房租补记好，再到家规里重新打开。',
+    'Automatic messages to tenants turn off, because ypuf can’t know what happened since that day. Bring rent and repairs up to date first, then turn them on again in your house rules.':
+      '给租客的自动信息会关掉，因为 ypuf 不知道那天之后发生了什么。请先把房租和维修补记好，再到家规里重新打开。',
     'The stickers get new codes, so print them again.': '贴纸会换新的二维码，请重新打印。',
     'Only you will see it. Invite the people you shared it with again.':
       '只有你能看到。之前共享过的人需要重新邀请。',
@@ -2539,8 +2539,7 @@ export const zh: Dictionary = {
     'This belongs to a cluster that someone else runs. They can put it back.':
       '这属于别人管理的组，由对方来恢复。',
     'Connect the bucket with your backup first.': '请先连接存放备份的存储桶。',
-    'Something in this backup isn’t right, so nothing was changed.':
-      '这个备份里有不对的地方，所以什么都没有改动。',
+    'This isn’t the file that the backup had.': '这不是备份里的那个文件。',
     'Something in this backup isn’t right, so nothing was changed. It’s in {0}.':
       '这个备份里有不对的地方，所以什么都没有改动。位置：{0}。',
     'This backup has something that this version of ypuf doesn’t know, so nothing was changed. It’s in {0}.':

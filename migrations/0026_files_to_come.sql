@@ -13,6 +13,8 @@ CREATE TABLE files_to_come (
   kind TEXT NOT NULL,
   name TEXT NOT NULL,
   emailed_by TEXT,
+  -- What the backup says about the bytes. Others are turned away, so that no record ends up with the wrong photo.
+  content_type TEXT NOT NULL,
   size_bytes INTEGER NOT NULL,
   created_at TEXT NOT NULL,
   -- The listings that show it, as [{"listing_id", "position"}].

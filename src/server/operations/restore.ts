@@ -7,14 +7,14 @@ import { AppError, notFound } from '../errors.ts';
 import { CLUSTER_TABLES } from '../export.ts';
 import { accountChange, accountRead } from '../operation.ts';
 import { COMING_FROM } from '../restore/files.ts';
-import { type BackupInput, backupInput, type Plan, planRestore } from '../restore/plan.ts';
+import { type BackupInput, backupInput, NO_MESSAGES, type Plan, planRestore } from '../restore/plan.ts';
 import { countOf, insertInParts, insertMany, type Row } from './sql.ts';
 
 const nothing = z.strictObject({});
 
 const nothingMissing = () => new AppError('conflict', 'Everything in this backup is already in ypuf.');
 
-function look({ state, rentals, rows, files, stickersToPrint, stopsReminders, problem }: Plan): BackupLook {
+function look({ state, rentals, rows, files, stickersToPrint, stopsMessages, problem }: Plan): BackupLook {
   const count = (table: 'leases' | 'expenses' | 'repairs') => rows.get(table)?.length ?? 0;
   return {
     state,
@@ -24,19 +24,28 @@ function look({ state, rentals, rows, files, stickersToPrint, stopsReminders, pr
     repairs: count('repairs'),
     files: files.length,
     stickersToPrint,
-    stopsReminders,
+    stopsMessages,
     problem: problem?.message ?? null,
   };
 }
 
-/** The first statement does nothing without room for the rentals, and `where` keeps the others from going on alone. */
-function firstStep(
+interface FirstSteps {
+  first: D1PreparedStatement;
+  second: D1PreparedStatement[];
+  /** True only once this request has done the first step. ?2 and up are `proof`. */
+  isMine: string;
+  proof: string[];
+}
+
+/** The first step does nothing without room for the rentals, or when someone was faster. */
+function firstSteps(
   { db, actor, settings, now }: AccountContext,
-  { state, rows }: Plan,
+  { clusterId, state, rows }: Plan,
   { cluster }: BackupInput,
-): { first: D1PreparedStatement; where: string; proof: string } {
+): FirstSteps {
   const properties = rows.get('properties') ?? [];
   if (state === 'gone') {
+    const joinedAt = now.toISOString();
     return {
       first: db
         .prepare(
@@ -44,15 +53,24 @@ function firstStep(
            WHERE NOT EXISTS (SELECT 1 FROM clusters WHERE id = ?1) AND ${hasRoomForProperties('?4', '?5', '?6')}`,
         )
         .bind(
-          cluster.id,
+          clusterId,
           cluster.name,
-          cluster.created_at ?? now.toISOString(),
+          cluster.created_at ?? joinedAt,
           actor.userId,
           properties.length,
           settings.propertyLimit,
         ),
-      where: 'EXISTS (SELECT 1 FROM clusters WHERE id = ?2)',
-      proof: cluster.id,
+      // This runs right after the log entry, which is only there when the first step did something.
+      second: [
+        db
+          .prepare(
+            `INSERT INTO memberships (cluster_id, user_id, role, created_at)
+             SELECT ?1, ?2, 'admin', ?3 WHERE changes() > 0`,
+          )
+          .bind(clusterId, actor.userId, joinedAt),
+      ],
+      isMine: 'EXISTS (SELECT 1 FROM memberships WHERE cluster_id = ?2 AND user_id = ?3 AND created_at = ?4)',
+      proof: [clusterId, actor.userId, joinedAt],
     };
   }
   return {
@@ -61,8 +79,9 @@ function firstStep(
       properties.length,
       settings.propertyLimit,
     ]),
-    where: 'EXISTS (SELECT 1 FROM properties WHERE id = ?2)',
-    proof: String(properties[0]?.id),
+    second: [],
+    isMine: 'EXISTS (SELECT 1 FROM properties WHERE id = ?2)',
+    proof: [String(properties[0]?.id)],
   };
 }
 
@@ -87,21 +106,28 @@ function relinkBank(db: D1Database, clusterId: string, links: Row[]): D1Prepared
 function dropUnusedFirstCluster(
   { db, actor }: AccountContext,
   { state }: Plan,
-  clusterId: string,
+  { isMine, proof }: FirstSteps,
 ): D1PreparedStatement[] {
   if (state !== 'gone') return [];
-  const used = [...CLUSTER_TABLES, 'inboxes', 'files_to_come'].map(
+  const isUnused = [...CLUSTER_TABLES, 'inboxes', 'files_to_come'].map(
     (table) => `NOT EXISTS (SELECT 1 FROM ${table} WHERE cluster_id = clusters.id)`,
   );
   return [
     db
       .prepare(
-        `DELETE FROM clusters WHERE name = ?1 AND id <> ?2
-           AND (SELECT group_concat(user_id) FROM memberships WHERE cluster_id = clusters.id) = ?3
-           AND ${used.join(' AND ')}`,
+        `DELETE FROM clusters WHERE name = ?1 AND id <> ?2 AND ${isMine}
+           AND (SELECT group_concat(user_id) FROM memberships WHERE cluster_id = clusters.id) = ?5
+           AND ${isUnused.join(' AND ')}`,
       )
-      .bind(FIRST_CLUSTER_NAME, clusterId, actor.userId),
+      .bind(FIRST_CLUSTER_NAME, ...proof, actor.userId),
   ];
+}
+
+function stopMessages(db: D1Database, clusterId: string, { isMine, proof }: FirstSteps): D1PreparedStatement {
+  const silent = Object.entries(NO_MESSAGES).map(([column, value]) => `${column} = ${value ?? 'NULL'}`);
+  return db
+    .prepare(`UPDATE house_rules SET ${silent.join(', ')} WHERE cluster_id = ?1 AND ${isMine}`)
+    .bind(clusterId, ...proof);
 }
 
 function summaryOf({ state, rows }: Plan, { cluster }: BackupInput): string {
@@ -131,7 +157,7 @@ export const restoreOperations = [
     input: backupInput,
     access: 'person',
     async change(ctx, input) {
-      const { db, actor, now } = ctx;
+      const { db, actor } = ctx;
       const plan = await planRestore(ctx, input);
       const { state, rows, files, bankLinks, problem } = plan;
       if (state === 'not_yours') {
@@ -142,34 +168,24 @@ export const restoreOperations = [
       }
       if (state === 'here' && !rows.get('properties')?.length) throw nothingMissing();
       if (problem) throw problem;
-      const clusterId = input.cluster.id;
-      const { first, where, proof } = firstStep(ctx, plan, input);
+      const { clusterId } = plan;
+      const steps = firstSteps(ctx, plan, input);
+      const { first, second, isMine, proof } = steps;
       const others = [...rows].filter(([table]) => state === 'gone' || table !== 'properties');
       return {
         statements: [
           first,
-          ...(state === 'gone'
-            ? [
-                db
-                  .prepare(
-                    `INSERT INTO memberships (cluster_id, user_id, role, created_at)
-                     SELECT id, ?2, 'admin', ?3 FROM clusters WHERE id = ?1`,
-                  )
-                  .bind(clusterId, actor.userId, now.toISOString()),
-              ]
-            : []),
-          ...others.flatMap(([table, tableRows]) => insertInParts(db, table, tableRows, where, [proof])),
-          ...insertInParts(db, 'files_to_come', files, where, [proof]),
+          ...second,
+          ...others.flatMap(([table, tableRows]) => insertInParts(db, table, tableRows, isMine, proof)),
+          ...insertInParts(db, 'files_to_come', files, isMine, proof),
           db
             .prepare(
               'DELETE FROM deleted_files WHERE id IN (SELECT id FROM files_to_come WHERE account_id = ? AND cluster_id = ?)',
             )
             .bind(actor.userId, clusterId),
           ...relinkBank(db, clusterId, bankLinks),
-          ...(plan.stopsReminders
-            ? [db.prepare('UPDATE house_rules SET reminder_days = NULL WHERE cluster_id = ?').bind(clusterId)]
-            : []),
-          ...dropUnusedFirstCluster(ctx, plan, clusterId),
+          ...(plan.stopsMessages ? [stopMessages(db, clusterId, steps)] : []),
+          ...dropUnusedFirstCluster(ctx, plan, steps),
         ],
         refused: nothingMissing(),
         summary: summaryOf(plan, input),
@@ -187,14 +203,14 @@ export const restoreOperations = [
     access: 'person',
     async read(ctx): Promise<FilesToCome> {
       const { results } = await ctx.db
-        .prepare(`SELECT c.id, c.path, c.folder ${COMING_FROM} ORDER BY c.created_at, c.rowid`)
+        .prepare(
+          `SELECT c.id, c.path, c.folder IS NOT NULL AS isInBucket ${COMING_FROM} ORDER BY c.created_at, c.rowid`,
+        )
         .bind(ctx.actor.userId)
-        .all<{ id: string; path: string; folder: string | null }>();
-      const hasFolder = results.some(({ folder }) => folder !== null);
+        .all<{ id: string; path: string; isInBucket: number }>();
       return {
-        files: results.map(({ id, path }) => ({ id, path })),
-        isInBucket: hasFolder,
-        canFetch: hasFolder && (await findBackup(ctx)) !== null,
+        files: results.map((file) => ({ ...file, isInBucket: file.isInBucket === 1 })),
+        hasBucket: (await findBackup(ctx)) !== null,
       };
     },
   }),
