@@ -1,0 +1,126 @@
+import type { Home } from '../shared/home.ts';
+import type {
+  Account,
+  ActivityEntry,
+  Agent,
+  Approval,
+  Bill,
+  ExpenseList,
+  FileKind,
+  FileRecord,
+  MemberList,
+  Owner,
+  Property,
+  PropertyWithOwners,
+  UploadLink,
+  YearSummary,
+} from '../shared/records.ts';
+
+/** What each read returns. Every other operation is a change. */
+export interface Reads {
+  get_account: Account;
+  get_home: Home;
+  get_property: PropertyWithOwners;
+  list_properties: Property[];
+  list_expenses: ExpenseList;
+  summarize_expenses: YearSummary;
+  list_bills: Bill[];
+  list_files: FileRecord[];
+  get_approval: Approval;
+  list_approvals: Approval[];
+  list_members: MemberList;
+  list_owners: Owner[];
+  list_agents: Agent[];
+  list_activity: ActivityEntry[];
+}
+
+export type Input = Record<string, unknown>;
+
+export class ApiError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+  }
+}
+
+const UNREACHABLE = new ApiError('unreachable', 'Can’t reach ypuf. Check your connection and try again.');
+
+async function send<Result>(url: string, init: RequestInit): Promise<Result> {
+  const response = await fetch(url, init).catch(() => {
+    throw UNREACHABLE;
+  });
+  const body = await response.json().catch(() => null);
+  if (response.ok) return body as Result;
+  const { code, message } = body?.error ?? body ?? {};
+  throw new ApiError(
+    code ?? 'internal',
+    message ?? 'Something went wrong on our side. Try again in a minute.',
+  );
+}
+
+function postJson<Result>(url: string, body: unknown): Promise<Result> {
+  return send(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export function op<Result = { id: string }>(name: string, input: Input = {}): Promise<Result> {
+  return postJson(`/api/op/${name}`, input);
+}
+
+interface UploadOptions {
+  clusterId: string;
+  kind: FileKind;
+  propertyId?: string;
+  expenseId?: string;
+}
+
+export async function upload(file: File, options: UploadOptions): Promise<FileRecord> {
+  const { uploadUrl, maxBytes } = await op<UploadLink>('create_upload', {
+    name: file.name.slice(0, 200) || options.kind,
+    ...options,
+  });
+  if (file.size > maxBytes) {
+    throw new ApiError(
+      'invalid_input',
+      `“${file.name}” is too big. Files can be up to ${maxBytes / 1024 ** 2} MB.`,
+    );
+  }
+  return send(uploadUrl, { method: 'PUT', body: file });
+}
+
+interface Redirect {
+  redirect?: boolean;
+  url?: string;
+}
+
+export const auth = {
+  sendCode: (email: string) =>
+    postJson('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' }),
+
+  /** `agentRequest` is the signed query an agent's connection arrived with. The answer says where to go on. */
+  signIn: (email: string, otp: string, agentRequest: string | null) =>
+    postJson<Redirect>('/api/auth/sign-in/email-otp', {
+      email,
+      otp,
+      ...(agentRequest ? { oauth_query: agentRequest } : {}),
+    }),
+
+  signOut: () => postJson('/api/auth/sign-out', {}),
+
+  rename: (name: string) => postJson('/api/auth/update-user', { name }),
+
+  agentName: (clientId: string) =>
+    send<{ client_name?: string }>(
+      `/api/auth/oauth2/public-client?${new URLSearchParams({ client_id: clientId })}`,
+      {},
+    ),
+
+  answerAgent: (accept: boolean, agentRequest: string) =>
+    postJson<Redirect>('/api/auth/oauth2/consent', { accept, oauth_query: agentRequest }),
+};

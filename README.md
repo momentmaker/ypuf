@@ -36,7 +36,7 @@ Emails aren't sent while developing. The sign-in code appears in the terminal.
 | `pnpm check`                                 | Lint, types, and tests               |
 | `pnpm set-limit sam@example.com 10 --remote` | Let one account hold more properties |
 
-`PROPERTY_LIMIT` in `wrangler.jsonc` sets how many properties each account gets. Self-hosting? Set it to `"unlimited"`, and change `CONTACT_EMAIL` to your own address.
+`PROPERTY_LIMIT` in `cloudflare.config.ts` sets how many properties each account gets. Self-hosting? Set it to `"unlimited"`, and change `CONTACT_EMAIL` to your own address.
 
 ## How it fits together
 

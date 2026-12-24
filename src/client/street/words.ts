@@ -1,0 +1,101 @@
+import type { Home, HomeProperty, Need } from '../../shared/home.ts';
+import { capitalize, dayName, deadline, dollars, listOf, plural } from '../format.ts';
+
+type Mailbox = Home['mailbox'];
+
+const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+export function count(value: number): string {
+  return NUMBERS[value] ?? String(value);
+}
+
+export interface NeedWords {
+  what: string;
+  amount: string | null;
+  when: string;
+}
+
+export function needWords(need: Need, today: string): NeedWords {
+  switch (need.kind) {
+    case 'bill':
+      return {
+        what: need.title,
+        amount: need.amount === null ? 'Amount not in yet' : dollars(need.amount),
+        when: deadline(need.due, today),
+      };
+    case 'receipt':
+      return {
+        what: `Receipt for “${need.title}”`,
+        amount: dollars(need.amount),
+        when: `spent ${dayName(need.spentOn, today)}`,
+      };
+    case 'request':
+      return {
+        what: `${need.agent} asks: ${need.title.charAt(0).toLowerCase()}${need.title.slice(1)}`,
+        amount: null,
+        when: `answer ${deadline(need.due, today)}`,
+      };
+  }
+}
+
+export function finishedWords(need: Need): string {
+  return { bill: 'Paid', receipt: 'Receipt added', request: 'Answered' }[need.kind];
+}
+
+const isHouse = (home: HomeProperty) => home.kind !== 'land' && home.kind !== 'commercial';
+
+export function isMailEmpty({ unfiledReceipts, requests, invitations }: Mailbox): boolean {
+  return unfiledReceipts === 0 && requests.length === 0 && invitations.length === 0;
+}
+
+export function headline(homes: HomeProperty[], mailbox: Mailbox): string {
+  const needy = homes.filter((home) => home.needs.length > 0).length;
+  if (needy > 0) {
+    const [one, many] = homes.every(isHouse) ? ['house', 'houses'] : ['place', 'places'];
+    return `${capitalize(count(needy))} ${needy === 1 ? `${one} needs` : `${many} need`} you`;
+  }
+  return isMailEmpty(mailbox) ? 'All unf*ed.' : 'You’ve got mail';
+}
+
+const withArticle = (noun: string) => `${/^[aeiou]/.test(noun) ? 'an' : 'a'} ${noun}`;
+
+function some(total: number, noun: string): string {
+  return total === 1 ? withArticle(noun) : `${count(total)} ${noun}s`;
+}
+
+export function needSummary(homes: HomeProperty[]): string {
+  const needs = homes.flatMap((home) => home.needs);
+  const bills = needs.filter((need) => need.kind === 'bill');
+  const taxes = bills.filter((bill) => bill.category === 'taxes').length;
+  const insurance = bills.filter((bill) => bill.category === 'insurance').length;
+  const otherBills = bills.length - taxes - insurance;
+  const receipts = needs.filter((need) => need.kind === 'receipt').length;
+  const requests = needs.filter((need) => need.kind === 'request');
+  const agents = [...new Set(requests.map((request) => request.agent))];
+
+  const groups: string[] = [];
+  if (taxes > 0) groups.push(some(taxes, 'tax bill'));
+  if (insurance > 0) groups.push(some(insurance, 'insurance bill'));
+  if (otherBills > 0) {
+    const isOnlyKind = otherBills === bills.length;
+    if (isOnlyKind) groups.push(some(otherBills, 'bill'));
+    else groups.push(otherBills === 1 ? 'another bill' : `${count(otherBills)} other bills`);
+  }
+  if (receipts > 0) groups.push(some(receipts, 'missing receipt'));
+  if (requests.length > 0) groups.push(`${some(requests.length, 'question')} from ${listOf(agents)}`);
+  return `${capitalize(listOf(groups))}.`;
+}
+
+export function mailLines({ unfiledReceipts, requests, invitations }: Mailbox): string[] {
+  const agents = [...new Set(requests.map((request) => request.agent))];
+  return [
+    unfiledReceipts > 0 && `${plural(unfiledReceipts, 'receipt')} to file`,
+    requests.length > 0 && `${plural(requests.length, 'question')} from ${listOf(agents)}`,
+    invitations.length > 0 && plural(invitations.length, 'invitation'),
+  ].filter((line) => line !== false);
+}
+
+/** Houses don't trade places while the owner is looking at them. */
+export function keepOrder(before: string[], now: string[]): string[] {
+  return [...before.filter((id) => now.includes(id)), ...now.filter((id) => !before.includes(id))];
+}

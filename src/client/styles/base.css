@@ -1,0 +1,332 @@
+@import "@fontsource/marcellus/400.css";
+@import "@fontsource-variable/hanken-grotesk/wght.css";
+
+:root {
+  --gold: #ffd27a;
+  --on-gold: #1c2036;
+  --display: "Marcellus", Georgia, serif;
+  --body: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --side: 60px;
+
+  color-scheme: light;
+  --page: #ffffff;
+  --panel: #f1f5fa;
+  --ink: #16203a;
+  --soft: #4c5875;
+  --line: #d9e0ea;
+  --border: #76829e;
+  --link: #1f4a86;
+  --danger: #a32c1b;
+  --selected: #fff2d6;
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --page: #0c1531;
+  --panel: #142042;
+  --ink: #f0f3fb;
+  --soft: #b4c1e0;
+  --line: #28355c;
+  --border: #7385b4;
+  --link: #ffd27a;
+  --danger: #ffa08d;
+  --selected: #2b2f45;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--page);
+  color: var(--ink);
+  accent-color: var(--ink);
+  scrollbar-color: var(--border) transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) {
+    background: #0c1531;
+  }
+}
+
+body {
+  font: 400 1.0625rem / 1.5 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+  min-height: 100svh;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus, var(--link));
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 400;
+  font-family: var(--display);
+  text-wrap: balance;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.paints {
+  position: absolute;
+}
+
+.icon {
+  flex: none;
+}
+
+.lit-window {
+  flex: none;
+  vertical-align: -2px;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.2s,
+    transform 0.2s var(--ease-out);
+}
+
+.button:hover {
+  background: #ffe0a3;
+}
+
+.button:active {
+  transform: scale(0.98);
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.button.quiet {
+  background: none;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.button.quiet:hover {
+  background: var(--panel);
+}
+
+.button.danger {
+  background: var(--danger);
+  color: var(--page);
+}
+
+.text-button {
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.text-button:hover {
+  text-decoration-thickness: 2px;
+}
+
+.text-button:disabled {
+  opacity: 0.6;
+}
+
+.text-button.danger {
+  color: var(--danger);
+}
+
+/* Forms */
+
+.field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.field label,
+fieldset legend {
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+.field input,
+.field select,
+.field textarea,
+.input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--ink);
+  caret-color: var(--link);
+}
+
+.field textarea {
+  min-height: 110px;
+  padding: 11px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.field ::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline-offset: 0;
+  border-radius: 10px;
+}
+
+.hint {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.problem {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+.form {
+  display: grid;
+  gap: 22px;
+}
+
+.form-row {
+  display: grid;
+  gap: 22px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+.dialog {
+  margin: auto;
+  width: min(460px, calc(100vw - 40px));
+  padding: 28px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: 0 24px 70px rgb(4 10 30 / 0.45);
+}
+
+.dialog::backdrop {
+  background: rgb(7 14 38 / 0.6);
+}
+
+.dialog h2 {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  margin-bottom: 10px;
+}
+
+.dialog .choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 22px;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --side: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore-start lint/complexity/noImportantStyles: a reader's own setting beats every rule here */
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+    /* biome-ignore-end lint/complexity/noImportantStyles: see above */
+  }
+}

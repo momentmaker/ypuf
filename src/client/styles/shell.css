@@ -1,0 +1,345 @@
+/* The sky, on the home screen and across the top of every page */
+
+.sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.heaven {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hills,
+.skyline {
+  position: absolute;
+  bottom: -1px;
+}
+
+.hills {
+  left: 0;
+  width: 100%;
+  height: 230px;
+}
+
+.skyline {
+  left: 47.5%;
+  width: 280px;
+  bottom: 40px;
+}
+
+.star {
+  animation: twinkle 5s ease-in-out infinite;
+}
+
+@keyframes twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Navigation */
+
+.top-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: 92px;
+  padding: 0 var(--side);
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  --focus: currentColor;
+}
+
+.top-bar .name {
+  margin-right: auto;
+  font: 400 1.4375rem var(--display);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.places {
+  display: flex;
+  gap: 32px;
+}
+
+.places a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.places a:hover,
+.places a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+
+.places a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.for-phones {
+  display: none;
+}
+
+.tabs {
+  display: none;
+}
+
+/* Pages */
+
+.strip {
+  position: relative;
+  height: 216px;
+}
+
+.strip .hills {
+  height: 70px;
+}
+
+.strip .skyline {
+  width: 150px;
+  bottom: 12px;
+}
+
+.page-title {
+  position: absolute;
+  left: var(--side);
+  bottom: 26px;
+  max-width: min(58%, 820px);
+  z-index: 2;
+  --focus: currentColor;
+}
+
+.page-title h1 {
+  font-size: 2.75rem;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+}
+
+.page-title p {
+  margin-top: 4px;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  margin-left: -4px;
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.strip.with-house {
+  height: 300px;
+}
+
+.strip-house {
+  position: absolute;
+  right: var(--side);
+  bottom: 0;
+  width: 236px;
+  height: 200px;
+  z-index: 1;
+}
+
+.strip-house svg {
+  position: absolute;
+  bottom: -30px;
+  width: 236px;
+  overflow: visible;
+}
+
+.work {
+  position: relative;
+  z-index: 2;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 40px var(--side) 96px;
+  background: var(--page);
+}
+
+@media (max-width: 1040px) {
+  .top-bar {
+    gap: 22px;
+  }
+
+  .places {
+    gap: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .top-bar {
+    height: 64px;
+    gap: 12px;
+  }
+
+  .top-bar .name {
+    font-size: 1.1875rem;
+  }
+
+  .top-bar .button {
+    min-height: 44px;
+    padding: 0 18px;
+  }
+
+  .places,
+  .for-computers {
+    display: none;
+  }
+
+  .for-phones {
+    display: inline-flex;
+  }
+
+  .tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #0a1228;
+    color: #c3cfea;
+    font-size: 0.8125rem;
+    --focus: var(--gold);
+  }
+
+  .tabs a {
+    flex: 1;
+    min-width: 0;
+    height: 64px;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 3px;
+    text-decoration: none;
+  }
+
+  .tabs a[aria-current="page"] {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .tabs a:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .strip {
+    height: 172px;
+  }
+
+  .strip .orb {
+    display: none;
+  }
+
+  .strip.with-house {
+    height: 340px;
+  }
+
+  .strip.with-house .orb {
+    display: initial;
+  }
+
+  .page-title {
+    max-width: none;
+    right: var(--side);
+    bottom: 18px;
+  }
+
+  .with-house .page-title {
+    top: 64px;
+    bottom: auto;
+  }
+
+  .page-title h1 {
+    font-size: 2.125rem;
+  }
+
+  .strip-house,
+  .strip-house svg {
+    width: 190px;
+  }
+
+  .strip-house svg {
+    bottom: -24px;
+  }
+
+  .work {
+    padding: 28px var(--side) 120px;
+  }
+}
+
+@media (max-width: 380px) {
+  .top-bar .name {
+    font-size: 1.0625rem;
+  }
+
+  .top-bar .button {
+    padding: 0 14px;
+    font-size: 1rem;
+  }
+}
+
+/* Lamps, wherever a house is drawn */
+
+.halo {
+  opacity: calc(0.9 * var(--night, 0));
+}
+
+.pool {
+  opacity: var(--night, 0);
+}
+
+.bulbs {
+  opacity: calc(0.35 + 0.65 * var(--night, 0));
+}
+
+.fireflies {
+  opacity: var(--night, 0);
+}
+
+.fireflies circle {
+  animation: drift 6s ease-in-out infinite;
+}
+
+.lit,
+.halo,
+.pool {
+  transition: opacity 0.7s var(--ease-out);
+}
+
+.off .lit,
+.off .halo,
+.off .pool {
+  opacity: 0;
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+
+  30%,
+  70% {
+    opacity: 1;
+  }
+
+  50% {
+    transform: translate(22px, -26px);
+  }
+}

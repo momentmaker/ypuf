@@ -1,0 +1,46 @@
+const PATHS = {
+  home: 'M4 11.5 12 5l8 6.5M6 10v9h12v-9M10 19v-5h4v5',
+  properties: 'M4 19V9l5-4 5 4v10M14 19v-7h6v7M2.5 19h19M8 12h2M8 15.5h2',
+  expenses: 'M6 3.5h12v17l-2.4-1.6-2.4 1.6-2.4-1.6-2.4 1.6L6 20.5zM9 8.5h6M9 12.5h6',
+  files: 'M3.5 6.5h6l2 2.5h9v10h-17z',
+  settings:
+    'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  plus: 'M12 5v14M5 12h14',
+  receipt: 'M6 3.5h12v17l-2.4-1.6-2.4 1.6-2.4-1.6-2.4 1.6L6 20.5zM9 8.5h6M9 12.5h6',
+  document: 'M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6',
+  photo: 'M4 5.5h16v13H4zM4 15.5l4.5-4.5 4 4 2.5-2.5 5 5M15.5 9.5h.01',
+  copy: 'M9 9h10.5v10.5H9zM15 9V4.5H4.5V15H9',
+  check: 'M5 12.5 10 17.5 19 7',
+  back: 'M14.5 5.5 8 12l6.5 6.5',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      className="icon"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/** The street's sign that something needs the owner, small enough for a table. */
+export function LitWindow() {
+  return (
+    <svg className="lit-window" viewBox="0 0 16 18" width={14} height={16} aria-hidden="true">
+      <rect x={1} y={1} width={14} height={16} rx={1.5} fill="#ffc861" stroke="#8d5c25" strokeWidth={1.5} />
+      <path d="M8 1v16M1 9h14" stroke="#8d5c25" strokeWidth={1.5} />
+    </svg>
+  );
+}

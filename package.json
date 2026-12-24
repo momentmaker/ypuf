@@ -7,37 +7,45 @@
   "type": "module",
   "packageManager": "pnpm@10.18.2",
   "scripts": {
-    "dev": "wrangler dev",
-    "db:local": "wrangler d1 migrations apply ypuf --local",
-    "types": "wrangler types worker-configuration.d.ts",
-    "typecheck": "tsc --noEmit",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "db:local": "node scripts/migrate.ts --local",
+    "db:remote": "node scripts/migrate.ts --remote",
+    "types": "cf workers types",
+    "typecheck": "tsc && tsc --project src/client",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "set-limit": "node scripts/set-limit.ts"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "set-limit": "node scripts/set-limit.ts",
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "@better-auth/mcp": "^1.7.32",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource/marcellus": "^5.3.1",
     "@modelcontextprotocol/server": "^2.6.0",
     "better-auth": "^1.7.32",
     "client-zip": "^2.6.0",
     "hono": "^5.0.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
+    "@cloudflare/vite-plugin": "^2.0.0",
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "cf": "^1.4.0",
     "fflate": "^0.8.4",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.177.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild",
-      "workerd"
-    ]
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }

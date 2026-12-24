@@ -1,0 +1,106 @@
+.house-picker {
+  display: grid;
+  gap: 26px;
+}
+
+.house-picker legend {
+  margin-bottom: 10px;
+}
+
+.styles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  gap: 8px;
+}
+
+.choice {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.trees .choice {
+  align-content: center;
+  padding: 0 18px;
+  border-radius: 99px;
+}
+
+.choice:hover {
+  background: var(--panel);
+}
+
+.choice:has(input:checked) {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.choice:has(input:focus-visible) {
+  outline: 3px solid var(--link);
+  outline-offset: 1px;
+}
+
+.thumbnail {
+  width: 100%;
+  max-width: 128px;
+}
+
+.thumbnail .halo,
+.thumbnail .lit,
+.thumbnail .pool {
+  display: none;
+}
+
+.trees,
+.paints-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.swatch {
+  align-content: center;
+  padding: 7px;
+  border-radius: 99px;
+}
+
+.dab {
+  width: 32px;
+  height: 32px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px rgb(20 30 60 / 0.3);
+}
+
+.swatch:has(input:checked) {
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+
+.exact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-left: 10px;
+}
+
+.exact input {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.exact.chosen label {
+  font-weight: 600;
+}

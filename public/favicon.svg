@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>ypuf</title>
+  <rect width="32" height="32" rx="7" fill="#13224a" />
+  <path d="M4 17 16 6l12 11h-3v10H7V17z" fill="#33477a" />
+  <path d="M12 16h8v8h-8z" fill="#ffd27a" />
+  <path d="M15.3 16h1.4v8h-1.4zM12 19.3h8v1.4h-8z" fill="#8d5c25" />
+</svg>
