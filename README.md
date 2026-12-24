@@ -17,6 +17,8 @@
 - **Repairs**, from "the sink leaks" to who's coming to what it cost. Marking one as done records the expense.
 - **A sticker for each home.** Print it and put it inside a cabinet door. It says where the water shuts off, and whoever lives there can scan it to report what broke, with photos and no account.
 - **A price book.** Ask whether a quote is fair. It answers with what at least five other landlords in the area paid, never with who they are, and only counts people who chose to share.
+- **Property tax cases** for Travis and Williamson counties, Texas. ypuf holds each rental up against homes just like it in the county's own records, and says whether it's worth protesting. If it is, you get the packet to sign and send, with every home and the math, and it keeps track until it's settled. If it isn't, it says so. You file it, not ypuf.
+- **An address check for anyone.** `/check` says whether a home in those counties is valued higher than its neighbors, without an account. It never says who owns it.
 - **Properties and owners**, grouped into clusters you can share. Houses, condos, duplexes, up to apartment buildings with every unit on its own. Owners can be people or LLCs, with shares.
 - **Roles.** Viewers see, managers add and edit, admins delete and invite.
 - **Rental listings.** Write one next to a live preview. ypuf uses the facts it already has, says what's missing, and points out wording that can break fair housing rules. Then **Copy for your AI** hands the listing to your agent with step-by-step instructions for Zillow, HotPads, or any other site. You sign in and say yes before anything goes up.
@@ -48,6 +50,7 @@ Then open http://localhost:8787. Emails aren't sent while developing. The sign-i
 | `pnpm check`                                 | Lint, types, tests, and build        |
 | `pnpm db:local`                              | Update the database on your computer |
 | `pnpm db:remote`                             | Update the hosted database           |
+| `pnpm counties`                              | Load what a county says about homes  |
 | `pnpm set-limit sam@example.com 10 --remote` | Let one account hold more properties |
 | `pnpm ship`                                  | Put this version online              |
 
@@ -60,6 +63,8 @@ Sign-in emails go through [Resend](https://resend.com) when you give it a key, w
 ## How it fits together
 
 Everything ypuf can do is one list of operations in `src/server/operations`. The website and agents both call that list, so permissions, approvals, and the activity log work the same for both. The website is in `src/client`, and what both sides share is in `src/shared`.
+
+What counties say about homes lives in a database of its own (`counties/migrations`). [docs/self-hosting.md](docs/self-hosting.md#property-taxes) says how to fill it. To try the tax pages with homes that don't exist, run `pnpm counties made-up scripts/counties/made-up.example.json --local`, and add a property at one of the addresses in that file.
 
 Instructions for posting on a rental site are plain Markdown files in `playbooks`. To add a site, see [docs/playbooks.md](docs/playbooks.md).
 

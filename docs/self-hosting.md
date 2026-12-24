@@ -61,6 +61,7 @@ cp hosting.example.json hosting.json
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `address`               | Where you'll open ypuf, such as `https://rentals.example.com`                                                                                     |
 | `databaseId`            | The `uuid` from step 3                                                                                                                            |
+| `countiesDatabaseId`    | Only for [property taxes](#property-taxes), and not in the example file. Leave it out to go without them                                          |
 | `emailFrom`             | The address sign-in emails come from. Its domain has to be the one you set up for sending                                                         |
 | `people`                | Who can make an account, such as `["you@example.com"]`. Others get in when someone inside invites them. `"anyone"` opens it to the whole internet |
 | `contactEmail`          | Shown to people who reach a limit. Leave it empty if there are no limits                                                                          |
@@ -117,6 +118,39 @@ Good to know:
 - On Cloudflare's free plan, a big attachment can go over the 10 milliseconds that a request may compute. See [What it costs](#what-it-costs).
 
 > Nobody has tried this on a real domain yet. These steps come from [Cloudflare's own pages](https://developers.cloudflare.com/email-service/). If one doesn't match what you see, please open an issue.
+
+## Property taxes
+
+This one is optional too. It covers rentals in Travis and Williamson counties, Texas. What the counties say about homes goes into a second database, because it's far bigger than your own records: about 130 MB for both. It has facts about homes, and never who owns them.
+
+It needs Cloudflare's paid plan while you load it. Both counties together come to about 2.4 million written rows, and the free plan stops at 100,000 a day.
+
+1. Make the database, and put the `uuid` it prints in `hosting.json` as `countiesDatabaseId`:
+
+   ```sh
+   pnpm exec cf d1 create --name ypuf-counties
+   ```
+
+2. Run `pnpm ship`.
+3. Load Williamson. This downloads its open data by itself:
+
+   ```sh
+   pnpm counties williamson --remote
+   ```
+
+4. Load Travis. First download this year's appraisal export, a big zip, from [traviscad.org/publicinformation](https://traviscad.org/publicinformation):
+
+   ```sh
+   pnpm counties travis ~/Downloads/<the zip> --remote
+   ```
+
+If a load stops partway, run the same command again with `--resume`. Until it's done, that county says it has no records.
+
+**When to load again.** Twice a year. In April, once the counties send out notices, load the new values with `--preliminary` at the end. In fall, when the final ones are out, load them without it. The deadline and the tax year follow what you loaded, so don't load spring values before the notices go out.
+
+> Only the copy on our own computer has been loaded so far. Nobody has tried `--remote` yet. If it doesn't match what you see, please open an issue.
+
+**Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file like `scripts/counties/made-up.example.json` and run `pnpm counties made-up <the file> --remote`. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county takes its made-up homes away, so put them back afterwards. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
 
 ## Update it
 

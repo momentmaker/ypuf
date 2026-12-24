@@ -206,6 +206,12 @@ Text links in the top bar; the current one is heavier (600) with a 2px underline
 ### Tables and lists
 `.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner. Use `.steps` for numbered instructions, inside `<details className="more">` when there is more than one way to do it.
 
+### Spread
+One number among others like it (`ui/Spread.tsx`): a hairline of dollars with a dot for each similar home, a tick at the middle one, and the owner's own. The owner's mark is a lit window only while there is something to do; otherwise it is an ink dot. The two numbers that matter are written out, and a sentence for screen readers says the rest.
+
+### Paper
+A page that ends up on paper (`.paper`) looks the same on the screen, up to 7.5in wide. Printing keeps only the paper, in black on white at any hour. Anything around it that belongs to the screen gets `.screen-only`. Each letter starts a new page, and its evidence another. Addresses stay the way the county writes them there; everywhere else, use `readable`.
+
 ### Flagged words
 `mark` points out words to change: the `--selected` tint with a 2px `--danger` underline. A list beside it always says which words, why, and what to write instead, so the color is never the only sign.
 

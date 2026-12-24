@@ -95,7 +95,7 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 | Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                                                         |                     | Complete    |
 | Units         | What kind of place it is, and the units inside it                                                                                         | `0007_units.sql`    | Complete    |
 | Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out                                    | `0011_rent.sql`     | In Progress |
-| Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account                                        | `0008_taxes.sql`    | In Progress |
+| Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account                                        | `0008_taxes.sql`    | Complete    |
 | Repairs       | Repairs, vendors, unit stickers, price book                                                                                               | `0009_repairs.sql`  | In Progress |
 | Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                                                      | `0010_listings.sql` | Complete    |
 | Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | In Progress |
@@ -161,8 +161,8 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 - 20 properties produce 20 packets in one action.
 - Every packet shows each comparable, its source, and the math.
   **Tests**: parser against real sample rows from each county; comparable selection on fixed cases; deadline rules including weekends and late notices; re-running past protests to check the odds estimate; packet totals recomputed independently.
-  **Open question**: why owners win less often. Check how many withdrew or missed the hearing before promising to close the gap.
-  **Status**: Not Started
+  **Why owners win less often** (answered 2026-12-24 from Williamson's 2026 results): 676 of 2,948 owners without an agent (23%) never showed up, and next to none of them got anything. Of those who did, 71% with a gap of 10% or more got a lower value (96 protests, usual cut 8.7%), 65% with a gap of 3 to 10% (212 protests, 3.9%), and 48% with less or none. `node scripts/protest-odds.ts` works these out again.
+  **Status**: In Progress. Built, and run on the real 2026 values of both counties: 594,059 homes in 129 MB. About 22% of Travis houses and 12% of Williamson houses without a homestead exemption come out as worth protesting. Left: check the owner's own properties against the district, load it online, and load the 2027 values once notices go out.
 
 ## Stage 3: Run the rental
 
