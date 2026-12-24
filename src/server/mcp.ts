@@ -1,5 +1,6 @@
 import { requireMcpAuth } from '@better-auth/mcp';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
 import { type Auth, mcpUrl, READ_SCOPE, WRITE_SCOPE } from './auth.ts';
 import type { AccountContext } from './context.ts';
 import { AppError } from './errors.ts';
@@ -77,7 +78,7 @@ function buildServer(ctx: AccountContext): McpServer {
       operation.name,
       {
         description: operation.description,
-        inputSchema: operation.input,
+        inputSchema: forAgents(operation.input),
         annotations: {
           readOnlyHint: operation.access === 'read',
           destructiveHint: operation.access === 'approval',
@@ -88,6 +89,18 @@ function buildServer(ctx: AccountContext): McpServer {
     );
   }
   return server;
+}
+
+/** The same checks, described without patterns. An agent reads every tool first, and dates and ids say it in a word. */
+function forAgents(input: Operation['input']) {
+  const describe = () =>
+    z.toJSONSchema(input, {
+      io: 'input',
+      override: ({ jsonSchema }) => {
+        delete jsonSchema.pattern;
+      },
+    });
+  return { '~standard': { ...input['~standard'], jsonSchema: { input: describe, output: describe } } };
 }
 
 function isOffered(operation: Operation, canWrite: boolean): boolean {

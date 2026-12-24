@@ -37,6 +37,7 @@ export function ListingsPage() {
         <NewListing
           homes={rentable}
           chosen={rentable.find(({ id }) => id === chosen) ?? rentable[0]}
+          startUnit={params.get('unit')}
           onChoose={start}
           onCancel={() => setParams({}, { replace: true })}
         />
@@ -56,13 +57,14 @@ export function ListingsPage() {
 interface NewListingProps {
   homes: HomeProperty[];
   chosen: HomeProperty | undefined;
+  startUnit: string | null;
   onChoose: (propertyId: string) => void;
   onCancel: () => void;
 }
 
-function NewListing({ homes, chosen, onChoose, onCancel }: NewListingProps) {
+function NewListing({ homes, chosen, startUnit, onChoose, onCancel }: NewListingProps) {
   const navigate = useNavigate();
-  const [unitId, setUnitId] = useState<string | null>(null);
+  const [unitId, setUnitId] = useState(startUnit);
   const propertyId = chosen?.id;
   const { data: property } = useRead('get_property', chosen?.unitCount ? { propertyId } : null);
   const create = useAction(async () => {

@@ -9,6 +9,16 @@ export const namesOf = (tenants: Tenant[]): string => listOf(tenants.map(({ name
 export const firstNamesOf = (tenants: Tenant[]): string =>
   listOf(tenants.map(({ name }) => name.split(' ')[0] ?? name));
 
+/** The lease of whoever lives in a unit now. For a whole building, only when one lease covers it. */
+export function leaseAt<T extends Pick<Lease, 'unitId' | 'movedOutOn'>>(
+  leases: T[],
+  unitId: string | null,
+): T | undefined {
+  const current = leases.filter(({ movedOutOn }) => movedOutOn === null);
+  if (unitId === null) return current.length === 1 ? current[0] : undefined;
+  return current.find((lease) => lease.unitId === unitId || lease.unitId === null);
+}
+
 /** Where the tenants stand today, in a few words. */
 export function standingWords(
   { balance, openSince, isLate, nextRentOn }: Pick<Lease, 'balance' | 'openSince' | 'isLate' | 'nextRentOn'>,

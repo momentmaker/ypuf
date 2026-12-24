@@ -59,6 +59,9 @@ export function longDay(date: string, today: string): string {
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;
 }
 
+export const weekday = (date: string): string =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+
 export function deadline(due: string, today: string): string {
   const days = daysBetween(today, due);
   if (days < 0) return `${-days} ${days === -1 ? 'day' : 'days'} late`;

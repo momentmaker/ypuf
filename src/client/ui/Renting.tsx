@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
 import { useRead } from '../data.ts';
+import { newLeasePath, newListingPath } from '../links.ts';
 import { namesOf, standingWords } from '../rent.ts';
 import { Problem } from './Field.tsx';
 import { LitWindow } from './Icon.tsx';
@@ -35,8 +36,8 @@ export function Renting({ property, today, canWrite }: RentingProps) {
                 {namesOf(lease.tenants)}
               </Link>
               <span className="soft">
-                {lease.unit !== null && `${unitWords(lease.unit)}, `}
-                {lease.movedOutOn === null ? standingWords(lease, today) : 'moved out'}
+                {lease.unit !== null && `${unitWords(lease.unit)}. `}
+                {lease.movedOutOn === null ? standingWords(lease, today) : 'Moved out'}
               </span>
             </span>
           </li>
@@ -48,12 +49,14 @@ export function Renting({ property, today, canWrite }: RentingProps) {
               {unit !== null && <span className="soft">No lease yet</span>}
             </span>
             {canWrite && (
-              <Link
-                className="text-button"
-                to={`/leases/new?${new URLSearchParams({ property: propertyId, ...(unit ? { unit: unit.id } : {}) })}`}
-              >
-                Add the lease
-              </Link>
+              <span className="row-actions">
+                <Link className="text-button" to={newListingPath(propertyId, unit?.id ?? null)}>
+                  Find a tenant
+                </Link>
+                <Link className="text-button" to={newLeasePath(propertyId, unit?.id ?? null)}>
+                  Add the lease
+                </Link>
+              </span>
             )}
           </li>
         ))}

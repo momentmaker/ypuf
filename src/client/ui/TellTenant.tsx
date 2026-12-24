@@ -1,0 +1,42 @@
+import { useNavigate } from 'react-router';
+import { unitWords } from '../../shared/buildings.ts';
+import type { Repair } from '../../shared/repairs.ts';
+import { useAccount } from '../account.tsx';
+import { op } from '../api.ts';
+import { useAction, useRead } from '../data.ts';
+import { repairLetter } from '../letters.ts';
+import { firstNamesOf, leaseAt, namesOf } from '../rent.ts';
+import { Problem } from './Field.tsx';
+
+interface TellTenantProps {
+  repair: Repair;
+  today: string;
+}
+
+/** Writes the tenant a message about a repair. It waits on their lease until someone sends it. */
+export function TellTenant({ repair, today }: TellTenantProps) {
+  const { clusterId, propertyId, unitId } = repair;
+  const { user } = useAccount();
+  const navigate = useNavigate();
+  const { data: leases } = useRead('list_leases', { clusterId, propertyId, today });
+  const lease = leases && leaseAt(leases, unitId);
+  const write = useAction(async () => {
+    if (!lease) return;
+    const letter = repairLetter({ lease, sender: user.name || user.email, today }, repair);
+    await op('draft_message', { leaseId: lease.id, ...letter });
+    navigate(`/leases/${lease.id}#messages`);
+  });
+  if (!lease) return null;
+  return (
+    <li className="row">
+      <span className="grow">
+        <span className="name">{namesOf(lease.tenants)}</span>
+        <span className="soft">Lives {lease.unit === null ? 'here' : `in ${unitWords(lease.unit)}`}</span>
+      </span>
+      <button type="button" className="text-button" disabled={write.isBusy} onClick={() => write.run()}>
+        {write.isBusy ? 'One moment…' : `Tell ${firstNamesOf(lease.tenants)}`}
+      </button>
+      <Problem error={write.error} />
+    </li>
+  );
+}

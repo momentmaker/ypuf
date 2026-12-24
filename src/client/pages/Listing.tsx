@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import { listingWording } from '../../shared/listings.ts';
 import type { ListingDetail, ListingStatus, PropertyWithOwners } from '../../shared/records.ts';
@@ -7,6 +7,7 @@ import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { localDate } from '../format.ts';
+import { newLeasePath } from '../links.ts';
 import { listingFields, type TypedListing, typedListing, withTyped } from '../listings.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { Confirm } from '../ui/Confirm.tsx';
@@ -143,6 +144,12 @@ function Finish({ listing, name }: { listing: ListingDetail; name: string }) {
           ? 'Open this listing again, and change what’s different.'
           : 'Close the listing. It stays here for next time.'}
       </p>
+      {isClosed && (
+        <p>
+          Or is someone moving in?{' '}
+          <Link to={newLeasePath(listing.propertyId, listing.unitId)}>Add the lease</Link>.
+        </p>
+      )}
       <div className="form-actions after">
         <button type="button" className="button quiet" disabled={change.isBusy} onClick={() => change.run()}>
           {isClosed ? 'Open it again' : 'It’s rented'}
