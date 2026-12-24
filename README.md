@@ -13,6 +13,9 @@
 - **Your old records, brought in for you.** Your AI goes through your spreadsheets, email, and folders and drafts every property and expense, with where it found each one. You tick what's right, and only that counts.
 - **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
 - **Bills** with due dates. Paying one records the expense.
+- **Repairs**, from "the sink leaks" to who's coming to what it cost. Marking one as done records the expense.
+- **A sticker for each home.** Print it and put it inside a cabinet door. It says where the water shuts off, and whoever lives there can scan it to report what broke, with photos and no account.
+- **A price book.** Ask whether a quote is fair. It answers with what at least five other landlords in the area paid, never with who they are, and only counts people who chose to share.
 - **Properties and owners**, grouped into clusters you can share. Houses, condos, duplexes, up to apartment buildings with every unit on its own. Owners can be people or LLCs, with shares.
 - **Roles.** Viewers see, managers add and edit, admins delete and invite.
 - **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).

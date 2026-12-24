@@ -340,11 +340,16 @@ export const propertyOperations = [
         .prepare(
           `SELECT (SELECT count(*) FROM expenses WHERE property_id = ?1) AS expenses,
                   (SELECT count(*) FROM files WHERE property_id = ?1
-                     OR expense_id IN (SELECT id FROM expenses WHERE property_id = ?1)) AS files`,
+                     OR expense_id IN (SELECT id FROM expenses WHERE property_id = ?1)) AS files,
+                  (SELECT count(*) FROM repairs WHERE property_id = ?1) AS repairs`,
         )
         .bind(propertyId)
-        .first<{ expenses: number; files: number }>();
-      const contents = alongWith([counts?.expenses ?? 0, 'expense'], [counts?.files ?? 0, 'file']);
+        .first<{ expenses: number; files: number; repairs: number }>();
+      const contents = alongWith(
+        [counts?.expenses ?? 0, 'expense'],
+        [counts?.repairs ?? 0, 'repair'],
+        [counts?.files ?? 0, 'file'],
+      );
       return {
         statements: [
           ctx.db

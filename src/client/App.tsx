@@ -22,9 +22,13 @@ import { NewPropertyPage } from './pages/NewProperty.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
 import { RentPage } from './pages/Rent.tsx';
+import { RepairPage } from './pages/Repair.tsx';
+import { RepairsPage } from './pages/Repairs.tsx';
 import { RoomsPage } from './pages/Rooms.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
+import { StickersPage } from './pages/Stickers.tsx';
+import { UnitPage } from './pages/Unit.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
@@ -36,6 +40,7 @@ export function App() {
         <StartAtTop />
         <Routes>
           <Route path="sign-in" element={<SignInPage />} />
+          <Route path="unit/:token" element={<UnitPage />} />
           <Route element={<SignedIn />}>
             <Route index element={<StreetPage />} />
             <Route path="properties" element={<PropertiesPage />} />
@@ -48,6 +53,9 @@ export function App() {
             <Route path="leases/:leaseId" element={<LeasePage />} />
             <Route path="leases/:leaseId/edit" element={<EditLeasePage />} />
             <Route path="leases/:leaseId/rooms" element={<RoomsPage />} />
+            <Route path="properties/:propertyId/stickers" element={<StickersPage />} />
+            <Route path="repairs" element={<RepairsPage />} />
+            <Route path="repairs/:repairId" element={<RepairPage />} />
             <Route path="expenses" element={<ExpensesPage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />

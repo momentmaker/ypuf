@@ -15,9 +15,13 @@ import { leaseOperations } from './leases.ts';
 import { memberOperations } from './members.ts';
 import { messageOperations } from './messages.ts';
 import { ownerOperations } from './owners.ts';
+import { priceOperations } from './prices.ts';
 import { propertyOperations } from './properties.ts';
 import { rentOperations } from './rent.ts';
+import { repairOperations } from './repairs.ts';
+import { stickerOperations } from './stickers.ts';
 import { unitOperations } from './units.ts';
+import { vendorOperations } from './vendors.ts';
 
 const all: Operation[] = [
   ...accountOperations,
@@ -30,6 +34,10 @@ const all: Operation[] = [
   ...unitOperations,
   ...expenseOperations,
   ...billOperations,
+  ...repairOperations,
+  ...vendorOperations,
+  ...stickerOperations,
+  ...priceOperations,
   ...leaseOperations,
   ...rentOperations,
   ...bankOperations,

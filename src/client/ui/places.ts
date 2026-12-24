@@ -18,7 +18,7 @@ export const PLACES: Place[] = [
     label: 'Properties',
     icon: 'properties',
     about: 'Your rentals and who owns them',
-    shownIn: 'tabs',
+    shownIn: 'bar',
   },
   {
     to: '/rent',
@@ -34,7 +34,14 @@ export const PLACES: Place[] = [
     about: 'What you spent, laid out like Schedule E',
     shownIn: 'tabs',
   },
-  { to: '/files', label: 'Files', icon: 'files', about: 'Receipts, photos, and papers', shownIn: 'tabs' },
+  {
+    to: '/repairs',
+    label: 'Repairs',
+    icon: 'repairs',
+    about: 'What’s broken, who fixes it, and what it should cost',
+    shownIn: 'tabs',
+  },
+  { to: '/files', label: 'Files', icon: 'files', about: 'Receipts, photos, and papers', shownIn: 'more' },
   {
     to: '/settings',
     label: 'Settings',

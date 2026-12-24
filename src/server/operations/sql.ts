@@ -62,6 +62,9 @@ type ScopedTable =
   | 'invitations'
   | 'approvals'
   | 'files'
+  | 'repairs'
+  | 'vendors'
+  | 'stickers'
   | 'leases'
   | 'rent_entries'
   | 'messages';

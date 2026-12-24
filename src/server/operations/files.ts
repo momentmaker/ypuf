@@ -22,6 +22,7 @@ import { clusterChange, clusterRead } from '../operation.ts';
 import { expenseLabel } from './expenses.ts';
 import { id, line, room } from './fields.ts';
 import { propertyLabel } from './properties.ts';
+import { repairIfAny } from './repairs.ts';
 import { assignments, clusterOf, withoutUndefined } from './sql.ts';
 
 const LINK_LIFETIME_MS = 60 * 60 * 1000;
@@ -29,7 +30,8 @@ const LINK_LIFETIME_MS = 60 * 60 * 1000;
 const kind = z.enum(FILE_KINDS);
 
 const SELECT_FILE = `
-  SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, kind, name,
+  SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, repair_id AS repairId,
+         kind, name,
          content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt
   FROM files`;
 
@@ -53,6 +55,14 @@ function presentListed({ cents, category, vendor, street, city, ...file }: Liste
 interface Attachment {
   propertyId?: string | null | undefined;
   expenseId?: string | null | undefined;
+  repairId?: string | null | undefined;
+}
+
+/** Null when the file is not attached there. Undefined when that stays as it is. */
+interface Links {
+  property_id: string | null | undefined;
+  expense_id: string | null | undefined;
+  repair_id: string | null | undefined;
 }
 
 export function fileIfAny(ctx: ClusterContext, fileId: string): Promise<FileRow | null> {
@@ -68,37 +78,50 @@ async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
   return row;
 }
 
-async function requireOneAttachment(
+/** A file is in one place: at an expense, at a property, or at a repair, which is at its property. */
+async function linksFor(
   ctx: ClusterContext,
-  { propertyId, expenseId }: Attachment,
-): Promise<void> {
-  if (propertyId && expenseId) {
-    throw new AppError('invalid_input', 'Attach a file to an expense or a property, not both.');
+  { propertyId, expenseId, repairId }: Attachment,
+): Promise<Links> {
+  if ([propertyId, expenseId, repairId].filter(Boolean).length > 1) {
+    throw new AppError('invalid_input', 'Attach a file to one expense, one property, or one repair.');
   }
-  if (propertyId && (await clusterOf(ctx.db, 'properties', propertyId)) !== ctx.clusterId) {
-    throw notFound('property');
+  if (repairId) {
+    const repair = await repairIfAny(ctx, repairId);
+    if (!repair) throw notFound('repair');
+    return { property_id: repair.propertyId, expense_id: null, repair_id: repairId };
   }
-  if (expenseId && (await clusterOf(ctx.db, 'expenses', expenseId)) !== ctx.clusterId) {
-    throw notFound('expense');
+  if (propertyId) {
+    if ((await clusterOf(ctx.db, 'properties', propertyId)) !== ctx.clusterId) throw notFound('property');
+    return { property_id: propertyId, expense_id: null, repair_id: null };
   }
+  if (expenseId) {
+    if ((await clusterOf(ctx.db, 'expenses', expenseId)) !== ctx.clusterId) throw notFound('expense');
+    return { property_id: null, expense_id: expenseId, repair_id: null };
+  }
+  const leavesProperty = propertyId === null;
+  return { property_id: propertyId, expense_id: expenseId, repair_id: leavesProperty ? null : repairId };
 }
 
 interface AboutLease {
   leaseId?: string | undefined;
   expenseId?: string | undefined;
+  repairId?: string | undefined;
   moment?: Moment | undefined;
   room?: string | undefined;
 }
 
 async function leaseFor(
   ctx: ClusterContext,
-  { leaseId, expenseId, moment, room }: AboutLease,
+  { leaseId, expenseId, repairId, moment, room }: AboutLease,
 ): Promise<{ id: string; propertyId: string } | null> {
   if ((moment === undefined) !== (room === undefined) || (room !== undefined && !leaseId)) {
     throw new AppError('invalid_input', 'A photo of a room needs the lease, the room, and the moment.');
   }
   if (!leaseId) return null;
-  if (expenseId) throw new AppError('invalid_input', 'Attach a file to an expense or a lease, not both.');
+  if (expenseId || repairId) {
+    throw new AppError('invalid_input', 'Attach a file to one lease, one expense, or one repair.');
+  }
   const lease = await ctx.db
     .prepare('SELECT id, property_id AS propertyId FROM leases WHERE id = ? AND cluster_id = ?')
     .bind(leaseId, ctx.clusterId)
@@ -111,13 +134,14 @@ export const fileOperations = [
   clusterChange({
     name: 'create_upload',
     description:
-      'Get a one-time link for adding a receipt, photo, or document. Send the file to the link as the raw body of an HTTP PUT request within an hour. Attach receipts to their expense, and photos to their property.',
+      'Get a one-time link for adding a receipt, photo, or document. Send the file to the link as the raw body of an HTTP PUT request within an hour. Attach receipts to their expense, photos of something broken to its repair, and other photos to their property.',
     input: z.strictObject({
       clusterId: id,
       kind,
       name: line(200).describe('File name to show, such as "roof repair.jpg"'),
       propertyId: id.optional(),
       expenseId: id.optional(),
+      repairId: id.optional(),
       leaseId: id.optional().describe('For the signed lease, or a photo of a room at move-in or move-out'),
       moment: z.enum(MOMENTS).optional().describe('With a room: move-in or move-out'),
       room: room.optional().describe('Such as "Kitchen". Use the same name at move-in and move-out'),
@@ -126,7 +150,7 @@ export const fileOperations = [
     findCluster: async (_db, input) => input.clusterId,
     access: 'write',
     async change(ctx, input) {
-      await requireOneAttachment(ctx, input);
+      const links = await linksFor(ctx, input);
       const lease = await leaseFor(ctx, input);
       const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
       const expiresAt = new Date(ctx.now.getTime() + LINK_LIFETIME_MS).toISOString();
@@ -135,17 +159,18 @@ export const fileOperations = [
           ctx.db
             .prepare(
               `INSERT INTO upload_links
-                 (token_hash, cluster_id, user_id, agent_name, property_id, expense_id, lease_id, moment, room,
-                  kind, name, expires_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 (token_hash, cluster_id, user_id, agent_name, property_id, expense_id, repair_id, lease_id, moment,
+                  room, kind, name, expires_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .bind(
               await hashToken(token),
               ctx.clusterId,
               ctx.actor.userId,
               ctx.actor.agentName,
-              lease?.propertyId ?? input.propertyId ?? null,
-              input.expenseId ?? null,
+              lease?.propertyId ?? links.property_id ?? null,
+              links.expense_id ?? null,
+              links.repair_id ?? null,
               lease?.id ?? null,
               input.moment ?? null,
               input.room ?? null,
@@ -176,6 +201,7 @@ export const fileOperations = [
       propertyId: id.optional().describe('Includes receipts for expenses on this property'),
       expenseId: id.optional(),
       leaseId: id.optional().describe('Papers of a lease. Photos of rooms are in get_lease'),
+      repairId: id.optional(),
       kind: kind.optional(),
       isUnfiled: z.literal(true).optional().describe('Only files with no expense and no property yet'),
       limit: z.number().int().min(1).max(500).default(100),
@@ -186,15 +212,16 @@ export const fileOperations = [
     async read(ctx, input): Promise<ListedFile[]> {
       const { results } = await ctx.db
         .prepare(
-          `SELECT f.id, f.cluster_id AS clusterId, f.property_id AS propertyId, f.expense_id AS expenseId, f.kind,
-                  f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes, f.created_at AS createdAt,
+          `SELECT f.id, f.cluster_id AS clusterId, f.property_id AS propertyId, f.expense_id AS expenseId,
+                  f.repair_id AS repairId, f.kind, f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes, f.created_at AS createdAt,
                   e.amount_cents AS cents, e.category, e.vendor, p.street, p.city
            FROM files f LEFT JOIN expenses e ON e.id = f.expense_id LEFT JOIN properties p ON p.id = f.property_id
            WHERE f.cluster_id = ?1 AND (?2 IS NULL OR f.expense_id = ?2) AND (?3 IS NULL OR f.kind = ?3)
              AND (?4 IS NULL OR f.property_id = ?4 OR e.property_id = ?4)
              AND (?5 = 0 OR (f.expense_id IS NULL AND f.property_id IS NULL))
-             AND (?8 IS NULL OR (f.lease_id = ?8 AND f.room IS NULL))
-           ORDER BY f.created_at DESC, f.rowid DESC LIMIT ?6 OFFSET ?7`,
+             AND (?6 IS NULL OR f.repair_id = ?6)
+             AND (?9 IS NULL OR (f.lease_id = ?9 AND f.room IS NULL))
+           ORDER BY f.created_at DESC, f.rowid DESC LIMIT ?7 OFFSET ?8`,
         )
         .bind(
           ctx.clusterId,
@@ -202,6 +229,7 @@ export const fileOperations = [
           input.kind ?? null,
           input.propertyId ?? null,
           Number(input.isUnfiled ?? false),
+          input.repairId ?? null,
           input.limit,
           input.offset,
           input.leaseId ?? null,
@@ -229,27 +257,23 @@ export const fileOperations = [
   clusterChange({
     name: 'update_file',
     description:
-      'Rename a file, change its kind, or attach it to an expense or property. Send only the fields to change.',
+      'Rename a file, change its kind, or attach it to an expense, property, or repair. Send only the fields to change.',
     input: z.strictObject({
       fileId: id,
       name: line(200).optional(),
       kind: kind.optional(),
       propertyId: id.nullable().optional(),
       expenseId: id.nullable().optional(),
+      repairId: id.nullable().optional(),
     }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'files', input.fileId),
     access: 'write',
     async change(ctx, { fileId, ...fields }) {
       const before = await findFile(ctx, fileId);
-      await requireOneAttachment(ctx, fields);
+      const links = await linksFor(ctx, fields);
       const { set, values } = assignments(
-        withoutUndefined({
-          name: fields.name,
-          kind: fields.kind,
-          property_id: fields.expenseId ? null : fields.propertyId,
-          expense_id: fields.propertyId ? null : fields.expenseId,
-        }),
+        withoutUndefined({ name: fields.name, kind: fields.kind, ...links }),
       );
       return {
         statements: [

@@ -3,6 +3,7 @@ import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../shared/categories.
 import { fromCents } from '../shared/money.ts';
 import type { Tenant } from '../shared/records.ts';
 import type { RentEntryKind } from '../shared/rent.ts';
+import { JOBS, type JobId } from '../shared/repairs.ts';
 import type { AccountContext } from './context.ts';
 import { toCsv } from './csv.ts';
 import { type ContentType, FILE_TYPES } from './files.ts';
@@ -16,6 +17,9 @@ const CLUSTER_TABLES = [
   'property_owners',
   'expenses',
   'bills',
+  'vendors',
+  'stickers',
+  'repairs',
   'leases',
   'rent_entries',
   'bank_lines',
@@ -27,7 +31,14 @@ const CLUSTER_TABLES = [
   'activity_log',
 ] as const;
 
-export const TABLES_IN_EXPORT = ['user', 'account_limits', 'clusters', 'memberships', ...CLUSTER_TABLES];
+export const TABLES_IN_EXPORT = [
+  'user',
+  'account_limits',
+  'price_sharers',
+  'clusters',
+  'memberships',
+  ...CLUSTER_TABLES,
+];
 
 /** Secrets, short-lived links, and what ypuf keeps for its own chores. None of it is the person's own records. */
 export const NOT_EXPORTED = [
@@ -69,6 +80,8 @@ const READ_ME = `This is everything you have in ypuf.
 One folder per cluster:
   Properties.csv, Owners.csv, Expenses.csv    open in Excel, Numbers, or Google Sheets
   Bills.csv                                   what is due, and what was paid
+  Repairs.csv, Vendors.csv                    what broke, who fixed it, and what it cost
+  Shutoffs.csv                                what the sticker in each rental says
   Leases.csv, Rent.csv                        who lives where, and what they paid
   Schedule E summary.csv                      each year's expenses by property and tax form line
   Activity.csv                                who changed what, and when
@@ -187,12 +200,19 @@ class ClusterExport {
     return property ? label(property) : 'Not assigned';
   }
 
+  #unitName(id: Row[string] | undefined): Row[string] | undefined {
+    return this.#data.units.find((unit) => unit.id === id)?.name;
+  }
+
   spreadsheets(): { name: string; input: string }[] {
     return [
       { name: `${this.folder}/Properties.csv`, input: this.#propertiesCsv() },
       { name: `${this.folder}/Owners.csv`, input: this.#ownersCsv() },
       { name: `${this.folder}/Expenses.csv`, input: this.#expensesCsv() },
       { name: `${this.folder}/Bills.csv`, input: this.#billsCsv() },
+      { name: `${this.folder}/Repairs.csv`, input: this.#repairsCsv() },
+      { name: `${this.folder}/Vendors.csv`, input: this.#vendorsCsv() },
+      { name: `${this.folder}/Shutoffs.csv`, input: this.#shutoffsCsv() },
       { name: `${this.folder}/Leases.csv`, input: this.#leasesCsv() },
       { name: `${this.folder}/Rent.csv`, input: this.#rentCsv() },
       { name: `${this.folder}/Schedule E summary.csv`, input: this.#scheduleECsv() },
@@ -307,8 +327,73 @@ class ClusterExport {
     );
   }
 
+  #repairsCsv(): string {
+    const vendors = new Map(this.#data.vendors.map((vendor) => [vendor.id ?? null, vendor.name]));
+    return toCsv(
+      [
+        'Reported',
+        'Property',
+        'Unit',
+        'What',
+        'Details',
+        'Kind of work',
+        'How urgent',
+        'Reported by',
+        'Their contact',
+        'Vendor',
+        'Scheduled',
+        'Quote',
+        'Done',
+        'Cost',
+      ],
+      this.#data.repairs.map((repair) => [
+        String(repair.created_at).slice(0, 10),
+        this.#propertyName(repair.property_id),
+        this.#unitName(repair.unit_id),
+        repair.title,
+        repair.details,
+        repair.job === null ? null : JOBS[repair.job as JobId].label,
+        repair.urgency,
+        repair.reported_by,
+        repair.reported_contact,
+        vendors.get(repair.vendor_id ?? null),
+        repair.scheduled_on,
+        dollars(repair.quote_cents),
+        repair.done_on,
+        dollars(this.#expenses.get(repair.expense_id ?? null)?.amount_cents),
+      ]),
+    );
+  }
+
+  #vendorsCsv(): string {
+    return toCsv(
+      ['Name', 'Trade', 'Phone', 'Email', 'Notes'],
+      this.#data.vendors.map((vendor) => [
+        vendor.name,
+        vendor.trade,
+        vendor.phone,
+        vendor.email,
+        vendor.notes,
+      ]),
+    );
+  }
+
+  #shutoffsCsv(): string {
+    return toCsv(
+      ['Property', 'Unit', 'Water shutoff', 'Breaker box', 'Gas shutoff', 'Emergency phone', 'Notes'],
+      this.#data.stickers.map((sticker) => [
+        this.#propertyName(sticker.property_id),
+        this.#unitName(sticker.unit_id),
+        sticker.water_shutoff,
+        sticker.breaker,
+        sticker.gas_shutoff,
+        sticker.emergency_phone,
+        sticker.emergency_notes,
+      ]),
+    );
+  }
+
   #leasesCsv(): string {
-    const units = new Map(this.#data.units.map((unit) => [unit.id ?? null, unit.name]));
     return toCsv(
       [
         'Property',
@@ -331,7 +416,7 @@ class ClusterExport {
         const deductions: { what: string; cents: number }[] = JSON.parse(String(lease.deductions_json));
         return [
           this.#propertyName(lease.property_id),
-          units.get(lease.unit_id ?? null) ?? null,
+          this.#unitName(lease.unit_id),
           tenants.map(({ name }) => name).join('; '),
           tenants.flatMap(({ email }) => email ?? []).join('; '),
           tenants.flatMap(({ phone }) => phone ?? []).join('; '),
@@ -445,8 +530,9 @@ export async function gatherExport(
   const [accounts, clusters] = await ctx.db.batch<Row>([
     ctx.db
       .prepare(
-        `SELECT u.id, u.name, u.email, l.property_limit FROM "user" u
-         LEFT JOIN account_limits l ON l.user_id = u.id WHERE u.id = ?`,
+        `SELECT u.id, u.name, u.email, l.property_limit, s.created_at AS shares_prices_since FROM "user" u
+         LEFT JOIN account_limits l ON l.user_id = u.id LEFT JOIN price_sharers s ON s.user_id = u.id
+         WHERE u.id = ?`,
       )
       .bind(userId),
     ctx.db

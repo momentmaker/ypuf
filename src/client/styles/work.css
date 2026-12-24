@@ -1707,3 +1707,195 @@ form + .section,
     color: transparent;
   }
 }
+
+/* Repairs */
+
+.after-section {
+  margin-top: 52px;
+}
+
+.columns > .section + .section {
+  margin-top: 0;
+}
+
+.told {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.price .amounts {
+  font: 400 2rem / 1.2 var(--display);
+}
+
+.inline-form .hint {
+  flex-basis: 100%;
+}
+
+/* What the sticker opens */
+
+.public h2 {
+  font-size: 2rem;
+}
+
+.public .strip {
+  min-height: 168px;
+}
+
+.public .page-title {
+  max-width: none;
+  margin-top: 48px;
+}
+
+.public .work {
+  min-height: calc(100svh - 168px);
+}
+
+.first-thing {
+  max-width: 32ch;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.first-thing + p {
+  margin-top: 10px;
+}
+
+.pick {
+  justify-self: start;
+  cursor: pointer;
+}
+
+.pick:focus-within {
+  outline: 3px solid var(--link);
+  outline-offset: 3px;
+}
+
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.picked li {
+  display: grid;
+  justify-items: center;
+}
+
+.picked .thumb {
+  width: 84px;
+  height: 84px;
+}
+
+/* A sticker is paper, whatever the hour, so its colors stay put. */
+
+.sticker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.9in;
+  gap: 0.12in 0.25in;
+  width: min(6in, 100%);
+  margin: 12px 0 22px;
+  padding: 0.28in 0.12in 0.22in 0.3in;
+  border: 1px solid #76829e;
+  border-radius: 12px;
+  background: #fff;
+  color: #000;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.stickers > p + .section {
+  margin-top: 36px;
+}
+
+.sticker-hint {
+  margin: -10px 0 14px;
+  color: var(--soft);
+}
+
+.sticker-title {
+  font: 400 1.75rem / 1.15 var(--display);
+}
+
+.sticker-water {
+  margin-top: 0.08in;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.sticker dl {
+  margin-top: 0.14in;
+}
+
+.sticker dl div {
+  display: grid;
+  grid-template-columns: 0.62in minmax(0, 1fr);
+}
+
+.sticker dt {
+  font-weight: 600;
+}
+
+.sticker-scan {
+  text-align: center;
+  font-weight: 600;
+}
+
+.sticker-scan p {
+  padding: 0 0.1in;
+}
+
+.qr {
+  display: block;
+  width: 100%;
+}
+
+.sticker-address {
+  grid-column: 1 / -1;
+  padding-right: 0.18in;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 560px) {
+  .sticker {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 0.3in;
+  }
+
+  .sticker-scan {
+    width: 1.9in;
+    margin: 0 auto;
+  }
+}
+
+@media print {
+  main:has(.stickers) .strip,
+  .sticker-intro,
+  .stickers .section-head,
+  .not-printed {
+    display: none;
+  }
+
+  .work {
+    padding: 0;
+    background: none;
+  }
+
+  .stickers .section + .section {
+    margin-top: 0.3in;
+  }
+
+  .sticker {
+    width: 6in;
+    grid-template-columns: minmax(0, 1fr) 1.9in;
+    padding: 0.28in 0.12in 0.22in 0.3in;
+    border-style: dashed;
+    break-inside: avoid;
+  }
+
+  .sticker-scan {
+    width: auto;
+  }
+}

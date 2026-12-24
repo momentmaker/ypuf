@@ -130,7 +130,8 @@ export const unitOperations = [
 
   clusterChange({
     name: 'delete_unit',
-    description: 'Remove a unit from a property. Its records stay with the property.',
+    description:
+      'Remove a unit from a property. Its records stay with the property. Its sticker stops working.',
     input: z.strictObject({ unitId: id }),
     role: 'admin',
     findCluster: (db, input) => unitClusterOf(db, input.unitId),
