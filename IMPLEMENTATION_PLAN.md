@@ -87,7 +87,7 @@ Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this
 | Tell me in April | A stranger checks an address, leaves an email address, and hears once when the county's new values are out, or when ypuf opens | `0015_reminders.sql` | Complete    |
 | Repeating bills  | Mortgage, insurance, HOA, and lawn care fill themselves in. A bill can belong to every property, such as umbrella insurance    | `0016_repeats.sql`   | Complete    |
 | House rules      | The owner writes once what an AI may do without asking. ypuf enforces it, whichever AI it is                                   | `0017_rules.sql`     | Complete    |
-| Your year        | The street with every light out, what got handled, and what a manager would have cost. No addresses, so it's safe to share     |                      | Not started |
+| Your year        | The street with every light out, what got handled, and what a manager would have cost. No addresses, so it's safe to share     |                      | Complete    |
 | Better sticker   | Trash day, Wi-Fi, parking, and how to pay rent, next to the water shutoff and the repair report                                | `0018_sticker.sql`   | Not started |
 
 **How reminders work**
@@ -106,6 +106,12 @@ Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this
 - `book_repair` is new. Before it, an AI could write down a visit that nobody had agreed to pay for.
 - An AI can't change the name, phone, or email of someone the rules trust. Otherwise it could point a rule at anyone.
 - Deleting and letting people in always ask. There is no rule for those.
+
+**How the year works**
+
+- Counted: rent payments, bills, other expenses, repairs, messages, leases, deposits, and protests. A bill or a repair and the expense it leaves behind count once.
+- The browser draws the picture (`src/client/year/`), so no picture of anyone's street is made or kept on the server.
+- Until March it shows the year before. From December 24 to January 31, a street with every light out links to it.
 
 **How repeating bills work**
 

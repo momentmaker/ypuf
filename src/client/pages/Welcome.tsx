@@ -240,6 +240,12 @@ const PARTS: { name: string; about: string; to: string }[] = [
     to: '/report',
   },
   {
+    name: 'Your year',
+    about:
+      'A picture of your street with every light out, and what you got done. No addresses, so show it around.',
+    to: '/year',
+  },
+  {
     name: 'Rent',
     about:
       'Who paid, who’s late, and a kind reminder ready to send. Drop in a bank file and it finds the payments.',

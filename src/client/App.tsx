@@ -45,6 +45,7 @@ import { TaxTimePage } from './pages/TaxTime.tsx';
 import { TermsPage } from './pages/Terms.tsx';
 import { UnitPage } from './pages/Unit.tsx';
 import { WelcomePage } from './pages/Welcome.tsx';
+import { YearPage } from './pages/Year.tsx';
 import { SiteProvider, useSite } from './site.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
@@ -99,6 +100,7 @@ export function App() {
               <Route path="rules" element={<HouseRulesPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="report" element={<ReportPage />} />
+              <Route path="year" element={<YearPage />} />
               <Route path="more" element={<MorePage />} />
               <Route path="backup" element={<BackupPage />} />
               <Route path="clusters/:clusterId" element={<ClusterPage />} />

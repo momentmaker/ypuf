@@ -21,6 +21,13 @@ export const PLACES: Place[] = [
     shownIn: 'more',
   },
   {
+    to: '/year',
+    label: 'Your year',
+    icon: 'year',
+    about: 'Everything you handled, and a picture of your street to show around',
+    shownIn: 'more',
+  },
+  {
     to: '/properties',
     label: 'Properties',
     icon: 'properties',

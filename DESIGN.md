@@ -230,6 +230,9 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Your week
 `/report` and the Monday email say the same things in the same order, from one list of sections (`shared/report.ts`). Money comes first as a sentence, not as a row of big numbers. Only what's still open gets a lit window. The email uses the light colors with everything written inline, because mail apps drop stylesheets.
 
+### Your year
+`/year` makes a picture to save or share, 1080 by 1350. The street is the same `HouseAsleep` as on the home screen, at midnight, whatever the hour is. It says three numbers and nothing that tells where the houses are. The money comes off with one checkbox.
+
 ### The landing page
 `Welcome` is where the personality goes: the full name, and an evening in which the windows go dark one by one until a single one needs your yes (`LightsOut`). Its features are a list of links into the demo, not cards. Its class names carry their own prefixes, because every stylesheet is global.
 

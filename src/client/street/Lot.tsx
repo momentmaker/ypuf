@@ -11,27 +11,43 @@ interface HouseOnLotProps {
   className?: string;
 }
 
-/** Drawn in daylight colors. The filter and the lamps then follow the real light. */
+/** Drawn in daylight colors. The filter then follows the real light. */
+function Unlit({ house, season }: { house: House; season: Season }) {
+  const { behind, panes, inFront, trim } = BUILDINGS[house.style](house);
+  return (
+    <g filter="url(#daylight)">
+      <Tree kind={house.trees} />
+      {behind}
+      {panes.map((pane) => (
+        <PaneByDay key={`${pane.x},${pane.y}`} pane={pane} trim={trim} />
+      ))}
+      {inFront}
+      {house.style !== 'land' && (
+        <>
+          <Bush x={-88} fill="#7f9d6d" />
+          <Bush x={house.style === 'modern' ? -60 : 88} fill="#8fae7a" />
+        </>
+      )}
+      <SeasonOnGround season={season} />
+    </g>
+  );
+}
+
+/** A house where nothing needs anyone, for a picture that has no stylesheet. */
+export function HouseAsleep({ house, season }: { house: House; season: Season }) {
+  return (
+    <>
+      <Unlit house={house} season={season} />
+      <SeasonGlow season={season} eaves={BUILDINGS[house.style](house).eaves} />
+    </>
+  );
+}
+
 export const HouseOnLot = memo(function HouseOnLot({ house, season = null, className }: HouseOnLotProps) {
-  const { behind, panes, inFront, trim, pools, eaves } = BUILDINGS[house.style](house);
-  const isLand = house.style === 'land';
+  const { panes, pools, eaves } = BUILDINGS[house.style](house);
   return (
     <svg viewBox="-135 -230 270 264" className={className} aria-hidden="true">
-      <g filter="url(#daylight)">
-        <Tree kind={house.trees} />
-        {behind}
-        {panes.map((pane) => (
-          <PaneByDay key={`${pane.x},${pane.y}`} pane={pane} trim={trim} />
-        ))}
-        {inFront}
-        {!isLand && (
-          <>
-            <Bush x={-88} fill="#7f9d6d" />
-            <Bush x={house.style === 'modern' ? -60 : 88} fill="#8fae7a" />
-          </>
-        )}
-        <SeasonOnGround season={season} />
-      </g>
+      <Unlit house={house} season={season} />
       {pools.map(([x, width]) => (
         <path
           key={x}
@@ -48,14 +64,43 @@ export const HouseOnLot = memo(function HouseOnLot({ house, season = null, class
   );
 });
 
+function Mailbox() {
+  return (
+    <g filter="url(#daylight)">
+      <Box x={-30} y={-34} width={5} height={34} fill="#8a7a68" />
+      <path d="M-48-33v-14a11 11 0 0 1 11-11h27v25z" fill="#eef1f6" />
+      <path d="M-48-33v-14a11 11 0 0 1 22 0v14z" fill="#cdd5e2" />
+    </g>
+  );
+}
+
+const CAT = { fill: '#1a2036', stroke: '#b9c8ee', strokeOpacity: 0.55, strokeWidth: 0.7 };
+
+function CurledUp() {
+  return (
+    <>
+      <path d="M-10 0c-4-11 6-16 15-14 11 1 16 9 13 14z" />
+      <path d="M-13-1c-2-5 0-9 0-11l4 3h4l4-3c1 4 1 8-1 11z" />
+    </>
+  );
+}
+
+/** No mail, and the cat sleeps next to it. For a picture that has no stylesheet. */
+export function MailboxAsleep() {
+  return (
+    <>
+      <Mailbox />
+      <g transform="translate(18 0)" {...CAT}>
+        <CurledUp />
+      </g>
+    </>
+  );
+}
+
 export function MailboxOnLot() {
   return (
     <svg viewBox="-65 -230 130 264" aria-hidden="true">
-      <g filter="url(#daylight)">
-        <Box x={-30} y={-34} width={5} height={34} fill="#8a7a68" />
-        <path d="M-48-33v-14a11 11 0 0 1 11-11h27v25z" fill="#eef1f6" />
-        <path d="M-48-33v-14a11 11 0 0 1 22 0v14z" fill="#cdd5e2" />
-      </g>
+      <Mailbox />
       <g className="flag" fill="#ff6f55">
         <Box x={-16} y={-76} width={4} height={28} />
         <Box x={-16} y={-76} width={15} height={10} />
@@ -69,7 +114,7 @@ export function MailboxOnLot() {
 
 function Cat() {
   return (
-    <g fill="#1a2036" stroke="#b9c8ee" strokeOpacity={0.55} strokeWidth={0.7}>
+    <g {...CAT}>
       <g className="cat-awake">
         <path
           className="tail"
@@ -86,8 +131,7 @@ function Cat() {
         <circle cx={3.6} cy={-22} r={1.1} fill="#ffd27a" />
       </g>
       <g className="cat-asleep">
-        <path d="M-10 0c-4-11 6-16 15-14 11 1 16 9 13 14z" />
-        <path d="M-13-1c-2-5 0-9 0-11l4 3h4l4-3c1 4 1 8-1 11z" />
+        <CurledUp />
       </g>
     </g>
   );
@@ -110,32 +154,38 @@ export function EmptyLot() {
 
 /** The paint every drawing shares. It has to be on the page once. */
 export function LightPaints({ ambient }: { ambient: number[] }) {
-  const [red = 1, green = 1, blue = 1] = ambient;
   return (
     <svg width={0} height={0} className="paints" aria-hidden="true">
-      <defs>
-        <filter id="daylight" colorInterpolationFilters="sRGB" x="-20%" y="-10%" width="140%" height="130%">
-          <feColorMatrix values={`${red} 0 0 0 0 0 ${green} 0 0 0 0 0 ${blue} 0 0 0 0 0 1 0`} />
-        </filter>
-        <linearGradient id="lamplight" x2="0" y2="1">
-          <stop stopColor="#ffe6ab" />
-          <stop offset="1" stopColor="#ffc25a" />
-        </linearGradient>
-        <radialGradient id="window-glow">
-          <stop stopColor="#ffb84d" stopOpacity={0.62} />
-          <stop offset=".45" stopColor="#ffab45" stopOpacity={0.22} />
-          <stop offset="1" stopColor="#ffab45" stopOpacity={0} />
-        </radialGradient>
-        <radialGradient id="sun-glow">
-          <stop stopColor="#fff1c4" stopOpacity={0.75} />
-          <stop offset=".3" stopColor="#fff3d9" stopOpacity={0.3} />
-          <stop offset="1" stopColor="#ffffff" stopOpacity={0} />
-        </radialGradient>
-        <linearGradient id="light-on-ground" x2="0" y2="1">
-          <stop stopColor="#e89a4e" stopOpacity={0.62} />
-          <stop offset="1" stopColor="#c0743c" stopOpacity={0} />
-        </linearGradient>
-      </defs>
+      <Paints ambient={ambient} />
     </svg>
+  );
+}
+
+export function Paints({ ambient }: { ambient: number[] }) {
+  const [red = 1, green = 1, blue = 1] = ambient;
+  return (
+    <defs>
+      <filter id="daylight" colorInterpolationFilters="sRGB" x="-20%" y="-10%" width="140%" height="130%">
+        <feColorMatrix values={`${red} 0 0 0 0 0 ${green} 0 0 0 0 0 ${blue} 0 0 0 0 0 1 0`} />
+      </filter>
+      <linearGradient id="lamplight" x2="0" y2="1">
+        <stop stopColor="#ffe6ab" />
+        <stop offset="1" stopColor="#ffc25a" />
+      </linearGradient>
+      <radialGradient id="window-glow">
+        <stop stopColor="#ffb84d" stopOpacity={0.62} />
+        <stop offset=".45" stopColor="#ffab45" stopOpacity={0.22} />
+        <stop offset="1" stopColor="#ffab45" stopOpacity={0} />
+      </radialGradient>
+      <radialGradient id="sun-glow">
+        <stop stopColor="#fff1c4" stopOpacity={0.75} />
+        <stop offset=".3" stopColor="#fff3d9" stopOpacity={0.3} />
+        <stop offset="1" stopColor="#ffffff" stopOpacity={0} />
+      </radialGradient>
+      <linearGradient id="light-on-ground" x2="0" y2="1">
+        <stop stopColor="#e89a4e" stopOpacity={0.62} />
+        <stop offset="1" stopColor="#c0743c" stopOpacity={0} />
+      </linearGradient>
+    </defs>
   );
 }

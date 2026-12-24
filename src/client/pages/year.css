@@ -1,0 +1,44 @@
+.year {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  gap: 32px 64px;
+  align-items: center;
+  max-width: 1040px;
+}
+
+.year ~ .other-weeks {
+  max-width: 1040px;
+}
+
+.year-frame {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #0f1c44;
+}
+
+.year-frame img {
+  display: block;
+  width: 100%;
+}
+
+.year-picture .form-actions {
+  margin-top: 18px;
+}
+
+.year-words {
+  display: grid;
+  gap: 16px;
+  max-width: 46ch;
+}
+
+.year-words h2 {
+  font-size: 2.25rem;
+  line-height: 1.15;
+}
+
+@media (max-width: 860px) {
+  .year {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

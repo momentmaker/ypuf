@@ -16,6 +16,7 @@ export const DEMO_ASKS = {
   county: 'Is the county charging me too much?',
   taxes: 'Get me ready for tax time.',
   monday: 'How did my week go? Email me that on Mondays.',
+  year: 'And my whole year?',
 } as const;
 
 export type DemoAskId = keyof typeof DEMO_ASKS;

@@ -12,6 +12,7 @@
 - **Rent.** Who lives where, who paid, and who's late. Drop in your bank's CSV and ypuf finds the payments. What it isn't sure about, it asks. It writes the reminder, and nothing goes to a tenant until you say so. It never moves money.
 - **Deadlines you'd rather not miss.** Deposits, new locks, late fees, and leases that end, by Texas law, with how many days are left. Move-in and move-out photos sit side by side, room by room.
 - **Your week.** What came in, what went out, what your AI did, and what's still open. By email on Monday at 7, if you like.
+- **Your year.** Everything you handled, on a picture of your street with every light out. It has no names or addresses, so you can show it around.
 - **Expenses you can type like a spreadsheet**, in your own words. Say "pool guy" once and ypuf remembers which tax line that is. See the totals your way or the IRS way; both open to the same rows.
 - **One payment, several lines.** Split a mortgage payment into interest, principal, taxes, and insurance, and it's still one payment with one receipt.
 - **Tax time.** Your year laid out like Schedule E, with depreciation worked out, a list of what to check before you file, and plain answers to "is this a repair or an improvement?" Print it or download the spreadsheet. It's a worksheet for you and your tax preparer: not tax advice, and nothing gets filed.

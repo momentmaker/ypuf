@@ -1,6 +1,6 @@
 import { CATEGORIES, type CategoryId } from '../../shared/categories.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
-import { plural } from '../../shared/format.ts';
+import { listOf, plural } from '../../shared/format.ts';
 import type { Home } from '../../shared/home.ts';
 import { type HouseRules, reminderRuleWords, repairRuleWords } from '../../shared/house-rules.ts';
 import { dollars } from '../../shared/money.ts';
@@ -13,8 +13,17 @@ import type {
   PropertyWithOwners,
 } from '../../shared/records.ts';
 import type { PriceAnswer, Repair, Vendor } from '../../shared/repairs.ts';
-import { managerWords, moneyWords, openCount, reportSections, type WeekReport } from '../../shared/report.ts';
+import {
+  MANAGER_PERCENT,
+  managerCut,
+  managerWords,
+  moneyWords,
+  openCount,
+  reportSections,
+  type WeekReport,
+} from '../../shared/report.ts';
 import { STATE_RULES } from '../../shared/state-rules.ts';
+import { handledWords, wholeDollars, type YearInReview } from '../../shared/year.ts';
 import { type Answer, done, inLines, type Script, type Use } from './script.ts';
 import { spokenDay } from './spoken.ts';
 import type { Stage } from './stage.ts';
@@ -286,6 +295,20 @@ const monday: Script = async (use, { day }) => {
   );
 };
 
+const year: Script = async (use, { day }) => {
+  const review = await use<YearInReview>('Added up your year', 'get_year', { today: day(0) });
+  const { total, handled, rent } = review;
+  return done(
+    inLines(
+      `${plural(total, 'thing')} handled in ${review.year}: ${listOf(handled.map(handledWords))}.`,
+      `${wholeDollars(rent)} in rent came in. A manager at ${MANAGER_PERCENT}% would have kept ${wholeDollars(managerCut(rent))} of it.`,
+      'There’s a picture of your street with every light out. It has no names or addresses, so you can show it around.',
+    ),
+    '/year',
+    'See the picture',
+  );
+};
+
 const rules: Script = async (use, { clusterId }) => {
   const { reminderDays, repairs, notes } = await use<HouseRules>('Read your house rules', 'get_house_rules', {
     clusterId,
@@ -317,6 +340,7 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   county,
   taxes,
   monday,
+  year,
   rules,
 };
 

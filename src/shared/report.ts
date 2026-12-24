@@ -7,7 +7,7 @@ import { mailLines, needPath, needWords } from './need-words.ts';
 export const HOME_TIME_ZONE = 'America/Chicago';
 
 /** Managers charge different amounts, so the words always say how much this one takes. */
-const MANAGER_PERCENT = 10;
+export const MANAGER_PERCENT = 10;
 
 export interface Listed<Line> {
   /** How many there are. `lines` holds the first of them. */
@@ -83,11 +83,13 @@ export function moneyWords({ rent, spent }: Pick<WeekReport, 'rent' | 'spent'>):
   return isOut ? `${dollars(spent.total)} went out. No rent came in.` : 'No money came in or went out.';
 }
 
+export const managerCut = (rent: string): string =>
+  fromCents(Math.round((toCents(rent) * MANAGER_PERCENT) / 100));
+
 /** What doing it yourself was worth. Null in a week without rent. */
 export function managerWords({ rent }: Pick<WeekReport, 'rent'>): string | null {
   if (rent.count === 0) return null;
-  const cut = fromCents(Math.round((toCents(rent.total) * MANAGER_PERCENT) / 100));
-  return `A manager who takes ${MANAGER_PERCENT}% would have kept ${dollars(cut)} of the rent.`;
+  return `A manager who takes ${MANAGER_PERCENT}% would have kept ${dollars(managerCut(rent.total))} of the rent.`;
 }
 
 export interface ReportRow {

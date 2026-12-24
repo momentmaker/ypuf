@@ -6,6 +6,7 @@ import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { mailLines, needWords } from '../../shared/need-words.ts';
 import { roleAllows } from '../../shared/roles.ts';
+import { isYearEnd } from '../../shared/year.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
@@ -113,6 +114,7 @@ function Street({ home, today }: { home: Home; today: string }) {
           <Greeting
             home={home}
             isAsleep={isAsleep}
+            today={today}
             lastDone={done.at(-1)}
             onUndo={undo.run}
             isUndoing={undo.isBusy}
@@ -248,13 +250,14 @@ function NoHousesYet({ canAdd, mailbox: { drafts, invitations } }: NoHousesYetPr
 interface GreetingProps {
   home: Home;
   isAsleep: boolean;
+  today: string;
   lastDone: Done | undefined;
   onUndo: (last: Done) => void;
   isUndoing: boolean;
   onOpenMail: () => void;
 }
 
-function Greeting({ home, isAsleep, lastDone, onUndo, isUndoing, onOpenMail }: GreetingProps) {
+function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMail }: GreetingProps) {
   const { homes, mailbox } = home;
   const needsNothing = homes.every(({ needs }) => needs.length === 0);
   const { sun } = useSky();
@@ -277,7 +280,7 @@ function Greeting({ home, isAsleep, lastDone, onUndo, isUndoing, onOpenMail }: G
       )}
       {isAsleep && !lastDone && (
         <p>
-          <Link to="/report">See your week</Link>
+          {isYearEnd(today) ? <Link to="/year">See your year</Link> : <Link to="/report">See your week</Link>}
         </p>
       )}
       {!isAsleep && !isMailEmpty(mailbox) && (

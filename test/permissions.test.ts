@@ -306,6 +306,7 @@ const ACCOUNT_OPERATIONS = [
   'get_account',
   'get_home',
   'get_report',
+  'get_year',
   'set_report_email',
   'create_cluster',
   'accept_invitation',

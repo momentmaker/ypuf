@@ -106,9 +106,14 @@ function OtherWeeks({ through, today }: { through: string; today: string }) {
         <Icon name="back" size={18} />
         The week before
       </Link>
-      {through < today && (
-        <Link to={pathTo(next)} className="back">
+      {through < today ? (
+        <Link to={pathTo(next)} className="back forward">
           {next < today ? 'The week after' : 'This week'}
+          <Icon name="forward" size={18} />
+        </Link>
+      ) : (
+        <Link to="/year" className="back forward">
+          Your whole year
           <Icon name="forward" size={18} />
         </Link>
       )}

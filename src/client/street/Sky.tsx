@@ -1,6 +1,7 @@
 import { type CSSProperties, type RefObject, useLayoutEffect, useState } from 'react';
 import { type Size, useSize } from '../ui/useSize.ts';
 import { useSky } from './SkyProvider.tsx';
+import { scatter } from './scatter.ts';
 import { inkOn, type Light, mix, readableSky, skyGradient } from './sky.ts';
 
 const PHONE_WIDTH = 760;
@@ -94,12 +95,6 @@ function Moon({ spot, phase, opacity }: { spot: Spot; phase: number; opacity: nu
 }
 
 const STAR_COUNT = 90;
-
-/** Between 0 and 1, with no pattern to see, and the same every time. */
-function scatter(n: number): number {
-  const wave = Math.sin(n * 12.9898 + 4.1414) * 43758.5453;
-  return wave - Math.floor(wave);
-}
 
 function Stars({ size, strength, moon }: { size: Size; strength: number; moon: Spot | null }) {
   const isPhone = size.width <= PHONE_WIDTH;
