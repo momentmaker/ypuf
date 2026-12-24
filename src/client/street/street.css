@@ -281,7 +281,8 @@ a.do:hover {
 }
 
 @media (max-height: 719px) and (min-width: 761px) {
-  .lot:not(.small) .info .what {
+  /* A request has no amount under it, so its own words need the second line. */
+  .lot:not(.small) .info .what:has(+ strong) {
     -webkit-line-clamp: 1;
   }
 }

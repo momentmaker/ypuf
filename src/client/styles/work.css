@@ -944,6 +944,10 @@ form + .section {
     align-items: baseline;
   }
 
+  .expenses .new {
+    order: -1;
+  }
+
   .sheet.expenses th,
   .sheet.expenses td {
     padding-inline: 8px;
@@ -1048,7 +1052,7 @@ form + .section {
 
   .one-property .sheet.expenses td.category {
     grid-row: 2;
-    grid-column: 2;
+    grid-column: 2 / -1;
   }
 
   .one-property .sheet.expenses td.description {
@@ -1057,7 +1061,7 @@ form + .section {
 
   .one-property .sheet.expenses td.receipt,
   .one-property .sheet.expenses td.row-action {
-    grid-row: 2 / span 2;
+    grid-row: 3;
   }
 
   .toolbar .input {

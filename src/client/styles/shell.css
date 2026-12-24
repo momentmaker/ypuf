@@ -152,7 +152,7 @@
 
 .with-house .page-title {
   bottom: 62px;
-  max-width: min(58%, 820px, calc(100% - 2 * var(--side) - 290px));
+  max-width: min(58%, 820px, calc(100% - 2 * var(--side) - 306px));
 }
 
 @media (max-width: 1100px) {

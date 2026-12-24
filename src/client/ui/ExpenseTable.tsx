@@ -201,7 +201,7 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
   };
   return (
     <>
-      <tr className={`entry ${isOpen ? '' : 'waiting'}`} ref={focusOnce}>
+      <tr className={`entry new ${isOpen ? '' : 'waiting'}`} ref={focusOnce}>
         <ExpenseInputs
           draft={draft}
           onChange={setDraft}
@@ -226,7 +226,7 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
         </td>
       </tr>
       {add.error && (
-        <tr className="entry-more">
+        <tr className="entry-more new">
           <td colSpan={COLUMN_COUNT}>
             <Problem error={add.error} />
           </td>
