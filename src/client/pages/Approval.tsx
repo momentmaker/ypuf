@@ -24,6 +24,7 @@ const ANSWERED: Record<Exclude<ApprovalDetail['status'], 'pending'>, string> = {
 };
 
 const ACTS: Record<string, string> = {
+  book_repair: 'Go ahead',
   change_member_role: 'Change the role',
   invite_member: 'Send the invitation',
   leave_cluster: 'Leave it',
@@ -99,6 +100,13 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
                 {no}
               </button>
             </div>
+            {approval.couldBeRule && (
+              <p className="soft">
+                Tired of this question?{' '}
+                <Link to={`/rules?cluster=${approval.clusterId}`}>Make it a house rule</Link>, and your AI can
+                go ahead next time.
+              </p>
+            )}
           </>
         ) : (
           <>

@@ -2299,3 +2299,33 @@ mark {
   min-height: 44px;
   color: var(--link);
 }
+
+/* House rules */
+
+.house-rules .lead {
+  max-width: 62ch;
+  margin: 14px 0 26px;
+}
+
+.rule-list {
+  border-bottom: 1px solid var(--line);
+}
+
+.rule {
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--line);
+}
+
+.rule-more {
+  display: grid;
+  gap: 14px;
+  padding: 6px 0 6px 32px;
+}
+
+.rule-more .field input {
+  width: 130px;
+}
+
+.house-rules .form-actions {
+  margin-top: 20px;
+}

@@ -78,6 +78,13 @@ export const PLACES: Place[] = [
     shownIn: 'more',
   },
   {
+    to: '/rules',
+    label: 'House rules',
+    icon: 'rules',
+    about: 'What your AI may do without asking you',
+    shownIn: 'more',
+  },
+  {
     to: '/settings',
     label: 'Settings',
     icon: 'settings',

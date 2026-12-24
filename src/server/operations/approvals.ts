@@ -14,6 +14,7 @@ import { messageIfAny } from './messages.ts';
 import { repairIfAny } from './repairs.ts';
 import { clusterOf } from './sql.ts';
 import { stickerPlace } from './stickers.ts';
+import { isUsual } from './usual-messages.ts';
 
 const PAGE_SIZE = 200;
 
@@ -104,7 +105,11 @@ export const getApproval = clusterRead({
         .first<string>('input_json'),
     ]);
     if (!approval || input === null) throw notFound('request');
-    return { ...approval, ...(await recordsIn(ctx, JSON.parse(input))) };
+    const records = await recordsIn(ctx, JSON.parse(input));
+    const { message } = records;
+    const isUsualMessage =
+      approval.operation === 'send_message' && message !== null && (await isUsual(ctx, message));
+    return { ...approval, ...records, couldBeRule: approval.operation === 'book_repair' || isUsualMessage };
   },
 });
 

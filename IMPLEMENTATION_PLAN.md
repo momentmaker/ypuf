@@ -86,7 +86,7 @@ Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ----------- |
 | Tell me in April | A stranger checks an address, leaves an email address, and hears once when the county's new values are out, or when ypuf opens | `0015_reminders.sql` | Complete    |
 | Repeating bills  | Mortgage, insurance, HOA, and lawn care fill themselves in. A bill can belong to every property, such as umbrella insurance    | `0016_repeats.sql`   | Complete    |
-| House rules      | The owner writes once what an AI may do without asking. ypuf enforces it, whichever AI it is                                   | `0017_rules.sql`     | Not started |
+| House rules      | The owner writes once what an AI may do without asking. ypuf enforces it, whichever AI it is                                   | `0017_rules.sql`     | Complete    |
 | Your year        | The street with every light out, what got handled, and what a manager would have cost. No addresses, so it's safe to share     |                      | Not started |
 | Better sticker   | Trash day, Wi-Fi, parking, and how to pay rent, next to the water shutoff and the repair report                                | `0018_sticker.sql`   | Not started |
 
@@ -96,6 +96,16 @@ Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this
 - Nothing is kept or sent before the person clicks the link in a first email. That protects people from others typing their address, and our sending address from bounces.
 - Resend's free plan sends 100 emails a day, shared with sign-ins. So at most 30 first emails a day and 2 reminders an hour.
 - The reminder goes out when a newer tax year is loaded for the county. Someone has to run `pnpm counties` in April.
+
+**How house rules work**
+
+- Only a person with the admin role can write them. An AI can read them.
+- A rule is checked where ypuf would otherwise ask, in `run.ts`. The log keeps the rule's words with what it let through.
+- Reminders and visit notices go out without asking only when ypuf wrote them, word for word, from what the books say at that moment. Anything an AI wrote itself still asks.
+- Limits: one reminder every 5 days per lease, and 3 bookings in 7 days. After that, it asks.
+- `book_repair` is new. Before it, an AI could write down a visit that nobody had agreed to pay for.
+- An AI can't change the name, phone, or email of someone the rules trust. Otherwise it could point a rule at anyone.
+- Deleting and letting people in always ask. There is no rule for those.
 
 **How repeating bills work**
 

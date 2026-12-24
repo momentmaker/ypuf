@@ -2,6 +2,7 @@ import { CATEGORIES, type CategoryId } from '../../shared/categories.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
 import { plural } from '../../shared/format.ts';
 import type { Home } from '../../shared/home.ts';
+import { type HouseRules, reminderRuleWords, repairRuleWords } from '../../shared/house-rules.ts';
 import { dollars } from '../../shared/money.ts';
 import type {
   BankLineList,
@@ -62,6 +63,8 @@ function nextVisit(day: Stage['day']): string {
   return [2, 3, 4].map(day).find((date) => !isWeekend(date)) ?? day(2);
 }
 
+const USUAL_LIMIT = '200.00';
+
 const sink: Script = async (use, stage) => {
   const { clusterId, day } = stage;
   const visit = nextVisit(day);
@@ -70,12 +73,24 @@ const sink: Script = async (use, stage) => {
   if (!leak) return done(ALREADY, '/repairs', 'See your repairs');
   const vendors = await use<Vendor[]>('Found the plumber you use', 'list_vendors', { clusterId });
   const plumber = vendors.find(({ trade }) => trade === 'Plumber');
-  await use('Wrote down the visit', 'schedule_repair', {
+  if (!plumber) return done('Who’s your plumber? Add them first.', '/repairs#people', 'Add someone');
+  const { repairs: rule } = await use<HouseRules>('Checked your house rules', 'get_house_rules', {
+    clusterId,
+  });
+  const booking = await use<{ houseRule?: string } & Partial<Parked>>('Booked the plumber', 'book_repair', {
     repairId: leak.id,
-    vendorId: plumber?.id ?? null,
+    vendorId: plumber.id,
     scheduledOn: visit,
     arrival: 'between 1 and 4',
+    quote: rule?.limit ?? USUAL_LIMIT,
   });
+  if (booking.approvalId) {
+    return {
+      says: `May I have ${plumber.name} come on ${spokenDay(visit)}? Your house rules don’t cover it, so I’m asking.`,
+      next: { to: `/approvals/${booking.approvalId}`, label: 'Look and answer' },
+      isWaiting: true,
+    };
+  }
   const lease = await leaseOf(use, stage, 'Priya');
   if (!lease) return done('It’s on the calendar.', `/repairs/${leak.id}`, 'See the repair');
   return askToSend(
@@ -83,9 +98,9 @@ const sink: Script = async (use, stage) => {
     {
       leaseId: lease.id,
       subject: 'Your kitchen sink',
-      body: `Hi Priya,\n\nThank you for telling me about the sink, and for the photo.\n\n${plumber?.name ?? 'A plumber'} comes on ${spokenDay(visit)}, between 1 and 4. You don’t have to be there. If that doesn’t work, tell me a day that does.\n\nUntil then, please keep the bucket under it and use the faucet as little as you can.\n\nThank you,\nSam`,
+      body: `Hi Priya,\n\nThank you for telling me about the sink, and for the photo.\n\n${plumber.name} comes on ${spokenDay(visit)}, between 1 and 4. You don’t have to be there. If that doesn’t work, tell me a day that does.\n\nUntil then, please keep the bucket under it and use the faucet as little as you can.\n\nThank you,\nSam`,
     },
-    `I put ${plumber?.name ?? 'the plumber'} down for ${spokenDay(visit)}, and wrote to Priya. Call them to confirm: I can’t phone anyone. Is the message to Priya all right?`,
+    `${plumber.name} is down for ${spokenDay(visit)}, for ${dollars(rule?.limit ?? USUAL_LIMIT)} at most. Your house rules allow that, so I didn’t ask. Call them to confirm: I can’t phone anyone. The note to Priya is in my own words, so that one needs your yes.`,
   );
 };
 
@@ -271,6 +286,25 @@ const monday: Script = async (use, { day }) => {
   );
 };
 
+const rules: Script = async (use, { clusterId }) => {
+  const { reminderDays, repairs, notes } = await use<HouseRules>('Read your house rules', 'get_house_rules', {
+    clusterId,
+  });
+  return done(
+    inLines(
+      repairs || reminderDays !== null
+        ? 'Without asking, I can go ahead with:'
+        : 'Nothing but the bookkeeping. You haven’t written a rule yet.',
+      repairs && `• ${repairRuleWords(repairs)}`,
+      reminderDays !== null && `• ${reminderRuleWords(reminderDays)}`,
+      notes && `And I keep in mind: “${notes}”`,
+      'For anything else that spends money, writes to a tenant, or deletes something, I ask. ypuf holds me to it.',
+    ),
+    '/rules',
+    'Change the rules',
+  );
+};
+
 const SCRIPTS: Record<DemoAskId, Script> = {
   week,
   sink,
@@ -283,6 +317,7 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   county,
   taxes,
   monday,
+  rules,
 };
 
 /** Plays the part of an AI. What it says is written here. What it does is real, and it can do no more than any AI. */

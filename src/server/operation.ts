@@ -31,6 +31,9 @@ export interface Change<Result> {
 
 export type Prepared = { result: unknown } | { change: Change<unknown> };
 
+/** Says which of the owner's house rules lets an agent do this without asking. Null when it has to ask. */
+export type HouseRule<Input> = (ctx: ClusterContext, input: Input) => Promise<string | null>;
+
 interface OperationBase {
   name: string;
   description: string;
@@ -48,6 +51,8 @@ export interface ClusterOperation extends OperationBase {
   role: Role;
   findCluster: (db: D1Database, input: unknown) => Promise<string | null>;
   prepare: (ctx: ClusterContext, input: unknown) => Promise<Prepared>;
+  /** Only for operations that need approval, and whose result is an object. */
+  houseRule?: HouseRule<unknown>;
 }
 
 export type Operation = AccountOperation | ClusterOperation;
@@ -110,11 +115,13 @@ export function clusterChange<Input extends z.ZodObject>(
   definition: ClusterDefinition<Input> & {
     access: Exclude<Access, 'read'>;
     change: (ctx: ClusterContext, input: z.infer<Input>) => Promise<Change<unknown>>;
+    houseRule?: HouseRule<z.infer<Input>>;
   },
 ): ClusterOperation {
-  const { change, findCluster, ...rest } = definition;
+  const { change, findCluster, houseRule, ...rest } = definition;
   return {
     ...rest,
+    ...(houseRule && { houseRule: (ctx, input) => houseRule(ctx, input as z.infer<Input>) }),
     scope: 'cluster',
     findCluster: (db, input) => findCluster(db, input as z.infer<Input>),
     prepare: async (ctx, input) => ({ change: await change(ctx, input as z.infer<Input>) }),

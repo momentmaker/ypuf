@@ -28,7 +28,8 @@
 - **Roles.** Viewers see, managers add and edit, admins delete and invite.
 - **Rental listings.** Write one next to a live preview. ypuf uses the facts it already has, says what's missing, and points out wording that can break fair housing rules. Then **Copy for your AI** hands the listing to your agent with step-by-step instructions for Zillow, HotPads, or any other site. You sign in and say yes before anything goes up.
 - **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).
-- **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Deleting, inviting, and changing access wait for you to approve them.
+- **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Booking a repair, writing to a tenant, deleting, inviting, and changing access wait for you to approve them.
+- **House rules for it.** "Repairs up to $200 with my plumber, go ahead. Rent reminders after 3 days, go ahead." Write them once, and ypuf holds every AI to them. It keeps a list of what went ahead without asking.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 - **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
 - **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. It's at [demo.ypuf.com](https://demo.ypuf.com), and `pnpm demo` runs it on your computer.

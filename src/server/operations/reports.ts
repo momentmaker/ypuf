@@ -105,7 +105,7 @@ function queries({ db, actor }: AccountContext, { from, through, timeZone: zone 
       end,
     ),
     find(
-      `SELECT id, agent_name AS agent, summary, created_at AS at, count(*) OVER () AS count FROM activity_log
+      `SELECT id, agent_name AS agent, summary, house_rule AS houseRule, created_at AS at, count(*) OVER () AS count FROM activity_log
        WHERE agent_name IS NOT NULL AND created_at >= ?2 AND created_at < ?3
          AND agent_name NOT IN (SELECT value FROM json_each(?4)) AND (cluster_id IN (${MINE}) OR (cluster_id IS NULL AND user_id = ?1))
        ORDER BY created_at DESC, rowid DESC`,
@@ -161,10 +161,11 @@ export async function readReport(ctx: AccountContext, through: string, zone: str
       doneOn,
       cost: cents === null ? null : fromCents(cents),
     })),
-    agents: listed((agents?.results ?? []) as AgentRow[], ({ id, agent, summary, at }) => ({
+    agents: listed((agents?.results ?? []) as AgentRow[], ({ id, agent, summary, houseRule, at }) => ({
       id,
       agent,
       summary,
+      houseRule,
       at,
     })),
     open: home.homes

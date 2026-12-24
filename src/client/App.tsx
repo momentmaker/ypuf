@@ -18,6 +18,7 @@ import { ExpenseNamesPage } from './pages/ExpenseNames.tsx';
 import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
+import { HouseRulesPage } from './pages/HouseRules.tsx';
 import { LeasePage } from './pages/Lease.tsx';
 import { ListingPage } from './pages/Listing.tsx';
 import { ListingsPage } from './pages/Listings.tsx';
@@ -95,6 +96,7 @@ export function App() {
               <Route path="drafts/:clusterId" element={<DraftsPage />} />
               <Route path="approvals/:approvalId" element={<ApprovalPage />} />
               <Route path="connect" element={<ConnectPage />} />
+              <Route path="rules" element={<HouseRulesPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="report" element={<ReportPage />} />
               <Route path="more" element={<MorePage />} />

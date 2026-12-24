@@ -390,6 +390,8 @@ export interface ApprovalDetail extends Approval {
   repair: Repair | null;
   /** Exactly what will be sent, and to whom. */
   message: Message | null;
+  /** A house rule can answer the same question next time. */
+  couldBeRule: boolean;
 }
 
 export interface Member {
@@ -425,6 +427,8 @@ export interface ActivityEntry {
   agent: string | null;
   operation: string;
   summary: string;
+  /** The house rule that let an agent do it without asking. */
+  houseRule: string | null;
   targetId: string;
   before: unknown;
   createdAt: string;

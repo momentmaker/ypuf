@@ -1,16 +1,18 @@
 import { z } from 'zod';
 import { MS_PER_DAY } from '../../shared/dates.ts';
 import type { PageNeed } from '../../shared/home.ts';
+import type { Letter } from '../../shared/letters.ts';
 import type { Message } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
-import { clusterChange } from '../operation.ts';
+import { type Change, clusterChange } from '../operation.ts';
 import { applyChange } from '../run.ts';
 import { id, line, paragraph } from './fields.ts';
 import {
   addressesOf,
   findLease,
   IS_WAITING_FOR_YES,
+  type LeaseRow,
   leaseClusterOf,
   type MessageRow,
   presentMessage,
@@ -20,6 +22,7 @@ import {
 } from './leases.ts';
 import { MINE, type NeedSource } from './needs.ts';
 import { assignments, clusterOf, withoutUndefined } from './sql.ts';
+import { ruleForMessage, usualInput, writeUsual } from './usual-messages.ts';
 
 /** Enough for twenty rentals. It keeps ypuf from being useful for spam. */
 const EMAILS_A_DAY = 30;
@@ -102,6 +105,34 @@ export const messageNeeds: NeedSource = {
     ).map((row) => ({ kind: 'message', amount: null, due: null, ...row })),
 };
 
+function draft(ctx: ClusterContext, lease: LeaseRow, { subject, body }: Letter): Change<{ id: string }> {
+  const tenants = tenantsOf(lease);
+  const messageId = crypto.randomUUID();
+  return {
+    statements: [
+      ctx.db
+        .prepare(
+          `INSERT INTO messages (id, cluster_id, lease_id, subject, body, to_json, agent_name, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          messageId,
+          ctx.clusterId,
+          lease.id,
+          subject,
+          body,
+          JSON.stringify(addressesOf(tenants)),
+          ctx.actor.agentName,
+          ctx.now.toISOString(),
+        ),
+    ],
+    refused: notFound('lease'),
+    summary: `Write “${subject}” to ${tenantNames(tenants)}`,
+    targetId: messageId,
+    result: { id: messageId },
+  };
+}
+
 export const messageOperations = [
   clusterChange({
     name: 'draft_message',
@@ -111,32 +142,20 @@ export const messageOperations = [
     role: 'manager',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     access: 'write',
-    async change(ctx, { leaseId, subject, body }) {
-      const tenants = tenantsOf(await findLease(ctx, leaseId));
-      const messageId = crypto.randomUUID();
-      return {
-        statements: [
-          ctx.db
-            .prepare(
-              `INSERT INTO messages (id, cluster_id, lease_id, subject, body, to_json, agent_name, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            )
-            .bind(
-              messageId,
-              ctx.clusterId,
-              leaseId,
-              subject,
-              body,
-              JSON.stringify(addressesOf(tenants)),
-              ctx.actor.agentName,
-              ctx.now.toISOString(),
-            ),
-        ],
-        refused: notFound('lease'),
-        summary: `Write “${subject}” to ${tenantNames(tenants)}`,
-        targetId: messageId,
-        result: { id: messageId },
-      };
+    change: async (ctx, { leaseId, ...letter }) => draft(ctx, await findLease(ctx, leaseId), letter),
+  }),
+
+  clusterChange({
+    name: 'draft_usual_message',
+    description:
+      'Let ypuf write one of its own messages to the tenants, from what the books say now: a reminder that rent is open, or who comes to do a repair and when. send_message can send these without asking when the house rules say so, as long as nobody changed a word. If the books change first, write a new one.',
+    input: z.strictObject(usualInput),
+    role: 'manager',
+    findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
+    access: 'write',
+    async change(ctx, { leaseId, about }) {
+      const { lease, letter } = await writeUsual(ctx, leaseId, about);
+      return draft(ctx, lease, letter);
     },
   }),
 
@@ -181,11 +200,12 @@ export const messageOperations = [
   clusterChange({
     name: 'send_message',
     description:
-      'Email a message to the tenants, in the name of the person who sends it. Answers go to that person’s own email address.',
+      'Email a message to the tenants, in the name of the person who sends it. Answers go to that person’s own email address. The owner has to approve it, unless their house rules cover it.',
     input: z.strictObject({ messageId: id }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'messages', input.messageId),
     access: 'approval',
+    houseRule: async (ctx, { messageId }) => ruleForMessage(ctx, await findMessage(ctx, messageId)),
     async change(ctx, { messageId }) {
       const message = await findMessage(ctx, messageId);
       if (message.to.length === 0) {

@@ -1,5 +1,6 @@
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
 import type { Home } from '../shared/home.ts';
+import type { HouseRules } from '../shared/house-rules.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
 import type { PlaybookListing } from '../shared/playbook.ts';
 import type {
@@ -58,6 +59,7 @@ export interface Reads {
   get_tax_worksheet: TaxWorksheet;
   check_tax_year: YearEndCheck[];
   advise_on_work: Advice & { building: WorkOnBuilding | null };
+  get_house_rules: HouseRules;
   list_bills: Bill[];
   list_leases: Lease[];
   get_lease: LeaseDetail;

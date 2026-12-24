@@ -21,16 +21,17 @@ export async function runOperation(
   const clusterCtx = await enterCluster(ctx, operation, input);
   const prepared = await operation.prepare(clusterCtx, input);
   if ('result' in prepared) return prepared.result;
-  if (operation.access === 'approval' && ctx.actor.agentName !== null && !options.approved) {
-    return requestApproval(
-      clusterCtx,
-      operation,
-      input,
-      prepared.change.summary ?? operation.name,
-      ctx.actor.agentName,
-    );
+  const { change } = prepared;
+  const { agentName } = ctx.actor;
+  if (operation.access !== 'approval' || agentName === null || options.approved) {
+    return applyChange(ctx, operation.name, change, clusterCtx.clusterId);
   }
-  return applyChange(ctx, operation.name, prepared.change, clusterCtx.clusterId);
+  const houseRule = (await operation.houseRule?.(clusterCtx, input)) ?? null;
+  if (houseRule === null) {
+    return requestApproval(clusterCtx, operation, input, change.summary ?? operation.name, agentName);
+  }
+  const result = await applyChange(ctx, operation.name, change, clusterCtx.clusterId, houseRule);
+  return { ...(result as object), houseRule };
 }
 
 function parseInput(operation: Operation, rawInput: unknown): unknown {
@@ -84,10 +85,13 @@ export async function applyChange(
   operationName: string,
   change: Change<unknown>,
   clusterId: string | null,
+  houseRule: string | null = null,
 ): Promise<unknown> {
   const [first, ...rest] = change.statements;
   const log =
-    change.summary === null ? [] : [logEntry(ctx, operationName, change, change.summary, clusterId)];
+    change.summary === null
+      ? []
+      : [logEntry(ctx, operationName, change, change.summary, clusterId, houseRule)];
   const [outcome] = await ctx.db.batch([first, ...log, ...rest]);
   if (!outcome?.meta.changes) throw change.refused;
   await change.afterwards?.();
@@ -101,12 +105,13 @@ function logEntry(
   change: Change<unknown>,
   summary: string,
   clusterId: string | null,
+  houseRule: string | null,
 ): D1PreparedStatement {
   return ctx.db
     .prepare(
       `INSERT INTO activity_log
-         (id, cluster_id, user_id, agent_name, operation, summary, target_id, before_json, created_at)
-       SELECT ?, ?, (SELECT id FROM "user" WHERE id = ?), ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
+         (id, cluster_id, user_id, agent_name, operation, summary, target_id, before_json, created_at, house_rule)
+       SELECT ?, ?, (SELECT id FROM "user" WHERE id = ?), ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
     )
     .bind(
       crypto.randomUUID(),
@@ -118,6 +123,7 @@ function logEntry(
       change.targetId,
       change.before === undefined ? null : JSON.stringify(change.before),
       ctx.now.toISOString(),
+      houseRule,
     );
 }
 

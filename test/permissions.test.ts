@@ -65,6 +65,11 @@ const CLUSTER_RULES: Record<string, Rule> = {
     input: (f) => ({ clusterId: f.clusterId, userId: f.bystander.id, role: 'manager' }),
   },
   remove_member: { role: 'admin', input: (f) => ({ clusterId: f.clusterId, userId: f.bystander.id }) },
+  get_house_rules: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  set_house_rules: {
+    role: 'admin',
+    input: (f) => ({ clusterId: f.clusterId, reminderDays: 5, repairs: null, notes: null }),
+  },
   leave_cluster: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   list_owners: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   create_owner: {
@@ -178,6 +183,15 @@ const CLUSTER_RULES: Record<string, Rule> = {
   create_repair: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, title: 'Door sticks' }) },
   update_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId, urgency: 'low' }) },
   schedule_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId, scheduledOn: '2026-12-28' }) },
+  book_repair: {
+    role: 'manager',
+    input: (f) => ({
+      repairId: f.repairId,
+      vendorId: f.vendorId,
+      scheduledOn: '2026-12-28',
+      quote: '180.00',
+    }),
+  },
   finish_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId, doneOn: '2026-12-23' }) },
   reopen_repair: { role: 'manager', input: (f) => ({ repairId: f.doneRepairId }) },
   delete_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId }) },
@@ -238,6 +252,10 @@ const CLUSTER_RULES: Record<string, Rule> = {
   draft_message: {
     role: 'manager',
     input: (f) => ({ leaseId: f.leaseId, subject: 'Hi', body: 'Hello Dana' }),
+  },
+  draft_usual_message: {
+    role: 'manager',
+    input: (f) => ({ leaseId: f.leaseId, about: { kind: 'late_rent' } }),
   },
   update_message: { role: 'manager', input: (f) => ({ messageId: f.messageId, subject: 'Hello' }) },
   send_message: { role: 'manager', input: (f) => ({ messageId: f.messageId }) },
@@ -312,6 +330,7 @@ const PERSON_ONLY = [
   'delete_account',
   'disconnect_agent',
   'disconnect_backup',
+  'set_house_rules',
   'set_price_sharing',
 ];
 

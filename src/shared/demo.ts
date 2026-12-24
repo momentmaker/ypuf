@@ -9,6 +9,7 @@ export const DEMO_ASKS = {
   bank: 'Go through my bank lines.',
   receipt: 'There’s a receipt in the pile. File it.',
   deposit: 'Tom moved out. What do I do about his deposit?',
+  rules: 'What can you do without asking me?',
   listing: 'Get the ad for Unit C ready to post.',
   quote: 'Is the water heater quote fair?',
   renewal: 'Dana and Lee’s lease ends soon. Offer them another year.',

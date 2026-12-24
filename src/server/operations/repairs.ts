@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { unitWords } from '../../shared/buildings.ts';
 import { CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
+import { MS_PER_DAY } from '../../shared/dates.ts';
+import { longDay } from '../../shared/format.ts';
 import type { PageNeed } from '../../shared/home.ts';
+import { BOOKINGS_A_WEEK, repairRuleWords } from '../../shared/house-rules.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import { JOB_IDS, JOBS, REPAIR_STATUSES, type Repair, URGENCIES } from '../../shared/repairs.ts';
 import type { ClusterContext } from '../context.ts';
@@ -9,10 +12,12 @@ import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { date, id, line, paragraph, positivePrice } from './fields.ts';
+import { readHouseRules } from './house-rules.ts';
+import { dayFor } from './leases.ts';
 import { type AtProperty, MINE, type NeedSource } from './needs.ts';
 import { alongWith, assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 import { requireUnit } from './units.ts';
-import { requireVendor } from './vendors.ts';
+import { findVendor, requireVendor } from './vendors.ts';
 
 const unitId = id
   .nullable()
@@ -158,6 +163,30 @@ export const repairNeeds: NeedSource = {
     })),
 };
 
+interface Booking {
+  vendorId: string;
+  quote: string;
+}
+
+/** The house rule that covers a booking, until there were too many of them in a week. */
+async function ruleForBooking(ctx: ClusterContext, { vendorId, quote }: Booking): Promise<string | null> {
+  const { repairs } = await readHouseRules(ctx);
+  const isCovered =
+    repairs !== null &&
+    toCents(quote) <= toCents(repairs.limit) &&
+    repairs.vendors.some(({ id: trusted }) => trusted === vendorId);
+  if (!isCovered) return null;
+  const aWeekAgo = new Date(ctx.now.getTime() - 7 * MS_PER_DAY).toISOString();
+  const lately = await ctx.db
+    .prepare(
+      `SELECT count(*) AS count FROM activity_log
+       WHERE cluster_id = ? AND operation = 'book_repair' AND house_rule IS NOT NULL AND created_at > ?`,
+    )
+    .bind(ctx.clusterId, aWeekAgo)
+    .first<number>('count');
+  return (lately ?? 0) < BOOKINGS_A_WEEK ? repairRuleWords(repairs) : null;
+}
+
 export const repairOperations = [
   clusterRead({
     name: 'list_repairs',
@@ -270,7 +299,7 @@ export const repairOperations = [
   clusterChange({
     name: 'schedule_repair',
     description:
-      'Note the day someone comes to do a repair, and who. This only writes it down: it does not book or tell anyone. To let the tenant know, use draft_message.',
+      'Note a visit the owner already arranged: the day someone comes to do a repair, and who. To arrange one yourself, use book_repair. To let the tenant know, use draft_usual_message.',
     input: z.strictObject({ repairId: id, ...visitFields, scheduledOn: date.describe('The day they come') }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'repairs', input.repairId),
@@ -289,6 +318,42 @@ export const repairOperations = [
         ],
         refused: alreadyDone(),
         summary: `Schedule repair ${before.title} for ${fields.scheduledOn}`,
+        targetId: repairId,
+        before,
+        result: { id: repairId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'book_repair',
+    description:
+      'Get the owner’s go-ahead to have someone do a repair, before you promise anyone work. Their house rules can say yes right away. Otherwise a person has to approve it. Only then contact the vendor yourself: ypuf writes the visit down, and doesn’t book or pay anyone. To let the tenant know, use draft_usual_message.',
+    input: z.strictObject({
+      repairId: id,
+      vendorId: id.describe('Who does the work, from list_vendors'),
+      scheduledOn: date.describe('The day they come'),
+      arrival: visitFields.arrival,
+      quote: positivePrice.describe('The most it may cost'),
+    }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'repairs', input.repairId),
+    access: 'approval',
+    houseRule: ruleForBooking,
+    async change(ctx, { repairId, ...fields }) {
+      const { set, values } = assignments(toColumns(fields));
+      const before = await findRepair(ctx, repairId);
+      const { name: vendor } = await findVendor(ctx, fields.vendorId);
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `UPDATE repairs SET ${set}, updated_at = ? WHERE id = ? AND cluster_id = ? AND done_on IS NULL`,
+            )
+            .bind(...values, ctx.now.toISOString(), repairId, ctx.clusterId),
+        ],
+        refused: alreadyDone(),
+        summary: `Book ${vendor} for “${withUnit(before)}” on ${longDay(fields.scheduledOn, dayFor(ctx, undefined))}, for up to ${dollars(fields.quote)}`,
         targetId: repairId,
         before,
         result: { id: repairId },

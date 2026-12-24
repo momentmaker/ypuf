@@ -6,9 +6,6 @@ import { ApiError } from './api.ts';
 
 export const namesOf = (tenants: Tenant[]): string => listOf(tenants.map(({ name }) => name));
 
-export const firstNamesOf = (tenants: Tenant[]): string =>
-  listOf(tenants.map(({ name }) => name.split(' ')[0] ?? name));
-
 /** The lease of whoever lives in a unit now. For a whole building, only when one lease covers it. */
 export function leaseAt<T extends Pick<Lease, 'unitId' | 'movedOutOn'>>(
   leases: T[],

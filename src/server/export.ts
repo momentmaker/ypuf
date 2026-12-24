@@ -34,6 +34,8 @@ export const CLUSTER_TABLES = [
   'listings',
   'listing_photos',
   'listing_posts',
+  'house_rules',
+  'house_rule_vendors',
   'approvals',
   'drafts',
   'activity_log',

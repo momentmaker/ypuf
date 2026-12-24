@@ -1,7 +1,6 @@
 import { monthsAfter } from '../../shared/dates.ts';
 import type { ExpenseList } from '../../shared/records.ts';
-import { buyHomes, type Homes, LATE_DAYS, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
-import { spokenDay } from './spoken.ts';
+import { buyHomes, type Homes, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
 import type { Stage } from './stage.ts';
 import { firstDayOfBooks, sortTheBank } from './year.ts';
 
@@ -12,6 +11,7 @@ import { firstDayOfBooks, sortTheBank } from './year.ts';
 export async function tellStory(stage: Stage): Promise<void> {
   const homes = await buyHomes(stage);
   const leases = await moveTenantsIn(stage, homes, firstDayOfBooks(stage.day(0)));
+  await setHouseRules(stage, homes);
   await fixThings(stage, homes);
   await sortTheBank(stage, homes, leases);
   await Promise.all([
@@ -24,36 +24,41 @@ export async function tellStory(stage: Stage): Promise<void> {
   ]);
 }
 
+/** Small jobs for the plumber go ahead. A reminder about late rent still asks, so there is one to answer. */
+async function setHouseRules({ clusterId, landlord }: Stage, { vendors }: Homes): Promise<void> {
+  await landlord(40)('set_house_rules', {
+    clusterId,
+    reminderDays: null,
+    repairs: { limit: '250.00', vendorIds: [vendors.plumber] },
+    notes: 'Nobody comes before 9 in the morning. Elena works nights, so call her after 2.',
+  });
+}
+
 async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }: Homes): Promise<void> {
-  const { day, landlord, reportFromSticker } = stage;
-  const fixed = async (daysAgo: number, repair: Record<string, unknown>, cost: string) => {
-    const act = landlord(daysAgo);
-    const { id: repairId } = await act('create_repair', repair);
-    await act('finish_repair', { repairId, doneOn: day(-daysAgo), cost });
-  };
-  await fixed(
-    7,
-    {
-      propertyId: properties.fourth,
-      unitId: units.d,
-      title: 'Garbage disposal jammed',
-      job: 'appliance_repair',
-      vendorId: vendors.plumber,
-      reportedBy: 'Elena Cruz',
-    },
-    '185.00',
-  );
-  await fixed(
-    96,
-    {
-      propertyId: properties.oakline,
-      title: 'Garage door won’t close',
-      job: 'garage_door',
-      vendorId: vendors.handyman,
-      reportedBy: 'Dana Ruiz',
-    },
-    '240.00',
-  );
+  const { day, landlord, agent, reportFromSticker } = stage;
+  const { id: disposal } = await landlord(9)('create_repair', {
+    propertyId: properties.fourth,
+    unitId: units.d,
+    title: 'Garbage disposal jammed',
+    job: 'appliance_repair',
+    reportedBy: 'Elena Cruz',
+  });
+  await agent(9)('book_repair', {
+    repairId: disposal,
+    vendorId: vendors.plumber,
+    scheduledOn: day(-7),
+    arrival: 'between 2 and 4',
+    quote: '200.00',
+  });
+  await landlord(7)('finish_repair', { repairId: disposal, doneOn: day(-7), cost: '185.00' });
+  const { id: garageDoor } = await landlord(96)('create_repair', {
+    propertyId: properties.oakline,
+    title: 'Garage door won’t close',
+    job: 'garage_door',
+    vendorId: vendors.handyman,
+    reportedBy: 'Dana Ruiz',
+  });
+  await landlord(96)('finish_repair', { repairId: garageDoor, doneOn: day(-96), cost: '240.00' });
   await landlord(4)('create_repair', {
     propertyId: properties.cedar,
     title: 'Old water heater needs replacing',
@@ -251,11 +256,10 @@ async function bringInOldRecords({ clusterId, day, agent }: Stage): Promise<void
 }
 
 /** The AI wrote to a late tenant. It waits for the visitor's yes. */
-async function askForRent({ agent, day }: Stage, { marcus }: Leases): Promise<void> {
-  const { id: messageId } = await agent(0.1)('draft_message', {
+async function askForRent({ agent }: Stage, { marcus }: Leases): Promise<void> {
+  const { id: messageId } = await agent(0.1)('draft_usual_message', {
     leaseId: marcus,
-    subject: 'Rent for Unit A',
-    body: `Hi Marcus,\n\nA quick note that this month’s rent of $1,450.00 hasn’t come in yet. It was due on ${spokenDay(day(-LATE_DAYS.marcus))}.\n\nIf you already sent it, thank you, and please ignore this. If something came up, write back and tell me when I can expect it.\n\nThank you,\nSam`,
+    about: { kind: 'late_rent' },
   });
   await agent(0.1)('send_message', { messageId });
 }

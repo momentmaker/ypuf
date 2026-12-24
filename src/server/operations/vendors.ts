@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import type { Vendor } from '../../shared/repairs.ts';
 import type { ClusterContext } from '../context.ts';
-import { notFound } from '../errors.ts';
+import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { id, line, paragraph } from './fields.ts';
+import { isInHouseRules } from './house-rules.ts';
 import { assignments, clusterOf, insertValues, withoutUndefined } from './sql.ts';
 
 const optionalFields = {
@@ -19,7 +20,7 @@ const SELECT_VENDOR = `
          created_at AS createdAt, updated_at AS updatedAt
   FROM vendors`;
 
-async function findVendor(ctx: ClusterContext, vendorId: string): Promise<Vendor> {
+export async function findVendor(ctx: ClusterContext, vendorId: string): Promise<Vendor> {
   const row = await ctx.db
     .prepare(`${SELECT_VENDOR} WHERE id = ? AND cluster_id = ?`)
     .bind(vendorId, ctx.clusterId)
@@ -90,6 +91,12 @@ export const vendorOperations = [
     async change(ctx, { vendorId, ...fields }) {
       const { set, values } = assignments(withoutUndefined(fields));
       const before = await findVendor(ctx, vendorId);
+      if (ctx.actor.agentName !== null && (await isInHouseRules(ctx, vendorId))) {
+        throw new AppError(
+          'forbidden',
+          'The house rules name this person, so only the owner can change them, on the ypuf website.',
+        );
+      }
       return {
         statements: [
           ctx.db

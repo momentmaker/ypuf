@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
+import { firstNamesOf, repairLetter } from '../../shared/letters.ts';
 import type { Repair } from '../../shared/repairs.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { repairLetter } from '../letters.ts';
-import { firstNamesOf, leaseAt, namesOf } from '../rent.ts';
+import { leaseAt, namesOf } from '../rent.ts';
 import { Problem } from './Field.tsx';
 
 interface TellTenantProps {

@@ -49,6 +49,8 @@ export interface AgentLine {
   agent: string;
   /** What it did, the way the activity log says it. */
   summary: string;
+  /** The house rule that let it go ahead without asking. */
+  houseRule: string | null;
   at: string;
 }
 
@@ -174,10 +176,10 @@ export function reportSections(report: WeekReport, today: string, timeZone?: str
     {
       title: 'What your AI did',
       isOpen: false,
-      rows: agents.lines.map(({ id, agent, summary, at }) => ({
+      rows: agents.lines.map(({ id, agent, summary, houseRule, at }) => ({
         key: id,
         what: asDone(summary),
-        about: `${agent}, ${dayName(dayOf(at, timeZone), today)}`,
+        about: `${agent}${houseRule === null ? '' : ', by your house rules'}, ${dayName(dayOf(at, timeZone), today)}`,
         amount: null,
         path: null,
       })),

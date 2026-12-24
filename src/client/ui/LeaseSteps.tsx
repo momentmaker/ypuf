@@ -2,11 +2,11 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { daysAfter } from '../../shared/dates.ts';
 import { readAmount } from '../../shared/format.ts';
+import { depositLetter } from '../../shared/letters.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import { op } from '../api.ts';
 import { type Action, useAction } from '../data.ts';
-import { depositLetter } from '../letters.ts';
 import { typedPrice } from '../rent.ts';
 import { Field, Problem } from './Field.tsx';
 

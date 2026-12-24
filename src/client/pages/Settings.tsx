@@ -97,7 +97,8 @@ function YourAi() {
     <Section title="Your AI">
       <p>
         Bring Claude, ChatGPT, Muse, or any AI that takes connectors. Add this address there, and it can do
-        what you can. It asks you before it deletes anything or lets anyone in.
+        what you can. It asks you before it books a repair, writes to a tenant, deletes anything, or lets
+        anyone in. <Link to="/rules">Your house rules</Link> say what it can go ahead with.
       </p>
       <AgentAddress />
       {agents && agents.length > 0 ? (

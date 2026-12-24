@@ -165,11 +165,11 @@ function Hero({ door }: { door: Door }) {
 const SINK_STEPS = [
   'Read Priya’s report and photo',
   'Found the plumber you use',
-  'Wrote down the visit',
+  'Booked them, because your house rules allow it',
   'Wrote the message to Priya',
 ];
 
-const OTHER_ASKS: DemoAskId[] = ['county', 'bank', 'deposit', 'quote', 'renewal', 'taxes'];
+const OTHER_ASKS: DemoAskId[] = ['county', 'bank', 'rules', 'deposit', 'quote', 'taxes'];
 
 function OneAsk({ door }: { door: Door }) {
   return (
@@ -197,7 +197,7 @@ function OneAsk({ door }: { door: Door }) {
           ))}
           <li className="your-turn">
             <LitWindow />
-            Waits for your yes before it sends anything
+            Waits for your yes before it writes to a tenant
           </li>
         </ul>
         <p className="watch">
@@ -325,8 +325,8 @@ function Yours({ site: { isDemo, contactEmail, sourceUrl } }: { site: Site }) {
         <div>
           <dt>You have the last word</dt>
           <dd>
-            It asks before it sends a letter, deletes a record, or lets anyone in. It never touches your
-            money.
+            It asks before it books a repair, writes to a tenant, or deletes a record. Write a house rule, and
+            the small things go ahead. It never touches your money.
           </dd>
         </div>
         <div>

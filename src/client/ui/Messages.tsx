@@ -1,11 +1,10 @@
 import { type FormEvent, useState } from 'react';
 import { dayName, dayOf, listOf } from '../../shared/format.ts';
+import { firstNamesOf, LETTER_KINDS, type LetterKind, writeLetter } from '../../shared/letters.ts';
 import type { LeaseDetail, Message } from '../../shared/records.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
-import { LETTER_KINDS, type LetterKind, writeLetter } from '../letters.ts';
-import { firstNamesOf } from '../rent.ts';
 import { Confirm } from './Confirm.tsx';
 import { CopyText } from './CopyText.tsx';
 import { Field, Problem } from './Field.tsx';
@@ -39,7 +38,10 @@ export function Messages({ lease, today, canWrite }: MessagesProps) {
     >
       {open === 'new' && <NewMessage lease={lease} today={today} onClose={close} />}
       {lease.messages.length === 0 && open !== 'new' && (
-        <p className="nothing">Reminders, visits, and new leases. You see every word before it goes out.</p>
+        <p className="nothing">
+          Reminders, visits, and new leases. You see every word before it goes out, unless your house rules
+          say it can.
+        </p>
       )}
       <ul className="messages">
         {unsent.map((message) => (

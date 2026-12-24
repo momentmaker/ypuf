@@ -26,9 +26,10 @@ async function parkedDeletion() {
 }
 
 describe('approvals', () => {
-  it('covers everything that deletes, invites, writes to a tenant, or changes access', () => {
+  it('covers everything that deletes, invites, writes to a tenant, spends money, or changes access', () => {
     const waiting = [...operations.values()].filter((o) => o.access === 'approval').map((o) => o.name);
     expect(waiting.sort()).toEqual([
+      'book_repair',
       'change_member_role',
       'delete_bill',
       'delete_cluster',

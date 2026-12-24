@@ -241,12 +241,12 @@ function Changes({ clusterId }: { clusterId: string }) {
       <Problem error={error} />
       {entries?.length === 0 && <p className="nothing">Nothing yet.</p>}
       <ul className="rows changes">
-        {entries?.map(({ id, person, agent, summary, createdAt }) => (
+        {entries?.map(({ id, person, agent, summary, houseRule, createdAt }) => (
           <li key={id} className="row">
             <span className="grow">{asDone(summary)}</span>
             <span className="soft">
-              {agent ? `${agent}, for ${person ?? 'someone who left'}` : (person ?? 'Someone who left')},{' '}
-              {dayName(dayOf(createdAt), today)}
+              {agent ? `${agent}, for ${person ?? 'someone who left'}` : (person ?? 'Someone who left')}
+              {houseRule && ', by your house rules'}, {dayName(dayOf(createdAt), today)}
             </span>
           </li>
         ))}

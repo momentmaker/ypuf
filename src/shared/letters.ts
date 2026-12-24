@@ -1,9 +1,8 @@
-import { daysAfter } from '../shared/dates.ts';
-import { longDay, weekday } from '../shared/format.ts';
-import { dollars, fromCents, toCents } from '../shared/money.ts';
-import type { Deduction, LeaseDetail } from '../shared/records.ts';
-import type { Repair } from '../shared/repairs.ts';
-import { firstNamesOf } from './rent.ts';
+import { daysAfter } from './dates.ts';
+import { listOf, longDay, weekday } from './format.ts';
+import { dollars, fromCents, toCents } from './money.ts';
+import type { Deduction, LeaseDetail, Tenant } from './records.ts';
+import type { Repair } from './repairs.ts';
 
 export interface Letter {
   subject: string;
@@ -24,6 +23,9 @@ interface Addressed {
   sender: string;
 }
 
+export const firstNamesOf = (tenants: Tenant[]): string =>
+  listOf(tenants.map(({ name }) => name.split(' ')[0] ?? name));
+
 const letter = (
   { lease, sender }: Addressed,
   subject: string,
@@ -35,7 +37,9 @@ const letter = (
   ),
 });
 
-const reminder: Writer = (about) => {
+export function rentReminder(
+  about: Addressed & { lease: Pick<LeaseDetail, 'balance' | 'openSince'>; today: string },
+): Letter {
   const { lease, today } = about;
   const since = lease.openSince === null ? '' : ` since ${longDay(lease.openSince, today)}`;
   return letter(
@@ -44,7 +48,7 @@ const reminder: Writer = (about) => {
     `A quick note that ${dollars(lease.balance)} in rent has been open${since}.`,
     'If you already sent it, thank you, and please ignore this. If something came up, write back and tell me when I can expect it.',
   );
-};
+}
 
 const renewal: Writer = (about) => {
   const { lease, today } = about;
@@ -68,7 +72,7 @@ const visit: Writer = (about) =>
   );
 
 const LETTERS = {
-  reminder: { label: 'Rent reminder', write: reminder },
+  reminder: { label: 'Rent reminder', write: rentReminder },
   renewal: { label: 'New lease offer', write: renewal },
   visit: { label: 'A visit', write: visit },
   own: { label: 'Something else', write: (about: About) => letter(about, '', '') },
@@ -98,6 +102,11 @@ export function depositLetter(about: About, deductions: Deduction[]): Letter {
   );
 }
 
+const dayAndTime = (scheduledOn: string, arrival: string | null, today: string): string =>
+  `${weekday(scheduledOn)}, ${longDay(scheduledOn, today)}${arrival ? `, ${arrival}` : ''}`;
+
+const PICK_A_DAY = 'You don’t have to be there. If that day doesn’t work, tell me one that does.';
+
 type Fixing = Pick<Repair, 'title' | 'vendor' | 'scheduledOn' | 'arrival' | 'doneOn'>;
 
 export function repairLetter(about: Addressed & Pick<About, 'today'>, repair: Fixing): Letter {
@@ -115,10 +124,31 @@ export function repairLetter(about: Addressed & Pick<About, 'today'>, repair: Fi
       'I’m finding someone to fix it, and I’ll write again when I know the day.',
     );
   }
-  const day = `${weekday(scheduledOn)}, ${longDay(scheduledOn, about.today)}`;
   return write(
     `Good news about this: “${title}”.`,
-    `${vendor ?? 'Someone'} comes on ${day}${arrival ? `, ${arrival}` : ''}.`,
-    'You don’t have to be there. If that day doesn’t work, tell me one that does.',
+    `${vendor ?? 'Someone'} comes on ${dayAndTime(scheduledOn, arrival, about.today)}.`,
+    PICK_A_DAY,
+  );
+}
+
+export interface Visit {
+  vendor: string;
+  scheduledOn: string;
+  arrival: string | null;
+  /** They're the one who reported it. */
+  isTheirs: boolean;
+}
+
+/** Can go out without a person reading it, so it leaves out what the tenant or an AI wrote about the repair. */
+export function visitNotice(
+  about: Addressed & { today: string },
+  { vendor, scheduledOn, arrival, isTheirs }: Visit,
+): Letter {
+  const { place } = about.lease;
+  return letter(
+    about,
+    `A repair at ${place}`,
+    `${vendor} comes to ${place} on ${dayAndTime(scheduledOn, arrival, about.today)}, for ${isTheirs ? 'the repair you reported' : 'a repair'}.`,
+    PICK_A_DAY,
   );
 }

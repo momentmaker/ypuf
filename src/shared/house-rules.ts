@@ -1,0 +1,51 @@
+import { listOf } from './format.ts';
+import { dollars } from './money.ts';
+
+/** What an AI may do in one cluster without asking. */
+export interface HouseRules {
+  clusterId: string;
+  /** Rent reminders are fine this many days after rent was due. Null asks every time. */
+  reminderDays: number | null;
+  /** Null asks every time. */
+  repairs: RepairRule | null;
+  /** The owner's own words, for the AI to read. ypuf can't check them. */
+  notes: string | null;
+  /** Null until someone writes the first rule. */
+  updatedAt: string | null;
+}
+
+export interface RepairRule {
+  /** The most one repair may cost. */
+  limit: string;
+  vendors: { id: string; name: string }[];
+}
+
+export const MOST_REMINDER_DAYS = 28;
+/** Days between two reminders about the same rent. */
+export const REMINDER_GAP_DAYS = 5;
+/** More than this in seven days, and the AI asks again. */
+export const BOOKINGS_A_WEEK = 3;
+
+export const reminderRuleWords = (days: number): string =>
+  `Rent reminders, ${days} ${days === 1 ? 'day' : 'days'} after it was due`;
+
+export const repairRuleWords = ({ limit, vendors }: RepairRule): string =>
+  `Repairs up to ${dollars(limit)} with ${listOf(vendors.map(({ name }) => name))}`;
+
+const TIME_WORDS = new Set(
+  'after afternoon am and around at before between by early evening from in late midday morning noon or pm the to until'.split(
+    ' ',
+  ),
+);
+const CLOCK_TIME = /^\d{1,2}(:\d{2})?$/;
+
+/** True for "between 9 and noon". False when the words say anything besides a time. */
+export function isOnlyATime(words: string): boolean {
+  const tokens = words
+    .toLowerCase()
+    .replace(/\.(?=m|\s|$)/g, '')
+    .replace(/(\d)([ap]m)\b/g, '$1 $2')
+    .split(/[\s,–-]+/)
+    .filter(Boolean);
+  return tokens.length <= 10 && tokens.every((token) => TIME_WORDS.has(token) || CLOCK_TIME.test(token));
+}

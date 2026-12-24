@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decisionFor, NO_ANSWER, suggestedAnswer } from '../../src/client/bank.ts';
-import { depositLetter, repairLetter, writeLetter } from '../../src/client/letters.ts';
 import { leaseAt, standingWords, statementOf } from '../../src/client/rent.ts';
+import { depositLetter, repairLetter, writeLetter } from '../../src/shared/letters.ts';
 import type { BankLineRecord } from '../../src/shared/records.ts';
 
 const TODAY = '2026-12-24';
