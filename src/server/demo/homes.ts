@@ -112,6 +112,12 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
     waterShutoff: 'Under the kitchen sink, blue handle',
     breaker: 'Hall closet, gray door',
     emergencyPhone: '(512) 555-0100',
+    trashDay: 'Tuesday',
+    trashNotes: 'Recycling goes out every other week. Bins live behind the side gate.',
+    wifiName: 'Fourth Street',
+    wifiPassword: 'pecan-pie-1204',
+    parking: 'One spot each, behind the building. The street is free after 6.',
+    howToPay: 'Zelle to rent@example.com by the 1st, with your unit in the note.',
   };
   await Promise.all([
     act('create_sticker', { propertyId: fourth.id, unitId: b, ...inside }),
@@ -123,6 +129,9 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
       breaker: 'Garage, left wall',
       gasShutoff: 'Meter on the east side, needs a wrench',
       emergencyPhone: '(512) 555-0100',
+      trashDay: 'Thursday',
+      parking: 'The garage and the driveway.',
+      howToPay: 'Zelle to rent@example.com by the 1st.',
     }),
   ]);
   const stickers = await act<Sticker[]>('list_stickers', { clusterId });

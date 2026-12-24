@@ -206,6 +206,7 @@ const CLUSTER_RULES: Record<string, Rule> = {
   },
   update_sticker: { role: 'manager', input: (f) => ({ stickerId: f.stickerId, isOn: false }) },
   replace_sticker: { role: 'manager', input: (f) => ({ stickerId: f.stickerId }) },
+  set_how_to_pay: { role: 'manager', input: (f) => ({ stickerId: f.stickerId, howToPay: 'Zelle' }) },
   list_leases: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_lease: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
   create_lease: { role: 'manager', input: (f) => leaseInput(f.propertyId) },

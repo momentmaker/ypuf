@@ -1836,6 +1836,46 @@ form + .section,
   height: 84px;
 }
 
+.first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 16px;
+}
+
+/* Beside the form it leads to, it would only be in the way. */
+@media (min-width: 1101px) {
+  .to-report {
+    display: none;
+  }
+}
+
+.wifi-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+}
+
+.wifi-password code {
+  font:
+    500 1.0625rem ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+}
+
+.wifi-guest .qr {
+  max-width: 220px;
+  margin: 4px 0 10px;
+  border-radius: 8px;
+}
+
+.sticker-part {
+  flex-basis: 100%;
+  margin-top: 10px;
+}
+
 /* A sticker is paper, whatever the hour, so its colors stay put. */
 
 .sticker {
@@ -1892,6 +1932,12 @@ form + .section,
 
 .sticker-scan p {
   padding: 0 0.1in;
+}
+
+.sticker-scan .sticker-more {
+  margin-top: 0.06in;
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .qr {

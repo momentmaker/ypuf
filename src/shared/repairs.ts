@@ -101,7 +101,31 @@ export interface Shutoffs {
   emergencyNotes: string | null;
 }
 
-export interface Sticker extends Shutoffs {
+export const WEEKDAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
+
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** What people who live there ask about most. */
+export interface EverydayWords {
+  trashDay: Weekday | null;
+  trashNotes: string | null;
+  wifiName: string | null;
+  wifiPassword: string | null;
+  parking: string | null;
+  howToPay: string | null;
+}
+
+export interface StickerWords extends Shutoffs, EverydayWords {}
+
+export interface Sticker extends StickerWords {
   id: string;
   clusterId: string;
   propertyId: string;
@@ -115,7 +139,7 @@ export interface Sticker extends Shutoffs {
 }
 
 /** Everything a stranger with the sticker can see. Nothing about the owner or the account. */
-export interface ScannedSticker extends Shutoffs {
+export interface ScannedSticker extends StickerWords {
   street: string;
   city: string;
   state: string;

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { unitWords } from '../../shared/buildings.ts';
-import type { Sticker } from '../../shared/repairs.ts';
+import { type Sticker, WEEKDAYS } from '../../shared/repairs.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
@@ -16,7 +16,11 @@ const howTo = (what: string, example: string) =>
     .optional()
     .describe(`Where the ${what} is and how to turn it off, such as "${example}"`);
 
-const shutoffFields = {
+const text = (max: number, about: string) => line(max).nullable().optional().describe(about);
+
+const howToPay = line(300).nullable();
+
+const stickerFields = {
   waterShutoff: howTo(
     'water shutoff',
     'Under the kitchen sink, back left. Turn the red handle clockwise until it stops.',
@@ -25,9 +29,17 @@ const shutoffFields = {
   gasShutoff: howTo('gas shutoff', 'At the meter on the east wall. Quarter turn with a wrench.'),
   emergencyPhone: line(40).nullable().optional().describe('Who to call at any hour'),
   emergencyNotes: paragraph.nullable().optional().describe('Anything else to know in an emergency'),
+  trashDay: z.enum(WEEKDAYS).nullable().optional().describe('The day the trash is picked up'),
+  trashNotes: text(300, 'What else to know about the trash, such as "Recycling every other week"'),
+  wifiName: text(32, 'The network, if the owner provides Wi-Fi'),
+  wifiPassword: text(63, 'Its password. Anyone who scans the sticker can read it.'),
+  parking: text(300, 'Where to park, and where not to'),
+  howToPay: howToPay
+    .optional()
+    .describe('How to pay rent. Only a person can send this here. An AI asks with set_how_to_pay.'),
 };
 
-type ShutoffFields = { [Name in keyof typeof shutoffFields]?: string | null | undefined };
+type StickerFields = { [Name in keyof typeof stickerFields]?: string | null | undefined };
 
 type StickerRow = Omit<Sticker, 'url' | 'isOn'> & {
   token: string;
@@ -40,6 +52,8 @@ const SELECT_STICKER = `
   SELECT s.id, s.cluster_id AS clusterId, s.property_id AS propertyId, s.unit_id AS unitId, u.name AS unit, s.token,
          s.is_on AS isOn, s.water_shutoff AS waterShutoff, s.breaker, s.gas_shutoff AS gasShutoff,
          s.emergency_phone AS emergencyPhone, s.emergency_notes AS emergencyNotes,
+         s.trash_day AS trashDay, s.trash_notes AS trashNotes, s.wifi_name AS wifiName,
+         s.wifi_password AS wifiPassword, s.parking, s.how_to_pay AS howToPay,
          s.created_at AS createdAt, s.updated_at AS updatedAt, p.street, p.city
   FROM stickers s JOIN properties p ON p.id = s.property_id LEFT JOIN units u ON u.id = s.unit_id`;
 
@@ -67,13 +81,28 @@ export function stickerPlace(ctx: ClusterContext, stickerId: string): Promise<st
     .first<string>('property_id');
 }
 
-function toColumns(fields: ShutoffFields): Row {
+/** Tenants send money where this says, so an AI that was tricked must not get to write it. */
+function keepPayingToPeople({ actor }: ClusterContext, { howToPay }: StickerFields): void {
+  if (actor.agentName === null || howToPay === undefined) return;
+  throw new AppError(
+    'forbidden',
+    'How to pay rent needs a person’s yes. Leave out howToPay here and ask with set_how_to_pay.',
+  );
+}
+
+function toColumns(fields: StickerFields): Row {
   return withoutUndefined({
     water_shutoff: fields.waterShutoff,
     breaker: fields.breaker,
     gas_shutoff: fields.gasShutoff,
     emergency_phone: fields.emergencyPhone,
     emergency_notes: fields.emergencyNotes,
+    trash_day: fields.trashDay,
+    trash_notes: fields.trashNotes,
+    wifi_name: fields.wifiName,
+    wifi_password: fields.wifiPassword,
+    parking: fields.parking,
+    how_to_pay: fields.howToPay,
   });
 }
 
@@ -101,7 +130,7 @@ export const stickerOperations = [
   clusterRead({
     name: 'list_stickers',
     description:
-      'List the stickers inside the rentals. Whoever scans one sees how to turn off the water, and can report a repair with photos, without signing in. The url is what the code opens. The person prints it on the website.',
+      'List the stickers inside the rentals. Whoever scans one sees how to turn off the water, trash day, the Wi-Fi, parking, and how to pay rent, and can report a repair with photos, without signing in. The url is what the code opens. The person prints it on the website.',
     input: z.strictObject({ clusterId: id, propertyId: id.optional() }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
@@ -120,16 +149,17 @@ export const stickerOperations = [
   clusterChange({
     name: 'create_sticker',
     description:
-      'Make the sticker for a rental: one for each unit, or one for a home without units. Everything written here can be read by anyone who scans it, so leave out names, codes, and alarm numbers.',
+      'Make the sticker for a rental: one for each unit, or one for a home without units. Everything written here can be read by anyone who scans it, so leave out names, door codes, and alarm numbers.',
     input: z.strictObject({
       propertyId: id,
       unitId: id.nullable().optional().describe('Which unit. Leave out for a home without units.'),
-      ...shutoffFields,
+      ...stickerFields,
     }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),
     access: 'write',
     async change(ctx, { propertyId, unitId = null, ...fields }) {
+      keepPayingToPeople(ctx, fields);
       await requireUnit(ctx, propertyId, unitId);
       const place = await placeFor(ctx, propertyId, unitId);
       const stickerId = crypto.randomUUID();
@@ -164,7 +194,7 @@ export const stickerOperations = [
       'Change what a sticker says, or turn it off and on. A printed one shows the new words when it is scanned. Send only the fields to change. Null clears one.',
     input: z.strictObject({
       stickerId: id,
-      ...shutoffFields,
+      ...stickerFields,
       isOn: z
         .boolean()
         .optional()
@@ -174,6 +204,7 @@ export const stickerOperations = [
     findCluster: (db, input) => clusterOf(db, 'stickers', input.stickerId),
     access: 'write',
     async change(ctx, { stickerId, isOn, ...fields }) {
+      keepPayingToPeople(ctx, fields);
       const { set, values } = assignments({
         ...toColumns(fields),
         ...(isOn === undefined ? {} : { is_on: Number(isOn) }),
@@ -187,6 +218,35 @@ export const stickerOperations = [
         ],
         refused: notFound('sticker'),
         summary: `Edit the sticker for ${placeOf(before)}`,
+        targetId: stickerId,
+        before: present(ctx, before),
+        result: { id: stickerId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'set_how_to_pay',
+    description:
+      'Change what a sticker says about paying rent, such as "Zelle to rent@example.com by the 1st". Tenants send money where it says, so it waits for a person. Leave out account numbers.',
+    input: z.strictObject({ stickerId: id, howToPay: howToPay.describe('Null takes it off') }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'stickers', input.stickerId),
+    access: 'approval',
+    async change(ctx, { stickerId, howToPay: words }) {
+      const before = await findSticker(ctx, stickerId);
+      const place = placeOf(before);
+      return {
+        statements: [
+          ctx.db
+            .prepare('UPDATE stickers SET how_to_pay = ?, updated_at = ? WHERE id = ? AND cluster_id = ?')
+            .bind(words, ctx.now.toISOString(), stickerId, ctx.clusterId),
+        ],
+        refused: notFound('sticker'),
+        summary:
+          words === null
+            ? `Take how to pay rent off the sticker for ${place}`
+            : `Tell tenants how to pay rent at ${place}: ${words}`,
         targetId: stickerId,
         before: present(ctx, before),
         result: { id: stickerId },

@@ -32,12 +32,14 @@ const ACTS: Record<string, string> = {
   replace_sticker: 'Replace it',
   revoke_invitation: 'Take it back',
   send_message: 'Email it',
+  set_how_to_pay: 'Change it',
   transfer_property: 'Transfer it',
 };
 
 /** What the summary doesn't say, and can't be undone. */
 const WARNINGS: Record<string, string> = {
   replace_sticker: 'The one you printed stops working for good. You print the new one and put it up.',
+  set_how_to_pay: 'Tenants send their rent where this says. Check every letter and number first.',
 };
 
 /** The button says what will happen, and only what is lost for good is red. */

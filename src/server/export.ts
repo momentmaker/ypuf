@@ -97,7 +97,7 @@ One folder per cluster:
   Properties.csv, Owners.csv, Expenses.csv    open in Excel, Numbers, or Google Sheets
   Bills.csv                                   what is due, and what was paid
   Repairs.csv, Vendors.csv                    what broke, who fixed it, and what it cost
-  Shutoffs.csv                                what the sticker in each rental says
+  Stickers.csv                                what the sticker in each rental says
   Listings.csv                                what you wrote to rent a place out, and where it was posted
   Leases.csv, Rent.csv                        who lives where, and what they paid
   Schedule E summary.csv                      each year's expenses by property and tax form line
@@ -239,7 +239,7 @@ class ClusterExport {
       { name: `${this.folder}/Bills.csv`, input: this.#billsCsv() },
       { name: `${this.folder}/Repairs.csv`, input: this.#repairsCsv() },
       { name: `${this.folder}/Vendors.csv`, input: this.#vendorsCsv() },
-      { name: `${this.folder}/Shutoffs.csv`, input: this.#shutoffsCsv() },
+      { name: `${this.folder}/Stickers.csv`, input: this.#stickersCsv() },
       { name: `${this.folder}/Listings.csv`, input: this.#listingsCsv() },
       { name: `${this.folder}/Leases.csv`, input: this.#leasesCsv() },
       { name: `${this.folder}/Rent.csv`, input: this.#rentCsv() },
@@ -431,9 +431,23 @@ class ClusterExport {
     );
   }
 
-  #shutoffsCsv(): string {
+  #stickersCsv(): string {
     return toCsv(
-      ['Property', 'Unit', 'Water shutoff', 'Breaker box', 'Gas shutoff', 'Emergency phone', 'Notes'],
+      [
+        'Property',
+        'Unit',
+        'Water shutoff',
+        'Breaker box',
+        'Gas shutoff',
+        'Emergency phone',
+        'Notes',
+        'Trash day',
+        'Trash notes',
+        'Wi-Fi',
+        'Wi-Fi password',
+        'Parking',
+        'How to pay rent',
+      ],
       this.#data.stickers.map((sticker) => [
         this.#propertyName(sticker.property_id),
         this.#unitName(sticker.unit_id),
@@ -442,6 +456,12 @@ class ClusterExport {
         sticker.gas_shutoff,
         sticker.emergency_phone,
         sticker.emergency_notes,
+        sticker.trash_day,
+        sticker.trash_notes,
+        sticker.wifi_name,
+        sticker.wifi_password,
+        sticker.parking,
+        sticker.how_to_pay,
       ]),
     );
   }

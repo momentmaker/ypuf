@@ -145,6 +145,13 @@ img {
   white-space: nowrap;
 }
 
+.field .unseen {
+  width: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
 /* Buttons */
 
 .button {

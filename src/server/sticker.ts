@@ -29,7 +29,9 @@ export async function readSticker(db: D1Database, token: string): Promise<Scanne
   const sticker = await db
     .prepare(
       `SELECT p.street, p.city, p.state, p.zip, u.name AS unit, s.water_shutoff AS waterShutoff, s.breaker,
-              s.gas_shutoff AS gasShutoff, s.emergency_phone AS emergencyPhone, s.emergency_notes AS emergencyNotes
+              s.gas_shutoff AS gasShutoff, s.emergency_phone AS emergencyPhone, s.emergency_notes AS emergencyNotes,
+              s.trash_day AS trashDay, s.trash_notes AS trashNotes, s.wifi_name AS wifiName,
+              s.wifi_password AS wifiPassword, s.parking, s.how_to_pay AS howToPay
        FROM stickers s JOIN properties p ON p.id = s.property_id LEFT JOIN units u ON u.id = s.unit_id
        WHERE s.token = ? AND s.is_on = 1`,
     )

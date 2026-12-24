@@ -1,16 +1,19 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
-import { plural } from '../../shared/format.ts';
+import { localDate, plural } from '../../shared/format.ts';
 import { MOST_REPORT_PHOTOS, type ScannedSticker } from '../../shared/repairs.ts';
+import { alsoKnows, trashNote, wifiCode } from '../../shared/sticker-words.ts';
 import { ApiError, sticker as scanned } from '../api.ts';
 import { useAction } from '../data.ts';
 import { shrinkPhoto } from '../photos.ts';
 import { phoneLink } from '../repairs.ts';
 import { useSky } from '../street/SkyProvider.tsx';
+import { CopyText } from '../ui/CopyText.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { PublicPage } from '../ui/PublicPage.tsx';
+import { QrCode } from '../ui/QrCode.tsx';
 import { Section } from '../ui/Section.tsx';
 
 /** What the sticker inside a rental opens. Water first, because someone may be standing in it. */
@@ -54,7 +57,10 @@ export function UnitPage() {
       subtitle={`${city}, ${state} ${zip}`}
     >
       <div className="columns">
-        <Emergency sticker={sticker} />
+        <div>
+          <Emergency sticker={sticker} />
+          {alsoKnows(sticker) !== null && <LivingHere sticker={sticker} />}
+        </div>
         <Report token={token} phone={sticker.emergencyPhone} />
       </div>
       <PolicyLinks className="after-list" />
@@ -86,11 +92,12 @@ function Emergency({ sticker }: { sticker: ScannedSticker }) {
     <Section title="Stop the water">
       {waterShutoff === null ? <FindTheWater /> : <p className="first-thing">{waterShutoff}</p>}
       <p className="soft">Just a toilet or a sink? There’s a small valve right behind it or under it.</p>
-      {emergencyPhone && (
-        <p className="after">
-          <CallButton phone={emergencyPhone} />
-        </p>
-      )}
+      <div className="first-actions">
+        {emergencyPhone && <CallButton phone={emergencyPhone} />}
+        <a href="#report" className="button quiet to-report">
+          Tell them what broke
+        </a>
+      </div>
       <dl className="facts after">
         {known.map(([label, value]) => (
           <div key={label}>
@@ -104,6 +111,68 @@ function Emergency({ sticker }: { sticker: ScannedSticker }) {
         </div>
       </dl>
     </Section>
+  );
+}
+
+/** What someone who lives there would otherwise text the owner about. */
+function LivingHere({ sticker }: { sticker: ScannedSticker }) {
+  const { trashDay, trashNotes, wifiName, wifiPassword, parking, howToPay } = sticker;
+  const soon = trashDay && trashNote(trashDay, localDate(new Date()));
+  return (
+    <Section title="Living here">
+      <dl className="facts">
+        {trashDay && (
+          <div>
+            <dt>Trash day</dt>
+            <dd>
+              <p>
+                {trashDay}
+                {soon && <strong>. {soon}</strong>}
+              </p>
+              {trashNotes && <p className="soft">{trashNotes}</p>}
+            </dd>
+          </div>
+        )}
+        {wifiName && (
+          <div>
+            <dt>Wi-Fi</dt>
+            <dd>
+              <Wifi name={wifiName} password={wifiPassword} />
+            </dd>
+          </div>
+        )}
+        {parking && (
+          <div>
+            <dt>Parking</dt>
+            <dd>{parking}</dd>
+          </div>
+        )}
+        {howToPay && (
+          <div>
+            <dt>Paying rent</dt>
+            <dd>{howToPay}</dd>
+          </div>
+        )}
+      </dl>
+    </Section>
+  );
+}
+
+function Wifi({ name, password }: { name: string; password: string | null }) {
+  return (
+    <>
+      {name}
+      {password && (
+        <span className="wifi-password">
+          <code>{password}</code>
+          <CopyText text={password} label="Copy password" />
+        </span>
+      )}
+      <details className="more wifi-guest">
+        <summary>Let a guest scan it</summary>
+        <QrCode text={wifiCode(name, password)} label={`Code that joins ${name}`} />
+      </details>
+    </>
   );
 }
 
@@ -184,7 +253,7 @@ function ReportForm({ token, onSent }: { token: string; onSent: (sent: Sent) => 
     void send.run();
   };
   return (
-    <Section title="Tell them what broke">
+    <Section title="Tell them what broke" id="report">
       <form className="form" onSubmit={submit}>
         <Field label="What’s wrong?">
           {(ids) => (

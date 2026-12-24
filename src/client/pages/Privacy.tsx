@@ -66,6 +66,10 @@ export function PrivacyPage() {
               When you scan the sticker in your home and report a repair, your landlord gets what you write
               and the photos you add. You don’t need an account, and you can leave your name out.
             </p>
+            <p>
+              Anyone who scans that sticker, or has its link, can read what your landlord put on it, such as
+              the Wi-Fi password. Your name isn’t there, unless they typed it in.
+            </p>
           </Part>
           <Part title="Who else sees it">
             <ul>

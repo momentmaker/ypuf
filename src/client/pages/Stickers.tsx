@@ -1,18 +1,20 @@
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { PropertyWithOwners, Unit } from '../../shared/records.ts';
-import type { Shutoffs, Sticker } from '../../shared/repairs.ts';
+import type { Sticker } from '../../shared/repairs.ts';
+import { alsoKnows } from '../../shared/sticker-words.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { Confirm } from '../ui/Confirm.tsx';
-import { Field, Problem } from '../ui/Field.tsx';
+import { Problem } from '../ui/Field.tsx';
 import { PrintedSticker } from '../ui/PrintedSticker.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { type SameWords, StickerForm, sameWords } from '../ui/StickerForm.tsx';
 import { Failed } from './Failed.tsx';
 
 export function StickersPage() {
@@ -32,8 +34,9 @@ export function StickersPage() {
     >
       <p className="sticker-intro">
         Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor
-        sees how to stop it, and can tell you what broke, with photos. They don’t need an account, and they
-        never see your name or anything else you keep here.
+        sees how to stop it, and can tell you what broke, with photos. It can also answer what they text you
+        about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never
+        see your name or anything else you keep here.
       </p>
       <Problem error={stickersError} />
       {stickers && <Stickers property={property} stickers={stickers} />}
@@ -55,7 +58,7 @@ function Stickers({ property, stickers }: { property: PropertyWithOwners; sticke
     window.print();
   };
   const ready = stickers.filter(({ isOn }) => isOn);
-  const { emergencyPhone = null, emergencyNotes = null } = stickers.at(-1) ?? {};
+  const same = sameWords(stickers.at(-1));
   return (
     <div className="stickers">
       {ready.length > 1 && (
@@ -87,7 +90,7 @@ function Stickers({ property, stickers }: { property: PropertyWithOwners; sticke
                 unitId={unit?.id ?? null}
                 title={title}
                 canWrite={canWrite}
-                same={{ emergencyPhone, emergencyNotes }}
+                same={same}
               />
             )}
           </div>
@@ -126,6 +129,11 @@ function OneSticker({ sticker, title, address, canWrite, onPrint }: OneStickerPr
               {sticker.waterShutoff === null && (
                 <p className="sticker-hint not-printed">
                   It doesn’t say where the water shuts off. That’s the part that saves the floor.
+                </p>
+              )}
+              {canWrite && alsoKnows(sticker) === null && (
+                <p className="sticker-hint not-printed">
+                  Add trash day and the Wi-Fi, and that’s two texts you never get again.
                 </p>
               )}
             </>
@@ -181,8 +189,8 @@ interface MissingStickerProps {
   unitId: string | null;
   title: string;
   canWrite: boolean;
-  /** What is likely the same as on the last one. Not the shutoffs: a wrong one floods the floor. */
-  same: Pick<Shutoffs, 'emergencyPhone' | 'emergencyNotes'>;
+  /** From the last one made here. */
+  same: SameWords;
 }
 
 function MissingSticker({ propertyId, unitId, title, canWrite, same }: MissingStickerProps) {
@@ -201,7 +209,7 @@ function MissingSticker({ propertyId, unitId, title, canWrite, same }: MissingSt
     >
       {isAdding ? (
         <StickerForm
-          start={{ waterShutoff: null, breaker: null, gasShutoff: null, ...same }}
+          start={same}
           yes="Make it"
           onSave={(fields) => op('create_sticker', { propertyId, unitId, ...fields })}
           onClose={() => setAdding(false)}
@@ -210,118 +218,5 @@ function MissingSticker({ propertyId, unitId, title, canWrite, same }: MissingSt
         <p className="nothing">No sticker yet.</p>
       )}
     </Section>
-  );
-}
-
-interface StickerFormProps {
-  start: Shutoffs;
-  yes: string;
-  onSave: (fields: Shutoffs) => Promise<unknown>;
-  onClose: () => void;
-}
-
-const orNull = (typed: string) => typed.trim() || null;
-
-function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
-  const [water, setWater] = useState(start.waterShutoff ?? '');
-  const [breaker, setBreaker] = useState(start.breaker ?? '');
-  const [gas, setGas] = useState(start.gasShutoff ?? '');
-  const [phone, setPhone] = useState(start.emergencyPhone ?? '');
-  const [notes, setNotes] = useState(start.emergencyNotes ?? '');
-  const save = useAction(async () => {
-    await onSave({
-      waterShutoff: orNull(water),
-      breaker: orNull(breaker),
-      gasShutoff: orNull(gas),
-      emergencyPhone: orNull(phone),
-      emergencyNotes: orNull(notes),
-    });
-    onClose();
-  });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void save.run();
-  };
-  return (
-    <form className="inline-form narrow" onSubmit={submit}>
-      <Field
-        label="Where does the water shut off?"
-        hint="Say where it is and which way it turns, for someone who has never seen it."
-        className="wide"
-      >
-        {(ids) => (
-          <textarea
-            {...ids}
-            maxLength={300}
-            placeholder="Under the kitchen sink, back left. Turn the red handle to the right until it stops."
-            value={water}
-            // biome-ignore lint/a11y/noAutofocus: the person just opened this form
-            autoFocus
-            onChange={(event) => setWater(event.target.value)}
-          />
-        )}
-      </Field>
-      <Field label="Where’s the breaker box?">
-        {(ids) => (
-          <input
-            {...ids}
-            maxLength={300}
-            autoComplete="off"
-            placeholder="In the garage, gray door"
-            value={breaker}
-            onChange={(event) => setBreaker(event.target.value)}
-          />
-        )}
-      </Field>
-      <Field label="Where does the gas shut off?">
-        {(ids) => (
-          <input
-            {...ids}
-            maxLength={300}
-            autoComplete="off"
-            placeholder="At the meter outside, east wall"
-            value={gas}
-            onChange={(event) => setGas(event.target.value)}
-          />
-        )}
-      </Field>
-      <Field label="Who can they call at any hour?">
-        {(ids) => (
-          <input
-            {...ids}
-            type="tel"
-            maxLength={40}
-            autoComplete="off"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        )}
-      </Field>
-      <Field
-        label="Anything else in an emergency?"
-        hint="Anyone who scans it can read all of this. Leave out names, door codes, and alarm numbers."
-        className="wide"
-      >
-        {(ids) => (
-          <input
-            {...ids}
-            maxLength={500}
-            autoComplete="off"
-            placeholder="The side gate sticks. Lift it."
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        )}
-      </Field>
-      <div className="form-actions">
-        <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : yes}
-        </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-      <Problem error={save.error} />
-    </form>
   );
 }

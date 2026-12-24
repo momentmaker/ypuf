@@ -12,6 +12,15 @@ const SHUTOFFS = {
   emergencyNotes: 'The side gate sticks. Lift it.',
 };
 
+const EVERYDAY = {
+  trashDay: 'Tuesday',
+  trashNotes: 'Recycling every other week. Bins go in the alley.',
+  wifiName: 'Creek Guest',
+  wifiPassword: 'bluebonnet-42',
+  parking: 'Two spots in the driveway. Not on the grass.',
+  howToPay: 'Zelle to rent@example.com by the 1st',
+};
+
 const REPORT = { title: 'Water under the sink', isUrgent: true, photos: 0 };
 
 async function withSticker(units: string[] = []) {
@@ -25,7 +34,7 @@ async function withSticker(units: string[] = []) {
   const { id: propertyId } = await call('create_property', input);
   const property = await call('get_property', { propertyId });
   const unitId = property.units[0]?.id ?? null;
-  const { id: stickerId } = await call('create_sticker', { propertyId, unitId, ...SHUTOFFS });
+  const { id: stickerId } = await call('create_sticker', { propertyId, unitId, ...SHUTOFFS, ...EVERYDAY });
   const list = async () => (await call('list_stickers', { clusterId }))[0];
   const path = async () => `/api${new URL((await list()).url).pathname}`;
   const report = async (fields: Record<string, unknown> = {}, vars = {}) => {
@@ -38,7 +47,7 @@ async function withSticker(units: string[] = []) {
 }
 
 describe('scanning a sticker', () => {
-  it('shows how to stop the water and nothing about the owner or the account', async () => {
+  it('shows how to stop the water, what people ask about most, and nothing about the owner or the account', async () => {
     // #given
     const { path } = await withSticker(['B']);
 
@@ -53,6 +62,7 @@ describe('scanning a sticker', () => {
       zip: '78664',
       unit: 'B',
       ...SHUTOFFS,
+      ...EVERYDAY,
     });
   });
 
@@ -134,6 +144,71 @@ describe('making stickers', () => {
     expect(await asPerson(sam)('get_approval', { approvalId: parked.approvalId })).toMatchObject({
       propertyId,
     });
+  });
+});
+
+describe('how to pay rent, on a sticker', () => {
+  const THEIRS = 'Zelle to someone.else@example.com';
+  const shown = async (path: string) =>
+    ((await (await browser().fetch(path)).json()) as { howToPay: string | null }).howToPay;
+
+  it.each(['update_sticker', 'create_sticker'] as const)(
+    'can’t be changed by an agent with %s',
+    async (operation) => {
+      // #given
+      const { sam, call, stickerId, path } = await withSticker();
+      const { id: propertyId } = await call('create_property', propertyInput(sam.clusterId));
+      const place = operation === 'update_sticker' ? { stickerId } : { propertyId };
+
+      // #when
+      const code = await errorCode(asAgent(sam)(operation, { ...place, howToPay: THEIRS }));
+
+      // #then
+      expect([code, await shown(await path())]).toEqual(['forbidden', EVERYDAY.howToPay]);
+    },
+  );
+
+  it('waits for a person when an agent asks to change it', async () => {
+    // #given
+    const { sam, stickerId, path } = await withSticker();
+
+    // #when
+    const parked = await asAgent(sam)('set_how_to_pay', { stickerId, howToPay: THEIRS });
+
+    // #then
+    expect(parked).toMatchObject({ status: 'needs_approval', summary: expect.stringContaining(THEIRS) });
+    expect(await shown(await path())).toBe(EVERYDAY.howToPay);
+  });
+
+  it('changes once a person says yes', async () => {
+    // #given
+    const { sam, call, stickerId, path } = await withSticker();
+    const { approvalId } = await asAgent(sam)('set_how_to_pay', { stickerId, howToPay: 'Check in the box' });
+
+    // #when
+    await call('decide_approval', { approvalId, approve: true });
+
+    // #then
+    expect(await shown(await path())).toBe('Check in the box');
+  });
+
+  it('can be taken off again', async () => {
+    const { call, stickerId, path } = await withSticker();
+    await call('set_how_to_pay', { stickerId, howToPay: null });
+    expect(await shown(await path())).toBeNull();
+  });
+});
+
+describe('the everyday things on a sticker', () => {
+  it('can be written by an agent', async () => {
+    const { sam, stickerId, list } = await withSticker();
+    await asAgent(sam)('update_sticker', { stickerId, trashDay: 'Friday', parking: null });
+    expect(await list()).toMatchObject({ trashDay: 'Friday', parking: null, wifiName: 'Creek Guest' });
+  });
+
+  it('only take a day of the week for the trash', async () => {
+    const { call, stickerId } = await withSticker();
+    expect(await errorCode(call('update_sticker', { stickerId, trashDay: 'Someday' }))).toBe('invalid_input');
   });
 });
 

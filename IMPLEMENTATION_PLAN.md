@@ -82,13 +82,13 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this order, then shipped to ypuf.com and the demo.
 
-| Slice            | What                                                                                                                           | Migration            | Status      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ----------- |
-| Tell me in April | A stranger checks an address, leaves an email address, and hears once when the county's new values are out, or when ypuf opens | `0015_reminders.sql` | Complete    |
-| Repeating bills  | Mortgage, insurance, HOA, and lawn care fill themselves in. A bill can belong to every property, such as umbrella insurance    | `0016_repeats.sql`   | Complete    |
-| House rules      | The owner writes once what an AI may do without asking. ypuf enforces it, whichever AI it is                                   | `0017_rules.sql`     | Complete    |
-| Your year        | The street with every light out, what got handled, and what a manager would have cost. No addresses, so it's safe to share     |                      | Complete    |
-| Better sticker   | Trash day, Wi-Fi, parking, and how to pay rent, next to the water shutoff and the repair report                                | `0018_sticker.sql`   | Not started |
+| Slice            | What                                                                                                                           | Migration            | Status   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- | -------- |
+| Tell me in April | A stranger checks an address, leaves an email address, and hears once when the county's new values are out, or when ypuf opens | `0015_reminders.sql` | Complete |
+| Repeating bills  | Mortgage, insurance, HOA, and lawn care fill themselves in. A bill can belong to every property, such as umbrella insurance    | `0016_repeats.sql`   | Complete |
+| House rules      | The owner writes once what an AI may do without asking. ypuf enforces it, whichever AI it is                                   | `0017_rules.sql`     | Complete |
+| Your year        | The street with every light out, what got handled, and what a manager would have cost. No addresses, so it's safe to share     |                      | Complete |
+| Better sticker   | Trash day, Wi-Fi, parking, and how to pay rent, next to the water shutoff and the repair report                                | `0018_sticker.sql`   | Complete |
 
 **How reminders work**
 
@@ -112,6 +112,13 @@ Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this
 - Counted: rent payments, bills, other expenses, repairs, messages, leases, deposits, and protests. A bill or a repair and the expense it leaves behind count once.
 - The browser draws the picture (`src/client/year/`), so no picture of anyone's street is made or kept on the server.
 - Until March it shows the year before. From December 24 to January 31, a street with every light out links to it.
+
+**How the sticker works now**
+
+- Water still comes first, on paper and on the page. The printed one only says that the code also knows trash day and the rest, so nothing on paper goes out of date.
+- Tenants send money where it says how to pay. An AI can only change that with `set_how_to_pay`, which waits for a person, and no house rule covers it.
+- A new unit's form starts with the last one's trash day, parking, and how to pay. Never with its shutoffs or Wi-Fi.
+- The export has `Stickers.csv` instead of `Shutoffs.csv`.
 
 **How repeating bills work**
 

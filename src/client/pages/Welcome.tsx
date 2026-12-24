@@ -253,7 +253,8 @@ const PARTS: { name: string; about: string; to: string }[] = [
   },
   {
     name: 'Repairs',
-    about: 'Tenants scan a sticker to report a problem, photo and all. You pick who fixes it.',
+    about:
+      'Tenants scan a sticker to report a problem, photo and all. It also knows trash day and the Wi-Fi, so they don’t have to text you.',
     to: '/repairs',
   },
   {

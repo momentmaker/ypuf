@@ -52,6 +52,7 @@ describe('approvals', () => {
       'replace_sticker',
       'revoke_invitation',
       'send_message',
+      'set_how_to_pay',
       'transfer_property',
       'turn_off_inbox',
     ]);
