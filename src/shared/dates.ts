@@ -8,3 +8,17 @@ export function daysAfter(date: string, days: number): string {
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY);
 }
+
+/** Such as "February 1, 2027". */
+export function longDate(date: string): string {
+  return new Date(date).toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function monthName(month: number): string {
+  return new Date(Date.UTC(2000, month, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+}
