@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import type { CategoryId } from '../../shared/categories.ts';
-import { FILE_KINDS, type FileRecord, type ListedFile, type UploadLink } from '../../shared/records.ts';
+import {
+  FILE_KINDS,
+  type FileRecord,
+  type ListedFile,
+  MOMENTS,
+  type Moment,
+  type UploadLink,
+} from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import {
@@ -13,7 +20,7 @@ import {
 } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { expenseLabel } from './expenses.ts';
-import { id, line } from './fields.ts';
+import { id, line, room } from './fields.ts';
 import { propertyLabel } from './properties.ts';
 import { assignments, clusterOf, withoutUndefined } from './sql.ts';
 
@@ -76,6 +83,30 @@ async function requireOneAttachment(
   }
 }
 
+interface AboutLease {
+  leaseId?: string | undefined;
+  expenseId?: string | undefined;
+  moment?: Moment | undefined;
+  room?: string | undefined;
+}
+
+async function leaseFor(
+  ctx: ClusterContext,
+  { leaseId, expenseId, moment, room }: AboutLease,
+): Promise<{ id: string; propertyId: string } | null> {
+  if ((moment === undefined) !== (room === undefined) || (room !== undefined && !leaseId)) {
+    throw new AppError('invalid_input', 'A photo of a room needs the lease, the room, and the moment.');
+  }
+  if (!leaseId) return null;
+  if (expenseId) throw new AppError('invalid_input', 'Attach a file to an expense or a lease, not both.');
+  const lease = await ctx.db
+    .prepare('SELECT id, property_id AS propertyId FROM leases WHERE id = ? AND cluster_id = ?')
+    .bind(leaseId, ctx.clusterId)
+    .first<{ id: string; propertyId: string }>();
+  if (!lease) throw notFound('lease');
+  return lease;
+}
+
 export const fileOperations = [
   clusterChange({
     name: 'create_upload',
@@ -87,12 +118,16 @@ export const fileOperations = [
       name: line(200).describe('File name to show, such as "roof repair.jpg"'),
       propertyId: id.optional(),
       expenseId: id.optional(),
+      leaseId: id.optional().describe('For the signed lease, or a photo of a room at move-in or move-out'),
+      moment: z.enum(MOMENTS).optional().describe('With a room: move-in or move-out'),
+      room: room.optional().describe('Such as "Kitchen". Use the same name at move-in and move-out'),
     }),
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,
     access: 'write',
     async change(ctx, input) {
       await requireOneAttachment(ctx, input);
+      const lease = await leaseFor(ctx, input);
       const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
       const expiresAt = new Date(ctx.now.getTime() + LINK_LIFETIME_MS).toISOString();
       return {
@@ -100,16 +135,20 @@ export const fileOperations = [
           ctx.db
             .prepare(
               `INSERT INTO upload_links
-                 (token_hash, cluster_id, user_id, agent_name, property_id, expense_id, kind, name, expires_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                 (token_hash, cluster_id, user_id, agent_name, property_id, expense_id, lease_id, moment, room,
+                  kind, name, expires_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .bind(
               await hashToken(token),
               ctx.clusterId,
               ctx.actor.userId,
               ctx.actor.agentName,
-              input.propertyId ?? null,
+              lease?.propertyId ?? input.propertyId ?? null,
               input.expenseId ?? null,
+              lease?.id ?? null,
+              input.moment ?? null,
+              input.room ?? null,
               input.kind,
               input.name,
               expiresAt,

@@ -111,12 +111,22 @@ const DONE: Record<string, string> = {
   Discard: 'Discarded',
   Disconnect: 'Disconnected',
   Edit: 'Edited',
+  Email: 'Emailed',
   Invite: 'Invited',
+  Import: 'Imported',
   Join: 'Joined',
+  Mark: 'Marked',
+  Note: 'Noted',
   Pay: 'Paid',
+  Record: 'Recorded',
   Remove: 'Removed',
   Rename: 'Renamed',
+  Renew: 'Renewed',
+  Reopen: 'Reopened',
+  Settle: 'Settled',
+  Take: 'Took',
   Transfer: 'Transferred',
+  Write: 'Wrote',
 };
 
 /** A change is described the way it is asked for ("Add bill"). In the log it has already happened. */

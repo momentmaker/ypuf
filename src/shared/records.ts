@@ -2,7 +2,10 @@ import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
+import type { Suggestion } from './matching.ts';
+import type { RentEntryKind } from './rent.ts';
 import type { Role } from './roles.ts';
+import type { Deadline } from './state-rules.ts';
 
 export const PROPERTY_KINDS = [
   'single_family',
@@ -143,6 +146,136 @@ export interface Bill {
   updatedAt: string;
 }
 
+export interface Tenant {
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
+export interface Deduction {
+  what: string;
+  amount: string;
+}
+
+export interface Lease {
+  id: string;
+  clusterId: string;
+  propertyId: string;
+  /** Such as "Creek house", with the unit if there is one. */
+  place: string;
+  state: string;
+  unitId: string | null;
+  unit: string | null;
+  tenants: Tenant[];
+  startsOn: string;
+  /** Null when it goes from month to month. */
+  endsOn: string | null;
+  rent: string;
+  dueDay: number;
+  /** The first rent that ypuf expects. */
+  countFrom: string;
+  graceDays: number;
+  deposit: string;
+  /** The lease this one follows, with the same tenants. */
+  renewsId: string | null;
+  renewedById: string | null;
+  rekeyedOn: string | null;
+  movedOutOn: string | null;
+  forwardingAddress: string | null;
+  depositSettledOn: string | null;
+  /** What the owner kept from the deposit. */
+  deductions: Deduction[];
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** What the tenants owe today. Negative when they are ahead. */
+  balance: string;
+  /** The day the oldest unpaid rent or charge came due. */
+  openSince: string | null;
+  isLate: boolean;
+  nextRentOn: string | null;
+  deadlines: Deadline[];
+}
+
+export interface RentLine {
+  kind: 'rent' | 'late_fee' | 'charge';
+  on: string;
+  amount: string;
+  paid: string;
+  note: string | null;
+}
+
+export interface RentEntry {
+  id: string;
+  kind: RentEntryKind;
+  on: string;
+  amount: string;
+  note: string | null;
+}
+
+export interface Message {
+  id: string;
+  clusterId: string;
+  leaseId: string;
+  subject: string;
+  body: string;
+  /** Email addresses. Empty when no tenant has one. */
+  to: string[];
+  /** Who drafted it, when it wasn't a person. */
+  agent: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  sentBy: 'email' | 'self' | null;
+}
+
+/** Move-in and move-out. */
+export const MOMENTS = ['in', 'out'] as const;
+
+export type Moment = (typeof MOMENTS)[number];
+
+export interface ConditionNote {
+  moment: Moment;
+  room: string;
+  note: string;
+}
+
+export interface LeaseDetail extends Lease {
+  /** Everything that came due, newest first. */
+  ledger: RentLine[];
+  /** Payments, fees, charges, and credits, newest first. */
+  entries: RentEntry[];
+  messages: Message[];
+  condition: { notes: ConditionNote[]; photos: (FileRecord & { moment: Moment; room: string })[] };
+  /** What the law allows for a late fee now. Null when nothing is late, or when the state's rules aren't in ypuf. */
+  lateFee: { allowedFrom: string; most: string; cite: string; url: string } | null;
+}
+
+export interface BankLineList {
+  /** Newest first. */
+  lines: BankLineRecord[];
+  /** How many still need an answer, even when only part is returned. */
+  open: number;
+}
+
+export interface RentReceived {
+  year: number;
+  properties: { propertyId: string; received: string }[];
+  total: string;
+}
+
+export interface BankLineRecord {
+  id: string;
+  postedOn: string;
+  description: string;
+  /** Positive when money came in. */
+  amount: string;
+  status: 'open' | 'booked' | 'ignored';
+  /** What ypuf thinks an open line is. */
+  suggestion: Suggestion | null;
+  /** What a booked line became, such as "Rent from Dana Ruiz". */
+  record: string | null;
+}
+
 export interface FileRecord {
   id: string;
   clusterId: string;
@@ -179,6 +312,8 @@ export interface ApprovalDetail extends Approval {
   expense: Expense | null;
   bill: Bill | null;
   file: FileRecord | null;
+  /** Exactly what will be sent, and to whom. */
+  message: Message | null;
 }
 
 export interface Member {

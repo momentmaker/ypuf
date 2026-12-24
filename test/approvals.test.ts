@@ -26,7 +26,7 @@ async function parkedDeletion() {
 }
 
 describe('approvals', () => {
-  it('covers everything that deletes, invites, or changes access', () => {
+  it('covers everything that deletes, invites, writes to a tenant, or changes access', () => {
     const waiting = [...operations.values()].filter((o) => o.access === 'approval').map((o) => o.name);
     expect(waiting.sort()).toEqual([
       'change_member_role',
@@ -34,13 +34,17 @@ describe('approvals', () => {
       'delete_cluster',
       'delete_expense',
       'delete_file',
+      'delete_lease',
+      'delete_message',
       'delete_owner',
       'delete_property',
+      'delete_rent_entry',
       'delete_unit',
       'invite_member',
       'leave_cluster',
       'remove_member',
       'revoke_invitation',
+      'send_message',
       'transfer_property',
     ]);
   });

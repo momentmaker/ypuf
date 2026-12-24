@@ -27,6 +27,16 @@ describe('sending email', () => {
     expect(backup).not.toHaveBeenCalled();
   });
 
+  it('carries the name and address of whoever is writing', async () => {
+    const { send, request } = senderWith({ resend: async () => Response.json({ id: '1' }) });
+    await send({ ...message, fromName: 'Sam "Boss" <x@y.z>\r\nBcc: all', replyTo: 'sam@example.com' });
+    expect(JSON.parse(String(request.mock.calls[0]?.[1].body))).toEqual({
+      ...message,
+      from: 'Sam Boss xy.zBcc all <hello@ypuf.example>',
+      reply_to: 'sam@example.com',
+    });
+  });
+
   it.each([
     [
       'the free emails for the day are used up',
