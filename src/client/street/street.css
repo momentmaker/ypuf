@@ -5,7 +5,7 @@
   --below: calc(var(--info) + 34px * var(--scale, 1));
   position: relative;
   height: 100svh;
-  min-height: 640px;
+  min-height: max(640px, var(--needed, 0px));
   overflow: hidden;
   background: #0a1228;
   color: #fff;
@@ -395,7 +395,7 @@ a.do:hover {
 
 @media (max-width: 760px) and (max-height: 760px) {
   .scene {
-    min-height: 730px;
+    min-height: max(730px, var(--needed, 0px));
   }
 
   .say h1 {

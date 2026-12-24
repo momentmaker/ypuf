@@ -50,3 +50,21 @@ describe('layOut', () => {
     expect(scale).toBe(0.55);
   });
 });
+
+describe('a street under many words', () => {
+  const contents = { houses: 3, smallLots: 2 };
+
+  it.each([
+    ['a short phone', { width: 393, height: 600 }, 64],
+    ['a small laptop', { width: 1280, height: 640 }, 0],
+  ])('asks for enough height that no roof covers them on %s', (_, size, tabs) => {
+    const wordsBottom = 330;
+    const { neededHeight } = layOut(size, wordsBottom, contents);
+    const grown = layOut({ ...size, height: neededHeight - tabs }, wordsBottom, contents);
+    expect(neededHeight - tabs - grown.below - 264 * grown.scale).toBeGreaterThanOrEqual(wordsBottom);
+  });
+
+  it('needs no more than the screen when the words are short', () => {
+    expect(layOut({ width: 1440, height: 900 }, 330, contents).neededHeight).toBeLessThan(900);
+  });
+});

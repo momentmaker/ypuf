@@ -11,6 +11,8 @@ const NARROWEST_SMALL_LOT = 148;
 const SHORT_SCREEN = 720;
 const ROOM_UNDER_HEADLINE = 8;
 const SMALLEST_HOUSE = 0.55;
+/** The bar at the bottom of a phone. */
+const TABS_HEIGHT = 64;
 
 export interface StreetLayout {
   /** How large the houses are drawn. */
@@ -21,6 +23,8 @@ export interface StreetLayout {
   gap: number;
   /** The height under a house for its words. It stays the same while lights go out, so the street stays put. */
   below: number;
+  /** The least height of the whole scene that keeps roofs off the words. */
+  neededHeight: number;
 }
 
 interface Contents {
@@ -47,14 +51,21 @@ export function layOut(
   { houses, smallLots }: Contents,
 ): StreetLayout {
   const isPhone = width <= PHONE_WIDTH;
-  const below = isPhone ? 264 : height < SHORT_SCREEN ? 244 : 268;
+  const roomiest = isPhone ? 264 : 268;
+  const below = !isPhone && height < SHORT_SCREEN ? 244 : roomiest;
   const tallest = (height - wordsBottom - ROOM_UNDER_HEADLINE - below) / HOUSE_HEIGHT;
+  const neededHeight =
+    wordsBottom +
+    ROOM_UNDER_HEADLINE +
+    SMALLEST_HOUSE * HOUSE_HEIGHT +
+    roomiest +
+    (isPhone ? TABS_HEIGHT : 0);
   const sized = (wanted: number) => Math.max(SMALLEST_HOUSE, Math.min(wanted, tallest));
 
   if (isPhone) {
     const lot = width * 0.78;
     const scale = sized(lot / HOUSE_WIDTH);
-    return { scale, lot, smallLot: smallLotFor(scale), gap: 0, below };
+    return { scale, lot, smallLot: smallLotFor(scale), gap: 0, below, neededHeight };
   }
 
   const gap = houses <= 3 ? 36 : 0;
@@ -64,7 +75,7 @@ export function layOut(
   if (isScrolled) {
     const isTall = height > width;
     const scale = sized(isTall ? (width * 0.42) / HOUSE_WIDTH : 0.96);
-    return { scale, lot: lotFor(scale), smallLot: smallLotFor(scale), gap, below };
+    return { scale, lot: lotFor(scale), smallLot: smallLotFor(scale), gap, below, neededHeight };
   }
   const largest = houses <= 1 ? 1.5 : houses <= 3 ? 1.2 : 1.12;
   const scale = sized(Math.min(fits, largest));
@@ -74,6 +85,7 @@ export function layOut(
     smallLot: Math.min(smallLotFor(scale), Math.max(fits, scale) * SMALL_WIDTH + SMALL_PADDING),
     gap,
     below,
+    neededHeight,
   };
 }
 

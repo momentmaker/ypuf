@@ -106,7 +106,7 @@ function Street({ home, today }: { home: Home; today: string }) {
   const isMailDone = isMailEmpty(home.mailbox);
   const isAsleep = isMailDone && homes.every(({ needs }) => needs.length === 0);
   const smallLots = 1 + Number(canAdd);
-  const { scale, lot, smallLot, gap, below } = layOut(size, wordsBottom, {
+  const { scale, lot, smallLot, gap, below, neededHeight } = layOut(size, wordsBottom, {
     houses: front.length + (behind.length > 0 ? HILL_LOTS : 0),
     smallLots,
   });
@@ -116,6 +116,7 @@ function Street({ home, today }: { home: Home; today: string }) {
     '--small-lot': `${smallLot}px`,
     '--gap': `${gap}px`,
     '--info': `${below}px`,
+    '--needed': `${neededHeight}px`,
   } as CSSProperties;
 
   return (
