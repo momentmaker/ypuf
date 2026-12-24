@@ -112,8 +112,10 @@ export async function receiveUpload(
       base.db
         .prepare(
           `INSERT INTO files
-             (id, cluster_id, account_id, property_id, expense_id, kind, name, content_type, size_bytes, created_at)
-           SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.kind, l.name, ?, ?, ? ${LIVE_LINK}
+             (id, cluster_id, account_id, property_id, expense_id, lease_id, moment, room, kind, name,
+              content_type, size_bytes, created_at)
+           SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.lease_id, l.moment, l.room, l.kind,
+                  l.name, ?, ?, ? ${LIVE_LINK}
              AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = l.user_id) + ? <= ?`,
         )
         .bind(file.id, contentType, bytes.length, now, tokenHash, now, bytes.length, storageLimitBytes),

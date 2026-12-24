@@ -8,7 +8,9 @@ import { billIfAny } from './bills.ts';
 import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
 import { fileIfAny } from './files.ts';
+import { propertyOfLease } from './leases.ts';
 import { propertyOfListing } from './listings.ts';
+import { messageIfAny } from './messages.ts';
 import { clusterOf } from './sql.ts';
 
 const PAGE_SIZE = 200;
@@ -28,6 +30,9 @@ interface Named {
   billId?: string;
   fileId?: string;
   listingId?: string;
+  leaseId?: string;
+  entryId?: string;
+  messageId?: string;
 }
 
 /** Records that are already gone come back as null. */
@@ -36,10 +41,16 @@ async function recordsIn(ctx: ClusterContext, named: Named) {
   const expenseId = named.expenseId ?? file?.expenseId;
   const expense = expenseId ? await expenseIfAny(ctx, expenseId) : null;
   const bill = named.billId ? await billIfAny(ctx, named.billId) : null;
+  const message = named.messageId ? await messageIfAny(ctx, named.messageId) : null;
   const listed = named.listingId ? await propertyOfListing(ctx, named.listingId) : null;
   const propertyId =
-    named.propertyId ?? expense?.propertyId ?? bill?.propertyId ?? file?.propertyId ?? listed ?? null;
-  return { clusterId: ctx.clusterId, propertyId, expense, bill, file };
+    named.propertyId ??
+    expense?.propertyId ??
+    bill?.propertyId ??
+    file?.propertyId ??
+    listed ??
+    (await propertyOfLease(ctx, { ...named, leaseId: named.leaseId ?? message?.leaseId }));
+  return { clusterId: ctx.clusterId, propertyId, expense, bill, file, message };
 }
 
 /** ?1 is the current time. */

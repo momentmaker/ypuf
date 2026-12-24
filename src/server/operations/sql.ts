@@ -14,16 +14,23 @@ export function insertValues(row: Row): { columns: string; placeholders: string;
 
 /**
  * Adds many rows in one statement, by sending them as one JSON value. A column that a row leaves out is null.
- * Table and column names come from code, never from input. In `where`, `value` is the row being added.
+ * Table and column names come from code, never from input. In `where`, `value` is the row being added, and ?2 and up
+ * are `params`.
  */
-export function insertMany(db: D1Database, table: string, rows: Row[], where = 'true'): D1PreparedStatement {
+export function insertMany(
+  db: D1Database,
+  table: string,
+  rows: Row[],
+  where = 'true',
+  params: Row[string][] = [],
+): D1PreparedStatement {
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
   const values = columns.map((column) => `value ->> '$.${column}'`);
   return db
     .prepare(
       `INSERT INTO ${table} (${columns.join(', ')}) SELECT ${values.join(', ')} FROM json_each(?) WHERE ${where}`,
     )
-    .bind(JSON.stringify(rows));
+    .bind(JSON.stringify(rows), ...params);
 }
 
 /** Column names come from code, never from input. */
@@ -56,7 +63,10 @@ type ScopedTable =
   | 'approvals'
   | 'files'
   | 'listings'
-  | 'listing_posts';
+  | 'listing_posts'
+  | 'leases'
+  | 'rent_entries'
+  | 'messages';
 
 export async function clusterOf(db: D1Database, table: ScopedTable, id: string): Promise<string | null> {
   const row = await db

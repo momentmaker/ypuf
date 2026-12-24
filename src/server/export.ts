@@ -1,6 +1,8 @@
 import { downloadZip } from 'client-zip';
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../shared/categories.ts';
 import { fromCents } from '../shared/money.ts';
+import type { Tenant } from '../shared/records.ts';
+import type { RentEntryKind } from '../shared/rent.ts';
 import type { AccountContext } from './context.ts';
 import { toCsv } from './csv.ts';
 import { type ContentType, FILE_TYPES } from './files.ts';
@@ -14,6 +16,11 @@ const CLUSTER_TABLES = [
   'property_owners',
   'expenses',
   'bills',
+  'leases',
+  'rent_entries',
+  'bank_lines',
+  'messages',
+  'condition_notes',
   'files',
   'listings',
   'listing_photos',
@@ -52,6 +59,12 @@ type ClusterData = { id: string; name: string; role: string; memberships: Row[] 
   Row[]
 >;
 
+const RENT_WORDS: Record<RentEntryKind, string> = {
+  payment: 'Payment',
+  late_fee: 'Late fee',
+  charge: 'Charge',
+  credit: 'Credit',
+};
 const FOLDERS: Record<string, string> = { receipt: 'Receipts', photo: 'Photos', document: 'Documents' };
 const MAX_NAME_LENGTH = 100;
 
@@ -61,6 +74,7 @@ One folder per cluster:
   Properties.csv, Owners.csv, Expenses.csv    open in Excel, Numbers, or Google Sheets
   Bills.csv                                   what is due, and what was paid
   Listings.csv                                what you wrote to rent a place out, and where it was posted
+  Leases.csv, Rent.csv                        who lives where, and what they paid
   Schedule E summary.csv                      each year's expenses by property and tax form line
   Activity.csv                                who changed what, and when
   A folder per property                       receipts, photos, and documents
@@ -113,6 +127,7 @@ function uniqueNames(used: Iterable<string> = []): (path: string, extension?: st
 
 const label = (property: Row) => `${property.street}, ${property.city}`;
 const dollars = (cents: Row[string] | undefined) => (typeof cents === 'number' ? fromCents(cents) : null);
+const tenantsIn = (lease: Row): Tenant[] => JSON.parse(String(lease.tenants_json));
 const category = (row: Row) => CATEGORIES[row.category as CategoryId];
 
 /** Where files go, and where the ones that were sent before already are. */
@@ -157,9 +172,10 @@ class ClusterExport {
     const extension = `.${FILE_TYPES[file.content_type as keyof typeof FILE_TYPES]}`;
     const name = String(file.name);
     const base = name.toLowerCase().endsWith(extension) ? name.slice(0, -extension.length) : name;
+    const roomWords = file.room ? [file.moment === 'in' ? 'Move-in' : 'Move-out', file.room] : [];
     const details = expense
       ? [expense.spent_on, expense.vendor, dollars(expense.amount_cents), base]
-      : [base];
+      : [...roomWords, base];
     return unique(
       [
         prefix + this.folder,
@@ -183,6 +199,8 @@ class ClusterExport {
       { name: `${this.folder}/Expenses.csv`, input: this.#expensesCsv() },
       { name: `${this.folder}/Bills.csv`, input: this.#billsCsv() },
       { name: `${this.folder}/Listings.csv`, input: this.#listingsCsv() },
+      { name: `${this.folder}/Leases.csv`, input: this.#leasesCsv() },
+      { name: `${this.folder}/Rent.csv`, input: this.#rentCsv() },
       { name: `${this.folder}/Schedule E summary.csv`, input: this.#scheduleECsv() },
       { name: `${this.folder}/Activity.csv`, input: this.#activityCsv() },
     ];
@@ -351,6 +369,73 @@ class ClusterExport {
         photosOf(listing),
         postsOf(listing),
       ]),
+    );
+  }
+
+  #leasesCsv(): string {
+    const units = new Map(this.#data.units.map((unit) => [unit.id ?? null, unit.name]));
+    return toCsv(
+      [
+        'Property',
+        'Unit',
+        'Tenants',
+        'Email',
+        'Phone',
+        'Starts',
+        'Ends',
+        'Rent',
+        'Due day',
+        'Deposit',
+        'Moved out',
+        'Deposit settled',
+        'Kept from deposit',
+        'Notes',
+      ],
+      this.#data.leases.map((lease) => {
+        const tenants = tenantsIn(lease);
+        const deductions: { what: string; cents: number }[] = JSON.parse(String(lease.deductions_json));
+        return [
+          this.#propertyName(lease.property_id),
+          units.get(lease.unit_id ?? null) ?? null,
+          tenants.map(({ name }) => name).join('; '),
+          tenants.flatMap(({ email }) => email ?? []).join('; '),
+          tenants.flatMap(({ phone }) => phone ?? []).join('; '),
+          lease.starts_on,
+          lease.ends_on ?? 'Month to month',
+          dollars(lease.rent_cents),
+          lease.due_day,
+          dollars(lease.deposit_cents),
+          lease.moved_out_on,
+          lease.deposit_settled_on,
+          deductions.map(({ what, cents }) => `${what} ${fromCents(cents)}`).join('; '),
+          lease.notes,
+        ];
+      }),
+    );
+  }
+
+  #rentCsv(): string {
+    const leases = new Map(this.#data.leases.map((lease) => [lease.id ?? null, lease]));
+    const byDate = this.#data.rent_entries.toSorted((a, b) =>
+      String(a.happened_on).localeCompare(String(b.happened_on)),
+    );
+    return toCsv(
+      ['Date', 'Property', 'Tenants', 'Kind', 'Amount', 'Note'],
+      byDate.map((entry) => {
+        const lease = leases.get(entry.lease_id ?? null);
+        return [
+          entry.happened_on,
+          this.#propertyName(lease?.property_id),
+          lease
+            ? tenantsIn(lease)
+                .map(({ name }) => name)
+                .join('; ')
+            : null,
+          RENT_WORDS[entry.kind as RentEntryKind],
+          dollars(entry.amount_cents),
+          entry.note,
+        ];
+      }),
     );
   }
 

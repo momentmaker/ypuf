@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { onUserCreated } from '../src/server/accounts.ts';
-import type { AccountContext, Actor } from '../src/server/context.ts';
+import type { AccountContext, Actor, EmailMessage } from '../src/server/context.ts';
 import { AppError, type ErrorCode } from '../src/server/errors.ts';
 import { execute } from '../src/server/execute.ts';
 import { receiveUpload, type StoredFile } from '../src/server/files.ts';
@@ -16,7 +16,7 @@ export interface TestUser {
   clusterId: string;
 }
 
-export const sentEmails: { to: string; subject: string; text: string }[] = [];
+export const sentEmails: EmailMessage[] = [];
 
 let userCount = 0;
 
@@ -108,6 +108,19 @@ export function propertyInput(clusterId: string, overrides: Record<string, unkno
     state: 'TX',
     zip: '78664',
     kind: 'single_family',
+    ...overrides,
+  };
+}
+
+export function leaseInput(propertyId: string, overrides: Record<string, unknown> = {}) {
+  return {
+    propertyId,
+    tenants: [{ name: 'Dana Ruiz', email: 'dana@example.com' }],
+    startsOn: '2026-10-01',
+    endsOn: '2027-09-30',
+    rent: '1850.00',
+    deposit: '1850.00',
+    countFrom: '2026-10-01',
     ...overrides,
   };
 }

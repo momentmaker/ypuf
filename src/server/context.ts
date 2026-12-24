@@ -11,10 +11,13 @@ export interface Actor {
 }
 
 export interface EmailMessage {
-  to: string;
+  to: string | string[];
   subject: string;
   text: string;
   html?: string;
+  /** Whose name it carries. Leave out for a message from ypuf itself. */
+  fromName?: string;
+  replyTo?: string;
 }
 
 export interface AccountContext {

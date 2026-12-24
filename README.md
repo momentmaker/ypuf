@@ -13,7 +13,7 @@
 - **Your old records, brought in for you.** Your AI goes through your spreadsheets, email, and folders and drafts every property and expense, with where it found each one. You tick what's right, and only that counts.
 - **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
 - **Bills** with due dates. Paying one records the expense.
-- **Properties and owners**, grouped into clusters you can share. Owners can be people or LLCs, with shares.
+- **Properties and owners**, grouped into clusters you can share. Houses, condos, duplexes, up to apartment buildings with every unit on its own. Owners can be people or LLCs, with shares.
 - **Roles.** Viewers see, managers add and edit, admins delete and invite.
 - **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Deleting, inviting, and changing access wait for you to approve them.

@@ -18,7 +18,9 @@ import { type BackupRow, isRunning } from '../backup.ts';
 import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
 import { date } from './fields.ts';
+import { leaseNeeds } from './leases.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
+import { messageNeeds } from './messages.ts';
 import { type AtProperty, MINE, type NeedSource } from './needs.ts';
 
 /** Texas tax bills arrive by December and are due January 31. This leaves time to plan for one. */
@@ -73,7 +75,7 @@ const receiptNeeds: NeedSource = {
 };
 
 /** Everything that can light a window, except what agents ask for. */
-const NEED_SOURCES = [billNeeds, receiptNeeds];
+const NEED_SOURCES = [billNeeds, receiptNeeds, leaseNeeds, messageNeeds];
 
 async function loadRows(ctx: AccountContext, today: string) {
   const [properties, spending, requests, unfiled, invitations, drafts, backup, ...needs] = await ctx.db.batch(
@@ -100,7 +102,12 @@ async function loadRows(ctx: AccountContext, today: string) {
                 (SELECT property_id FROM bills WHERE id = a.input_json ->> 'billId'),
                 (SELECT property_id FROM listings WHERE id = a.input_json ->> 'listingId'),
                 (SELECT property_id FROM expenses WHERE id = COALESCE(a.input_json ->> 'expenseId', f.expense_id)),
-                f.property_id
+                f.property_id,
+                (SELECT property_id FROM leases WHERE id = COALESCE(
+                  a.input_json ->> 'leaseId',
+                  (SELECT lease_id FROM rent_entries WHERE id = a.input_json ->> 'entryId'),
+                  (SELECT lease_id FROM messages WHERE id = a.input_json ->> 'messageId')
+                ))
               ) AS propertyId
        FROM approvals a LEFT JOIN files f ON f.id = a.input_json ->> 'fileId'
        WHERE a.cluster_id IN (${MINE}) AND a.status = 'pending' AND a.expires_at > ?2
