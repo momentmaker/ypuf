@@ -1,0 +1,122 @@
+import { readStreet, streetKey } from '../../src/shared/street.ts';
+import type { CountyId, ParcelBuilding } from '../../src/shared/taxes.ts';
+
+/** One home, as its appraisal district describes it. It never says who owns it. Values are whole dollars. */
+export interface Parcel {
+  account: string;
+  address: string;
+  city: string | null;
+  zip: string | null;
+  building: ParcelBuilding;
+  neighborhood: string;
+  class: string;
+  livingArea: number;
+  yearBuilt: number | null;
+  landValue: number;
+  buildingValue: number;
+  marketValue: number;
+  /** Lower than the market value when a cap holds it down. */
+  appraisedValue: number;
+  lastYearValue: number | null;
+  isHomestead: boolean;
+}
+
+export interface Roll {
+  county: CountyId;
+  taxYear: number;
+  stage: 'preliminary' | 'certified';
+  /** The date of the district's own data. */
+  asOf: string;
+}
+
+/** Enough to find it by address and to compare it with others. */
+export function isUsable(parcel: Parcel): boolean {
+  return (
+    /^\d/.test(parcel.address) &&
+    parcel.neighborhood !== '' &&
+    parcel.livingArea > 0 &&
+    parcel.marketValue > 0 &&
+    parcel.buildingValue > 0
+  );
+}
+
+/** Both districts repeat some homes, for example once for each owner. */
+export function onePerAccount(parcels: Iterable<Parcel>): Parcel[] {
+  const byAccount = new Map<string, Parcel>();
+  for (const parcel of parcels) if (!byAccount.has(parcel.account)) byAccount.set(parcel.account, parcel);
+  return [...byAccount.values()];
+}
+
+const ROWS_PER_STATEMENT = 400;
+const STATEMENTS_PER_FILE = 5;
+const ROWS_PER_DELETE = 50_000;
+const DELETES = 12;
+
+const COLUMNS =
+  'county, account, tax_year, address, address_key, city, zip, building, neighborhood, class, living_area, year_built, land_value, building_value, market_value, appraised_value, last_year_value, is_homestead';
+
+function literal(value: string | number | boolean | null): string {
+  if (value === null) return 'NULL';
+  if (typeof value === 'boolean') return value ? '1' : '0';
+  if (typeof value === 'number') {
+    if (!Number.isSafeInteger(value)) throw new Error(`Not a whole number: ${value}`);
+    return String(value);
+  }
+  return `'${value.replace(/\p{Cc}/gu, ' ').replaceAll("'", "''")}'`;
+}
+
+function rowOf({ county, taxYear }: Roll, parcel: Parcel): string {
+  const values = [
+    county,
+    parcel.account,
+    taxYear,
+    parcel.address,
+    streetKey(readStreet(parcel.address)),
+    parcel.city,
+    parcel.zip,
+    parcel.building,
+    parcel.neighborhood,
+    parcel.class,
+    parcel.livingArea,
+    parcel.yearBuilt,
+    parcel.landValue,
+    parcel.buildingValue,
+    parcel.marketValue,
+    parcel.appraisedValue,
+    parcel.lastYearValue,
+    parcel.isHomestead,
+  ];
+  return `(${values.map(literal).join(',')})`;
+}
+
+function chunksOf<Item>(items: Item[], size: number): Item[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size),
+  );
+}
+
+/**
+ * SQL that replaces one county's homes, in files small enough for the database to run one at a time.
+ * The county's roll is removed first and written last, so nobody sees a county that is only half there.
+ */
+export function toSqlFiles(roll: Roll, parcels: Parcel[], loadedAt: Date): string[] {
+  const county = literal(roll.county);
+  const clear = [
+    `DELETE FROM rolls WHERE county = ${county};`,
+    ...Array.from(
+      { length: DELETES },
+      () =>
+        `DELETE FROM parcels WHERE id IN (SELECT id FROM parcels WHERE county = ${county} LIMIT ${ROWS_PER_DELETE});`,
+    ),
+  ];
+  const inserts = chunksOf(parcels, ROWS_PER_STATEMENT).map(
+    (some) =>
+      `INSERT INTO parcels (${COLUMNS}) VALUES\n${some.map((parcel) => rowOf(roll, parcel)).join(',\n')};`,
+  );
+  const finish = [roll.county, roll.taxYear, roll.stage, roll.asOf, loadedAt.toISOString()].map(literal);
+  return [
+    clear.join('\n'),
+    ...chunksOf(inserts, STATEMENTS_PER_FILE).map((some) => some.join('\n')),
+    `INSERT INTO rolls (county, tax_year, stage, as_of, loaded_at) VALUES (${finish.join(', ')});`,
+  ];
+}

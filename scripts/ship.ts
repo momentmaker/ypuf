@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { d1 } from './database.ts';
+import { applyMigrations } from './apply-migrations.ts';
 import { readHosting } from './hosting.ts';
 
 const SECRETS = 'secrets.env';
@@ -12,7 +12,7 @@ if (!hosting) {
   process.exit(1);
 }
 
-if (!isRehearsal) console.log(d1(['migrations', 'apply'], [], '--remote'));
+if (!isRehearsal) applyMigrations('--remote');
 const options = [
   ...(existsSync(SECRETS) ? ['--secrets-file', SECRETS] : []),
   ...(isRehearsal ? ['--dry-run'] : []),

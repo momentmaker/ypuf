@@ -31,6 +31,11 @@ export default defineConfig(({ mode }) => {
         BACKUP_REQUESTS_PER_HOUR: bindings.text(hosting.backupRequestsPerHour),
         BETTER_AUTH_SECRET: bindings.secret(),
         DB: bindings.d1({ name: 'ypuf', id: hosting.databaseId }),
+        ...(hosting.countiesDatabaseId && {
+          COUNTIES: bindings.d1({ name: 'ypuf-counties', id: hosting.countiesDatabaseId }),
+        }),
+        // Anyone may look up an address on /check, so each visitor gets a few a minute.
+        CHECKS: bindings.rateLimit({ namespace: '1', simple: { limit: 10, period: 60 } }),
         FILES: bindings.r2({ name: 'ypuf-files' }),
         EMAIL: bindings.sendEmail({}),
       },

@@ -16,6 +16,8 @@ const HostingSettings = z.strictObject({
       'Use https:// and the domain, with nothing after it',
     ),
   databaseId: z.uuid('Use the uuid that "cf d1 create" printed'),
+  /** A second database, for what appraisal districts say about homes. Leave it out to go without property tax. */
+  countiesDatabaseId: z.uuid('Use the uuid that "cf d1 create" printed').nullable().default(null),
   emailFrom: z.email('Use an email address'),
   /** Who may make an account. Whoever they invite may come in too. */
   people: z

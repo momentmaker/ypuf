@@ -17,6 +17,7 @@ describe('the settings of an install', () => {
     expect(parse()).toEqual({
       ...HOSTING,
       people: 'owner@example.com',
+      countiesDatabaseId: null,
       contactEmail: '',
       propertyLimit: 'unlimited',
       storageLimitMb: 'unlimited',

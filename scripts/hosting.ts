@@ -8,6 +8,7 @@ const FILE = join(import.meta.dirname, '..', 'hosting.json');
 export const ON_THIS_COMPUTER: Hosting = {
   address: 'http://localhost:8787',
   databaseId: '00000000-0000-4000-8000-000000000000',
+  countiesDatabaseId: '00000000-0000-4000-8000-000000000001',
   emailFrom: 'ypuf@localhost',
   people: 'anyone',
   contactEmail: 'upgrade@ypuf.com',

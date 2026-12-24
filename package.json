@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "db:local": "node scripts/migrate.ts --local",
     "db:remote": "node scripts/migrate.ts --remote",
+    "counties": "node scripts/counties.ts",
     "types": "cf workers types",
     "typecheck": "tsc && tsc --project src/client",
     "lint": "biome check .",
