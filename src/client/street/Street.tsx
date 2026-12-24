@@ -8,6 +8,7 @@ import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { localDate, plural, recordWords } from '../format.ts';
 import { expensesPath } from '../links.ts';
+import { houseOf } from '../properties.ts';
 import { Problem } from '../ui/Field.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
@@ -15,7 +16,6 @@ import { useSize } from '../ui/useSize.ts';
 import { Backdrop, Say } from './Backdrop.tsx';
 import { EmptyLot, HouseOnLot, MailboxOnLot } from './Lot.tsx';
 import { layOut } from './layout.ts';
-import { guessHouse } from './paint.ts';
 import { useSky } from './SkyProvider.tsx';
 import { isDaylight } from './sky.ts';
 import {
@@ -139,7 +139,7 @@ function Street({ home, today }: { home: Home; today: string }) {
               style={{ zIndex: homes.length - i }}
             >
               <Link to={`/properties/${one.id}`} tabIndex={-1} aria-hidden="true">
-                <HouseOnLot house={one.house ?? guessHouse(one.kind, one.id)} season={season} />
+                <HouseOnLot house={houseOf(one)} season={season} />
               </Link>
               <div className="info">
                 <HouseWords home={one} year={home.year} isAsleep={isAsleep}>

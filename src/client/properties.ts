@@ -1,3 +1,4 @@
+import type { Building } from '../shared/buildings.ts';
 import type { HomeProperty } from '../shared/home.ts';
 import type { House } from '../shared/house.ts';
 import { useRead } from './data.ts';
@@ -8,8 +9,10 @@ type Named = Pick<HomeProperty, 'street' | 'nickname'>;
 
 export const nameOf = ({ nickname, street }: Named): string => nickname ?? street;
 
-export function houseOf({ house, kind, id }: Pick<HomeProperty, 'house' | 'kind' | 'id'>): House {
-  return house ?? guessHouse(kind, id);
+type Drawn = Pick<HomeProperty, 'house' | 'kind' | 'id'> & { building?: Building | null | undefined };
+
+export function houseOf({ house, building, kind, id }: Drawn): House {
+  return house ?? guessHouse(building ?? kind, id);
 }
 
 /** The same request as the home screen makes, so coming from there it is already loaded. */

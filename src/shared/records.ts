@@ -1,3 +1,4 @@
+import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
@@ -47,6 +48,15 @@ export interface PropertyOwner {
   percent: number;
 }
 
+/** One of several rentals at a property, such as one side of a duplex. */
+export interface Unit {
+  id: string;
+  name: string;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  squareFeet: number | null;
+}
+
 export interface Property {
   id: string;
   clusterId: string;
@@ -56,7 +66,10 @@ export interface Property {
   state: string;
   zip: string;
   county: string | null;
+  /** The property type on Schedule E. */
   kind: PropertyKind;
+  /** What people call it, such as a townhouse. Null when nobody said, or when `kind` says it all. */
+  building: Building | null;
   nickname: string | null;
   bedrooms: number | null;
   bathrooms: number | null;
@@ -66,6 +79,8 @@ export interface Property {
   purchasePrice: string | null;
   notes: string | null;
   house: House | null;
+  /** Empty when the whole place is one rental. */
+  units: Unit[];
   createdAt: string;
   updatedAt: string;
 }
@@ -214,8 +229,9 @@ export interface UploadLink {
 
 /** A property an agent found in the owner's records, waiting for a person to add it. */
 export type DraftProperty = Pick<Property, 'street' | 'city' | 'state' | 'zip' | 'kind'> &
-  Partial<Omit<Property, 'id' | 'clusterId' | 'accountId' | 'createdAt' | 'updatedAt'>> & {
+  Partial<Omit<Property, 'id' | 'clusterId' | 'accountId' | 'units' | 'createdAt' | 'updatedAt'>> & {
     id: string;
+    units?: Omit<Unit, 'id'>[];
     /** What the agent calls it. */
     name: string;
     agent: string | null;

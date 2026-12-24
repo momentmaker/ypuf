@@ -392,6 +392,120 @@ function duplex(house: House): Drawing {
   };
 }
 
+function triplex(house: House): Drawing {
+  const { walls, roof, door } = house;
+  const trim = '#f7f3ea';
+  const gable = gableColor(house);
+  const homes = [-120, -40, 40];
+  return {
+    trim,
+    behind: (
+      <>
+        {homes.map((x, i) => (
+          <g key={x}>
+            <Box x={x} y={-88} width={80} height={88} fill={i === 1 ? mix(walls, gable, 0.35) : walls} />
+            <Siding x={x} y={-88} width={80} height={88} step={8} />
+            <Shape
+              points={[
+                [x, -86],
+                [x + 40, -128],
+                [x + 80, -86],
+              ]}
+              fill={gable}
+            />
+            <Shape
+              points={[
+                [x - 7, -84],
+                [x + 40, -138],
+                [x + 87, -84],
+                [x + 76, -84],
+                [x + 40, -125],
+                [x + 4, -84],
+              ]}
+              fill={roof}
+            />
+            <Door x={x + 48} height={48} color={door} trim={trim} />
+          </g>
+        ))}
+      </>
+    ),
+    panes: homes.map((x, i) => ({
+      x: x + 9,
+      y: -56,
+      width: 30,
+      height: 36,
+      sill: i === 1 ? ('plant' as const) : ('lamp' as const),
+    })),
+    pools: homes.map((x) => [x + 9, 30]),
+    eaves: homes.flatMap((x) => [
+      [x - 7, -83],
+      [x + 40, -137],
+      [x + 87, -83],
+    ]),
+  };
+}
+
+function fourplex(house: House): Drawing {
+  const { walls, roof, door } = house;
+  const trim = '#f6f2e9';
+  const gable = gableColor(house);
+  const sides = [-96, 40];
+  return {
+    trim,
+    behind: (
+      <>
+        <Box x={-108} y={-140} width={216} height={140} fill={walls} />
+        <Siding x={-108} y={-140} width={216} height={140} step={9} />
+        <Shape
+          points={[
+            [-120, -138],
+            [-84, -182],
+            [84, -182],
+            [120, -138],
+          ]}
+          fill={roof}
+        />
+        <Box x={-30} y={-140} width={60} height={140} fill={gable} />
+        <Shape
+          points={[
+            [-38, -138],
+            [0, -176],
+            [38, -138],
+          ]}
+          fill={gable}
+        />
+        <Shape
+          points={[
+            [-44, -136],
+            [0, -186],
+            [44, -136],
+            [34, -136],
+            [0, -174],
+            [-34, -136],
+          ]}
+          fill={roof}
+        />
+        <Box x={-108} y={-72} width={216} height={3} fill={SHADE} opacity={0.16} />
+        <Box x={-34} y={-62} width={68} height={6} fill={roof} />
+        <Door x={-26} height={48} color={door} trim={trim} />
+        <Door x={2} height={48} color={door} trim={trim} />
+      </>
+    ),
+    panes: [
+      ...sides.flatMap((x): Pane[] => [
+        { x, y: -120, width: 56, height: 36, columns: 3, sill: 'plant' },
+        { x, y: -50, width: 56, height: 36, columns: 3, sill: 'lamp' },
+      ]),
+      { x: -12, y: -118, width: 24, height: 32 },
+    ],
+    pools: sides.map((x) => [x, 56]),
+    eaves: [
+      [-120, -137],
+      [120, -137],
+    ],
+  };
+}
+
 function townhouse(house: House): Drawing {
   const { walls, roof, door } = house;
   const trim = '#f8f4ea';
@@ -571,6 +685,8 @@ export const BUILDINGS: Record<HouseStyle, (house: House) => Drawing> = {
   cottage,
   modern,
   duplex,
+  triplex,
+  fourplex,
   townhouse,
   apartments,
   shop,

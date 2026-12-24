@@ -36,6 +36,7 @@ describe('approvals', () => {
       'delete_file',
       'delete_owner',
       'delete_property',
+      'delete_unit',
       'invite_member',
       'leave_cluster',
       'remove_member',

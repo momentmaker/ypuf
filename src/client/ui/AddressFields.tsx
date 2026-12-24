@@ -1,22 +1,11 @@
-import { PROPERTY_KINDS, type PropertyKind } from '../../shared/records.ts';
 import { STATES } from '../street/sky.ts';
 import { Field } from './Field.tsx';
-
-const KIND_NAMES: Record<PropertyKind, string> = {
-  single_family: 'House, condo, or townhouse',
-  multi_family: 'Duplex or apartments',
-  short_term: 'Short-term rental',
-  commercial: 'Shop or office',
-  land: 'Land',
-  other: 'Something else',
-};
 
 export interface Address {
   street: string;
   city: string;
   state: string;
   zip: string;
-  kind: PropertyKind;
 }
 
 interface AddressFieldsProps<T extends Address> {
@@ -65,21 +54,6 @@ export function AddressFields<T extends Address>({ value, onChange }: AddressFie
           )}
         </Field>
       </div>
-      <Field label="What kind is it?">
-        {(ids) => (
-          <select
-            {...ids}
-            value={value.kind}
-            onChange={(event) => onChange({ ...value, kind: event.target.value as PropertyKind })}
-          >
-            {PROPERTY_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {KIND_NAMES[kind]}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
     </>
   );
 }
