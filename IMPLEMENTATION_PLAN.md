@@ -78,15 +78,37 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Now: ypuf in Chinese
+## Now: restoring a backup
+
+Owner (2026-12-24): "great let's do that. yeah we can use backblaze", when asked about loading a backup back into ypuf.
+
+| Slice   | What                                                                                                           | Migration                | Status                |
+| ------- | -------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------- |
+| Records | `look_at_backup` says what is missing, and `restore_backup` puts it back. One page, Settings, Restore a backup |                          | Complete, not shipped |
+| Files   | They come one at a time, from the ZIP, a folder, or the owner's bucket, and can come later                     | `0026_files_to_come.sql` | Complete, not shipped |
+
+**How it works**
+
+- What is in ypuf now always wins. While a cluster is there, only whole rentals that are missing from it come back. When the cluster is gone, all of it does. So nothing is overwritten or doubled, and restoring twice does nothing. To take a rental back to an older day, the owner deletes it first.
+- Every record keeps its id. Links in old emails work again, and the weekly backup doesn't send the same files twice.
+- The browser opens the ZIP, so its size doesn't matter to the Worker. It sends the records in one request and the files one by one.
+- A backup is a file that anyone can edit. So every column has a rule in `restore/tables.ts`, tests compare that list with the database, and a row that points to someone else's record loses the link or stays out.
+- Whoever restores a cluster becomes its admin, and its rentals and files count toward their limits. Invitations, approvals, and other members don't come back.
+- Rent reminders to tenants turn off, because ypuf can't know who paid since the backup.
+- A printed sticker keeps its code only for the person whose ypuf made the backup. The export has a seal that proves it. Otherwise someone who photographed a sticker could take over its page.
+- A column that is added later needs a default in `restore/tables.ts`, because older backups don't have it.
+
+---
+
+## Done: ypuf in Chinese
 
 Owner (2026-12-24): "we want the whole site to be available in chinese too. like it show detect the browser setting for language and auto set to that and as well as a setting that let's the user set the language too"
 
-| Slice          | What                                                                                                                | Migration                    | Status                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------- |
-| Every page     | Simplified Chinese for every page, error, and log line, and for the demo's AI. A test fails when something has none |                              | Complete, not shipped |
-| Which language | The browser's at first. Settings changes it on every device, and pages without an account have a switch             | `0024_languages.sql`         | Complete, not shipped |
-| Emails         | Sign-in codes, the Monday report, invitations, and the reminders that strangers ask for                             | `0025_reminder_language.sql` | Complete, not shipped |
+| Slice          | What                                                                                                                | Migration                    | Status   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------- | -------- |
+| Every page     | Simplified Chinese for every page, error, and log line, and for the demo's AI. A test fails when something has none |                              | Complete |
+| Which language | The browser's at first. Settings changes it on every device, and pages without an account have a switch             | `0024_languages.sql`         | Complete |
+| Emails         | Sign-in codes, the Monday report, invitations, and the reminders that strangers ask for                             | `0025_reminder_language.sql` | Complete |
 
 **How it works**
 
@@ -283,7 +305,6 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 - Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
 - Exports and backups on Cloudflare's free plan, which stops a request after 10 ms of computing. Measured on our own computer on 2026-12-24, with the simulated database included: pages and agent requests 3 to 7 ms, one backup step 30 to 50 ms, an export of 53 files 40 ms. So everyday use fits, and those two probably don't.
 - Backups to a real R2, B2, or S3 bucket. So far they ran against Cloudflare's local S3 server, which checks signatures.
-- Loading a backup or export back into ypuf.
 - Backup to Google Drive or by email, for owners who don't want a bucket.
 
 **Success Criteria**:

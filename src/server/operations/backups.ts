@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { endpointOf } from '../../shared/bucket-address.ts';
 import type { Backup, BackupProgress } from '../../shared/records.ts';
 import {
-  BACKUP_COLUMNS,
   type BackupRow,
   continueBackup,
+  findBackup,
   isRunning,
   isStillThere,
   leaveNote,
@@ -18,13 +18,6 @@ import { accountChange, accountRead } from '../operation.ts';
 import { line } from './fields.ts';
 
 const nothing = z.strictObject({});
-
-function findBackup(ctx: AccountContext): Promise<BackupRow | null> {
-  return ctx.db
-    .prepare(`SELECT ${BACKUP_COLUMNS} FROM backups WHERE user_id = ?`)
-    .bind(ctx.actor.userId)
-    .first<BackupRow>();
-}
 
 /** Goes on in the same folder when this is the same bucket and the backup is still in it. */
 async function findPlace(

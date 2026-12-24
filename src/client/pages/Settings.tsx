@@ -264,7 +264,8 @@ function YourData() {
     <Section title={t`Your records`}>
       <p>{t`They’re yours. Download everything in one ZIP: spreadsheets that open in Excel, a complete data file, and every receipt, photo, and paper.`}</p>
       <p className="after">
-        <a className="button quiet" href="/api/export" download>{t`Download everything`}</a>
+        <a className="button quiet" href="/api/export" download>{t`Download everything`}</a>{' '}
+        <Link to="/restore">{t`Restore a backup`}</Link>
       </p>
       <dl className="facts">
         {data && (

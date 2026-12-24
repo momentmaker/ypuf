@@ -2,7 +2,7 @@ import type { AccountContext } from './context.ts';
 import { AppError } from './errors.ts';
 import { UNLIMITED } from './settings.ts';
 
-const FIRST_CLUSTER_NAME = 'My rentals';
+export const FIRST_CLUSTER_NAME = 'My rentals';
 
 /** SQL that is true while an account may add this many properties. The arguments are placeholders, never values. */
 export function hasRoomForProperties(accountId: string, count: string, defaultLimit: string): string {

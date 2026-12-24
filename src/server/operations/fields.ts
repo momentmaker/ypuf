@@ -18,6 +18,11 @@ export const room = line(60);
 
 export const paragraph = z.string().trim().min(1).max(5000);
 
+/** Never anything but a website, because it is shown as a link. */
+export const webAddress = z
+  .url({ protocol: /^https?$/, message: 'Use the full address of the post, starting with https://' })
+  .max(2000);
+
 export const date = z.iso.date().describe('YYYY-MM-DD');
 
 export const year = z.number().int().min(1900).max(2200);

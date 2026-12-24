@@ -39,6 +39,7 @@ import { RentPage } from './pages/Rent.tsx';
 import { RepairPage } from './pages/Repair.tsx';
 import { RepairsPage } from './pages/Repairs.tsx';
 import { ReportPage } from './pages/Report.tsx';
+import { RestorePage } from './pages/Restore.tsx';
 import { RoomsPage } from './pages/Rooms.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
@@ -110,6 +111,7 @@ export function App() {
               <Route path="year" element={<YearPage />} />
               <Route path="more" element={<MorePage />} />
               <Route path="backup" element={<BackupPage />} />
+              <Route path="restore" element={<RestorePage />} />
               <Route path="clusters/:clusterId" element={<ClusterPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

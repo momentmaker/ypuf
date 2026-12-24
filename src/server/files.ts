@@ -47,6 +47,21 @@ export function detectType(bytes: Uint8Array): ContentType | null {
   return null;
 }
 
+/** Refuses anything that a file of this kind can't be. */
+export function typeOf(bytes: Uint8Array, kind: string): ContentType {
+  const contentType = detectType(bytes);
+  if (!contentType) {
+    throw new AppError('invalid_input', 'Send a photo (JPEG, PNG, WebP, or HEIC) or a PDF.');
+  }
+  if (kind === 'photo' && contentType === 'application/pdf') {
+    throw new AppError('invalid_input', 'That is a PDF. Send a photo (JPEG, PNG, WebP, or HEIC).');
+  }
+  return contentType;
+}
+
+export const noRoomLeft = () =>
+  new AppError('limit_reached', 'There is no room left for this file. Delete some files to make room.');
+
 export async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   return Buffer.from(digest).toString('hex');
@@ -96,20 +111,9 @@ export async function receiveUpload(
   if (!link) throw linkIsGone;
 
   const bytes = await readUpTo(body, MAX_FILE_BYTES);
-  const contentType = detectType(bytes);
-  if (!contentType) {
-    throw new AppError('invalid_input', 'Send a photo (JPEG, PNG, WebP, or HEIC) or a PDF.');
-  }
-  if (link.kind === 'photo' && contentType === 'application/pdf') {
-    throw new AppError('invalid_input', 'That is a PDF. Send a photo (JPEG, PNG, WebP, or HEIC).');
-  }
+  const contentType = typeOf(bytes, link.kind);
   const { storageLimitBytes } = base.settings;
-  if ((await storageUsed(base.db, link.userId)) + bytes.length > storageLimitBytes) {
-    throw new AppError(
-      'limit_reached',
-      'There is no room left for this file. Delete some files to make room.',
-    );
-  }
+  if ((await storageUsed(base.db, link.userId)) + bytes.length > storageLimitBytes) throw noRoomLeft();
 
   const file: StoredFile = { id: crypto.randomUUID(), name: link.name, contentType, sizeBytes: bytes.length };
   const ctx = { ...base, actor: { userId: link.userId, agentName: link.agentName, canWrite: true } };

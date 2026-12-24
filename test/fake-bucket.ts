@@ -19,6 +19,10 @@ export class FakeBucket {
     const special = this.#special;
     if (special?.appliesTo(path, request) && special.after-- <= 0) return special.answer();
     if (request.method === 'HEAD') return new Response(null, { status: this.objects.has(path) ? 200 : 404 });
+    if (request.method === 'GET') {
+      const bytes = this.objects.get(path);
+      return bytes ? new Response(bytes.slice()) : refusal(404, 'NoSuchKey')();
+    }
     this.objects.set(path, new Uint8Array(await request.arrayBuffer()));
     return new Response(null, { headers: { etag: '"made-up"' } });
   };

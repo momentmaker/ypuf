@@ -1,4 +1,6 @@
 import { AwsClient } from 'aws4fetch';
+import { AppError } from './errors.ts';
+import { readUpTo } from './files.ts';
 
 const TIMEOUT_MS = 60_000;
 const PAUSE_MS = 500;
@@ -36,6 +38,8 @@ interface Answer {
   code: string;
   /** Storage answers an upload with a checksum. Other websites don't. */
   hasReceipt: boolean;
+  /** Only when it was asked for. */
+  bytes: Uint8Array<ArrayBuffer> | null;
 }
 
 export const hostOf = (endpoint: string) => new URL(endpoint).host;
@@ -66,6 +70,8 @@ export interface BucketFile {
 
 export interface OpenBucket {
   put(file: BucketFile): Promise<void>;
+  /** Null when it isn't there. */
+  get(path: string, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null>;
   /** Null when the key may not look. */
   has(path: string): Promise<boolean | null>;
   /** For the first file. Some websites accept anything and keep nothing. */
@@ -80,7 +86,7 @@ export function openBucket(send: SendToBucket, bucket: Bucket): OpenBucket {
     region: regionOf(bucket.endpoint),
   });
 
-  async function ask(path: string, init: RequestInit): Promise<Answer> {
+  async function ask(path: string, init: RequestInit, mostBytes = 0): Promise<Answer> {
     const request = await client.sign(`${bucket.endpoint}/${bucket.name}/${encodePath(path)}`, {
       ...init,
       redirect: 'manual',
@@ -89,25 +95,36 @@ export function openBucket(send: SendToBucket, bucket: Bucket): OpenBucket {
     try {
       const response = await send(request);
       const { ok, status, headers } = response;
-      const code = await errorCodeIn(response);
-      return { ok, status, code, hasReceipt: headers.has('etag') };
+      const hasReceipt = headers.has('etag');
+      if (ok && mostBytes > 0) {
+        return { ok, status, code: '', hasReceipt, bytes: await readUpTo(response.body, mostBytes) };
+      }
+      return { ok, status, code: await errorCodeIn(response), hasReceipt, bytes: null };
     } catch (error) {
+      if (error instanceof AppError) throw error;
       console.warn(`A backup bucket did not answer: ${error}`);
       throw new BucketProblem('silence', notAnswering(bucket));
     }
   }
 
-  async function askTwice(path: string, init: RequestInit): Promise<Answer> {
-    const answer = await ask(path, init);
+  async function askTwice(path: string, init: RequestInit, mostBytes?: number): Promise<Answer> {
+    const answer = await ask(path, init, mostBytes);
     if (!isBusy(answer.status)) return answer;
     await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
-    return ask(path, init);
+    return ask(path, init, mostBytes);
   }
 
   async function put({ path, body, contentType }: BucketFile): Promise<void> {
     const answer = await askTwice(path, { method: 'PUT', headers: { 'content-type': contentType }, body });
     if (!answer.ok) throw explain(bucket, answer);
     if (!answer.hasReceipt) throw notStorage(bucket);
+  }
+
+  async function get(path: string, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null> {
+    const answer = await askTwice(path, { method: 'GET' }, maxBytes);
+    if (answer.status === 404 && answer.code !== 'NoSuchBucket') return null;
+    if (!answer.ok) throw explain(bucket, answer);
+    return answer.bytes;
   }
 
   async function has(path: string): Promise<boolean | null> {
@@ -118,6 +135,7 @@ export function openBucket(send: SendToBucket, bucket: Bucket): OpenBucket {
 
   return {
     put,
+    get,
     has,
     async putAndCheck(file) {
       await put(file);

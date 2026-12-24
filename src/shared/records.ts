@@ -512,6 +512,33 @@ export interface BackupProgress {
   problem: string | null;
 }
 
+/** What putting back one cluster of a backup would add. What is in ypuf now always stays as it is. */
+export interface BackupLook {
+  /** gone: the whole cluster is missing. here: it's still there, and rentals may be missing from it. */
+  state: 'gone' | 'here' | 'not_yours';
+  rentals: { id: string; street: string; city: string; nickname: string | null; isHere: boolean }[];
+  leases: number;
+  expenses: number;
+  repairs: number;
+  files: number;
+  /** Stickers that need a new code, because this isn't the ypuf or the person that made the old one. */
+  stickersToPrint: number;
+  /** Rent since the backup isn't written down, so nobody should be reminded of it yet. */
+  stopsReminders: boolean;
+  /** Why it can't be put back now. */
+  problem: string | null;
+}
+
+/** Files whose records are back and whose bytes aren't. */
+export interface FilesToCome {
+  /** `path` is where each one is in the backup. */
+  files: { id: string; path: string }[];
+  /** They are in the bucket of a weekly backup, instead of inside the ZIP. */
+  isInBucket: boolean;
+  /** That bucket may be the one that is connected now, so ypuf can get them from there. */
+  canFetch: boolean;
+}
+
 /** draft: not up yet. posted: up somewhere. closed: rented, or not for rent after all. */
 export const LISTING_STATUSES = ['draft', 'posted', 'closed'] as const;
 

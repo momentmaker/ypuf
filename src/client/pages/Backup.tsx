@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { Link } from 'react-router';
 import { bucketIn } from '../../shared/bucket-address.ts';
 import { dayName, dayOf, localDate } from '../../shared/format.ts';
 import type { Backup, BackupProgress } from '../../shared/records.ts';
@@ -195,7 +196,7 @@ function Connected({ backup, run, filesWaiting }: ConnectedProps) {
   const today = localDate(new Date());
   const day = (at: string) => dayName(dayOf(at), today);
   const { address, bucket, folder, finishedAt } = backup;
-  const problem = run.error?.message ?? (run.isBusy ? null : say(backup.problem ?? ''));
+  const problem = run.error?.message ?? (run.isBusy ? null : backup.problem && say(backup.problem));
   return (
     <>
       <p>{t`Once a week, ypuf copies whatever is new to your own storage. It never deletes anything there.`}</p>
@@ -240,7 +241,8 @@ function Connected({ backup, run, filesWaiting }: ConnectedProps) {
         </p>
       </div>
       <Section title={t`Getting it back`}>
-        <p>{t`Open your bucket and download the folder. The newest ZIP in Records has your spreadsheets and the complete data file. Files has every receipt, photo, and paper, in a folder for each property.`}</p>
+        <p>{tx`Download the newest ZIP from the Records folder in your bucket, then ${<Link to="/restore">{t`restore it here`}</Link>}. ypuf gets your receipts and photos from the bucket.`}</p>
+        <p className="after">{t`You don’t need ypuf for it, either. That ZIP has your spreadsheets, and Files has every receipt, photo, and paper, in a folder for each property.`}</p>
         <p className="after">{t`What you delete in ypuf stays in your bucket until you delete it there too.`}</p>
       </Section>
       <Section

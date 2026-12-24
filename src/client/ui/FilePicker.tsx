@@ -10,6 +10,8 @@ interface FilePickerProps {
   className?: string;
   isBusy?: boolean;
   isMultiple?: boolean;
+  /** Everything in a folder, instead of one file at a time. */
+  isFolder?: boolean;
   /** What kinds of file, when it isn't a receipt, photo, or paper. */
   accept?: string;
   onPick: (files: File[]) => void;
@@ -20,6 +22,7 @@ export function FilePicker({
   className,
   isBusy = false,
   isMultiple = false,
+  isFolder = false,
   accept = ACCEPTED_FILES,
   onPick,
 }: FilePickerProps) {
@@ -33,8 +36,9 @@ export function FilePicker({
         ref={input}
         type="file"
         hidden
-        accept={accept}
+        accept={isFolder ? undefined : accept}
         multiple={isMultiple}
+        {...(isFolder && { webkitdirectory: '' })}
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = '';

@@ -38,6 +38,8 @@ Records    one ZIP for each day a backup ran, with your spreadsheets and the com
 
 The newest ZIP has everything up to that day. Its Expenses.csv says where each receipt is in Files.
 
+To put it back into ypuf, open Settings, then Restore a backup, and choose that ZIP.
+
 ypuf only adds to this folder. What you delete in ypuf stays here until you delete it here too.
 
 Please keep this note. If it's gone, ypuf thinks the bucket was emptied and sends everything again.
@@ -63,9 +65,16 @@ export interface BackupRow {
 /** A backup that only one run may work on, until it writes down how it went. */
 export type Turn = BackupRow & { busyUntil: string };
 
-export const BACKUP_COLUMNS = `id, user_id AS userId, endpoint, bucket, folder, key_id AS keyId,
+const BACKUP_COLUMNS = `id, user_id AS userId, endpoint, bucket, folder, key_id AS keyId,
   sealed_secret_key AS sealedSecretKey, finished_at AS finishedAt, next_run_at AS nextAt,
   busy_until AS busyUntil, problem, failures`;
+
+export function findBackup({ db, actor }: Pick<AccountContext, 'db' | 'actor'>): Promise<BackupRow | null> {
+  return db
+    .prepare(`SELECT ${BACKUP_COLUMNS} FROM backups WHERE user_id = ?`)
+    .bind(actor.userId)
+    .first<BackupRow>();
+}
 
 const after = (now: Date, ms: number) => new Date(now.getTime() + ms).toISOString();
 const dayOf = (now: Date) => now.toISOString().slice(0, 10);
@@ -182,7 +191,7 @@ async function takeStep(tools: BackupTools, turn: Turn, step: Step, mostRequests
   );
   const folder = await findFolder(tools, turn, bucket);
   const known = await loadTried(tools.db, turn.id, step);
-  const { files, records } = await gatherExport(tools, turn.userId, { prefix: 'Files/', known });
+  const { files, records } = await gatherExport(tools, turn.userId, { folder, prefix: 'Files/', known });
   const missing = files.filter((file) => !known.has(file.id));
   step.filesWaiting = missing.length;
 
@@ -245,7 +254,7 @@ function aboutRefused([first, ...others]: ExportedFile[], reasons: Step['refused
   return `"${name}"${more} didn't make it: ${reasons.get(first.id)} Everything else is there.`;
 }
 
-async function unlock(tools: BackupTools, backup: BackupRow): Promise<Bucket> {
+export async function unlock(tools: Pick<BackupTools, 'vault'>, backup: BackupRow): Promise<Bucket> {
   const secretKey = await tools.vault.open(backup.sealedSecretKey, backup.userId).catch(() => {
     throw new BucketProblem('bucket', "ypuf can't read the saved key anymore. Connect your bucket again.");
   });

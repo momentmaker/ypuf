@@ -41,6 +41,7 @@
 - **In English or Chinese.** ypuf goes by your browser's language, and Settings changes it on every device. A tenant who scans a sticker gets it, too. What goes to a tenant, the county, or your tax preparer stays in English.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 - **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
+- **A way back.** Choose an export or a backup, and ypuf puts back the rentals that are missing, with their leases, rent, receipts, and photos. It never touches what is still there. It also moves everything from one install to another.
 - **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. It's at [demo.ypuf.com](https://demo.ypuf.com), and `pnpm demo` runs it on your computer.
 
 What's next is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).

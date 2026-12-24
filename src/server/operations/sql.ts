@@ -1,5 +1,8 @@
 import { AppError } from '../errors.ts';
 
+/** Each statement may carry this much. D1 stops at 2 MB. */
+const MOST_CHARACTERS = 1_000_000;
+
 export type Row = Record<string, string | number | null>;
 
 /** Column names come from code, never from input. */
@@ -31,6 +34,33 @@ export function insertMany(
       `INSERT INTO ${table} (${columns.join(', ')}) SELECT ${values.join(', ')} FROM json_each(?) WHERE ${where}`,
     )
     .bind(JSON.stringify(rows), ...params);
+}
+
+/** Splits up what is too much for one statement. */
+export function inParts<Item>(items: Item[]): Item[][] {
+  const parts: Item[][] = [];
+  let room = 0;
+  for (const item of items) {
+    const size = JSON.stringify(item).length;
+    if (size > room) {
+      parts.push([]);
+      room = MOST_CHARACTERS;
+    }
+    parts.at(-1)?.push(item);
+    room -= size;
+  }
+  return parts;
+}
+
+/** The same as `insertMany`, for any number of rows. */
+export function insertInParts(
+  db: D1Database,
+  table: string,
+  rows: Row[],
+  where?: string,
+  params?: Row[string][],
+): D1PreparedStatement[] {
+  return inParts(rows).map((part) => insertMany(db, table, part, where, params));
 }
 
 /** Column names come from code, never from input. */

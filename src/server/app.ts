@@ -20,13 +20,14 @@ import { signInEmail } from './email.ts';
 import { AppError, type ErrorCode } from './errors.ts';
 import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
-import { FileContent, receiveUpload } from './files.ts';
+import { FileContent, MAX_FILE_BYTES, readUpTo, receiveUpload } from './files.ts';
 import { inLanguage, languageOf } from './language.ts';
 import { downloadListingPhotos } from './listing-photos.ts';
 import { handleAgentRequest, inputForAgents, isOffered } from './mcp.ts';
 import type { Operation } from './operation.ts';
 import { operations } from './operations/index.ts';
 import { askForReminder, confirmReminder, dropReminder } from './reminders.ts';
+import { fetchFileToCome, receiveFileToCome } from './restore/files.ts';
 import { readSettings } from './settings.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { checkAddress } from './taxes/public-check.ts';
@@ -128,6 +129,20 @@ export function createApp(dependencies: AppDependencies) {
     const content = await execute(ctx, 'read_file', { fileId: c.req.param('id') });
     if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
     return sendFile(content);
+  });
+
+  /** The bytes of a file whose record came back with a backup, from that backup. */
+  app.put('/api/files/:id', async (c) => {
+    refuseOtherSites(c.env, c.req.raw);
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const bytes = await readUpTo(c.req.raw.body, MAX_FILE_BYTES);
+    return c.json(await receiveFileToCome(ctx, c.req.param('id'), bytes), 201);
+  });
+
+  app.post('/api/files/:id/fetch', async (c) => {
+    refuseOtherSites(c.env, c.req.raw);
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    return c.json(await fetchFileToCome(ctx, c.req.param('id')), 201);
   });
 
   /** For an AI that can make web requests, but can't add a connector. */

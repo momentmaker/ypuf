@@ -70,13 +70,15 @@ interface ClusterDefinition<Input extends z.ZodObject> extends Definition<Input>
 
 export function accountRead<Input extends z.ZodObject>(
   definition: Definition<Input> & {
+    /** Leave out for a read that agents may do, too. */
+    access?: 'person';
     read: (ctx: AccountContext, input: z.infer<Input>) => Promise<unknown>;
   },
 ): AccountOperation {
-  const { read, ...rest } = definition;
+  const { read, access = 'read', ...rest } = definition;
   return {
     ...rest,
-    access: 'read',
+    access,
     scope: 'account',
     prepare: async (ctx, input) => ({ result: await read(ctx, input as z.infer<Input>) }),
   };

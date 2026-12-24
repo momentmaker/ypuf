@@ -618,8 +618,11 @@ export const zh: Dictionary = {
     'Back up now': '现在备份',
     '{0} to go.': '还剩 {0}。',
     'Getting it back': '怎么取回',
-    'Open your bucket and download the folder. The newest ZIP in Records has your spreadsheets and the complete data file. Files has every receipt, photo, and paper, in a folder for each property.':
-      '打开你的存储桶，下载那个文件夹。Records 里最新的 ZIP 有你的表格和完整的数据文件。Files 里有每一张收据、照片和文件，每处房产一个文件夹。',
+    'Download the newest ZIP from the Records folder in your bucket, then {0}. ypuf gets your receipts and photos from the bucket.':
+      '从存储桶的 Records 文件夹下载最新的 ZIP，然后{0}。收据和照片由 ypuf 从存储桶里取。',
+    'restore it here': '在这里恢复',
+    'You don’t need ypuf for it, either. That ZIP has your spreadsheets, and Files has every receipt, photo, and paper, in a folder for each property.':
+      '不用 ypuf 也能拿到：那个 ZIP 里有你的表格，Files 里有每一张收据、照片和文件，每处房产一个文件夹。',
     'What you delete in ypuf stays in your bucket until you delete it there too.':
       '你在 ypuf 里删掉的东西，会一直留在你的存储桶里，直到你在那边也删掉。',
     'Changing it': '更改',
@@ -630,6 +633,56 @@ export const zh: Dictionary = {
     'Stop it': '停止',
     'ypuf forgets your bucket and its key. What’s already there stays there.':
       'ypuf 会忘掉你的存储桶和密钥。已经在那里的东西都会留着。',
+    'Restore a backup': '恢复备份',
+    'Choose a backup, and ypuf puts back the rentals that are missing, with everything that belongs to them. What you have now stays just as it is.':
+      '选一个备份，ypuf 会把缺少的出租房连同所有相关的记录放回来。你现在有的东西不会变。',
+    'Choose the ZIP': '选择 ZIP',
+    'Choose another ZIP': '选别的 ZIP',
+    'Or a folder': '或选文件夹',
+    'That isn’t a ypuf backup. Choose the ZIP you downloaded, or the newest one in your bucket’s Records folder.':
+      '这不是 ypuf 的备份。请选你下载的 ZIP，或存储桶 Records 文件夹里最新的那个。',
+    'That ZIP is too big to look into. Unpack it, then choose the folder.':
+      '这个 ZIP 太大，打不开。请先解压，再选那个文件夹。',
+    'This backup is from a newer version of ypuf than this one.': '这个备份来自更新版本的 ypuf。',
+    'This backup is from {0}.': '这是 {0} 的备份。',
+    'Where to find it': '备份在哪里',
+    'If you used Download everything, it’s in your downloads, and its name starts with ypuf-export. A Mac may have unpacked it already. Then choose the folder.':
+      '如果你用过“全部下载”，它就在你的下载文件夹里，名字以 ypuf-export 开头。Mac 可能已经自动解压了，那就选那个文件夹。',
+    'If ypuf backs up to your bucket each week, download the newest ZIP from its Records folder. Your receipts and photos can stay in the bucket. ypuf gets them from there.':
+      '如果 ypuf 每周备份到你的存储桶，就从 Records 文件夹下载最新的 ZIP。收据和照片可以留在存储桶里，ypuf 会去那里取。',
+    'To take a rental back to how it was that day, delete it in ypuf first.':
+      '想让一处出租房回到那天的样子，请先在 ypuf 里把它删掉。',
+    'Your files': '你的文件',
+    'Bringing them back. {0} to go.': '正在取回，还剩 {0}。',
+    '{0} still to come.': '还有 {0}没取回。',
+    '{0} didn’t come along, because this backup doesn’t have them.': '有 {0}没能取回，因为这个备份里没有。',
+    'Choose the same backup again, and ypuf goes on with them.': '再选一次同一个备份，ypuf 会接着取。',
+    '{0} still to come. They’re in the bucket of your weekly backup. {1}, then come back here.':
+      '还有 {0}没取回，都在每周备份的存储桶里。请先{1}，再回到这里。',
+    'They’re all back.': '全都取回来了。',
+    'Connect it': '连接存储桶',
+    'Bring them back': '取回文件',
+    'Go on without them': '不要这些文件了',
+    'Go on without {0}?': '不要这 {0}了吗？',
+    'Keep waiting': '再等等',
+    'Everything else stays. Your backup still has the files, but ypuf won’t ask for them again.':
+      '其他东西都会留着。备份里仍然有这些文件，但 ypuf 不会再提醒你。',
+    'Looking through it…': '正在查看…',
+    'Put it back': '放回来',
+    'Putting it back…': '正在放回来…',
+    'It’s back. {0}': '已经放回来了。{0}',
+    'See your rentals': '查看你的出租房',
+    'Someone else runs this cluster now. They can put it back.': '这个组现在由别人管理，由对方来恢复。',
+    'Nothing is missing. Every rental in this backup is still in ypuf.':
+      '什么都没少。这个备份里的出租房都还在 ypuf 里。',
+    'Along with {0}.': '还包括 {0}。',
+    'Still in ypuf, so nothing changes there: {0}.': '还在 ypuf 里、不会变的：{0}。',
+    'Rent reminders to tenants turn off, because ypuf can’t know who paid since that day. Write down the rent first, then turn them on again in your house rules.':
+      '给租客的房租提醒会关掉，因为 ypuf 不知道那天之后谁付过房租。请先把房租补记好，再到家规里重新打开。',
+    'The stickers get new codes, so print them again.': '贴纸会换新的二维码，请重新打印。',
+    'Only you will see it. Invite the people you shared it with again.':
+      '只有你能看到。之前共享过的人需要重新邀请。',
+    '{0} lease': '{0} 份租约',
     '{0} file': '{0} 个文件',
     Rent: '房租',
     'Look at the open bank lines in ypuf. Settle the ones ypuf is sure about. For the rest, tell me what you think each one is and why, and ask me before you settle it.':
@@ -2482,6 +2535,18 @@ export const zh: Dictionary = {
       '这不是存储桶的地址。它应该像 https://s3.us-east-2.amazonaws.com 这样。',
     'A backup is already running. Look again in a few minutes.': '已经在备份了。过几分钟再来看。',
     'There is no backup yet. Set it up at {0}.': '还没有备份。请到 {0} 设置。',
+    'Everything in this backup is already in ypuf.': '这个备份里的东西都已经在 ypuf 里了。',
+    'This belongs to a cluster that someone else runs. They can put it back.':
+      '这属于别人管理的组，由对方来恢复。',
+    'Connect the bucket with your backup first.': '请先连接存放备份的存储桶。',
+    'Something in this backup isn’t right, so nothing was changed.':
+      '这个备份里有不对的地方，所以什么都没有改动。',
+    'Something in this backup isn’t right, so nothing was changed. It’s in {0}.':
+      '这个备份里有不对的地方，所以什么都没有改动。位置：{0}。',
+    'This backup has something that this version of ypuf doesn’t know, so nothing was changed. It’s in {0}.':
+      '这个备份里有这个版本的 ypuf 不认识的内容，所以什么都没有改动。位置：{0}。',
+    'There isn’t enough room for the files in this backup.': '空间不够，放不下这个备份里的文件。',
+    'This would make {0} properties, and there is room for {1}.': '这样会有 {0} 处房产，而上限是 {1} 处。',
     'The bucket was changed while this ran. Start again.': '备份过程中存储桶被换掉了。请重新开始。',
     'One of these lines was already handled.': '其中一笔已经处理过了。',
     'Money that went out can’t be rent.': '支出的钱不可能是房租。',
@@ -2712,6 +2777,10 @@ export const zh: Dictionary = {
     'Delete account': '删除账号',
     'Connect the backup bucket {0}': '连接备份存储桶 {0}',
     'Back up everything to {0}': '把所有东西备份到 {0}',
+    'Put back the cluster {0} from a backup, with {1}': '从备份恢复了组“{0}”，包括{1*}',
+    'Put back {0} properties from a backup': '从备份恢复了 {0} 处房产',
+    'Put back {0} from a backup': '从备份恢复了 {0}',
+    'Go on without {0} from a backup': '不再等备份里的 {0*}',
     'Disconnect the backup bucket {0}': '断开备份存储桶 {0}',
     'Import {0}': '导入 {0}',
     '{0} bank line': '{0} 笔流水',

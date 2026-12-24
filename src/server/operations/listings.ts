@@ -16,7 +16,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { accountRead, clusterChange, clusterRead } from '../operation.ts';
 import { playbooks, USUAL_PLAYBOOK } from '../playbooks.ts';
-import { date, id, line, paragraph, positivePrice, price } from './fields.ts';
+import { date, id, line, paragraph, positivePrice, price, webAddress } from './fields.ts';
 import { assignments, clusterOf, insertMany, insertValues, type Row, withoutUndefined } from './sql.ts';
 import { requireUnit } from './units.ts';
 
@@ -50,9 +50,6 @@ const photoIds = z
     "The property's photos to use, in the order to show them, front of the home first. Replaces the list.",
   );
 const unitId = id.nullable().optional().describe('Which unit is for rent. Leave out for the whole place.');
-const webAddress = z
-  .url({ protocol: /^https?$/, message: 'Use the full address of the post, starting with https://' })
-  .max(2000);
 const site = line(60).describe('Such as "Zillow" or "Nextdoor"');
 
 type ListingFields = z.infer<z.ZodObject<typeof listingFields>> & {

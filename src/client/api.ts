@@ -10,6 +10,7 @@ import type {
   Approval,
   ApprovalDetail,
   Backup,
+  BackupLook,
   BankLineList,
   Bill,
   DraftList,
@@ -17,6 +18,7 @@ import type {
   ExpenseName,
   FileKind,
   FileRecord,
+  FilesToCome,
   Inbox,
   Lease,
   LeaseDetail,
@@ -85,6 +87,8 @@ export interface Reads {
   find_county_record: CountyHome[];
   look_up_address: PublicHome[];
   get_backup: { backup: Backup | null };
+  look_at_backup: BackupLook;
+  list_files_to_come: FilesToCome;
   list_repairs: Repair[];
   get_repair: Repair;
   list_vendors: Vendor[];
@@ -208,6 +212,12 @@ export async function upload(file: File, options: UploadOptions): Promise<FileRe
   }
   return send(uploadUrl, { method: 'PUT', body: file });
 }
+
+/** Files whose records came back with a backup. Their bytes come from this device, or from the owner's bucket. */
+export const comingFile = {
+  send: (id: string, bytes: Blob) => send(`/api/files/${id}`, { method: 'PUT', body: bytes }),
+  fetch: (id: string) => postJson(`/api/files/${id}/fetch`, {}),
+};
 
 export interface Report {
   title: string;

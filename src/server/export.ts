@@ -77,6 +77,7 @@ export const NOT_EXPORTED = [
   'reminder_homes',
   'tax_checks',
   'demo_accounts',
+  'files_to_come',
 ];
 
 type Row = Record<string, string | number | null>;
@@ -107,16 +108,23 @@ One folder per cluster:
   Activity.csv                                who changed what, and when
   A folder per property                       receipts, photos, and documents
 
-everything.json holds the complete records, for moving to another program.
+everything.json holds the complete records, for moving to another program. ypuf can also read them back in: open
+Settings, then Restore a backup.
 
 Schedule E line numbers come from the 2026 form. This is a summary for your tax preparer, not tax advice.
 `;
 
-type Source = Pick<AccountContext, 'db' | 'now'>;
+type Source = Pick<AccountContext, 'db' | 'now' | 'vault'>;
+
+/** Proves later that a sticker's code was this person's, so that the stickers they printed work again after a restore. */
+async function sealed(sticker: Row, { vault }: Source, email: string): Promise<Row> {
+  return { ...sticker, seal: await vault.seal(String(sticker.token), email) };
+}
 
 async function loadCluster(
   ctx: Source,
   cluster: { id: string; name: string; role: string },
+  email: string,
 ): Promise<ClusterData> {
   const [memberships, ...tables] = await ctx.db.batch<Row>([
     ctx.db
@@ -130,7 +138,8 @@ async function loadCluster(
     ),
   ]);
   const rows = Object.fromEntries(CLUSTER_TABLES.map((table, i) => [table, tables[i]?.results ?? []]));
-  return { ...cluster, memberships: memberships?.results ?? [], ...rows } as ClusterData;
+  const stickers = await Promise.all((rows.stickers ?? []).map((sticker) => sealed(sticker, ctx, email)));
+  return { ...cluster, memberships: memberships?.results ?? [], ...rows, stickers } as ClusterData;
 }
 
 export function safeName(name: string): string {
@@ -164,11 +173,13 @@ const totalOf = (expenses: Row[]) =>
 
 /** Where files go, and where the ones that were sent before already are. */
 export interface FilePlaces {
+  /** The folder in the owner's bucket that has the files. Null when they come along in the ZIP. */
+  folder: string | null;
   prefix: string;
   known: ReadonlyMap<string, string>;
 }
 
-const IN_THIS_EXPORT: FilePlaces = { prefix: '', known: new Map() };
+const IN_THIS_EXPORT: FilePlaces = { folder: null, prefix: '', known: new Map() };
 
 export interface ExportedFile {
   id: string;
@@ -684,13 +695,14 @@ export async function gatherExport(
   const uniqueFolder = uniqueNames();
   const exports: ClusterExport[] = [];
   for (const cluster of (clusters?.results ?? []) as { id: string; name: string; role: string }[]) {
-    const data = await loadCluster(ctx, cluster);
+    const data = await loadCluster(ctx, cluster, String(account.email));
     exports.push(new ClusterExport(data, uniqueFolder(safeName(cluster.name)), places));
   }
   const everything = {
     format: 'ypuf-export',
     version: 1,
     exportedAt: ctx.now.toISOString(),
+    folder: places.folder,
     account,
     clusters: exports.map((one) => one.records()),
   };

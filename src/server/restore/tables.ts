@@ -1,0 +1,457 @@
+import { z } from 'zod';
+import { CATEGORY_IDS } from '../../shared/categories.ts';
+import { JOB_IDS } from '../../shared/repairs.ts';
+import type { CLUSTER_TABLES } from '../export.ts';
+import { FILE_TYPES } from '../files.ts';
+import { house, id, webAddress } from '../operations/fields.ts';
+
+/** Invitations and approvals were for that moment. Bringing them back could let someone in, or do something twice. */
+export const IS_LEFT_OUT = ['invitations', 'approvals'] as const;
+
+export type TableName = Exclude<(typeof CLUSTER_TABLES)[number], (typeof IS_LEFT_OUT)[number]>;
+
+export interface Table {
+  /** What each column may hold. A backup is a file that anyone can edit, so nothing in it is taken on trust. */
+  columns: z.ZodObject;
+  /** Columns with the id of something that this row goes away with, and its table. */
+  partOf?: Record<string, TableName>;
+  /** Columns with the id of something that this row can do without, and its table. */
+  pointsTo?: Record<string, TableName>;
+  /** Columns with the id of a person. */
+  people?: string[];
+}
+
+/** Older backups don't have the columns that came later, so a new one needs a default, as in the database. */
+const maybe = <Type extends z.ZodType>(type: Type) => type.nullable().default(null as never);
+
+const text = z.string().max(100_000);
+const maybeText = maybe(text);
+const whole = z.number().int();
+const maybeWhole = maybe(whole);
+const flag = z.literal([0, 1]);
+const day = z.iso.date();
+const maybeDay = maybe(day);
+const moment = z.iso.datetime();
+const maybeMoment = maybe(moment);
+const maybeId = maybe(id);
+const maybePerson = maybe(z.string().max(64));
+const category = z.enum(CATEGORY_IDS);
+
+function json(shape: z.ZodType) {
+  return z
+    .string()
+    .max(2_000_000)
+    .refine((value) => {
+      try {
+        return shape.safeParse(JSON.parse(value)).success;
+      } catch {
+        return false;
+      }
+    });
+}
+
+const tenants = json(
+  z.array(z.object({ name: z.string(), email: z.string().nullish(), phone: z.string().nullish() })).min(1),
+);
+const deductions = json(z.array(z.object({ what: z.string(), cents: whole })));
+const emails = json(z.array(z.string()));
+const phones = json(z.array(z.object({ name: z.string(), phone: z.string() })));
+const anyRecord = json(z.record(z.string(), z.unknown()));
+
+const inCluster = { cluster_id: id };
+const madeAndChanged = { created_at: moment, updated_at: moment };
+
+/** Everything that can be put back. A row goes in after whatever it points to. */
+export const TABLES: Record<TableName, Table> = {
+  owners: {
+    columns: z.strictObject({ id, ...inCluster, name: text, kind: text, created_at: moment }),
+  },
+  properties: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      account_id: maybePerson,
+      street: text,
+      city: text,
+      state: z.string().regex(/^[A-Z]{2}$/),
+      zip: text,
+      county: maybeText,
+      kind: text,
+      building: maybeText,
+      nickname: maybeText,
+      bedrooms: maybeWhole,
+      bathrooms: maybe(z.number()),
+      square_feet: maybeWhole,
+      year_built: maybeWhole,
+      purchased_on: maybeDay,
+      purchase_price_cents: maybeWhole,
+      in_service_on: maybeDay,
+      land_share_basis_points: maybeWhole,
+      notes: maybeText,
+      house_json: maybe(json(house)),
+      ...madeAndChanged,
+    }),
+    people: ['account_id'],
+  },
+  units: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      name: text,
+      bedrooms: maybeWhole,
+      bathrooms: maybe(z.number()),
+      square_feet: maybeWhole,
+      position: whole,
+    }),
+    partOf: { property_id: 'properties' },
+  },
+  property_owners: {
+    columns: z.strictObject({ ...inCluster, property_id: id, owner_id: id, share_basis_points: whole }),
+    partOf: { property_id: 'properties', owner_id: 'owners' },
+  },
+  property_tax_years: {
+    columns: z.strictObject({
+      ...inCluster,
+      property_id: id,
+      year: whole,
+      days_rented: maybeWhole,
+      days_personal: maybeWhole,
+    }),
+    partOf: { property_id: 'properties' },
+  },
+  expense_names: {
+    columns: z.strictObject({ id, ...inCluster, name: text, category, created_at: moment }),
+  },
+  expenses: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: maybeId,
+      spent_on: day,
+      amount_cents: whole,
+      category,
+      vendor: maybeText,
+      description: maybeText,
+      no_receipt: flag.default(0),
+      name_id: maybeId,
+      payment_id: maybeId,
+      in_service_on: maybeDay,
+      depreciates_as: maybeText,
+      created_by: maybePerson,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { name_id: 'expense_names' },
+    people: ['created_by'],
+  },
+  bills: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: maybeId,
+      title: text,
+      vendor: maybeText,
+      category,
+      amount_cents: maybeWhole,
+      estimate_cents: maybeWhole,
+      due_on: day,
+      every_months: maybeWhole,
+      due_day: whole,
+      pays_itself: flag.default(0),
+      loan_rate: maybeWhole,
+      loan_balance_cents: maybeWhole,
+      loan_escrow_cents: maybeWhole,
+      previous_id: maybeId,
+      expense_id: maybeId,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { expense_id: 'expenses' },
+  },
+  vendors: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      name: text,
+      trade: maybeText,
+      phone: maybeText,
+      email: maybeText,
+      notes: maybeText,
+      ...madeAndChanged,
+    }),
+  },
+  stickers: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      unit_id: maybeId,
+      token: text,
+      seal: maybeText,
+      is_on: flag.default(1),
+      water_shutoff: maybeText,
+      breaker: maybeText,
+      gas_shutoff: maybeText,
+      emergency_phone: maybeText,
+      emergency_notes: maybeText,
+      trash_day: maybeText,
+      trash_notes: maybeText,
+      wifi_name: maybeText,
+      wifi_password: maybeText,
+      parking: maybeText,
+      how_to_pay: maybeText,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties', unit_id: 'units' },
+  },
+  repairs: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      unit_id: maybeId,
+      title: text,
+      details: maybeText,
+      job: maybe(z.enum(JOB_IDS)),
+      urgency: text,
+      vendor_id: maybeId,
+      scheduled_on: maybeDay,
+      arrival: maybeText,
+      quote_cents: maybeWhole,
+      done_on: maybeDay,
+      expense_id: maybeId,
+      reported_by: maybeText,
+      reported_contact: maybeText,
+      sticker_id: maybeId,
+      is_unseen: flag.default(0),
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { unit_id: 'units', vendor_id: 'vendors', expense_id: 'expenses', sticker_id: 'stickers' },
+  },
+  leases: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      unit_id: maybeId,
+      tenants_json: tenants,
+      starts_on: day,
+      ends_on: maybeDay,
+      rent_cents: whole,
+      due_day: whole,
+      count_from: day,
+      grace_days: whole,
+      deposit_cents: whole,
+      renews_id: maybeId,
+      rekeyed_on: maybeDay,
+      moved_out_on: maybeDay,
+      forwarding_address: maybeText,
+      deposit_settled_on: maybeDay,
+      deductions_json: deductions,
+      notes: maybeText,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { unit_id: 'units', renews_id: 'leases' },
+  },
+  rent_entries: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      lease_id: id,
+      kind: text,
+      happened_on: day,
+      amount_cents: whole,
+      note: maybeText,
+      created_by: maybePerson,
+      created_at: moment,
+    }),
+    partOf: { lease_id: 'leases' },
+    people: ['created_by'],
+  },
+  bank_lines: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      posted_on: day,
+      description: text,
+      amount_cents: whole,
+      occurrence: whole,
+      rent_entry_id: maybeId,
+      expense_id: maybeId,
+      is_ignored: flag.default(0),
+      created_at: moment,
+    }),
+    pointsTo: { rent_entry_id: 'rent_entries', expense_id: 'expenses' },
+  },
+  messages: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      lease_id: id,
+      subject: text,
+      body: text,
+      to_json: emails,
+      phones_json: phones.default('[]'),
+      is_text: flag.default(0),
+      about_freeze: maybeText,
+      agent_name: maybeText,
+      created_at: moment,
+      sent_at: maybeMoment,
+      sent_by: maybeText,
+    }),
+    partOf: { lease_id: 'leases' },
+  },
+  condition_notes: {
+    columns: z.strictObject({
+      ...inCluster,
+      lease_id: id,
+      moment: text,
+      room: text,
+      note: text,
+      updated_at: moment,
+    }),
+    partOf: { lease_id: 'leases' },
+  },
+  tax_settings: {
+    columns: z.strictObject({
+      ...inCluster,
+      property_id: id,
+      county: maybeText,
+      county_account: maybeText,
+      tax_rate: maybe(z.number()),
+      lender_pays: flag.default(0),
+      billed_year: maybeWhole,
+      updated_at: moment,
+    }),
+    partOf: { property_id: 'properties' },
+  },
+  protests: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      tax_year: whole,
+      status: text,
+      notice_date: maybeDay,
+      notice_value_cents: maybeWhole,
+      opinion_value_cents: maybeWhole,
+      filed_on: maybeDay,
+      hearing_at: maybe(z.iso.datetime({ local: true })),
+      result_value_cents: maybeWhole,
+      notes: maybeText,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+  },
+  files: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      account_id: maybePerson,
+      property_id: maybeId,
+      expense_id: maybeId,
+      repair_id: maybeId,
+      lease_id: maybeId,
+      moment: maybeText,
+      room: maybeText,
+      kind: text,
+      name: text,
+      path: text,
+      content_type: z.enum(Object.keys(FILE_TYPES)),
+      size_bytes: whole.positive(),
+      emailed_by: maybeText,
+      created_at: moment,
+    }),
+    partOf: { property_id: 'properties', expense_id: 'expenses', repair_id: 'repairs' },
+    pointsTo: { lease_id: 'leases' },
+    people: ['account_id'],
+  },
+  listings: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      unit_id: maybeId,
+      status: text,
+      headline: maybeText,
+      description: maybeText,
+      rent_cents: maybeWhole,
+      deposit_cents: maybeWhole,
+      available_on: maybeDay,
+      lease_months: maybeWhole,
+      pets: maybeText,
+      parking: maybeText,
+      laundry: maybeText,
+      utilities_included: maybeText,
+      other_facts: maybeText,
+      contact: maybeText,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { unit_id: 'units' },
+  },
+  listing_photos: {
+    columns: z.strictObject({ ...inCluster, listing_id: id, file_id: id, position: whole }),
+    partOf: { listing_id: 'listings', file_id: 'files' },
+  },
+  listing_posts: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      listing_id: id,
+      site: text,
+      url: maybe(webAddress),
+      posted_on: day,
+      taken_down_on: maybeDay,
+    }),
+    partOf: { listing_id: 'listings' },
+  },
+  house_rules: {
+    columns: z.strictObject({
+      ...inCluster,
+      reminder_days: maybeWhole,
+      repair_limit_cents: maybeWhole,
+      warns_of_freeze: flag.default(0),
+      tells_of_visits: flag.default(0),
+      notes: maybeText,
+      set_by: maybePerson,
+      ...madeAndChanged,
+    }),
+    people: ['set_by'],
+  },
+  house_rule_vendors: {
+    columns: z.strictObject({ ...inCluster, vendor_id: id }),
+    partOf: { vendor_id: 'vendors' },
+  },
+  drafts: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      kind: text,
+      source: text,
+      property: maybeText,
+      record_json: anyRecord,
+      agent_name: maybeText,
+      created_at: moment,
+      is_taken: flag.default(0),
+    }),
+  },
+  activity_log: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      user_id: maybePerson,
+      agent_name: maybeText,
+      operation: text,
+      summary: text,
+      target_id: maybeText,
+      before_json: maybe(json(z.unknown())),
+      house_rule: maybeText,
+      created_at: moment,
+    }),
+    people: ['user_id'],
+  },
+};
