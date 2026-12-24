@@ -32,6 +32,8 @@ interface Fixture {
   doneRepairId: string;
   vendorId: string;
   stickerId: string;
+  listingId: string;
+  postId: string;
   leaseId: string;
   /** The tenants moved out. */
   pastLeaseId: string;
@@ -194,6 +196,20 @@ const CLUSTER_RULES: Record<string, Rule> = {
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_approval: { role: 'viewer', input: (f) => ({ approvalId: f.approvalId }) },
   decide_approval: { role: 'manager', input: (f) => ({ approvalId: f.approvalId, approve: false }) },
+  get_inbox: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
+  replace_inbox: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
+  turn_off_inbox: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
+  list_listings: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  get_listing: { role: 'viewer', input: (f) => ({ listingId: f.listingId }) },
+  create_listing: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, unitId: f.unitId }) },
+  update_listing: { role: 'manager', input: (f) => ({ listingId: f.listingId, rent: '1900.00' }) },
+  delete_listing: { role: 'manager', input: (f) => ({ listingId: f.listingId }) },
+  record_listing_post: {
+    role: 'manager',
+    input: (f) => ({ listingId: f.listingId, site: 'Zillow', postedOn: '2026-12-23' }),
+  },
+  update_listing_post: { role: 'manager', input: (f) => ({ postId: f.postId, takenDownOn: '2026-12-23' }) },
+  get_posting_package: { role: 'viewer', input: (f) => ({ listingId: f.listingId }) },
   draft_records: {
     role: 'manager',
     input: (f) => ({
@@ -221,6 +237,8 @@ const ACCOUNT_OPERATIONS = [
   'disconnect_backup',
   'look_up_price',
   'set_price_sharing',
+  'list_playbooks',
+  'check_wording',
 ];
 const PERSON_ONLY = [
   'accept_invitation',
@@ -266,6 +284,13 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
   const doneRepair = await call('create_repair', { propertyId: property.id, title: 'Loose knob' });
   await call('finish_repair', { repairId: doneRepair.id, doneOn: '2026-12-20' });
   const sticker = await call('create_sticker', { propertyId: property.id, unitId: units[0].id });
+  await call('replace_inbox', { clusterId });
+  const listing = await call('create_listing', { propertyId: property.id, rent: '1850.00' });
+  const post = await call('record_listing_post', {
+    listingId: listing.id,
+    site: 'Nextdoor',
+    postedOn: '2026-12-20',
+  });
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
   const lease = await call('create_lease', leaseInput(property.id));
@@ -305,6 +330,8 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     doneRepairId: doneRepair.id,
     vendorId: vendor.id,
     stickerId: sticker.id,
+    listingId: listing.id,
+    postId: post.id,
     leaseId: lease.id,
     pastLeaseId: pastLease.id,
     entryId: entry.id,

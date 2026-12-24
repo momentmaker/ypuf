@@ -31,8 +31,8 @@ const kind = z.enum(FILE_KINDS);
 
 const SELECT_FILE = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, repair_id AS repairId,
-         kind, name,
-         content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt
+         kind, name, content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt,
+         emailed_by AS emailedBy
   FROM files`;
 
 type FileRow = FileRecord & StoredFile;
@@ -213,7 +213,8 @@ export const fileOperations = [
       const { results } = await ctx.db
         .prepare(
           `SELECT f.id, f.cluster_id AS clusterId, f.property_id AS propertyId, f.expense_id AS expenseId,
-                  f.repair_id AS repairId, f.kind, f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes, f.created_at AS createdAt,
+                  f.repair_id AS repairId, f.kind, f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes,
+                  f.created_at AS createdAt, f.emailed_by AS emailedBy,
                   e.amount_cents AS cents, e.category, e.vendor, p.street, p.city
            FROM files f LEFT JOIN expenses e ON e.id = f.expense_id LEFT JOIN properties p ON p.id = f.property_id
            WHERE f.cluster_id = ?1 AND (?2 IS NULL OR f.expense_id = ?2) AND (?3 IS NULL OR f.kind = ?3)

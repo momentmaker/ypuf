@@ -64,6 +64,7 @@ cp hosting.example.json hosting.json
 | `emailFrom`             | The address sign-in emails come from. Its domain has to be the one you set up for sending                                                         |
 | `people`                | Who can make an account, such as `["you@example.com"]`. Others get in when someone inside invites them. `"anyone"` opens it to the whole internet |
 | `contactEmail`          | Shown to people who reach a limit. Leave it empty if there are no limits                                                                          |
+| `inboxDomain`           | Where people can email receipts, such as `example.com`. Leave it empty until you've [set that up](#take-receipts-by-email)                        |
 | `propertyLimit`         | Properties for each account, or `"unlimited"`                                                                                                     |
 | `storageLimitMb`        | Megabytes of files for each account, or `"unlimited"`                                                                                             |
 | `backupRequestsPerHour` | Keep 40 on the free plan. On the paid plan, 1000 is fine                                                                                          |
@@ -95,6 +96,28 @@ Open your address and ask for a sign-in link. Then add a property and a receipt,
 
 Give it this address: your own, with `/mcp` at the end. You sign in and approve it in the browser. Settings shows the same address, and everything you've connected.
 
+## Take receipts by email
+
+This one is optional. Each group of properties gets its own address, such as `receipts+k7m2w9xq4tnb3hdz@example.com`. Forward a receipt there, and its PDFs and photos wait in the mailbox to be filed.
+
+You need a domain in your Cloudflare account that can receive email through Cloudflare. If the domain already gets email somewhere else, such as Google Workspace or Outlook, don't use that one: turning this on replaces the records that deliver it.
+
+1. In the Cloudflare dashboard, open **Compute > Email Service > Email Routing** and add your domain. Cloudflare adds the DNS records it needs.
+2. In its **Settings**, turn on **subaddressing**. Without it, mail to an address with a `+` in it never reaches ypuf.
+3. Put the domain in `hosting.json` as `inboxDomain`, and run `pnpm ship`. This makes the rule that hands mail for `receipts@` your domain to ypuf. Your other addresses and a catch-all keep working as they do.
+4. In ypuf, open **Settings**, get your address, and email a photo to it. It shows in the mailbox.
+
+Good to know:
+
+- Whoever has the address can put files in that mailbox, and nothing else. If it gets out, replace it in Settings, and the old one stops working.
+- ypuf keeps only attached PDFs and photos up to 20 MB, and checks what they are by their contents. It never reads the subject or the text, so an email can't tell an AI what to do. A receipt that is only text in the email has to be saved as a PDF first.
+- Cloudflare takes emails up to 25 MB. ypuf stops for the day after about 200 from one address.
+- An unknown address gets no answer.
+- Gmail and others ask you to confirm before they forward everything by themselves. They send a code to the address, and ypuf doesn't show it. Forward receipts one at a time, or send them from your phone.
+- On Cloudflare's free plan, a big attachment can go over the 10 milliseconds that a request may compute. See [What it costs](#what-it-costs).
+
+> Nobody has tried this on a real domain yet. These steps come from [Cloudflare's own pages](https://developers.cloudflare.com/email-service/). If one doesn't match what you see, please open an issue.
+
 ## Update it
 
 ```sh
@@ -111,5 +134,6 @@ Your `hosting.json` and `secrets.env` stay as they are.
 - **"This ypuf is private."** That email address isn't in `people`, and nobody invited it. Add it to `hosting.json` and run `pnpm ship` again.
 - **You're signed out right away, or an AI can't connect.** `address` has to be exactly what's in the browser's address bar. Fix it and run `pnpm ship` again.
 - **"Worker exceeded resource limits."** That's the free plan's 10 milliseconds. See [What it costs](#what-it-costs).
+- **An emailed receipt never shows up.** In **Settings**, open your cluster under **Sharing**, and look under **What changed**. If the email isn't there either, check that subaddressing is on, and that `receipts@` has a rule in Email Routing.
 - **Anything else.** Watch what the server says while you try it again: `pnpm exec cf observability tail --worker ypuf`
 - **You deleted something you need.** Cloudflare keeps every minute of the database for 7 days, or 30 on the paid plan. Run `pnpm exec cf d1 time-travel --help`. It brings back the records for everyone, but not the files.

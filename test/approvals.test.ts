@@ -35,6 +35,7 @@ describe('approvals', () => {
       'delete_expense',
       'delete_file',
       'delete_lease',
+      'delete_listing',
       'delete_message',
       'delete_owner',
       'delete_property',
@@ -45,10 +46,12 @@ describe('approvals', () => {
       'invite_member',
       'leave_cluster',
       'remove_member',
+      'replace_inbox',
       'replace_sticker',
       'revoke_invitation',
       'send_message',
       'transfer_property',
+      'turn_off_inbox',
     ]);
   });
 

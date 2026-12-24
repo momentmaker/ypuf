@@ -11,6 +11,8 @@ export interface Settings {
   people: ReadonlySet<string> | null;
   contactEmail: string | null;
   emailFrom: string;
+  /** Where emailed receipts arrive. Null when email isn't set up to come in. */
+  inboxDomain: string | null;
 }
 
 type SettingVars = Record<
@@ -20,7 +22,8 @@ type SettingVars = Record<
   | 'BACKUP_REQUESTS_PER_HOUR'
   | 'PEOPLE'
   | 'CONTACT_EMAIL'
-  | 'EMAIL_FROM',
+  | 'EMAIL_FROM'
+  | 'INBOX_DOMAIN',
   string
 >;
 
@@ -42,5 +45,6 @@ export function readSettings(vars: SettingVars): Settings {
     people: vars.PEOPLE === 'anyone' ? null : new Set(vars.PEOPLE.toLowerCase().split(/\s*,\s*/)),
     contactEmail: vars.CONTACT_EMAIL || null,
     emailFrom: vars.EMAIL_FROM,
+    inboxDomain: vars.INBOX_DOMAIN || null,
   };
 }

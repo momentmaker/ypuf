@@ -115,12 +115,15 @@ const DONE: Record<string, string> = {
   Edit: 'Edited',
   Email: 'Emailed',
   Finish: 'Finished',
+  Get: 'Got',
   Invite: 'Invited',
   Import: 'Imported',
   Join: 'Joined',
+  Leave: 'Left',
   Mark: 'Marked',
   Note: 'Noted',
   Pay: 'Paid',
+  Post: 'Posted',
   Record: 'Recorded',
   Remove: 'Removed',
   Rename: 'Renamed',
@@ -134,6 +137,7 @@ const DONE: Record<string, string> = {
   Stop: 'Stopped',
   Take: 'Took',
   Transfer: 'Transferred',
+  Turn: 'Turned',
   Write: 'Wrote',
 };
 

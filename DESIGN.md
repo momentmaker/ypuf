@@ -206,6 +206,9 @@ Text links in the top bar; the current one is heavier (600) with a 2px underline
 ### Tables and lists
 `.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner. Use `.steps` for numbered instructions, inside `<details className="more">` when there is more than one way to do it.
 
+### Flagged words
+`mark` points out words to change: the `--selected` tint with a 2px `--danger` underline. A list beside it always says which words, why, and what to write instead, so the color is never the only sign.
+
 ### Confirm
 `Confirm` opens a dialog that says what is lost. Use it only for what can't be undone; otherwise finish the action and offer Undo.
 

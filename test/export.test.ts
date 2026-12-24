@@ -123,6 +123,31 @@ describe('export', () => {
     ]);
   });
 
+  it('lists what was written to rent a place out, its photos, and where it was up', async () => {
+    // #given
+    const { sam, call, clusterId, property } = await setUp();
+    const { uploadUrl } = await call('create_upload', {
+      clusterId,
+      kind: 'photo',
+      name: 'front.jpg',
+      propertyId: property.id,
+    });
+    const photo = await sendFile(uploadUrl, JPEG);
+    const listing = await call('create_listing', {
+      propertyId: property.id,
+      headline: 'By the creek',
+      rent: '1850.00',
+      photoIds: [photo.id],
+    });
+    await call('record_listing_post', { listingId: listing.id, site: 'Zillow', postedOn: '2026-12-23' });
+    // #when
+    const [, row = ''] = readText(await exportFor(sam), 'My rentals/Listings.csv').split('\r\n');
+    // #then
+    expect(row).toMatch(/^"100 Test Creek Dr, Round Rock",,posted,By the creek,,1850\.00,/);
+    expect(row).toContain('front.jpg');
+    expect(row).toMatch(/"Zillow, posted 2026-12-23"$/);
+  });
+
   it('lists leases and what the tenants paid', async () => {
     // #given
     const { sam, call, property } = await setUp();

@@ -15,6 +15,8 @@ import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
 import { LeasePage } from './pages/Lease.tsx';
+import { ListingPage } from './pages/Listing.tsx';
+import { ListingsPage } from './pages/Listings.tsx';
 import { MailboxPage } from './pages/Mailbox.tsx';
 import { MorePage } from './pages/More.tsx';
 import { NewLeasePage } from './pages/NewLease.tsx';
@@ -57,6 +59,8 @@ export function App() {
             <Route path="repairs" element={<RepairsPage />} />
             <Route path="repairs/:repairId" element={<RepairPage />} />
             <Route path="expenses" element={<ExpensesPage />} />
+            <Route path="listings" element={<ListingsPage />} />
+            <Route path="listings/:listingId" element={<ListingPage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />
             <Route path="bring-in" element={<BringInPage />} />

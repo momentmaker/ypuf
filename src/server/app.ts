@@ -9,6 +9,7 @@ import { AppError, type ErrorCode } from './errors.ts';
 import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
+import { downloadListingPhotos } from './listing-photos.ts';
 import { handleAgentRequest } from './mcp.ts';
 import { readSettings } from './settings.ts';
 import { readSticker, receiveReport } from './sticker.ts';
@@ -132,6 +133,10 @@ export function createApp({ sendEmail }: AppDependencies) {
   });
 
   app.get('/api/export', async (c) => exportEverything(await signedInContext(c.env, c.req.raw.headers)));
+
+  app.get('/api/listings/:id/photos', async (c) =>
+    downloadListingPhotos(await signedInContext(c.env, c.req.raw.headers), c.req.param('id')),
+  );
 
   app.put('/api/uploads/:token', async (c) =>
     c.json(await receiveUpload(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),

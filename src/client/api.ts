@@ -1,4 +1,5 @@
 import type { Home } from '../shared/home.ts';
+import type { PlaybookListing } from '../shared/playbook.ts';
 import type {
   Account,
   ActivityEntry,
@@ -12,12 +13,15 @@ import type {
   ExpenseList,
   FileKind,
   FileRecord,
+  Inbox,
   Lease,
   LeaseDetail,
   ListedFile,
+  ListingDetail,
   MemberList,
   Moment,
   Owner,
+  PostingPackage,
   Property,
   PropertyWithOwners,
   RentReceived,
@@ -60,6 +64,11 @@ export interface Reads {
   list_vendors: Vendor[];
   list_stickers: Sticker[];
   look_up_price: PriceAnswer;
+  list_listings: ListingDetail[];
+  get_listing: ListingDetail;
+  get_posting_package: PostingPackage;
+  list_playbooks: PlaybookListing[];
+  get_inbox: Inbox;
 }
 
 export type Input = Record<string, unknown>;

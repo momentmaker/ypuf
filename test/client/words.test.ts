@@ -228,6 +228,9 @@ describe('the change log', () => {
     ['Cancel the invitation for ana@example.com', 'Canceled the invitation for ana@example.com'],
     ['Set the owners of 9 Elm St, Austin', 'Set the owners of 9 Elm St, Austin'],
     ['Connect the backup bucket my-rentals', 'Connected the backup bucket my-rentals'],
+    ['Post 9 Elm St, Austin on Zillow', 'Posted 9 Elm St, Austin on Zillow'],
+    ['Take down 9 Elm St, Austin on Zillow', 'Took down 9 Elm St, Austin on Zillow'],
+    ['Turn off emailed receipts', 'Turned off emailed receipts'],
     ['Back up everything to my-rentals', 'Backed up everything to my-rentals'],
   ])('says what happened: %s', (summary, words) => {
     expect(asDone(summary)).toBe(words);

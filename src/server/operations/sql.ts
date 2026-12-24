@@ -65,6 +65,8 @@ type ScopedTable =
   | 'repairs'
   | 'vendors'
   | 'stickers'
+  | 'listings'
+  | 'listing_posts'
   | 'leases'
   | 'rent_entries'
   | 'messages';

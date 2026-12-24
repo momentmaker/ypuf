@@ -97,7 +97,7 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 | Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out                                    | `0011_rent.sql`     | In Progress |
 | Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account                                        | `0008_taxes.sql`    | In Progress |
 | Repairs       | Repairs, vendors, unit stickers, price book                                                                                               | `0009_repairs.sql`  | In Progress |
-| Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                                                      | `0010_listings.sql` | In Progress |
+| Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                                                      | `0010_listings.sql` | Complete    |
 | Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | In Progress |
 | Monday report | A weekly email and page with what happened and what needs a yes                                                                           | `0013_reports.sql`  | Not Started |
 | Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                                                    | `0014_demo.sql`     | Not Started |
@@ -182,10 +182,10 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 
 **Goal**: Turn photos and facts into a listing any personal agent can post.
 **Includes**: listing builder; playbooks for Zillow and HotPads; fair housing wording check; the playbook format documented so others can contribute.
-**Before building**: confirm Zillow's terms allow an owner's agent to post, and apply for its official rental feed (approval plus 4 to 6 weeks of testing).
+**What Zillow's terms say** (read 2026-12-24, links in `docs/playbooks.md`): one listing in Zillow Rental Manager also shows on Trulia and HotPads. The terms forbid automated tools that collect information, getting around a CAPTCHA, and sharing an account. They don't mention an AI filling in the owner's own listing, so the playbook has the agent tell the owner that and wait for their yes. The official rental feed (approval plus 4 to 6 weeks of testing) is still open.
 **Success Criteria**: one property goes from photos to a complete posting package; Muse and Claude can both follow the playbook.
 **Tests**: required fields per site; wording check on known violations; playbook format validation.
-**Status**: Not Started
+**Status**: In Progress. Built and tested, with emailing in receipts. Nobody has posted a real listing with a playbook yet, or sent an email to a hosted ypuf.
 
 ## Stage 5: Open it up
 

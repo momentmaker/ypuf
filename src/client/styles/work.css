@@ -1899,3 +1899,153 @@ form + .section,
     width: auto;
   }
 }
+
+/* Listings */
+
+.gaps li {
+  border-top: 1px solid var(--line);
+}
+
+.gaps li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.gaps a {
+  display: block;
+  padding: 11px 0;
+}
+
+.listing-rows .row {
+  position: relative;
+}
+
+.listing-rows .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.listing .section + .section {
+  margin-top: 0;
+}
+
+.section + .columns,
+.nothing + .section,
+.after + .section {
+  margin-top: 52px;
+}
+
+.listing-rows .row .grow {
+  flex-basis: 130px;
+}
+
+.photo-actions {
+  display: flex;
+  align-items: center;
+  margin-left: -10px;
+}
+
+.photo-actions .text-button {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.move {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 99px;
+}
+
+.move:hover:enabled {
+  background: var(--panel);
+}
+
+.move:disabled {
+  color: var(--border);
+}
+
+.move.later svg {
+  transform: scaleX(-1);
+}
+
+.listing-preview {
+  position: relative;
+}
+
+.listing-preview > .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  margin-bottom: 18px;
+}
+
+.listing-preview h3 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.listing-preview .rent {
+  margin-top: 6px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.listing-preview .description {
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+mark {
+  border-radius: 3px;
+  background: var(--selected);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--danger);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.wording {
+  margin-top: 24px;
+}
+
+.wording li {
+  padding: 12px 0;
+}
+
+.wording .name {
+  font-weight: 500;
+}
+
+.wording .hint {
+  margin-top: 12px;
+}
+
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 32px 64px;
+  margin-top: 28px;
+}
+
+.ways h3 {
+  font-size: 1.25rem;
+}
+
+.prompt {
+  max-height: 420px;
+  overflow: auto;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+  font: 400 0.9375rem / 1.5 var(--body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.steps.bulleted {
+  list-style: disc;
+}

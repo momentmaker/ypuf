@@ -1,24 +1,33 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Backup } from '../../shared/records.ts';
-import { useAccount } from '../account.tsx';
+import { useAccount, useWritableClusters } from '../account.tsx';
 import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { dayName, dayOf, fileSize, localDate } from '../format.ts';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
+import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 
 export function SettingsPage() {
+  const clusters = useWritableClusters();
   return (
     <Page title="Settings">
       <div className="settings">
         <You />
         <YourAi />
         <Clusters />
+        {clusters.map(({ id, name }) => (
+          <EmailedReceipts
+            key={id}
+            clusterId={id}
+            title={clusters.length > 1 ? `Receipts by email for ${name}` : 'Receipts by email'}
+          />
+        ))}
         <LightChoice />
         <YourData />
         <DeleteAccount />

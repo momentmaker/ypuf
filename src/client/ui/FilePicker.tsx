@@ -1,7 +1,8 @@
 import { type ReactNode, useRef } from 'react';
 
 /** Leaves HEIC out so that iPhones send a JPEG, which every browser and spreadsheet can show. */
-export const ACCEPTED_FILES = 'image/jpeg,image/png,image/webp,application/pdf';
+export const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
+export const ACCEPTED_FILES = `${ACCEPTED_PHOTOS},application/pdf`;
 
 interface FilePickerProps {
   children: ReactNode;
