@@ -28,6 +28,7 @@
   z-index: 2;
   max-width: 900px;
   pointer-events: none;
+  --focus: var(--sky-ink);
 }
 
 .say > * {
@@ -47,6 +48,10 @@
   text-wrap: balance;
   font-size: min(1.5rem, 2.9svh);
   line-height: 1.35;
+}
+
+.say .problem {
+  color: inherit;
 }
 
 .say button:not(.button) {

@@ -3,6 +3,7 @@
 
 :root {
   --gold: #ffd27a;
+  --bright-gold: #ffe0a3;
   --on-gold: #1c2036;
   --display: "Marcellus", Georgia, serif;
   --body: "Hanken Grotesk Variable", system-ui, sans-serif;
@@ -163,7 +164,7 @@ img {
 }
 
 .button:hover {
-  background: #ffe0a3;
+  background: var(--bright-gold);
 }
 
 .button:active {
@@ -187,6 +188,10 @@ img {
 .button.danger {
   background: var(--danger);
   color: var(--page);
+}
+
+.button.danger:hover {
+  background: color-mix(in srgb, var(--danger) 86%, var(--ink));
 }
 
 .text-button {

@@ -1,0 +1,585 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T06:10:23Z",
+  "title": "Design System: ypuf",
+  "extensions": {
+    "colorMeta": {
+      "lamp-gold": {
+        "role": "primary",
+        "displayName": "Lamp Gold",
+        "canonical": "#ffd27a",
+        "tonalRamp": [
+          "oklch(15% 0.053 83)",
+          "oklch(26% 0.083 83)",
+          "oklch(38% 0.112 83)",
+          "oklch(49% 0.118 83)",
+          "oklch(61% 0.118 83)",
+          "oklch(72% 0.094 83)",
+          "oklch(84% 0.059 83)",
+          "oklch(95% 0.030 83)"
+        ]
+      },
+      "lamp-gold-hover": {
+        "role": "primary",
+        "displayName": "Lamp Gold Hover",
+        "canonical": "#ffe0a3",
+        "tonalRamp": [
+          "oklch(15% 0.038 84)",
+          "oklch(26% 0.059 84)",
+          "oklch(38% 0.080 84)",
+          "oklch(49% 0.085 84)",
+          "oklch(61% 0.085 84)",
+          "oklch(72% 0.068 84)",
+          "oklch(84% 0.042 84)",
+          "oklch(95% 0.021 84)"
+        ]
+      },
+      "on-gold": {
+        "role": "primary",
+        "displayName": "On Gold",
+        "canonical": "#1c2036",
+        "tonalRamp": [
+          "oklch(15% 0.019 275)",
+          "oklch(26% 0.029 275)",
+          "oklch(38% 0.040 275)",
+          "oklch(49% 0.042 275)",
+          "oklch(61% 0.042 275)",
+          "oklch(72% 0.034 275)",
+          "oklch(84% 0.021 275)",
+          "oklch(95% 0.011 275)"
+        ]
+      },
+      "page": {
+        "role": "neutral",
+        "displayName": "Page",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(26% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(49% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "page-night": {
+        "role": "neutral",
+        "displayName": "Page Night",
+        "canonical": "#0c1531",
+        "tonalRamp": [
+          "oklch(15% 0.026 268)",
+          "oklch(26% 0.040 268)",
+          "oklch(38% 0.054 268)",
+          "oklch(49% 0.057 268)",
+          "oklch(61% 0.057 268)",
+          "oklch(72% 0.046 268)",
+          "oklch(84% 0.029 268)",
+          "oklch(95% 0.014 268)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#f1f5fa",
+        "tonalRamp": [
+          "oklch(15% 0.004 254)",
+          "oklch(26% 0.006 254)",
+          "oklch(38% 0.008 254)",
+          "oklch(49% 0.008 254)",
+          "oklch(61% 0.008 254)",
+          "oklch(72% 0.006 254)",
+          "oklch(84% 0.004 254)",
+          "oklch(95% 0.002 254)"
+        ]
+      },
+      "panel-night": {
+        "role": "neutral",
+        "displayName": "Panel Night",
+        "canonical": "#142042",
+        "tonalRamp": [
+          "oklch(15% 0.030 267)",
+          "oklch(26% 0.046 267)",
+          "oklch(38% 0.063 267)",
+          "oklch(49% 0.066 267)",
+          "oklch(61% 0.066 267)",
+          "oklch(72% 0.053 267)",
+          "oklch(84% 0.033 267)",
+          "oklch(95% 0.017 267)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#16203a",
+        "tonalRamp": [
+          "oklch(15% 0.023 267)",
+          "oklch(26% 0.036 267)",
+          "oklch(38% 0.049 267)",
+          "oklch(49% 0.052 267)",
+          "oklch(61% 0.052 267)",
+          "oklch(72% 0.041 267)",
+          "oklch(84% 0.026 267)",
+          "oklch(95% 0.013 267)"
+        ]
+      },
+      "ink-night": {
+        "role": "neutral",
+        "displayName": "Ink Night",
+        "canonical": "#f0f3fb",
+        "tonalRamp": [
+          "oklch(15% 0.005 270)",
+          "oklch(26% 0.008 270)",
+          "oklch(38% 0.011 270)",
+          "oklch(49% 0.011 270)",
+          "oklch(61% 0.011 270)",
+          "oklch(72% 0.009 270)",
+          "oklch(84% 0.006 270)",
+          "oklch(95% 0.003 270)"
+        ]
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft",
+        "canonical": "#4c5875",
+        "tonalRamp": [
+          "oklch(15% 0.022 267)",
+          "oklch(26% 0.035 267)",
+          "oklch(38% 0.047 267)",
+          "oklch(49% 0.050 267)",
+          "oklch(61% 0.050 267)",
+          "oklch(72% 0.040 267)",
+          "oklch(84% 0.025 267)",
+          "oklch(95% 0.012 267)"
+        ]
+      },
+      "soft-night": {
+        "role": "neutral",
+        "displayName": "Soft Night",
+        "canonical": "#b4c1e0",
+        "tonalRamp": [
+          "oklch(15% 0.021 267)",
+          "oklch(26% 0.032 267)",
+          "oklch(38% 0.044 267)",
+          "oklch(49% 0.046 267)",
+          "oklch(61% 0.046 267)",
+          "oklch(72% 0.037 267)",
+          "oklch(84% 0.023 267)",
+          "oklch(95% 0.012 267)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#d9e0ea",
+        "tonalRamp": [
+          "oklch(15% 0.007 257)",
+          "oklch(26% 0.011 257)",
+          "oklch(38% 0.015 257)",
+          "oklch(49% 0.016 257)",
+          "oklch(61% 0.016 257)",
+          "oklch(72% 0.012 257)",
+          "oklch(84% 0.008 257)",
+          "oklch(95% 0.004 257)"
+        ]
+      },
+      "line-night": {
+        "role": "neutral",
+        "displayName": "Line Night",
+        "canonical": "#28355c",
+        "tonalRamp": [
+          "oklch(15% 0.032 269)",
+          "oklch(26% 0.050 269)",
+          "oklch(38% 0.067 269)",
+          "oklch(49% 0.071 269)",
+          "oklch(61% 0.071 269)",
+          "oklch(72% 0.057 269)",
+          "oklch(84% 0.035 269)",
+          "oklch(95% 0.018 269)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#76829e",
+        "tonalRamp": [
+          "oklch(15% 0.020 267)",
+          "oklch(26% 0.031 267)",
+          "oklch(38% 0.043 267)",
+          "oklch(49% 0.045 267)",
+          "oklch(61% 0.045 267)",
+          "oklch(72% 0.036 267)",
+          "oklch(84% 0.022 267)",
+          "oklch(95% 0.011 267)"
+        ]
+      },
+      "border-night": {
+        "role": "neutral",
+        "displayName": "Border Night",
+        "canonical": "#7385b4",
+        "tonalRamp": [
+          "oklch(15% 0.034 268)",
+          "oklch(26% 0.052 268)",
+          "oklch(38% 0.071 268)",
+          "oklch(49% 0.074 268)",
+          "oklch(61% 0.074 268)",
+          "oklch(72% 0.060 268)",
+          "oklch(84% 0.037 268)",
+          "oklch(95% 0.019 268)"
+        ]
+      },
+      "link": {
+        "role": "neutral",
+        "displayName": "Link",
+        "canonical": "#1f4a86",
+        "tonalRamp": [
+          "oklch(15% 0.050 257)",
+          "oklch(26% 0.078 257)",
+          "oklch(38% 0.106 257)",
+          "oklch(49% 0.111 257)",
+          "oklch(61% 0.111 257)",
+          "oklch(72% 0.089 257)",
+          "oklch(84% 0.056 257)",
+          "oklch(95% 0.028 257)"
+        ]
+      },
+      "link-night": {
+        "role": "neutral",
+        "displayName": "Link Night",
+        "canonical": "#b3c8ff",
+        "tonalRamp": [
+          "oklch(15% 0.036 268)",
+          "oklch(26% 0.057 268)",
+          "oklch(38% 0.077 268)",
+          "oklch(49% 0.081 268)",
+          "oklch(61% 0.081 268)",
+          "oklch(72% 0.065 268)",
+          "oklch(84% 0.040 268)",
+          "oklch(95% 0.020 268)"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Danger",
+        "canonical": "#a32c1b",
+        "tonalRamp": [
+          "oklch(15% 0.071 31)",
+          "oklch(26% 0.111 31)",
+          "oklch(38% 0.150 31)",
+          "oklch(49% 0.158 31)",
+          "oklch(61% 0.158 31)",
+          "oklch(72% 0.126 31)",
+          "oklch(84% 0.079 31)",
+          "oklch(95% 0.040 31)"
+        ]
+      },
+      "danger-night": {
+        "role": "neutral",
+        "displayName": "Danger Night",
+        "canonical": "#ffa08d",
+        "tonalRamp": [
+          "oklch(15% 0.053 32)",
+          "oklch(26% 0.082 32)",
+          "oklch(38% 0.111 32)",
+          "oklch(49% 0.117 32)",
+          "oklch(61% 0.117 32)",
+          "oklch(72% 0.094 32)",
+          "oklch(84% 0.059 32)",
+          "oklch(95% 0.029 32)"
+        ]
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected",
+        "canonical": "#fff2d6",
+        "tonalRamp": [
+          "oklch(15% 0.018 86)",
+          "oklch(26% 0.027 86)",
+          "oklch(38% 0.037 86)",
+          "oklch(49% 0.039 86)",
+          "oklch(61% 0.039 86)",
+          "oklch(72% 0.031 86)",
+          "oklch(84% 0.020 86)",
+          "oklch(95% 0.010 86)"
+        ]
+      },
+      "selected-night": {
+        "role": "neutral",
+        "displayName": "Selected Night",
+        "canonical": "#2b2f45",
+        "tonalRamp": [
+          "oklch(15% 0.018 276)",
+          "oklch(26% 0.028 276)",
+          "oklch(38% 0.038 276)",
+          "oklch(49% 0.040 276)",
+          "oklch(61% 0.040 276)",
+          "oklch(72% 0.032 276)",
+          "oklch(84% 0.020 276)",
+          "oklch(95% 0.010 276)"
+        ]
+      },
+      "sky-ink-light": {
+        "role": "neutral",
+        "displayName": "Sky Ink Light",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(26% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(49% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "sky-ink-dark": {
+        "role": "neutral",
+        "displayName": "Sky Ink Dark",
+        "canonical": "#02060f",
+        "tonalRamp": [
+          "oklch(15% 0.011 256)",
+          "oklch(26% 0.017 256)",
+          "oklch(38% 0.024 256)",
+          "oklch(49% 0.025 256)",
+          "oklch(61% 0.025 256)",
+          "oklch(72% 0.020 256)",
+          "oklch(84% 0.012 256)",
+          "oklch(95% 0.006 256)"
+        ]
+      },
+      "ground-soft": {
+        "role": "neutral",
+        "displayName": "Ground Soft",
+        "canonical": "#c3cfea",
+        "tonalRamp": [
+          "oklch(15% 0.018 266)",
+          "oklch(26% 0.028 266)",
+          "oklch(38% 0.038 266)",
+          "oklch(49% 0.040 266)",
+          "oklch(61% 0.040 266)",
+          "oklch(72% 0.032 266)",
+          "oklch(84% 0.020 266)",
+          "oklch(95% 0.010 266)"
+        ]
+      },
+      "ground-deep": {
+        "role": "neutral",
+        "displayName": "Ground Deep",
+        "canonical": "#0a1228",
+        "tonalRamp": [
+          "oklch(15% 0.021 267)",
+          "oklch(26% 0.032 267)",
+          "oklch(38% 0.044 267)",
+          "oklch(49% 0.046 267)",
+          "oklch(61% 0.046 267)",
+          "oklch(72% 0.037 267)",
+          "oklch(84% 0.023 267)",
+          "oklch(95% 0.012 267)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The home and sign-in headline."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The page title on the strip."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section and dialog headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All text and controls."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, hints, and table headings."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 24px 70px rgb(4 10 30 / 0.45)",
+        "purpose": "Dialogs."
+      },
+      {
+        "name": "field-on-sky",
+        "value": "0 10px 30px rgb(7 14 38 / 0.18)",
+        "purpose": "The sign-in field over the sky."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Every authored transition with an easing."
+      },
+      {
+        "name": "control",
+        "value": "0.2s",
+        "purpose": "Button color and press."
+      },
+      {
+        "name": "lights-out",
+        "value": "opacity 0.7s var(--ease-out), 0.18s apart, at most 0.9s of delay",
+        "purpose": "Windows going dark when a task is finished."
+      },
+      {
+        "name": "mail-flag",
+        "value": "transform 0.6s var(--ease-out)",
+        "purpose": "The mailbox flag going down."
+      },
+      {
+        "name": "ambient",
+        "value": "4s to 6s ease-in-out infinite",
+        "purpose": "Stars 5s, the tail 4s, fireflies 6s."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "smallest-phone",
+        "value": "380px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "split-stacks",
+        "value": "900px"
+      },
+      {
+        "name": "tablet-bar",
+        "value": "920px"
+      },
+      {
+        "name": "sheets-reflow",
+        "value": "1000px"
+      },
+      {
+        "name": "tight-bar",
+        "value": "1040px"
+      },
+      {
+        "name": "columns-stack",
+        "value": "1100px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Gold Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Saves, sends, or adds.",
+      "html": "<button class=\"ds-button\">Save</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 24px;border:0;border-radius:99px;cursor:pointer;white-space:nowrap;font:600 1.0625rem/1.5 var(--body);transition:background .2s,transform .2s var(--ease-out);background:var(--gold);color:var(--on-gold);}.ds-button:hover{background:#ffe0a3}.ds-button:active{transform:scale(.98)}.ds-button:disabled{opacity:.6}.ds-button:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:6px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "An action beside the main one.",
+      "html": "<button class=\"ds-button-quiet\">Add a property</button>",
+      "css": ".ds-button-quiet{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 24px;border:0;border-radius:99px;cursor:pointer;white-space:nowrap;font:600 1.0625rem/1.5 var(--body);transition:background .2s,transform .2s var(--ease-out);background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--border);}.ds-button-quiet:hover{background:var(--panel)}.ds-button-quiet:active{transform:scale(.98)}.ds-button-quiet:disabled{opacity:.6}.ds-button-quiet:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:6px}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Confirms a deletion.",
+      "html": "<button class=\"ds-button-danger\">Delete it</button>",
+      "css": ".ds-button-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 24px;border:0;border-radius:99px;cursor:pointer;white-space:nowrap;font:600 1.0625rem/1.5 var(--body);transition:background .2s,transform .2s var(--ease-out);background:var(--danger);color:var(--page);}.ds-button-danger:active{transform:scale(.98)}.ds-button-danger:disabled{opacity:.6}.ds-button-danger:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:6px}"
+    },
+    {
+      "name": "Text Button",
+      "kind": "button",
+      "refersTo": "text-button",
+      "description": "A small action, in a section heading or a row.",
+      "html": "<button class=\"ds-text-button\">Add a bill</button>",
+      "css": ".ds-text-button{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;border:0;background:none;color:var(--link);font:500 1.0625rem/1.5 var(--body);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;cursor:pointer}.ds-text-button:hover{text-decoration-thickness:2px}.ds-text-button:active{text-decoration-thickness:2px}.ds-text-button:disabled{opacity:.6}.ds-text-button:focus-visible{outline:3px solid var(--link);outline-offset:-5px;border-radius:6px}"
+    },
+    {
+      "name": "Need Action on the Street",
+      "kind": "button",
+      "refersTo": "need-action",
+      "description": "Finishes one need, under a house. On work pages it is solid gold.",
+      "html": "<div class=\"ds-ground\"><button class=\"ds-do\">Mark as paid</button></div>",
+      "css": ".ds-ground{padding:20px;background:#0a1228}.ds-do{display:inline-grid;place-items:center;min-height:44px;padding:0 20px;border:0;border-radius:99px;background:rgb(255 210 122 / .14);color:var(--gold);cursor:pointer;font:600 1.0625rem/1.5 var(--body);transition:background .2s}.ds-do:hover:enabled{background:var(--gold);color:var(--on-gold)}.ds-do:active{background:var(--gold);color:var(--on-gold)}.ds-do:disabled{opacity:.7}.ds-do:focus-visible{outline:3px solid var(--gold);outline-offset:3px;border-radius:6px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A label, a control, and an optional hint.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-nickname\">Nickname</label><input id=\"ds-nickname\" aria-describedby=\"ds-nickname-hint\"><p id=\"ds-nickname-hint\">Shown instead of the address.</p></div>",
+      "css": ".ds-field{display:grid;gap:6px;max-width:380px;color:var(--ink);font:400 1.0625rem/1.5 var(--body)}.ds-field label{font-size:.9375rem;font-weight:500}.ds-field input{width:100%;box-sizing:border-box;min-height:46px;padding:0 14px;border:1px solid var(--border);border-radius:10px;background:var(--page);color:var(--ink);font:inherit;caret-color:var(--link)}.ds-field input:focus-visible{outline:3px solid var(--link);outline-offset:0}.ds-field p{margin:0;color:var(--soft);font-size:.9375rem}"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "description": "Words on the sky. The current page is heavier and underlined.",
+      "html": "<nav class=\"ds-places\" aria-label=\"Main\"><a href=\"#\" aria-current=\"page\">Home</a><a href=\"#\">Properties</a><a href=\"#\">Expenses</a></nav>",
+      "css": ".ds-places{display:flex;gap:32px;padding:0 20px;background:#0f1c44;color:#fff;font:400 1.0625rem/1.5 var(--body)}.ds-places a{display:grid;place-items:center;min-height:44px;color:inherit;text-decoration:none}.ds-places a:hover,.ds-places a:active,.ds-places a[aria-current=page]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}.ds-places a[aria-current=page]{font-weight:600}.ds-places a:focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:6px}"
+    },
+    {
+      "name": "Row That Needs You",
+      "kind": "custom",
+      "description": "A list row with a lit window, an amount, and its one action.",
+      "html": "<ul class=\"ds-rows\"><li><svg viewBox=\"0 0 16 18\" width=\"14\" height=\"16\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"14\" height=\"16\" rx=\"1.5\" fill=\"#ffc861\" stroke=\"#8d5c25\" stroke-width=\"1.5\"/><path d=\"M8 1v16M1 9h14\" stroke=\"#8d5c25\" stroke-width=\"1.5\"/></svg><span class=\"ds-grow\"><b>Property tax</b><span>by January 31</span></span><strong>$6,412.08</strong><button class=\"ds-row-do\">Mark as paid</button></li></ul>",
+      "css": ".ds-rows{margin:0;padding:0;list-style:none;color:var(--ink);background:var(--page);font:400 1.0625rem/1.35 var(--body);font-variant-numeric:lining-nums tabular-nums}.ds-rows li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;min-height:62px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.ds-rows svg{flex:none;margin-right:-10px}.ds-grow{flex:1 1 220px}.ds-grow b,.ds-grow span{display:block}.ds-grow b{font-weight:500}.ds-grow span{color:var(--soft)}.ds-rows strong{font-weight:600}.ds-row-do{min-height:44px;padding:0 20px;border:0;border-radius:99px;background:var(--gold);color:var(--on-gold);font:600 1.0625rem/1.5 var(--body);cursor:pointer}.ds-row-do:hover,.ds-row-do:active{background:#ffe0a3}.ds-row-do:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:6px}"
+    },
+    {
+      "name": "Sheet",
+      "kind": "custom",
+      "description": "A hairline table. Amounts align right and a dark rule marks the sum.",
+      "html": "<table class=\"ds-sheet\"><thead><tr><th>Category</th><th>Amount</th></tr></thead><tbody><tr><td>Repairs</td><td><a href=\"#\">$245.00</a></td></tr><tr><td>Supplies</td><td><a href=\"#\">$89.12</a></td></tr></tbody><tfoot><tr><th>To deduct</th><td><a href=\"#\">$334.12</a></td></tr></tfoot></table>",
+      "css": ".ds-sheet{width:100%;border-collapse:collapse;color:var(--ink);background:var(--page);font:400 1.0625rem/1.35 var(--body);font-variant-numeric:lining-nums tabular-nums}.ds-sheet th,.ds-sheet td{padding:11px 0;text-align:left}.ds-sheet tr>:last-child{text-align:right}.ds-sheet thead th{color:var(--soft);font-size:.9375rem;font-weight:500}.ds-sheet tbody tr{border-top:1px solid var(--line)}.ds-sheet tfoot tr{border-top:2px solid var(--ink)}.ds-sheet tfoot th,.ds-sheet tfoot td{font-weight:600}.ds-sheet a{color:inherit;text-decoration-color:var(--line);text-underline-offset:4px}.ds-sheet a:hover,.ds-sheet a:active{text-decoration-color:currentColor}.ds-sheet a:focus-visible{outline:3px solid var(--link);outline-offset:3px;border-radius:6px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Evening Street",
+    "overview": "The owner's rentals stand on one street under the real sky above them. A lit window means that house needs the owner; finishing the task turns the light off. The words and amounts are always written under the house, so the picture never carries meaning alone.\n\nThere are two kinds of screen. The home screen and sign-in are the whole street (`Backdrop`). Every other page is a plain work page (`Page`): a strip of the same sky across the top, then standard controls and tables on a flat surface.",
+    "keyCharacteristics": [
+      "Sky colors come from the sun's height, never from a fixed palette.",
+      "One accent, lamp gold.",
+      "Work pages are white by day and navy by night, with hairlines and no cards.",
+      "Houses are drawn in code and tinted by one daylight filter."
+    ],
+    "rules": [
+      {
+        "name": "The Lamp Rule",
+        "body": "Gold marks only what needs the owner or the action to take. Never use it for decoration, headings, or status that needs nothing.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Ink Rule",
+        "body": "All words on a sky share `--sky-ink`, white or near-black, whichever has the better worst-case contrast. Put `useSkyInk()` and `data-sky` on the wrapper and `on-sky` on the words. `readableSky` then deepens or hazes the sky behind them at sunrise and sunset, and the horizon keeps its own colors.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do build new pages with `Page` and `Section`, and use the CSS variables so night works without extra rules.",
+      "Do write the need, amount, and deadline in words wherever a lit window appears.",
+      "Do keep controls at least 44px high, and pages working at 360px wide.",
+      "Do draw new houses in daylight colors and list their `panes`, `pools`, and `eaves`, so lamps and seasons work."
+    ],
+    "donts": [
+      "Don't put records or totals in cards. Use hairline rows.",
+      "Don't set fixed colors for words on the sky, or put `--soft`, `--link`, or `--danger` text straight on it.",
+      "Don't light a window for something that doesn't need the owner.",
+      "Don't swear outside the home screen and the future landing page. Elsewhere the name is \"ypuf\"."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "7b1dbdc65414fa8bd216b98e81675f5f8d7988dbadbcd7cfe1b4a691bb63934e"
+  }
+}

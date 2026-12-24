@@ -1,0 +1,229 @@
+---
+name: ypuf
+description: The owner's rentals on one street, under the real sky above them
+colors:
+  lamp-gold: "#ffd27a"
+  lamp-gold-hover: "#ffe0a3"
+  on-gold: "#1c2036"
+  page: "#ffffff"
+  page-night: "#0c1531"
+  panel: "#f1f5fa"
+  panel-night: "#142042"
+  ink: "#16203a"
+  ink-night: "#f0f3fb"
+  soft: "#4c5875"
+  soft-night: "#b4c1e0"
+  line: "#d9e0ea"
+  line-night: "#28355c"
+  border: "#76829e"
+  border-night: "#7385b4"
+  link: "#1f4a86"
+  link-night: "#b3c8ff"
+  danger: "#a32c1b"
+  danger-night: "#ffa08d"
+  selected: "#fff2d6"
+  selected-night: "#2b2f45"
+  sky-ink-light: "#ffffff"
+  sky-ink-dark: "#02060f"
+  ground-soft: "#c3cfea"
+  ground-deep: "#0a1228"
+typography:
+  display:
+    fontFamily: "Marcellus, Georgia, serif"
+    fontSize: "min(clamp(3.5rem, 5.3vw, 4.75rem), 8.4svh)"
+    fontWeight: 400
+    lineHeight: 1.04
+    letterSpacing: "-0.02em"
+  headline:
+    fontFamily: "Marcellus, Georgia, serif"
+    fontSize: "2.75rem"
+    fontWeight: 400
+    lineHeight: 1.08
+    letterSpacing: "-0.015em"
+  title:
+    fontFamily: "Marcellus, Georgia, serif"
+    fontSize: "1.625rem"
+    fontWeight: 400
+    lineHeight: 1.2
+  body:
+    fontFamily: "Hanken Grotesk Variable, system-ui, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 400
+    lineHeight: 1.5
+    fontFeature: "lnum, tnum"
+  label:
+    fontFamily: "Hanken Grotesk Variable, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 500
+    lineHeight: 1.5
+rounded:
+  sm: "8px"
+  md: "10px"
+  lg: "12px"
+  dialog: "18px"
+  pill: "99px"
+spacing:
+  label-gap: "6px"
+  field-gap: "22px"
+  section-gap: "52px"
+  page-top: "40px"
+  page-bottom: "96px"
+  side-phone: "20px"
+components:
+  button:
+    backgroundColor: "{colors.lamp-gold}"
+    textColor: "{colors.on-gold}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "46px"
+  button-hover:
+    backgroundColor: "{colors.lamp-gold-hover}"
+  button-quiet:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "46px"
+  button-quiet-hover:
+    backgroundColor: "{colors.panel}"
+  button-danger:
+    backgroundColor: "{colors.danger}"
+    textColor: "{colors.page}"
+    rounded: "{rounded.pill}"
+    padding: "0 24px"
+    height: "46px"
+  text-button:
+    textColor: "{colors.link}"
+    height: "44px"
+    padding: "0 6px"
+  need-action:
+    backgroundColor: "{colors.lamp-gold}"
+    textColor: "{colors.on-gold}"
+    rounded: "{rounded.pill}"
+    padding: "0 20px"
+    height: "44px"
+  input:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "0 14px"
+    height: "46px"
+  dialog:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.dialog}"
+    padding: "28px"
+    width: "min(460px, calc(100vw - 40px))"
+---
+
+# Design System: ypuf
+
+## Overview
+
+**Creative North Star: "The Evening Street"**
+
+The owner's rentals stand on one street under the real sky above them. A lit window means that house needs the owner; finishing the task turns the light off. The words and amounts are always written under the house, so the picture never carries meaning alone.
+
+There are two kinds of screen. The home screen and sign-in are the whole street (`Backdrop`). Every other page is a plain work page (`Page`): a strip of the same sky across the top, then standard controls and tables on a flat surface.
+
+**Key Characteristics:**
+- Sky colors come from the sun's height, never from a fixed palette.
+- One accent, lamp gold.
+- Work pages are white by day and navy by night, with hairlines and no cards.
+- Houses are drawn in code and tinted by one daylight filter.
+
+## Colors
+
+A real sky, one lamp, and plain paper below the horizon. Colors ending in `-night` replace their day partner under `[data-theme="night"]`; in CSS both use one variable, such as `var(--page)`.
+
+### Primary
+- **Lamp Gold** (`--gold`): what needs the owner, or the action to take. Always with `--on-gold` text. It turns `--bright-gold` under the pointer.
+- **Selected** (`--selected`): a pale gold tint behind a chosen option or a likely duplicate receipt.
+
+### Neutral
+- **Page, Panel:** the work surface, and its quiet tone for hovered rows and empty thumbnails.
+- **Ink, Soft:** main text, and secondary text such as dates, hints, and table headings.
+- **Line, Border:** hairlines between rows, and the stronger edge of controls.
+- **Link, Danger:** text actions and focus rings; errors, late dates, and deletion.
+- **Ground Soft, Ground Deep:** secondary words on the street's ground, and the phone tabs' background.
+
+### The sky
+`lightAt(sunHeight)` in `street/sky.ts` mixes five color keys, at -16, -6, -1, 8, and 30 degrees, into the sky, hills, ground, house tint, lamp strength, and stars. The place is the state and ZIP code of the first property on the street (Austin until one is known). Latitude and longitude are per state, so it is close, not exact.
+
+The work surface is light while the sun is above -3 degrees. Settings can lock it light or dark; the sky still follows the sun.
+
+### Named Rules
+**The Lamp Rule.** Gold marks only what needs the owner or the action to take. Never use it for decoration, headings, or status that needs nothing.
+
+**The One Ink Rule.** All words on a sky share `--sky-ink`, white or near-black, whichever has the better worst-case contrast. Put `useSkyInk()` and `data-sky` on the wrapper and `on-sky` on the words. `readableSky` then deepens or hazes the sky behind them at sunrise and sunset, and the horizon keeps its own colors.
+
+## Typography
+
+**Display Font:** Marcellus (with Georgia, serif)
+**Body Font:** Hanken Grotesk Variable (with system-ui, sans-serif)
+
+Marcellus is for place names and headings, in its one weight (400). Hanken Grotesk is for everything read or typed, with lining, tabular numbers everywhere so amounts line up.
+
+### Hierarchy
+- **Display:** the home and sign-in headline. 2.75rem on phones, 2.25rem on short phones.
+- **Headline:** the page title on the strip. 2.125rem on phones.
+- **Title:** section and dialog headings. House names under the street are 1.5625rem.
+- **Body:** all text and controls. Paragraphs stop at 66ch. Names use 500; buttons and totals use 600.
+- **Label:** field labels, hints, and table headings; hints use 400. Only the phone tabs go smaller (0.8125rem).
+
+## Layout
+
+Content is up to 1320px wide, with `--side` margins of at least 60px (32px from 761 to 920px, 20px on phones). The top bar is 92px high, 64px on phones. The strip is 216px, or 300px with a house; on phones, 184px and 340px. It grows when a title needs two lines.
+
+Sections sit 52px apart. `.columns` splits 7:5 and `.split` splits 5:7; both become one column when narrow (at 1100px and 900px). Phones start at 760px: navigation moves to bottom tabs (64px), and expense rows stack into lines. The expense entry row becomes a short form, and the Schedule E table becomes a list of houses, at 1000px.
+
+On the street, `layOut` makes houses as large as fit without a roof reaching the words. A phone shows one house with the next peeking in. The space under a house stays the same while lights go out, so the street never jumps.
+
+## Elevation & Depth
+
+Work pages are flat: hairlines and the panel tone separate things, not shadows. Only what floats has a shadow: dialogs (`0 24px 70px rgb(4 10 30 / 0.45)`) and the sign-in field over the sky (`0 10px 30px rgb(7 14 38 / 0.18)`).
+
+## Shapes
+
+Buttons are pills (99px). Fields have 10px corners; thumbnails and table-row inputs, 8px; picker choices, 12px; dialogs, 18px. Rows are square and full width, with 1px hairlines; a 2px ink rule marks a sum.
+
+Houses are SVG in `street/buildings.tsx`, `nature.tsx`, and `shapes.tsx`: flat shapes, no outlines, ground at y = 0. `paint.ts` holds the wall, roof, and door colors offered to owners. Icons are 24-unit line drawings with a 1.75 stroke and round ends (`ui/Icon.tsx`).
+
+## Components
+
+### Buttons
+- **Gold (`.button`):** saves, sends, or adds. Lightens on hover, shrinks to 98% when pressed, 60% opacity when disabled.
+- **Quiet (`.button quiet`):** a 1.5px inset border for actions beside the main one.
+- **Danger (`.button danger`):** confirms a deletion. Darkens on hover (lightens at night).
+- **Text (`.text-button`):** underlined, for small actions. Add `quiet` in table rows and `danger` for deletion.
+- **Need action (`.do`):** finishes one need. Solid gold on work pages; on the street, gold words on a 14% gold tint that fill on hover.
+
+### Inputs
+Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for errors. Focus is a 3px `--link` ring. On the sky the ring takes `--sky-ink`, like the words. On the street's ground it is gold.
+
+### Navigation
+Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons. The bar's one gold action is "Add expense" on computers and "Add receipt" on phones.
+
+### Tables and lists
+`.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner.
+
+### Confirm
+`Confirm` opens a dialog that says what is lost. Use it only for what can't be undone; otherwise finish the action and offer Undo.
+
+### House on its lot
+`HouseOnLot` draws every house in daylight colors. The shared `#daylight` filter tints it for the hour; lamps sit outside the filter. A parent with `.off` turns the lights out over 0.7s, window by window. The house picker removes the filter, because paint is chosen by daylight.
+
+Ambient motion is small and slow: stars, the cat's tail, and summer fireflies. Reduced motion stops all animation and transitions.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** build new pages with `Page` and `Section`, and use the CSS variables so night works without extra rules.
+- **Do** write the need, amount, and deadline in words wherever a lit window appears.
+- **Do** keep controls at least 44px high, and pages working at 360px wide.
+- **Do** draw new houses in daylight colors and list their `panes`, `pools`, and `eaves`, so lamps and seasons work.
+
+### Don't:
+- **Don't** put records or totals in cards. Use hairline rows.
+- **Don't** set fixed colors for words on the sky, or put `--soft`, `--link`, or `--danger` text straight on it.
+- **Don't** light a window for something that doesn't need the owner.
+- **Don't** swear outside the home screen and the future landing page. Elsewhere the name is "ypuf".
