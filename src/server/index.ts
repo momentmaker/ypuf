@@ -6,6 +6,7 @@ import { removeOldGuests } from './demo/guests.ts';
 import { refreshSample } from './demo/sample.ts';
 import { emailSender, senderName } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
+import { sendWhatRulesAllow } from './house-messages.ts';
 import { receiveEmail } from './inbox.ts';
 import { forgetUnconfirmed, sendDueReminders } from './reminders.ts';
 import { sendDueReports } from './report-emails.ts';
@@ -58,6 +59,7 @@ export default {
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
       payDueBills(baseContext(env, dependencies)),
       checkWeather(baseContext(env, dependencies)),
+      sendWhatRulesAllow(baseContext(env, dependencies)),
       sendDueReports(baseContext(env, dependencies)),
       forgetUnconfirmed(env.DB, now),
       sendDueReminders(baseContext(env, dependencies)),

@@ -2,11 +2,15 @@ import { z } from 'zod';
 import { daysBetween, MS_PER_DAY } from '../../shared/dates.ts';
 import { localDate } from '../../shared/format.ts';
 import {
+  type DueMessage,
   FREEZE_RULE_WORDS,
+  type HouseRules,
   isOnlyATime,
+  MOST_REMINDERS,
   REMINDER_GAP_DAYS,
   reminderRuleWords,
   repairRuleWords,
+  VISIT_RULE_WORDS,
 } from '../../shared/house-rules.ts';
 import { freezeWarning, type Letter, rentReminder, visitNotice } from '../../shared/letters.ts';
 import { fromCents } from '../../shared/money.ts';
@@ -17,7 +21,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { id } from './fields.ts';
 import { readHouseRules } from './house-rules.ts';
-import { findLease, type LeaseRow, placeOf, senderOf, standing, tenantsOf } from './leases.ts';
+import { addressesOf, findLease, type LeaseRow, placeOf, senderOf, standing, tenantsOf } from './leases.ts';
 import { freezeAt, STICKER_FOR, wasWarned } from './weather.ts';
 
 export const usualInput = {
@@ -147,7 +151,7 @@ const isSame = (message: Letter, letter: Letter): boolean =>
   message.subject === letter.subject && message.body === letter.body;
 
 /** Which of ypuf's own messages this is, word for word and still true. Null for anything else. */
-async function usualIn(ctx: ClusterContext, message: Message): Promise<Usual | null> {
+async function usualIn(ctx: ClusterContext, message: Words): Promise<Usual | null> {
   const writing = await startWriting(ctx, message.leaseId);
   const reminder = writeReminder(writing);
   if (reminder && isSame(message, reminder.letter)) {
@@ -159,49 +163,118 @@ async function usualIn(ctx: ClusterContext, message: Message): Promise<Usual | n
   return visit ? { kind: 'repair_visit', visit } : null;
 }
 
+type Words = Pick<Message, 'leaseId' | 'subject' | 'body'>;
+
 export const isUsual = async (ctx: ClusterContext, message: Message): Promise<boolean> =>
   (await usualIn(ctx, message)) !== null;
 
-async function wasSent(
+async function countSent(
   { db }: ClusterContext,
-  { leaseId }: Message,
+  { leaseId }: Words,
   where: 'subject = ? AND sent_at > ?' | 'body = ?',
   ...values: string[]
-): Promise<boolean> {
-  const row = await db
-    .prepare(`SELECT 1 FROM messages WHERE lease_id = ? AND sent_at IS NOT NULL AND ${where}`)
+): Promise<number> {
+  const sent = await db
+    .prepare(`SELECT count(*) AS sent FROM messages WHERE lease_id = ? AND sent_at IS NOT NULL AND ${where}`)
     .bind(leaseId, ...values)
-    .first();
-  return row !== null;
+    .first<number>('sent');
+  return sent ?? 0;
 }
 
-function wasRemindedLately(ctx: ClusterContext, message: Message): Promise<boolean> {
-  const since = new Date(ctx.now.getTime() - REMINDER_GAP_DAYS * MS_PER_DAY).toISOString();
-  return wasSent(ctx, message, 'subject = ? AND sent_at > ?', message.subject, since);
+/** Not twice in a few days, and not forever. */
+async function mayRemind(ctx: ClusterContext, message: Words, openSince: string): Promise<boolean> {
+  const lately = new Date(ctx.now.getTime() - REMINDER_GAP_DAYS * MS_PER_DAY).toISOString();
+  const sentSince = (moment: string) =>
+    countSent(ctx, message, 'subject = ? AND sent_at > ?', message.subject, moment);
+  const [recent, all] = await Promise.all([sentSince(lately), sentSince(openSince)]);
+  return recent === 0 && all < MOST_REMINDERS;
 }
 
-const wasToldThis = (ctx: ClusterContext, message: Message): Promise<boolean> =>
-  wasSent(ctx, message, 'body = ?', message.body);
+const isNewToThem = async (ctx: ClusterContext, message: Words): Promise<boolean> =>
+  (await countSent(ctx, message, 'body = ?', message.body)) === 0;
+
+type SendingRules = Pick<HouseRules, 'reminderDays' | 'repairs' | 'tellsOfVisits' | 'warnsOfFreeze'>;
+
+function visitRule({ repairs, tellsOfVisits }: SendingRules, visit: VisitRow): string | null {
+  if (visit.arrival !== null && !isOnlyATime(visit.arrival)) return null;
+  if (tellsOfVisits) return VISIT_RULE_WORDS;
+  const isTrusted = repairs?.vendors.some(({ id: trusted }) => trusted === visit.vendorId) ?? false;
+  return repairs && isTrusted && visit.isBooked === 1 ? repairRuleWords(repairs) : null;
+}
 
 /** The house rule that lets this message go out without asking. Null when there is none. */
-export async function ruleForMessage(ctx: ClusterContext, message: Message): Promise<string | null> {
-  const { reminderDays, repairs, warnsOfFreeze } = await readHouseRules(ctx);
-  if (reminderDays === null && repairs === null && !warnsOfFreeze) return null;
+async function ruleFor(ctx: ClusterContext, rules: SendingRules, message: Words): Promise<string | null> {
+  const { reminderDays, repairs, tellsOfVisits, warnsOfFreeze } = rules;
+  if (reminderDays === null && repairs === null && !tellsOfVisits && !warnsOfFreeze) return null;
   const usual = await usualIn(ctx, message);
-  if (usual?.kind === 'late_rent') {
-    const today = localDate(ctx.now, HOME_TIME_ZONE);
-    const isDue = reminderDays !== null && daysBetween(usual.openSince, today) >= reminderDays;
-    return isDue && !(await wasRemindedLately(ctx, message)) ? reminderRuleWords(reminderDays) : null;
+  switch (usual?.kind) {
+    case 'late_rent': {
+      const today = localDate(ctx.now, HOME_TIME_ZONE);
+      if (reminderDays === null || daysBetween(usual.openSince, today) < reminderDays) return null;
+      return (await mayRemind(ctx, message, usual.openSince)) ? reminderRuleWords(reminderDays) : null;
+    }
+    case 'freeze':
+      if (!warnsOfFreeze || (await wasWarned(ctx, message.leaseId, usual.freeze))) return null;
+      return FREEZE_RULE_WORDS;
+    case 'repair_visit': {
+      const rule = visitRule(rules, usual.visit);
+      return rule !== null && (await isNewToThem(ctx, message)) ? rule : null;
+    }
+    default:
+      return null;
   }
-  if (usual?.kind === 'freeze') {
-    const isNews = !(await wasWarned(ctx, message.leaseId, usual.freeze));
-    return warnsOfFreeze && isNews ? FREEZE_RULE_WORDS : null;
+}
+
+export const ruleForMessage = async (ctx: ClusterContext, message: Message): Promise<string | null> =>
+  ruleFor(ctx, await readHouseRules(ctx), message);
+
+/** Everything ypuf could write to one lease about now. */
+async function lettersFor(
+  ctx: ClusterContext,
+  writing: Writing,
+): Promise<{ about: About; letter: Letter }[]> {
+  const reminder = writeReminder(writing);
+  const warning = await writeWarning(ctx, writing);
+  const visits = await visitsTo(ctx, writing);
+  return [
+    ...(reminder ? [{ about: { kind: 'late_rent' as const }, letter: reminder.letter }] : []),
+    ...(warning ? [{ about: { kind: 'freeze' as const }, letter: warning.letter }] : []),
+    ...visits.map((visit) => ({
+      about: { kind: 'repair_visit' as const, repairId: visit.repairId },
+      letter: writeNotice(writing, visit),
+    })),
+  ];
+}
+
+/** What these rules would send right now, in the name of the person asking. Writes nothing down. */
+export async function messagesDue(
+  ctx: ClusterContext,
+  rules: SendingRules,
+): Promise<(DueMessage & { about: About })[]> {
+  const today = localDate(ctx.now, HOME_TIME_ZONE);
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT id FROM leases l WHERE cluster_id = ?1 AND moved_out_on IS NULL AND starts_on <= ?2
+         AND NOT EXISTS (SELECT 1 FROM leases next WHERE next.renews_id = l.id AND next.starts_on <= ?2)
+       ORDER BY created_at, rowid`,
+    )
+    .bind(ctx.clusterId, today)
+    .all<{ id: string }>();
+  const due: (DueMessage & { about: About })[] = [];
+  for (const { id: leaseId } of results) {
+    const writing = await startWriting(ctx, leaseId);
+    const tenants = tenantsOf(writing.lease);
+    for (const { about, letter } of await lettersFor(ctx, writing)) {
+      if ((await ruleFor(ctx, rules, { leaseId, ...letter })) === null) continue;
+      due.push({
+        leaseId,
+        place: placeOf(writing.lease),
+        tenants: tenants.map(({ name }) => name),
+        to: addressesOf(tenants),
+        ...letter,
+        about,
+      });
+    }
   }
-  if (!usual || repairs === null) return null;
-  const { vendorId, arrival, isBooked } = usual.visit;
-  const isCovered =
-    isBooked === 1 &&
-    repairs.vendors.some(({ id: trusted }) => trusted === vendorId) &&
-    (arrival === null || isOnlyATime(arrival));
-  return isCovered && !(await wasToldThis(ctx, message)) ? repairRuleWords(repairs) : null;
+  return due;
 }

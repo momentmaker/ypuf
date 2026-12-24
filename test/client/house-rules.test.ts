@@ -6,6 +6,7 @@ const NONE: HouseRules = {
   clusterId: 'c',
   reminderDays: null,
   repairs: null,
+  tellsOfVisits: false,
   warnsOfFreeze: false,
   notes: null,
   updatedAt: null,
@@ -14,6 +15,7 @@ const SOME: HouseRules = {
   clusterId: 'c',
   reminderDays: 5,
   repairs: { limit: '250.00', vendors: [{ id: 'v', name: 'Bluebonnet Plumbing' }] },
+  tellsOfVisits: true,
   warnsOfFreeze: true,
   notes: 'Nobody comes before 9.',
   updatedAt: '2026-12-24T12:00:00.000Z',
@@ -24,6 +26,7 @@ describe('house rules as they are typed', () => {
     expect(toRules(startRules(SOME))).toEqual({
       reminderDays: 5,
       repairs: { limit: '250.00', vendorIds: ['v'] },
+      tellsOfVisits: true,
       warnsOfFreeze: true,
       notes: 'Nobody comes before 9.',
     });
@@ -33,6 +36,7 @@ describe('house rules as they are typed', () => {
     expect(toRules(startRules(NONE))).toEqual({
       reminderDays: null,
       repairs: null,
+      tellsOfVisits: false,
       warnsOfFreeze: false,
       notes: null,
     });

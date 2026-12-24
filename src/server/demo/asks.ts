@@ -2,7 +2,13 @@ import { CATEGORIES, type CategoryId } from '../../shared/categories.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
 import { listOf, plural } from '../../shared/format.ts';
 import type { Home } from '../../shared/home.ts';
-import { type HouseRules, reminderRuleWords, repairRuleWords } from '../../shared/house-rules.ts';
+import {
+  FREEZE_RULE_WORDS,
+  type HouseRules,
+  reminderRuleWords,
+  repairRuleWords,
+  VISIT_RULE_WORDS,
+} from '../../shared/house-rules.ts';
 import { dollars } from '../../shared/money.ts';
 import type {
   BankLineList,
@@ -329,17 +335,27 @@ const freeze: Script = async (use) => {
   );
 };
 
+const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
 const rules: Script = async (use, { clusterId }) => {
-  const { reminderDays, repairs, notes } = await use<HouseRules>('Read your house rules', 'get_house_rules', {
-    clusterId,
-  });
+  const { reminderDays, repairs, tellsOfVisits, warnsOfFreeze, notes } = await use<HouseRules>(
+    'Read your house rules',
+    'get_house_rules',
+    { clusterId },
+  );
+  const letters = [
+    reminderDays !== null && reminderRuleWords(reminderDays),
+    tellsOfVisits && VISIT_RULE_WORDS,
+    warnsOfFreeze && FREEZE_RULE_WORDS,
+  ].filter((words) => words !== false);
   return done(
     inLines(
-      repairs || reminderDays !== null
-        ? 'Without asking, I can go ahead with:'
-        : 'Nothing but the bookkeeping. You haven’t written a rule yet.',
-      repairs && `• ${repairRuleWords(repairs)}`,
-      reminderDays !== null && `• ${reminderRuleWords(reminderDays)}`,
+      repairs
+        ? `Without asking, I can go ahead with ${lowerFirst(repairRuleWords(repairs))}.`
+        : 'Nothing but the bookkeeping. You haven’t written a rule for me yet.',
+      letters.length > 0
+        ? `ypuf itself writes to your tenants about: ${listOf(letters.map(lowerFirst))}.`
+        : 'ypuf can also remind tenants about rent by itself, without me. That’s off for now.',
       notes && `And I keep in mind: “${notes}”`,
       'For anything else that spends money, writes to a tenant, or deletes something, I ask. ypuf holds me to it.',
     ),

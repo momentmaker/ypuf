@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { MS_PER_DAY } from '../../shared/dates.ts';
 import type { PageNeed } from '../../shared/home.ts';
+import type { DueMessage } from '../../shared/house-rules.ts';
 import type { Letter } from '../../shared/letters.ts';
 import type { Message } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
-import { type Change, clusterChange } from '../operation.ts';
+import { type Change, clusterChange, clusterRead } from '../operation.ts';
 import { applyChange } from '../run.ts';
 import { id, line, paragraph } from './fields.ts';
+import { messageRules } from './house-rules.ts';
 import {
   addressesOf,
   findLease,
@@ -24,7 +26,7 @@ import {
 } from './leases.ts';
 import { MINE, type NeedSource } from './needs.ts';
 import { assignments, clusterOf, withoutUndefined } from './sql.ts';
-import { ruleForMessage, usualInput, writeUsual } from './usual-messages.ts';
+import { messagesDue, ruleForMessage, usualInput, writeUsual } from './usual-messages.ts';
 
 /** Enough for twenty rentals. It keeps ypuf from being useful for spam. */
 const EMAILS_A_DAY = 30;
@@ -144,6 +146,19 @@ function draft(
 }
 
 export const messageOperations = [
+  clusterRead({
+    name: 'preview_messages',
+    description:
+      'See what ypuf would email to tenants right now under some rules, before the owner turns them on: who, and every word. Sends nothing.',
+    input: z.strictObject({ clusterId: id, ...messageRules }),
+    role: 'viewer',
+    findCluster: async (_db, input) => input.clusterId,
+    async read(ctx, { clusterId: _, ...rules }): Promise<DueMessage[]> {
+      const due = await messagesDue(ctx, { repairs: null, ...rules });
+      return due.map(({ about: __, ...message }) => message);
+    },
+  }),
+
   clusterChange({
     name: 'draft_message',
     description:
@@ -250,7 +265,7 @@ export const messageOperations = [
   clusterChange({
     name: 'text_message',
     description:
-      'Get the names, phone numbers, and exact words to text a message to the tenants yourself. ypuf has no phone, so only use this when you can send texts, and call it right before you do. Send each person exactly these words. ypuf notes it as sent. noPhone names the tenants without a number, who get nothing. The owner has to approve it, unless their house rules cover it. Once they said yes, get_approval has the words in message.body and the numbers in message.phones.',
+      'Get the names, phone numbers, and exact words to text a message to the tenants yourself. ypuf has no phone, so only use this when your line can text people other than your own person, and call it right before you do. Send each person exactly these words. ypuf notes it as sent. noPhone names the tenants without a number, who get nothing. The owner has to approve it, unless their house rules cover it. Once they said yes, get_approval has the words in message.body and the numbers in message.phones.',
     input: z.strictObject({ messageId: id }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'messages', input.messageId),

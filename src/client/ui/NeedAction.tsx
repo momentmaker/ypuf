@@ -8,6 +8,7 @@ import { finishedWords } from '../street/words.ts';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 import { PaidButton } from './PaidButton.tsx';
+import { RemindByText } from './RemindByText.tsx';
 
 export interface Finished {
   words: string;
@@ -38,9 +39,13 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
     return (
       <>
         <PaidButton leaseId={need.recordId} amount={need.amount} today={today} onFinish={onFinish} />
-        <Link className="text-button" to={NEED_PAGES.rent.path(need.recordId)}>
-          See the lease
-        </Link>
+        {need.reminder && need.reminder.phones.length > 0 ? (
+          <RemindByText leaseId={need.recordId} {...need.reminder} />
+        ) : (
+          <Link className="text-button" to={NEED_PAGES.rent.path(need.recordId)}>
+            See the lease
+          </Link>
+        )}
       </>
     );
   }

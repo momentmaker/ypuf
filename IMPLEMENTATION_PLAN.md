@@ -78,15 +78,32 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Now: an AI you text
+## Now: messages that send themselves
+
+Owner (2026-12-24), about an AI that drafts a text and sends the owner a link: "i feel like that doesn't really need an ai to draft the message lol". So ypuf does it itself.
+
+| Slice             | What                                                                                                                | Migration               | Status         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------- | -------------- |
+| Automatic emails  | Late rent, who comes for a repair, and hard freezes, when a house rule says so. A preview shows who, and every word | `0022_own_messages.sql` | Complete       |
+| Text from a tap   | Late rent has a button that opens the owner's own texting app with the reminder in it                               |                         | Complete       |
+| ypuf's own number | Texts without a tap. Needs an account with a texting company, their approval, and tenants' OK                       |                         | Not wanted yet |
+
+**How it works**
+
+- The hourly job sends them, from 9 to 7 in Texas, in the name of whoever wrote the rules last, or of another admin once that person left. Answers go to their own email address.
+- Reminders come at most every 5 days, and 3 times about the same rent. One the owner texted counts, too.
+- It only sends what ypuf wrote from the books at that moment. A visit whose time says more than a time stays with the owner.
+- A demo never sends any.
+
+## Done: an AI you text
 
 Owner (2026-12-24): "let's find a way to make instinct work since it has a number with it."
 
-| Slice              | What                                                                                                                 | Migration               | Status      |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------- | ----------- |
-| A one-time code    | Settings writes a text with a code, and the AI trades it for a key. The real Instinct refused, so this is gone again | `0020_agent_keys.sql`   | Replaced    |
-| A login of its own | The owner makes the AI a login and saves it in its vault. It signs in at `/agent`, where a page has every tool       | `0021_agent_logins.sql` | Complete    |
-| The real Instinct  | The owner tries it on the live demo, with their own number on a pretend tenant                                       |                         | In progress |
+| Slice              | What                                                                                                                   | Migration               | Status   |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- | ----------------------- | -------- |
+| A one-time code    | Settings writes a text with a code, and the AI trades it for a key. The real Instinct refused, so this is gone again   | `0020_agent_keys.sql`   | Replaced |
+| A login of its own | The owner makes the AI a login and saves it in its vault. It signs in at `/agent`, where a page has every tool         | `0021_agent_logins.sql` | Complete |
+| The real Instinct  | It signed in with its vault and found the late tenant. Its line can only text its own person, so it can't text tenants |                         | Complete |
 
 **What we learned from Instinct itself**
 

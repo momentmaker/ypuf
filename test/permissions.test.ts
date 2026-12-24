@@ -66,6 +66,7 @@ const CLUSTER_RULES: Record<string, Rule> = {
   },
   remove_member: { role: 'admin', input: (f) => ({ clusterId: f.clusterId, userId: f.bystander.id }) },
   get_house_rules: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  preview_messages: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, reminderDays: 3 }) },
   set_house_rules: {
     role: 'admin',
     input: (f) => ({ clusterId: f.clusterId, reminderDays: 5, repairs: null, notes: null }),

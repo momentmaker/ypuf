@@ -2432,6 +2432,20 @@ mark {
   margin: 14px 0 26px;
 }
 
+.house-rules h2 {
+  margin-top: 44px;
+}
+
+.rule-lead {
+  max-width: 62ch;
+  margin: 8px 0 18px;
+  color: var(--soft);
+}
+
+.rule-preview {
+  margin: 18px 0 8px;
+}
+
 .rule-list {
   border-bottom: 1px solid var(--line);
 }

@@ -38,6 +38,9 @@ const letter = (
   ),
 });
 
+/** How every rent reminder starts, so that the last one can be found again. */
+export const REMINDER_SUBJECT = 'Rent for ';
+
 export function rentReminder(
   about: Addressed & { lease: Pick<LeaseDetail, 'balance' | 'openSince'>; today: string },
 ): Letter {
@@ -45,7 +48,7 @@ export function rentReminder(
   const since = lease.openSince === null ? '' : ` since ${longDay(lease.openSince, today)}`;
   return letter(
     about,
-    `Rent for ${lease.place}`,
+    `${REMINDER_SUBJECT}${lease.place}`,
     `A quick note that ${dollars(lease.balance)} in rent has been open${since}.`,
     'If you already sent it, thank you, and please ignore this. If something came up, write back and tell me when I can expect it.',
   );

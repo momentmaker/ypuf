@@ -1,17 +1,19 @@
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { asDone, dayName, dayOf, localDate } from '../../shared/format.ts';
+import { asDone, dayName, dayOf, listOf, localDate } from '../../shared/format.ts';
 import {
   BOOKINGS_A_WEEK,
   type HouseRules,
   MOST_REMINDER_DAYS,
+  MOST_REMINDERS,
   REMINDER_GAP_DAYS,
 } from '../../shared/house-rules.ts';
 import type { Vendor } from '../../shared/repairs.ts';
-import { useRole } from '../account.tsx';
+import { useAccount, useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { startRules, toRules, withVendor } from '../house-rules.ts';
+import { messageRules, startRules, type TypedRules, toRules, withVendor } from '../house-rules.ts';
+import { useSite } from '../site.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -20,7 +22,7 @@ import { Page } from '../ui/Shell.tsx';
 export function HouseRulesPage() {
   const cluster = useChosenCluster();
   return (
-    <Page title="House rules" subtitle="What your AI may do without asking">
+    <Page title="House rules" subtitle="What goes ahead without asking you">
       {cluster ? <Rules key={cluster.id} clusterId={cluster.id} /> : <p>Nothing is shared with you yet.</p>}
     </Page>
   );
@@ -33,11 +35,6 @@ function Rules({ clusterId }: { clusterId: string }) {
   return (
     <div className="settings house-rules">
       <ClusterSelect value={clusterId} />
-      <p className="lead">
-        Your AI keeps the books without asking. It asks you before it books a repair, writes to a tenant,
-        deletes something, or lets someone in. Tick what it can just go ahead with. ypuf checks every time,
-        whichever AI you use.
-      </p>
       <Problem error={error ?? vendorError} />
       {rules && vendors && (
         <RulesForm key={rules.updatedAt} rules={rules} vendors={vendors} isAdmin={isAdmin} />
@@ -57,6 +54,7 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
   const [typed, setTyped] = useState(() => startRules(rules));
   const change = (to: Partial<typeof typed>) => setTyped((now) => ({ ...now, ...to }));
   const isChanged = JSON.stringify(typed) !== JSON.stringify(startRules(rules));
+  const { user } = useAccount();
   const save = useAction(() => op('set_house_rules', { clusterId: rules.clusterId, ...toRules(typed) }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -64,8 +62,13 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
   };
   return (
     <form onSubmit={submit}>
+      <h2>ypuf writes to your tenants</h2>
+      <p className="rule-lead">
+        Tick one, and ypuf emails it by itself, in your name, from 9 to 7. No AI needed. Answers come to{' '}
+        {user.email}.
+      </p>
       <fieldset className="rule-list" disabled={!isAdmin}>
-        <legend className="unseen">House rules</legend>
+        <legend className="unseen">What ypuf writes to tenants</legend>
         <div className="rule">
           <label className="check">
             <input
@@ -91,11 +94,48 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
                 )}
               </Field>
               <p className="hint">
-                A short, kind message that ypuf writes. At most one every {REMINDER_GAP_DAYS} days.
+                At most one every {REMINDER_GAP_DAYS} days, and {MOST_REMINDERS} in all. After that, it’s up
+                to you.
               </p>
             </div>
           )}
         </div>
+        <div className="rule">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={typed.tellsOfVisits}
+              onChange={(event) => change({ tellsOfVisits: event.target.checked })}
+            />
+            <span className="name">Tell them who’s coming, once a repair has a day</span>
+          </label>
+        </div>
+        <div className="rule">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={typed.warnsOfFreeze}
+              onChange={(event) => change({ warnsOfFreeze: event.target.checked })}
+            />
+            <span className="name">Tell them when a hard freeze is coming</span>
+          </label>
+          {typed.warnsOfFreeze && (
+            <div className="rule-more">
+              <p className="hint">
+                How to keep the pipes from bursting, and where their water shuts off. Once for each freeze.
+              </p>
+            </div>
+          )}
+        </div>
+      </fieldset>
+      <Preview clusterId={rules.clusterId} typed={typed} />
+      <h2>Your AI goes ahead</h2>
+      <p className="rule-lead">
+        It keeps the books without asking. It asks before it books a repair, deletes something, or lets
+        someone in. ypuf checks every time, whichever AI you use.
+      </p>
+      <fieldset className="rule-list" disabled={!isAdmin}>
+        <legend className="unseen">What your AI may do</legend>
         <div className="rule">
           <label className="check">
             <input
@@ -125,23 +165,6 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
                 onChange={(vendorIds) => change({ vendorIds })}
               />
               <p className="hint">After {BOOKINGS_A_WEEK} in a week, it asks you again.</p>
-            </div>
-          )}
-        </div>
-        <div className="rule">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={typed.warnsOfFreeze}
-              onChange={(event) => change({ warnsOfFreeze: event.target.checked })}
-            />
-            <span className="name">Tell tenants when a hard freeze is coming</span>
-          </label>
-          {typed.warnsOfFreeze && (
-            <div className="rule-more">
-              <p className="hint">
-                How to keep the pipes from bursting, and where their water shuts off. Once for each freeze.
-              </p>
             </div>
           )}
         </div>
@@ -178,6 +201,43 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
       )}
       <Problem error={save.error} />
     </form>
+  );
+}
+
+/** Who would hear from ypuf right now, so nobody turns on a rule and wonders. */
+function Preview({ clusterId, typed }: { clusterId: string; typed: TypedRules }) {
+  const site = useSite();
+  const rules = messageRules(typed);
+  const isAny = rules.reminderDays !== null || rules.tellsOfVisits || rules.warnsOfFreeze;
+  const { data: due } = useRead('preview_messages', isAny ? { clusterId, ...rules } : null);
+  if (!isAny || !due) return null;
+  if (due.length === 0) {
+    return (
+      <p className="soft after" role="status">
+        Right now, that’s nobody.
+      </p>
+    );
+  }
+  return (
+    <div className="rule-preview" role="status">
+      <p>Right now, it would write to:</p>
+      <ul className="rows">
+        {due.map(({ leaseId, place, tenants, to, subject, body }) => (
+          <li key={`${leaseId} ${subject}`}>
+            <details className="more">
+              <summary>
+                {listOf(tenants)}:{' '}
+                <span className="soft">
+                  {to.length === 0 ? `${place}. No email address yet, so nothing goes out` : subject}
+                </span>
+              </summary>
+              <p className="letter">{body}</p>
+            </details>
+          </li>
+        ))}
+      </ul>
+      {site?.isDemo && <p className="soft after">A demo sends no email, whatever you tick.</p>}
+    </div>
   );
 }
 
@@ -222,7 +282,7 @@ function Lately({ clusterId }: { clusterId: string }) {
   const { data: entries } = useRead('list_activity', { clusterId, isByHouseRule: true, limit: SHOWN });
   if (!entries || entries.length === 0) return null;
   return (
-    <Section title="What it did without asking">
+    <Section title="What went ahead without asking">
       <ul className="rows changes">
         {entries.map(({ id, agent, summary, houseRule, createdAt }) => (
           <li key={id} className="row">

@@ -1,6 +1,6 @@
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
 import type { Home } from '../shared/home.ts';
-import type { HouseRules } from '../shared/house-rules.ts';
+import type { DueMessage, HouseRules } from '../shared/house-rules.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
 import type { PlaybookListing } from '../shared/playbook.ts';
 import type {
@@ -55,6 +55,7 @@ export interface Reads {
   get_report: WeekReport;
   get_year: YearInReview;
   get_weather: LocalWeather[];
+  preview_messages: DueMessage[];
   get_property: PropertyWithOwners;
   list_properties: Property[];
   list_expenses: ExpenseList;

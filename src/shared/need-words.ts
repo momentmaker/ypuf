@@ -39,6 +39,17 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
       };
     case 'hearing':
       return { what: need.title, amount: null, when: need.due === null ? '' : dayName(need.due, today) };
+    case 'rent': {
+      const { reminder } = need;
+      const reminded = reminder?.lastSentAt
+        ? `, reminded ${dayName(dayOf(reminder.lastSentAt, timeZone), today)}`
+        : '';
+      return {
+        what: need.title,
+        amount: need.amount === null ? null : dollars(need.amount),
+        when: pageNeedTime(need, today) + reminded,
+      };
+    }
     default:
       return {
         what: need.title,

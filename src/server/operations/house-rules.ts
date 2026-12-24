@@ -10,6 +10,7 @@ import { insertMany } from './sql.ts';
 interface RulesRow {
   reminderDays: number | null;
   limitCents: number | null;
+  tellsOfVisits: number;
   warnsOfFreeze: number;
   notes: string | null;
   updatedAt: string;
@@ -22,7 +23,8 @@ export async function readHouseRules({
 }: Pick<ClusterContext, 'db' | 'clusterId'>): Promise<HouseRules> {
   const row = await db
     .prepare(
-      `SELECT reminder_days AS reminderDays, repair_limit_cents AS limitCents, warns_of_freeze AS warnsOfFreeze, notes, updated_at AS updatedAt,
+      `SELECT reminder_days AS reminderDays, repair_limit_cents AS limitCents, tells_of_visits AS tellsOfVisits,
+              warns_of_freeze AS warnsOfFreeze, notes, updated_at AS updatedAt,
               (SELECT json_group_array(json_object('id', id, 'name', name)) FROM (
                  SELECT v.id, v.name FROM house_rule_vendors h JOIN vendors v ON v.id = h.vendor_id
                  WHERE h.cluster_id = r.cluster_id ORDER BY v.name COLLATE NOCASE)) AS vendorsJson
@@ -35,15 +37,17 @@ export async function readHouseRules({
       clusterId,
       reminderDays: null,
       repairs: null,
+      tellsOfVisits: false,
       warnsOfFreeze: false,
       notes: null,
       updatedAt: null,
     };
   }
-  const { limitCents, warnsOfFreeze, vendorsJson, ...rules } = row;
+  const { limitCents, tellsOfVisits, warnsOfFreeze, vendorsJson, ...rules } = row;
   return {
     clusterId,
     ...rules,
+    tellsOfVisits: tellsOfVisits === 1,
     warnsOfFreeze: warnsOfFreeze === 1,
     repairs: limitCents === null ? null : { limit: fromCents(limitCents), vendors: JSON.parse(vendorsJson) },
   };
@@ -64,11 +68,18 @@ async function requireVendors({ db, clusterId }: ClusterContext, vendorIds: stri
   if (known !== new Set(vendorIds).size) throw notFound('vendor');
 }
 
+/** The rules about messages to tenants. */
+export const messageRules = {
+  reminderDays: z.number().int().min(1).max(MOST_REMINDER_DAYS).nullable(),
+  tellsOfVisits: z.boolean().default(false),
+  warnsOfFreeze: z.boolean().default(false),
+};
+
 export const houseRuleOperations = [
   clusterRead({
     name: 'get_house_rules',
     description:
-      'What the owner lets you do without asking, and what else they want you to know. Read it before you work in a cluster, and follow the notes. reminderDays: a rent reminder from draft_usual_message goes out right away once rent was due that many days ago. repairs: book_repair goes ahead right away up to the limit with these vendors, and so does the message that tells the tenant. warnsOfFreeze: the message from draft_usual_message that a hard freeze is coming goes out right away, once for each freeze. Null, false, or no vendors means ask.',
+      'What goes ahead without asking the owner, and what else they want you to know. Read it before you work in a cluster, and follow the notes. ypuf emails the usual messages itself, from 9 to 7: rent reminders once rent was due reminderDays ago, who comes for a repair when tellsOfVisits is true, and a hard freeze when warnsOfFreeze is true. So leave those to ypuf. You may send one sooner with draft_usual_message, right away. repairs: book_repair goes ahead right away up to the limit with these vendors, and so does the message that tells the tenant. Null, false, or no vendors means ask.',
     input: z.strictObject({ clusterId: id }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
@@ -77,18 +88,18 @@ export const houseRuleOperations = [
 
   clusterChange({
     name: 'set_house_rules',
-    description: 'Say what an AI may do in a cluster without asking. Replaces the rules that were there.',
+    description:
+      'Say what goes ahead in a cluster without asking: which messages ypuf sends to tenants by itself, and what an AI may do. Replaces the rules that were there.',
     input: z.strictObject({
       clusterId: id,
-      reminderDays: z.number().int().min(1).max(MOST_REMINDER_DAYS).nullable(),
       repairs: z.strictObject({ limit: positivePrice, vendorIds: z.array(id).min(1).max(100) }).nullable(),
-      warnsOfFreeze: z.boolean().default(false),
+      ...messageRules,
       notes: paragraph.nullable(),
     }),
     role: 'admin',
     findCluster: async (_db, input) => input.clusterId,
     access: 'person',
-    async change(ctx, { clusterId, reminderDays, repairs, warnsOfFreeze, notes }) {
+    async change(ctx, { clusterId, reminderDays, repairs, tellsOfVisits, warnsOfFreeze, notes }) {
       const vendorIds = [...new Set(repairs?.vendorIds)];
       await requireVendors(ctx, vendorIds);
       const before = await readHouseRules(ctx);
@@ -97,19 +108,23 @@ export const houseRuleOperations = [
         statements: [
           ctx.db
             .prepare(
-              `INSERT INTO house_rules (cluster_id, reminder_days, repair_limit_cents, warns_of_freeze, notes, created_at, updated_at)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
+              `INSERT INTO house_rules (cluster_id, reminder_days, repair_limit_cents, tells_of_visits, warns_of_freeze, notes, set_by,
+                                        created_at, updated_at)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
                ON CONFLICT (cluster_id) DO UPDATE SET reminder_days = excluded.reminder_days,
                  repair_limit_cents = excluded.repair_limit_cents,
-                 warns_of_freeze = excluded.warns_of_freeze, notes = excluded.notes,
+                 tells_of_visits = excluded.tells_of_visits, warns_of_freeze = excluded.warns_of_freeze,
+                 notes = excluded.notes, set_by = excluded.set_by,
                  updated_at = excluded.updated_at`,
             )
             .bind(
               clusterId,
               reminderDays,
               repairs && toCents(repairs.limit),
+              Number(tellsOfVisits),
               Number(warnsOfFreeze),
               notes,
+              ctx.actor.userId,
               ctx.now.toISOString(),
             ),
           ctx.db.prepare('DELETE FROM house_rule_vendors WHERE cluster_id = ?').bind(clusterId),

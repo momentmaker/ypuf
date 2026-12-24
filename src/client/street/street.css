@@ -201,6 +201,12 @@
   overflow: hidden;
 }
 
+.info .what a {
+  text-decoration-color: rgb(195 207 234 / 0.35);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
 .info strong {
   display: block;
   margin-top: 6px;

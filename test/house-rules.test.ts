@@ -83,6 +83,7 @@ describe('house rules', () => {
       clusterId: sam.clusterId,
       reminderDays: null,
       repairs: null,
+      tellsOfVisits: false,
       warnsOfFreeze: false,
       notes: null,
       updatedAt: null,

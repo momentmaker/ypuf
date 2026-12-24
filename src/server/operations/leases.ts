@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { unitWords } from '../../shared/buildings.ts';
 import { daysAfter } from '../../shared/dates.ts';
-import type { PageNeed } from '../../shared/home.ts';
+import type { PageNeed, ReadyReminder } from '../../shared/home.ts';
+import { REMINDER_SUBJECT, rentReminder } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import type {
   ConditionNote,
@@ -333,23 +334,37 @@ const deadlineTitles: Record<Deadline['kind'], (row: LeaseRow) => string> = {
   lease_end: (row) => `${tenantNames(tenantsOf(row))}: lease ends`,
 };
 
+function readyReminder(
+  row: LeaseRow & { sender: string; remindedAt: string | null },
+  { today, ...open }: { balance: string; openSince: string | null; today: string },
+): ReadyReminder {
+  const tenants = tenantsOf(row);
+  const lease = { tenants, place: placeOf(row), ...open };
+  const { body } = rentReminder({ lease, sender: row.sender, today });
+  return { phones: phonesOf(tenants), body, lastSentAt: row.remindedAt };
+}
+
 /** Late rent, and what the law or the lease wants done by a day. */
 export const leaseNeeds: NeedSource = {
   statement: (ctx, day) =>
     ctx.db
       .prepare(
-        `${SELECT_LEASE}
-         WHERE l.cluster_id IN (${MINE}) AND (l.moved_out_on IS NULL OR l.moved_out_on >= ?2
-           OR (l.deposit_cents > 0 AND l.deposit_settled_on IS NULL))`,
+        `SELECT lease.*,
+           (SELECT COALESCE(NULLIF(name, ''), email) FROM "user" WHERE id = ?1) AS sender,
+           (SELECT max(sent_at) FROM messages m
+            WHERE m.lease_id = lease.id AND m.subject LIKE '${REMINDER_SUBJECT}%') AS remindedAt
+         FROM (${SELECT_LEASE}
+           WHERE l.cluster_id IN (${MINE}) AND (l.moved_out_on IS NULL OR l.moved_out_on >= ?2
+             OR (l.deposit_cents > 0 AND l.deposit_settled_on IS NULL))) lease`,
       )
       .bind(ctx.actor.userId, daysAfter(day, -DAYS_SHOWN_AFTER_LEAVING)),
   read: (rows, day) =>
-    (rows as LeaseRow[]).flatMap((row) => {
+    (rows as (LeaseRow & { sender: string; remindedAt: string | null })[]).flatMap((row) => {
       const at = row.unit === null ? '' : `${unitWords(row.unit)}: `;
       const need = (
         kind: PageNeed['kind'],
         what: string,
-        rest: Pick<PageNeed, 'title' | 'amount' | 'due'>,
+        rest: Pick<PageNeed, 'title' | 'amount' | 'due' | 'reminder'>,
       ) => ({
         kind,
         id: `${row.id} ${what}`,
@@ -366,6 +381,7 @@ export const leaseNeeds: NeedSource = {
               title: `Rent from ${tenantNames(tenantsOf(row))}`,
               amount: fromCents(balanceCents),
               due: openSince,
+              reminder: readyReminder(row, { balance: fromCents(balanceCents), openSince, today: day }),
             }),
           ]
         : [];

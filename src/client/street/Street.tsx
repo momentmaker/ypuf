@@ -4,7 +4,7 @@ import type { CategoryId } from '../../shared/categories.ts';
 import { capitalize, localDate, plural, recordWords } from '../../shared/format.ts';
 import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
-import { mailLines, needWords } from '../../shared/need-words.ts';
+import { mailLines, needPath, needWords } from '../../shared/need-words.ts';
 import { outsideWords } from '../../shared/outside.ts';
 import { roleAllows } from '../../shared/roles.ts';
 import { freezeNight } from '../../shared/weather.ts';
@@ -421,7 +421,7 @@ function NextNeed({ home, today, onFinish }: NextNeedProps) {
   return (
     <>
       <p className="what" title={what}>
-        {what}
+        {need.kind === 'rent' ? <Link to={needPath(need, home.id)}>{what}</Link> : what}
       </p>
       {amount && <strong>{amount}</strong>}
       <p>{when}</p>

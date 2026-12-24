@@ -7,9 +7,11 @@ import type { Vault } from './vault.ts';
 export const STICKER_NAME = 'Unit sticker';
 export const EMAIL_NAME = 'Email';
 export const AUTOPAY_NAME = 'Autopay';
+/** Sends what the house rules allow. */
+export const RULES_NAME = 'ypuf';
 
 /** Names in the log that are nobody's AI. */
-export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME];
+export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME, RULES_NAME];
 
 export interface Actor {
   userId: string;

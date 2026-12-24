@@ -46,6 +46,16 @@ export interface PageNeed {
   due: string | null;
   /** When it was reported or started. Shown when nothing is due. */
   since: string | null;
+  /** Only for late rent. */
+  reminder?: ReadyReminder;
+}
+
+/** The words for a tenant who is late, to text from the owner's own phone. */
+export interface ReadyReminder {
+  /** Empty when no tenant has a phone number. */
+  phones: { name: string; phone: string }[];
+  body: string;
+  lastSentAt: string | null;
 }
 
 export type Need = BillNeed | ReceiptNeed | RequestNeed | PageNeed;

@@ -15,6 +15,7 @@ import { Problem } from '../ui/Field.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
+import { RemindAboutLease } from '../ui/RemindByText.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
@@ -253,6 +254,7 @@ function LeaseRow({ lease, today, canWrite, onFinish }: LeaseRowProps) {
             about={namesOf(lease.tenants)}
             onFinish={onFinish}
           />
+          {lease.isLate && lease.movedOutOn === null && <RemindAboutLease lease={lease} today={today} />}
         </span>
       )}
     </li>

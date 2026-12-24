@@ -232,3 +232,28 @@ describe('leases', () => {
     ]);
   });
 });
+
+describe('late rent on the street', () => {
+  it('comes with the reminder, ready to text from the owner’s own phone', async () => {
+    // #given
+    const sam = await createUser('Sam Rivera');
+    const call = asPerson(sam);
+    const { id: propertyId } = await call('create_property', propertyInput(sam.clusterId));
+    const tenants = [{ name: 'Dana Ruiz', phone: '(512) 555-0147' }, { name: 'Lee Ruiz' }];
+    const dates = { startsOn: '2026-12-01', countFrom: '2026-12-01' };
+    const { id: leaseId } = await call('create_lease', leaseInput(propertyId, { tenants, ...dates }));
+    const reminder = async () => (await call('get_home', { today: '2026-12-23' })).homes[0].needs[0].reminder;
+    const before = await reminder();
+    // #when
+    const { id: messageId } = await call('draft_usual_message', { leaseId, about: { kind: 'late_rent' } });
+    await call('text_message', { messageId });
+    // #then
+    const message = (await call('get_lease', { leaseId })).messages[0];
+    expect(before).toEqual({
+      phones: [{ name: 'Dana Ruiz', phone: '(512) 555-0147' }],
+      body: message.body,
+      lastSentAt: null,
+    });
+    expect((await reminder()).lastSentAt).toBe(message.sentAt);
+  });
+});

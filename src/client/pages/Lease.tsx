@@ -19,6 +19,7 @@ import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
+import { RemindAboutLease } from '../ui/RemindByText.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
@@ -106,6 +107,9 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
         <p className={lease.isLate ? 'late' : ''}>{standingWords(lease, today)}.</p>
         {canWrite && isOpen && (
           <PaidButton leaseId={lease.id} amount={lease.balance} today={today} onFinish={setDone} />
+        )}
+        {canWrite && lease.isLate && lease.movedOutOn === null && (
+          <RemindAboutLease lease={lease} today={today} />
         )}
         {done && (
           <p role="status">
