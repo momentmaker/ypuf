@@ -178,12 +178,13 @@ Moving money, tenant screening, legal advice, filing on anyone's behalf, full do
 
 ## Needs the owner
 
-- [ ] Renew ypuf.com (expires 2027-02-24).
+- [x] Renew ypuf.com (expires 2027-02-24). It renews by itself at Porkbun, and it's already on Cloudflare (owner, 2026-12-24).
 - [ ] Two or three real addresses per county for testing (keep them out of the public repo).
 - [x] Pick from the proposed additions: all of them (2026-12-23).
 - [x] An address for "I need more than 3 properties" emails: upgrade@ypuf.com (2026-12-24).
-- [ ] Make sure upgrade@ypuf.com actually receives mail before launch.
+- [ ] Send a test email to upgrade@ypuf.com. Forwarding is on for every address at ypuf.com (checked 2026-12-24), but nobody has tried it.
+- [ ] Remove the old GitHub Pages records for ypuf.com and www.ypuf.com. They block the launch, and nothing answers there anymore.
 - [ ] The storage limit per account (1 GB proposed).
-- [ ] A Resend account with ypuf.com verified, and its API key stored as a secret. It sends the sign-in emails (100 a day are free).
-- [ ] Decide on Workers Paid ($5/month). Recommended for ypuf.com: weekly backups and big exports probably go over the free plan's 10 ms, and the free plan can only email addresses verified in your own Cloudflare account.
+- [ ] A Resend account with ypuf.com verified, and its API key stored as a secret. It sends the sign-in emails (100 a day are free). The owner will do this later. Until then Cloudflare can send them.
+- [x] Workers Paid: the owner already has it (2026-12-24). Backups and exports fit, and Cloudflare can email anyone once ypuf.com is set up for sending.
 - [ ] Privacy policy and terms before anyone else's tenant data goes into the hosted version.
