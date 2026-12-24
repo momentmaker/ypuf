@@ -234,7 +234,7 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 `/year` makes a picture to save or share, 1080 by 1350. The street is the same `HouseAsleep` as on the home screen, at midnight, whatever the hour is. It says three numbers and nothing that tells where the houses are. The money comes off with one checkbox.
 
 ### The landing page
-`Welcome` is where the personality goes: the full name, and an evening in which the windows go dark one by one until a single one needs your yes (`LightsOut`). Its features are a list of links into the demo, not cards. Its class names carry their own prefixes, because every stylesheet is global.
+`Welcome` is where the personality goes: the full name, and one evening from top to bottom, whatever the hour is outside (`useEvening`). The sun sets while the windows go dark one by one until a single one needs your yes (`LightsOut`). Its features are houses along a street (`Walk`), and each light goes out as someone scrolls past. At the bottom it's midnight. Its class names carry their own prefixes, because every stylesheet is global.
 
 ### The demo's AI
 `DemoAi` sits beside the page from 1440px, over it below that, and in a bottom sheet on phones. From 1440px the page makes room for it instead of hiding behind it. It says that it follows a script. What it did is a list of steps with checks, then its answer, then one link to where it shows.

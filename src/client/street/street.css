@@ -267,6 +267,15 @@ a.do:hover {
   opacity: 1;
 }
 
+.cat-on-lawn {
+  position: absolute;
+  left: 48.5%;
+  bottom: calc(var(--below) - 40px);
+  z-index: 3;
+  width: 62px;
+  overflow: visible;
+}
+
 .tail {
   transform-origin: 15px -3px;
   animation: tail 4s ease-in-out infinite;
@@ -293,6 +302,12 @@ a.do:hover {
 }
 
 @media (max-width: 760px) {
+  .cat-on-lawn {
+    left: 44%;
+    bottom: calc(var(--below) - 34px);
+    width: 48px;
+  }
+
   .scene {
     --below: calc(var(--info) + 34px * var(--scale, 1) + 64px);
   }

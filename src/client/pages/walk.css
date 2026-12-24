@@ -1,0 +1,102 @@
+/* Each house stands on the line under its words, the way they stand on the table of properties. */
+
+.walk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 72px;
+  margin-top: 20px;
+}
+
+.walk li {
+  border-bottom: 1px solid var(--line);
+}
+
+.walk a {
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  gap: 24px;
+  align-items: end;
+  height: 100%;
+  padding-top: 44px;
+  text-decoration: none;
+}
+
+.walk svg {
+  justify-self: end;
+  width: 184px;
+  height: auto;
+  margin-bottom: -23px;
+  overflow: visible;
+}
+
+.walk-words {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 20px;
+}
+
+.walk-name {
+  font: 400 1.625rem / 1.2 var(--display);
+}
+
+.walk a:hover .walk-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+}
+
+.walk-about {
+  color: var(--soft);
+  font-size: 1.0625rem;
+}
+
+.walk-status {
+  display: grid;
+  margin-top: 4px;
+}
+
+.walk-status > span {
+  grid-area: 1 / 1;
+  transition: opacity 0.7s var(--ease-out);
+}
+
+.walk-needs {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.walk-handled {
+  color: var(--soft);
+}
+
+.walk-handled,
+.off .walk-needs {
+  opacity: 0;
+}
+
+.off .walk-handled {
+  opacity: 1;
+}
+
+@media (max-width: 1100px) {
+  .walk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .walk a {
+    grid-template-columns: 122px minmax(0, 1fr);
+    gap: 18px;
+    padding-top: 36px;
+  }
+
+  .walk svg {
+    width: 116px;
+    margin-bottom: -15px;
+  }
+
+  .walk-name {
+    font-size: 1.4375rem;
+  }
+}

@@ -1,40 +1,36 @@
-import { type MouseEvent, type ReactNode, useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { DEMO_ASKS, DEMO_URL, type DemoAskId, REAL_URL, type Site } from '../../shared/demo.ts';
-import type { ApiError } from '../api.ts';
 import { useAction } from '../data.ts';
 import { openDemo } from '../demo/open.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
+import { CatOnLawn } from '../street/Lot.tsx';
+import { useSky } from '../street/SkyProvider.tsx';
+import { useEvening } from '../street/useEvening.ts';
 import { AgentAddress } from '../ui/CopyText.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Icon, LitWindow } from '../ui/Icon.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { TellMe } from '../ui/TellMe.tsx';
+import { DemoLink, type Door } from './DemoLink.tsx';
 import { LightsOut } from './LightsOut.tsx';
 import { Neighbors } from './Neighbors.tsx';
+import { Walk } from './Walk.tsx';
 import './welcome.css';
 
 const NAME = 'your property, unf*ed';
 const OWN_PATH = '/welcome';
-
-interface Door {
-  isDemo: boolean;
-  isOpeningSoon: boolean;
-  /** Where the visitor was headed when they landed here. */
-  next: string;
-  go: (to: string) => void;
-  isBusy: boolean;
-  error: ApiError | null;
-}
 
 /** The first thing a stranger sees: what ypuf is for, and a way into the demo from everywhere. */
 export function WelcomePage() {
   const site = useSite();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const { light } = useSky();
   useDocumentTitle('ypuf');
+  useEvening();
   const enter = useAction(async (to: string) => {
     await openDemo();
     window.scrollTo(0, 0);
@@ -50,30 +46,18 @@ export function WelcomePage() {
     error: enter.error,
   };
   return (
-    <div className="welcome">
+    <div
+      className="welcome"
+      style={{ '--ground-end': light.ground.at(-1), '--sky-top': light.sky[0] } as CSSProperties}
+    >
       <Hero door={door} />
       <main className="work">
         <OneAsk door={door} />
-        <Everything door={door} />
+        <Walk door={door} />
         <Yours site={site} />
       </main>
       <Goodnight door={door} />
     </div>
-  );
-}
-
-/** Leads into the demo. Opens it first when this visitor hasn't yet. */
-function DemoLink({ door, to, children }: { door: Door; to: string; children: ReactNode }) {
-  if (!door.isDemo) return <a href={DEMO_URL + to}>{children}</a>;
-  const open = (event: MouseEvent) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-    event.preventDefault();
-    if (!door.isBusy) door.go(to);
-  };
-  return (
-    <Link to={to} onClick={open}>
-      {children}
-    </Link>
   );
 }
 
@@ -158,6 +142,7 @@ function Hero({ door }: { door: Door }) {
         <WayIn door={door} />
       </Say>
       <LightsOut />
+      <CatOnLawn />
     </Backdrop>
   );
 }
@@ -233,93 +218,6 @@ function OneAsk({ door }: { door: Door }) {
   );
 }
 
-const PARTS: { name: string; about: string; to: string }[] = [
-  {
-    name: 'Your week',
-    about: 'What came in, what went out, what’s open, and what your AI did. In your email on Monday morning.',
-    to: '/report',
-  },
-  {
-    name: 'Your year',
-    about:
-      'A picture of your street with every light out, and what you got done. No addresses, so show it around.',
-    to: '/year',
-  },
-  {
-    name: 'Rent',
-    about:
-      'Who paid, who’s late, and a kind reminder ready to send. Drop in a bank file and it finds the payments.',
-    to: '/rent',
-  },
-  {
-    name: 'Repairs',
-    about:
-      'Tenants scan a sticker to report a problem, photo and all. It also knows trash day and the Wi-Fi, so they don’t have to text you.',
-    to: '/repairs',
-  },
-  {
-    name: 'Fair prices',
-    about: 'Hold a quote up against what other landlords nearby paid for the same job.',
-    to: '/repairs',
-  },
-  {
-    name: 'Expenses',
-    about: 'Snap a receipt and call it whatever you like. It lands on the right line of the tax form.',
-    to: '/expenses',
-  },
-  {
-    name: 'Bills',
-    about:
-      'Mortgage, insurance, and lawn care fill themselves in. Every loan payment splits into interest and principal.',
-    to: '/bills',
-  },
-  {
-    name: 'Tax time',
-    about: 'Your year laid out like Schedule E, depreciation included, with anything odd pointed out.',
-    to: '/tax-time',
-  },
-  {
-    name: 'Property tax',
-    about: 'Is the county charging you too much? See the homes that say so, and get the protest letter.',
-    to: '/taxes',
-  },
-  {
-    name: 'Listings',
-    about: 'An ad that reads well, stays clear of fair housing trouble, and is ready for Zillow.',
-    to: '/listings',
-  },
-  {
-    name: 'Leases and deadlines',
-    about: 'Deposits, renewals, and notices, with the Texas rules and how many days you have left.',
-    to: '/rent',
-  },
-  {
-    name: 'Every kind of place',
-    about:
-      'Houses, condos, townhouses, and fourplexes with a door for each unit. Owned by you, your LLC, or both.',
-    to: '/properties',
-  },
-];
-
-function Everything({ door }: { door: Door }) {
-  return (
-    <section>
-      <h2>Everything you’d pay a manager for.</h2>
-      <ul className="manager-parts">
-        {PARTS.map(({ name, about, to }) => (
-          <li key={name}>
-            <DemoLink door={door} to={to}>
-              <span className="manager-part">{name}</span>
-              <span className="manager-does">{about}</span>
-              <Icon name="forward" />
-            </DemoLink>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 function Yours({ site: { isDemo, contactEmail, sourceUrl } }: { site: Site }) {
   return (
     <section className="yours-to-keep">
@@ -327,13 +225,9 @@ function Yours({ site: { isDemo, contactEmail, sourceUrl } }: { site: Site }) {
       <dl>
         <div>
           <dt>Bring your own AI</dt>
-          <dd>Claude, ChatGPT, or any AI that takes connectors. It works in ypuf the way you do.</dd>
-        </div>
-        <div>
-          <dt>You have the last word</dt>
           <dd>
-            It asks before it books a repair, writes to a tenant, or deletes a record. Write a house rule, and
-            the small things go ahead. It never touches your money.
+            Claude, ChatGPT, or any AI that takes connectors. It works in ypuf the way you do, and it never
+            touches your money.
           </dd>
         </div>
         <div>
@@ -366,12 +260,14 @@ function Yours({ site: { isDemo, contactEmail, sourceUrl } }: { site: Site }) {
 
 function Goodnight({ door }: { door: Door }) {
   return (
-    <Backdrop className="welcome-hero goodnight">
+    <Backdrop className="welcome-hero goodnight asleep">
       <Say>
-        <h2>Then the evening is yours.</h2>
+        <h2>Lights out.</h2>
+        <p>The rest of the evening is yours.</p>
         <WayIn door={door} />
       </Say>
       <Neighbors isAsleep />
+      <CatOnLawn />
     </Backdrop>
   );
 }

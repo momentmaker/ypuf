@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { eveningSky } from './evening.ts';
 import { LightPaints } from './Lot.tsx';
 import {
   AUSTIN,
@@ -34,10 +35,14 @@ interface Sky {
   moon: { height: number; hourAngle: number; phase: number };
   season: Season;
   place: Place;
+  /** Someone has had rentals in this browser. */
+  isKnownPlace: boolean;
   /** Which sky to show: the one over the owner's properties. */
   standAt: (state: string, zip: string) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  /** Shows an evening instead of the real sky, with the sun this high. Null goes back. */
+  showEvening: (height: number | null) => void;
 }
 
 const SkyContext = createContext<Sky | null>(null);
@@ -76,6 +81,7 @@ export function SkyProvider({ children }: { children: ReactNode }) {
   const now = useNow();
   const [place, setPlace] = useState(rememberedPlace);
   const [theme, saveTheme] = useState(rememberedTheme);
+  const [evening, showEvening] = useState<number | null>(null);
 
   const standAt = useCallback((state: string, zip: string) => {
     localStorage.setItem(PLACE_KEY, `${state} ${zip}`);
@@ -88,20 +94,21 @@ export function SkyProvider({ children }: { children: ReactNode }) {
 
   const sky = useMemo((): Sky => {
     const sun = sunAt(now, place);
+    const real = { light: lightAt(sun.height), sun, moon: moonAt(now, place) };
     return {
-      light: lightAt(sun.height),
-      sun,
-      moon: moonAt(now, place),
+      ...(evening === null ? real : eveningSky(evening)),
       season: seasonAt(now, place.state),
       place,
+      isKnownPlace: localStorage.getItem(PLACE_KEY) !== null,
       standAt,
       theme,
       setTheme,
+      showEvening,
     };
-  }, [now, place, standAt, theme, setTheme]);
+  }, [now, place, standAt, theme, setTheme, evening]);
 
   const bySun = isDaylight(sky.sun.height) ? 'day' : 'night';
-  const worksIn = theme === 'sun' ? bySun : theme;
+  const worksIn = evening !== null ? 'night' : theme === 'sun' ? bySun : theme;
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = worksIn;
     document.documentElement.style.setProperty('--night', sky.light.night.toFixed(3));

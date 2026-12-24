@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AccountProvider } from './account.tsx';
+import type { ApiError } from './api.ts';
 import { useRead } from './data.ts';
 import { DemoAi } from './demo/DemoAi.tsx';
 import { ApprovalPage } from './pages/Approval.tsx';
@@ -50,6 +51,7 @@ import { SiteProvider, useSite } from './site.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
+import { useSunsetForStrangers } from './street/useEvening.ts';
 
 export function App() {
   return (
@@ -133,6 +135,11 @@ function SignedIn() {
       </AccountProvider>
     );
   }
+  return <OnTheWay error={error} reload={reload} />;
+}
+
+function OnTheWay({ error, reload }: { error: ApiError | undefined; reload: () => void }) {
+  useSunsetForStrangers();
   return (
     <Backdrop>
       <Say>

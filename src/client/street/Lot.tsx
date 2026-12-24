@@ -112,6 +112,15 @@ export function MailboxOnLot() {
   );
 }
 
+/** The cat without its mailbox, for a street where nobody lives yet. */
+export function CatOnLawn() {
+  return (
+    <svg className="cat-on-lawn" viewBox="-16 -34 44 36" aria-hidden="true">
+      <Cat />
+    </svg>
+  );
+}
+
 function Cat() {
   return (
     <g {...CAT}>

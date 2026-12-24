@@ -78,7 +78,6 @@
 }
 
 .goodnight {
-  height: 82svh;
   min-height: 600px;
 }
 
@@ -94,6 +93,7 @@
   display: grid;
   gap: 128px;
   padding-block: 112px 136px;
+  background: linear-gradient(var(--ground-end), #111d47 30%, #0d1738 70%, var(--sky-top));
 }
 
 .welcome .work h2 {
@@ -185,8 +185,7 @@
   margin-top: 14px;
 }
 
-.other-asks a,
-.manager-parts a {
+.other-asks a {
   display: grid;
   align-items: center;
   text-decoration: none;
@@ -201,14 +200,12 @@
   font-size: 1.1875rem;
 }
 
-.other-asks .icon,
-.manager-parts .icon {
+.other-asks .icon {
   color: var(--soft);
   transition: transform 0.25s var(--ease-out);
 }
 
-.other-asks a:hover .icon,
-.manager-parts a:hover .icon {
+.other-asks a:hover .icon {
   transform: translateX(5px);
   color: var(--ink);
 }
@@ -221,31 +218,6 @@
   max-width: 36em;
   margin-top: 8px;
   font-size: 1.1875rem;
-}
-
-.manager-parts {
-  margin-top: 36px;
-  border-bottom: 1px solid var(--line);
-}
-
-.manager-parts a {
-  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) 22px;
-  gap: 32px;
-  min-height: 84px;
-  padding: 18px 0;
-}
-
-.manager-part {
-  font: 400 1.625rem / 1.2 var(--display);
-}
-
-.manager-does {
-  font-size: 1.1875rem;
-  color: var(--soft);
-}
-
-.manager-parts a:hover .manager-does {
-  color: var(--ink);
 }
 
 .yours-to-keep dl {
@@ -349,19 +321,5 @@
   .other-asks ul,
   .yours-to-keep dl {
     grid-template-columns: 1fr;
-  }
-
-  .manager-parts a {
-    grid-template-columns: 1fr 22px;
-    gap: 4px 16px;
-  }
-
-  .manager-does {
-    grid-area: 2 / 1;
-    font-size: 1.0625rem;
-  }
-
-  .manager-parts .icon {
-    grid-area: 1 / 2 / span 2;
   }
 }
