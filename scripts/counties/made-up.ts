@@ -1,5 +1,5 @@
 import type { CountyId, ParcelBuilding } from '../../src/shared/taxes.ts';
-import { insertParcels, insertRoll, type Parcel } from './parcel.ts';
+import { insertParcels, insertRoll, MADE_UP, type Parcel } from './parcel.ts';
 
 /** A home that doesn't exist, for showing ypuf to people without showing anyone's real house. */
 export interface MadeUpHome {
@@ -16,8 +16,6 @@ export interface MadeUpHome {
   /** What the homes around it should say it is worth. */
   similarHomes: number;
 }
-
-const ACCOUNT_PREFIX = 'MU';
 
 /** How far each neighbor is from the middle one, in percent: value, size, and land. Then years of age. */
 const NEIGHBORS: readonly [value: number, size: number, land: number, years: number][] = [
@@ -66,7 +64,7 @@ function onItsStreet(home: MadeUpHome, position: number, taken: ReadonlySet<stri
   ) => ({
     ...shared,
     ...own,
-    account: `${ACCOUNT_PREFIX}${position}${String(i).padStart(2, '0')}`,
+    account: `${MADE_UP}${position}${String(i).padStart(2, '0')}`,
     address: own.address.toUpperCase(),
     buildingValue: own.marketValue - own.landValue,
     appraisedValue: own.marketValue,
@@ -103,7 +101,7 @@ export function madeUpSql(taxYear: number, homes: readonly MadeUpHome[], loadedA
   const taken = new Set(homes.map(({ address }) => address.toUpperCase()));
   const counties = [...new Set(homes.map(({ county }) => county))];
   return [
-    `DELETE FROM parcels WHERE account LIKE '${ACCOUNT_PREFIX}%';`,
+    `DELETE FROM parcels WHERE account LIKE '${MADE_UP}%';`,
     'DELETE FROM rolls WHERE NOT EXISTS (SELECT 1 FROM parcels WHERE parcels.county = rolls.county);',
     ...counties.flatMap((county) => {
       const roll = {
@@ -118,6 +116,6 @@ export function madeUpSql(taxYear: number, homes: readonly MadeUpHome[], loadedA
       return [...insertParcels(roll, parcels), insertRoll(roll, loadedAt, 'INSERT OR IGNORE')];
     }),
     `UPDATE parcels SET tax_year = (SELECT tax_year FROM rolls WHERE rolls.county = parcels.county)
-     WHERE account LIKE '${ACCOUNT_PREFIX}%';`,
+     WHERE account LIKE '${MADE_UP}%';`,
   ].join('\n');
 }

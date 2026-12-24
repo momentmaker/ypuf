@@ -29,6 +29,9 @@ export interface Roll {
   asOf: string;
 }
 
+/** Starts the account number of every home that doesn't exist. No county uses it. */
+export const MADE_UP = 'MU';
+
 /** Enough to find it by address and to compare it with others. */
 export function isUsable(parcel: Parcel): boolean {
   return (
@@ -110,6 +113,7 @@ export function insertRoll(roll: Roll, loadedAt: Date, insert: 'INSERT' | 'INSER
 /**
  * SQL that replaces one county's homes, in files small enough for the database to run one at a time.
  * The county's roll is removed first and written last, so nobody sees a county that is only half there.
+ * Made-up homes stay, and come along to the new year.
  */
 export function toSqlFiles(roll: Roll, parcels: Parcel[], loadedAt: Date): string[] {
   const county = literal(roll.county);
@@ -118,12 +122,16 @@ export function toSqlFiles(roll: Roll, parcels: Parcel[], loadedAt: Date): strin
     ...Array.from(
       { length: DELETES },
       () =>
-        `DELETE FROM parcels WHERE id IN (SELECT id FROM parcels WHERE county = ${county} LIMIT ${ROWS_PER_DELETE});`,
+        `DELETE FROM parcels WHERE id IN (
+           SELECT id FROM parcels WHERE county = ${county} AND account NOT LIKE '${MADE_UP}%' LIMIT ${ROWS_PER_DELETE});`,
     ),
   ];
   return [
     clear.join('\n'),
     ...chunksOf(insertParcels(roll, parcels), STATEMENTS_PER_FILE).map((some) => some.join('\n')),
-    insertRoll(roll, loadedAt, 'INSERT'),
+    [
+      `UPDATE parcels SET tax_year = ${roll.taxYear} WHERE county = ${county} AND account LIKE '${MADE_UP}%';`,
+      insertRoll(roll, loadedAt, 'INSERT'),
+    ].join('\n'),
   ];
 }

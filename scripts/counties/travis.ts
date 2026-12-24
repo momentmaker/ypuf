@@ -1,10 +1,17 @@
 import { spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { pipeline } from 'node:stream/promises';
 import type { ParcelBuilding } from '../../src/shared/taxes.ts';
+import type { Offer } from './newest.ts';
 import { isUsable, onePerAccount, type Parcel, type Roll } from './parcel.ts';
 
 /** Where each field sits in a line, from the district's own layout file (Legacy 8.0.33). Counted from 1. */
 type Field = readonly [start: number, end: number];
+
+const DOWNLOADS = 'https://traviscad.org/publicinformation';
+/** Such as "2026 Preliminary Appraisal Roll Export" and "2025 Certified Export (July)", but not "Special Export". */
+const EXPORT_NAME = /^(\d{4}) (Preliminary|Certified)(?: Appraisal)?(?: Roll)? Export\b/;
 
 const LAYOUT = '8.0.0.33';
 const HEADER = { runDate: [1, 10], year: [57, 60], layout: [175, 184] } satisfies Record<string, Field>;
@@ -168,4 +175,45 @@ export async function readTravis(
     if (parcel) parcels.push(parcel);
   }
   return { roll, parcels: onePerAccount(parcels) };
+}
+
+export interface TravisExport extends Offer {
+  url: string;
+}
+
+/** The files that the district's own page links to, by what it calls them. */
+export function readExports(page: string, address: string): TravisExport[] {
+  const site = new URL(address).hostname;
+  const found = [...page.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>(.*?)<\/a>/gs)].flatMap(
+    ([, href = '', label = '']): TravisExport[] => {
+      const name = label
+        .replace(/<[^>]*>|\s+/g, ' ')
+        .replace(/ +/g, ' ')
+        .trim();
+      const [, year, stage] = EXPORT_NAME.exec(name) ?? [];
+      const url = new URL(href.replaceAll('&amp;', '&'), address);
+      if (!year || url.hostname !== site) return [];
+      return [
+        { taxYear: Number(year), stage: stage === 'Certified' ? 'certified' : 'preliminary', url: url.href },
+      ];
+    },
+  );
+  if (found.length === 0) {
+    throw new Error(
+      `${address} has no values that ypuf knows. The district may have changed the names of its files.`,
+    );
+  }
+  return found;
+}
+
+export async function offersOfTravis(): Promise<TravisExport[]> {
+  const response = await fetch(DOWNLOADS);
+  if (!response.ok) throw new Error(`${DOWNLOADS} answered ${response.status}`);
+  return readExports(await response.text(), DOWNLOADS);
+}
+
+export async function downloadTravis(url: string, to: string): Promise<void> {
+  const response = await fetch(url);
+  if (!response.ok || !response.body) throw new Error(`${url} answered ${response.status}`);
+  await pipeline(response.body, createWriteStream(to));
 }

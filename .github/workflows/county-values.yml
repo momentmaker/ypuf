@@ -1,0 +1,42 @@
+name: County values
+
+on:
+  schedule:
+    # Notices go out in April, and the last final values are in by fall.
+    - cron: "23 9 * 4-10 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: county-values
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Load what is new
+        env:
+          CF_SEND_TELEMETRY: "false"
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          DATABASE_IDS: ${{ secrets.COUNTIES_DATABASE_IDS }}
+        run: |
+          if [ -z "$DATABASE_IDS" ]; then
+            echo "Not set up yet. See docs/self-hosting.md."
+            exit 0
+          fi
+          failed=0
+          for id in $DATABASE_IDS; do
+            echo "::add-mask::$id"
+            COUNTIES_DATABASE_ID="$id" pnpm counties new --remote || failed=1
+          done
+          exit $failed

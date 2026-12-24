@@ -165,9 +165,30 @@ It needs Cloudflare's paid plan while you load it. Both counties together come t
 
 If a load stops partway, run the same command again with `--resume`. Until it's done, that county says it has no records.
 
-**When to load again.** Twice a year. In April, once the counties send out notices, load the new values with `--preliminary` at the end. In fall, when the final ones are out, load them without it. The deadline and the tax year follow what you loaded, so don't load spring values before the notices go out. Loading them is also what sends the emails that strangers asked for on `/check`.
+**When to load again.** Twice a year, and one command knows when:
 
-**Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file and run `pnpm counties made-up <the file> --remote`. `scripts/counties/made-up.example.json` has the demo's three rentals. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county takes its made-up homes away, so put them back afterwards. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
+```sh
+pnpm counties new --remote
+```
+
+It loads the spring values from April 15 on, once most notices are out, and the final ones as soon as a county has them. Any other time it says `nothing new`. Loading spring values is also what sends the emails that strangers asked for on `/check`.
+
+**Let GitHub do it.** If your copy of ypuf is on GitHub, `.github/workflows/county-values.yml` runs that command for you every Monday and Thursday from April to October. It does nothing until you set it up:
+
+1. In Cloudflare, [make an API token](https://dash.cloudflare.com/profile/api-tokens) with one permission: Account, D1, Edit. That lets it into every D1 database in the account, so treat it like a password.
+2. Hand it to GitHub, with your account's ID and the `countiesDatabaseId` from your hosting file. With a demo, give both ids with a space between them. Each command asks for the value, so none of it ends up in your terminal's history:
+
+   ```sh
+   gh secret set CLOUDFLARE_API_TOKEN
+   gh secret set CLOUDFLARE_ACCOUNT_ID
+   gh secret set COUNTIES_DATABASE_IDS
+   ```
+
+3. Try it: `gh workflow run county-values.yml`.
+
+GitHub emails you when a run fails, for example because a county changed its files. Nothing is loaded then, and the old values stay. GitHub also turns off scheduled runs in a public repository after 60 days without a commit. It emails you about that too, and turning them back on is one click.
+
+**Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file and run `pnpm counties made-up <the file> --remote`. `scripts/counties/made-up.example.json` has the demo's three rentals. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county leaves them alone and moves them to its year. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
 
 ## Run a demo
 
@@ -188,7 +209,7 @@ The demo is ypuf with one setting changed. Anyone can open it without signing up
    HOSTING=demo pnpm ship
    ```
 
-For the property tax pages, make a counties database for it too, as in [Property taxes](#property-taxes), and load `scripts/counties/made-up.example.json` last. The very first visitor waits about ten seconds while the rentals are made up. Everyone after that gets a copy in a second or two. A fresh set is made every day in the background.
+For the property tax pages, make a counties database for it too, as in [Property taxes](#property-taxes), and load `scripts/counties/made-up.example.json` too. The very first visitor waits about ten seconds while the rentals are made up. Everyone after that gets a copy in a second or two. A fresh set is made every day in the background.
 
 ## Update it
 

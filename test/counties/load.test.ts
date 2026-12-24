@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { type Parcel, type Roll, toSqlFiles } from '../../scripts/counties/parcel.ts';
 
 const ROLL: Roll = { county: 'travis', taxYear: 2026, stage: 'certified', asOf: '2026-07-18' };
@@ -33,6 +33,13 @@ async function load(roll: Roll, parcels: Parcel[]): Promise<void> {
 }
 
 const all = async (sql: string) => (await counties().prepare(sql).all()).results;
+
+beforeEach(async () => {
+  await counties().batch([
+    counties().prepare('DELETE FROM parcels'),
+    counties().prepare('DELETE FROM rolls'),
+  ]);
+});
 
 describe('loading a county', () => {
   it('keeps every fact, and a key to find the address by', async () => {
@@ -74,6 +81,18 @@ describe('loading a county', () => {
     expect(await all('SELECT county, account FROM parcels ORDER BY county')).toEqual([
       { county: 'travis', account: '900003' },
       { county: 'williamson', account: '900001' },
+    ]);
+  });
+
+  it('keeps made-up homes, and moves them to the new year', async () => {
+    // #given
+    await load(ROLL, [PARCEL, { ...PARCEL, account: 'MU100' }]);
+    // #when
+    await load({ ...ROLL, taxYear: 2027 }, [{ ...PARCEL, account: '900003' }]);
+    // #then
+    expect(await all('SELECT account, tax_year FROM parcels ORDER BY account')).toEqual([
+      { account: '900003', tax_year: 2027 },
+      { account: 'MU100', tax_year: 2027 },
     ]);
   });
 

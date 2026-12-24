@@ -1,4 +1,5 @@
 import type { ParcelBuilding } from '../../src/shared/taxes.ts';
+import type { Offer } from './newest.ts';
 import { isUsable, onePerAccount, type Parcel, type Roll } from './parcel.ts';
 
 /** Datasets on the district's open data site, https://data.wcad.org. */
@@ -140,6 +141,22 @@ export async function downloadRows(dataset: string, columns: string[], where: st
     rows.push(...page);
     if (page.length < ROWS_PER_PAGE) return rows;
   }
+}
+
+async function yearOf(dataset: string): Promise<number> {
+  const response = await fetch(
+    `https://data.wcad.org/resource/${dataset}.json?$select=max(tax_year) AS year`,
+  );
+  if (!response.ok) throw new Error(`data.wcad.org answered ${response.status} for ${dataset}`);
+  const [row] = (await response.json()) as SourceRow[];
+  const year = Number(row?.year);
+  if (!Number.isInteger(year)) throw new Error(`data.wcad.org names no tax year for ${dataset}`);
+  return year;
+}
+
+export async function offersOfWilliamson(): Promise<Offer[]> {
+  const stages = ['preliminary', 'certified'] as const;
+  return Promise.all(stages.map(async (stage) => ({ stage, taxYear: await yearOf(PROPERTIES[stage]) })));
 }
 
 export async function downloadWilliamson(stage: Roll['stage']): Promise<WilliamsonTables> {

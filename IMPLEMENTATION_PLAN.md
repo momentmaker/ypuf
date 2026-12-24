@@ -78,7 +78,23 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Now: messages that send themselves
+## Now: property tax that keeps itself up
+
+Owner (2026-12-24), on whether to collect bills from each county: "is it better to just have the owner input the property tax cost themselves?" So the owner types one number, and ypuf does the rest.
+
+| Slice                          | What                                                                                                                            | Migration            | Status                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------- |
+| The bill puts itself on        | From October 15, one for each Texas rental, due January 31, with about how much. Not when the lender pays or it's paid          | `0023_tax_bills.sql` | Complete, not shipped                                         |
+| Home values load by themselves | `pnpm counties new` loads what's new for Travis and Williamson. A GitHub job runs it on Mondays and Thursdays, April to October |                      | Complete. The job waits for a Cloudflare token from the owner |
+
+**How it works**
+
+- Bills aren't collected from counties. Travis publishes every bill in one file, but Williamson turns away automated visits, and every other county is different again.
+- The estimate comes from the owner's own tax rate and the county's value. Without a rate, it's last year's payment, moved by how the county's value changed. Without that, it's the county's value at 2%.
+- Spring values wait for April 15. Williamson had the ones for 2027 online in December 2026, long before anyone had a notice to protest.
+- Travis changes the names of its files but not what its page calls them, so that is what ypuf looks for. A changed page, layout, or a load of fewer than 150,000 homes stops the load and keeps the old values.
+
+## Done: messages that send themselves
 
 Owner (2026-12-24), about an AI that drafts a text and sends the owner a link: "i feel like that doesn't really need an ai to draft the message lol". So ypuf does it itself.
 
