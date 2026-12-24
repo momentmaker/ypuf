@@ -1,22 +1,34 @@
 import type { CategoryId } from '../shared/categories.ts';
+import type { AssetKind } from '../shared/depreciation.ts';
+import { guessCategory } from '../shared/expense-words.ts';
 import { toCents } from '../shared/money.ts';
-import type { Expense } from '../shared/records.ts';
+import type { Expense, ExpenseName } from '../shared/records.ts';
 import { ApiError } from './api.ts';
 import { readAmount } from './format.ts';
 
 /** Stands for a cost that belongs to no single property. */
 export const SHARED = 'shared';
 
+/** What an expense was for, in the owner's own words and on the tax form. */
+export interface Purpose {
+  name: string;
+  category: CategoryId | '';
+  /** The category came from the name or the vendor, so a different one may change it. */
+  isCategoryGuessed: boolean;
+}
+
 /** An expense as it is being typed. Empty text means not filled in yet. */
-export interface Draft {
+export interface Draft extends Purpose {
   propertyId: string;
   spentOn: string;
   vendor: string;
-  category: CategoryId | '';
   description: string;
   amount: string;
-  /** The category came from the vendor, so a different vendor may change it. */
-  isCategoryGuessed: boolean;
+  /** Only for an improvement. */
+  inServiceOn: string;
+  depreciatesAs: AssetKind;
+  /** The name came from the vendor, so a different vendor may change it. */
+  isNameGuessed: boolean;
 }
 
 export function emptyDraft(spentOn: string, propertyId: string): Draft {
@@ -24,10 +36,14 @@ export function emptyDraft(spentOn: string, propertyId: string): Draft {
     propertyId,
     spentOn,
     vendor: '',
+    name: '',
     category: '',
     description: '',
     amount: '',
+    inServiceOn: '',
+    depreciatesAs: 'building',
     isCategoryGuessed: true,
+    isNameGuessed: true,
   };
 }
 
@@ -36,10 +52,14 @@ export function draftOf(expense: Expense): Draft {
     propertyId: expense.propertyId ?? SHARED,
     spentOn: expense.spentOn,
     vendor: expense.vendor ?? '',
+    name: expense.name ?? '',
     category: expense.category,
     description: expense.description ?? '',
     amount: expense.amount,
+    inServiceOn: expense.inServiceOn ?? '',
+    depreciatesAs: expense.depreciatesAs ?? 'building',
     isCategoryGuessed: false,
+    isNameGuessed: false,
   };
 }
 
@@ -48,25 +68,61 @@ export function nextDraft({ spentOn, propertyId }: Draft): Draft {
   return emptyDraft(spentOn, propertyId);
 }
 
-const normalize = (name: string) => name.trim().toLowerCase();
+const normalize = (text: string) => text.trim().toLowerCase();
 
 /** `past` is newest first. */
+const lastPaidTo = (vendor: string, past: Expense[]) =>
+  past.find((expense) => expense.vendor && normalize(expense.vendor) === normalize(vendor));
+
 export function typeVendor(draft: Draft, vendor: string, past: Expense[]): Draft {
-  if (!draft.isCategoryGuessed) return { ...draft, vendor };
-  const last = past.find((expense) => expense.vendor && normalize(expense.vendor) === normalize(vendor));
-  return { ...draft, vendor, category: last?.category ?? '' };
+  if (!draft.isNameGuessed) return { ...draft, vendor };
+  const last = lastPaidTo(vendor, past);
+  return {
+    ...draft,
+    vendor,
+    name: last?.name ?? '',
+    category: draft.isCategoryGuessed ? (last?.category ?? '') : draft.category,
+  };
 }
 
-export function toFields(draft: Draft) {
-  const amount = readAmount(draft.amount);
+/** A name the owner uses brings its tax line along. For a new one, its words may say which line it is. */
+export function typeName<Typed extends Purpose>(
+  typed: Typed,
+  name: string,
+  names: ExpenseName[],
+  fallback: CategoryId | '' = '',
+): Typed {
+  const known = names.find((one) => normalize(one.name) === normalize(name));
+  if (known) return { ...typed, name, category: known.category, isCategoryGuessed: true };
+  if (!typed.isCategoryGuessed) return { ...typed, name };
+  return { ...typed, name, category: guessCategory(name) ?? fallback };
+}
+
+export function typeDraftName(draft: Draft, name: string, names: ExpenseName[], past: Expense[]): Draft {
+  const usual = lastPaidTo(draft.vendor, past)?.category;
+  return { ...typeName(draft, name, names, usual), isNameGuessed: name.trim() === '' };
+}
+
+export function typedAmount(typed: string): string {
+  const amount = readAmount(typed);
   if (amount === null) throw new ApiError('invalid_input', 'Write the amount like 45.10.');
+  return amount;
+}
+
+export const toPropertyId = (typed: string): string | null => (typed === SHARED ? null : typed);
+
+export function toFields(draft: Draft) {
   return {
-    propertyId: draft.propertyId === SHARED ? null : draft.propertyId,
+    propertyId: toPropertyId(draft.propertyId),
     spentOn: draft.spentOn,
     vendor: draft.vendor.trim() || null,
+    name: draft.name.trim() || null,
     category: draft.category,
     description: draft.description.trim() || null,
-    amount,
+    amount: typedAmount(draft.amount),
+    ...(draft.category === 'improvement'
+      ? { inServiceOn: draft.inServiceOn || null, depreciatesAs: draft.depreciatesAs }
+      : {}),
   };
 }
 

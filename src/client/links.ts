@@ -28,17 +28,23 @@ export function placeName(redirect: string | null): string | null {
   return protocol === 'https:' ? hostname : 'an app on this device';
 }
 
+/** In place of a name's id: only expenses without one. */
+export const NO_NAME = 'none';
+
 interface ExpenseFilter {
   cluster: string;
   year: number | 'all';
   property?: string | null | undefined;
-  category?: CategoryId | typeof DEDUCTIBLE | undefined;
+  category?: CategoryId | typeof DEDUCTIBLE | null | undefined;
+  /** The id of one of the owner's own names, or `NO_NAME`. */
+  name?: string | undefined;
+  vendor?: string | undefined;
+  receipt?: 'missing' | undefined;
 }
 
 /** The expenses behind an amount. */
-export function expensesPath({ cluster, year, property, category }: ExpenseFilter): string {
-  const filter = new URLSearchParams({ cluster, year: String(year) });
-  if (property) filter.set('property', property);
-  if (category) filter.set('category', category);
-  return `/expenses?${filter}`;
+export function expensesPath({ cluster, year, ...filters }: ExpenseFilter): string {
+  const params = new URLSearchParams({ cluster, year: String(year) });
+  for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
+  return `/expenses?${params}`;
 }

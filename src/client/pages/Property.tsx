@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
-import { type CategoryId, DEDUCTIBLE, isDeductible } from '../../shared/categories.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import type { PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
@@ -11,6 +10,7 @@ import { useAction, useRead } from '../data.ts';
 import { dayName, listOf, localDate, plural } from '../format.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
+import type { SpendingRow } from '../spending.ts';
 import { needWords } from '../street/words.ts';
 import { Bills } from '../ui/Bills.tsx';
 import { ExpenseTable } from '../ui/ExpenseTable.tsx';
@@ -21,6 +21,8 @@ import { LitWindow } from '../ui/Icon.tsx';
 import { NeedAction } from '../ui/NeedAction.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { SpendingHead } from '../ui/SpendingHead.tsx';
+import { useWay, WaySwitch } from '../ui/WaySwitch.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 import { Failed } from './Failed.tsx';
 
@@ -128,6 +130,7 @@ function Year({ property }: { property: PropertyWithOwners }) {
   return (
     <Section title="The year" action={<YearSteps year={year} />}>
       <Problem error={error} />
+      {summary && <WaySwitch />}
       {summary && <YearLines summary={summary} year={year} property={property} />}
       {data && !summary && <p className="nothing">Nothing spent in {year}.</p>}
     </Section>
@@ -141,45 +144,38 @@ interface YearLinesProps {
 }
 
 function YearLines({ summary, year, property }: YearLinesProps) {
-  const linkTo = (category: CategoryId | typeof DEDUCTIBLE) =>
-    expensesPath({ cluster: property.clusterId, year, property: property.id, category });
-  const deductible = summary.lines.filter(({ category }) => isDeductible(category));
+  const { isYours, add } = useWay();
+  const { rows, totals } = add([summary]);
+  const amountOf = ({ amounts: [amount], filter }: SpendingRow) => (
+    <td className="number">
+      <Link to={expensesPath({ cluster: property.clusterId, year, property: property.id, ...filter })}>
+        {dollars(amount ?? '0.00')}
+      </Link>
+    </td>
+  );
   return (
     <table className="sheet year">
       <thead className="unseen">
         <tr>
-          <th scope="col">Schedule E line</th>
+          <th scope="col">{isYours ? 'What for' : 'Schedule E line'}</th>
           <th scope="col">Spent</th>
         </tr>
       </thead>
       <tbody>
-        {deductible.map(({ category, label, scheduleELine, total }) => (
-          <tr key={category}>
-            <th scope="row">
-              <span className="line">{scheduleELine}</span>
-              {label}
-            </th>
-            <td className="number">
-              <Link to={linkTo(category)}>{dollars(total)}</Link>
-            </td>
+        {rows.map((row) => (
+          <tr key={row.key}>
+            <SpendingHead row={row} isYours={isYours} />
+            {amountOf(row)}
           </tr>
         ))}
       </tbody>
       <tfoot>
-        <tr className="sum">
-          <th scope="row">To deduct</th>
-          <td className="number">
-            <Link to={linkTo(DEDUCTIBLE)}>{dollars(summary.deductibleTotal)}</Link>
-          </td>
-        </tr>
-        {summary.lines.length > deductible.length && (
-          <tr>
-            <th scope="row">Improvements, depreciated over years</th>
-            <td className="number">
-              <Link to={linkTo('improvement')}>{dollars(summary.improvementTotal)}</Link>
-            </td>
+        {totals.map((row, i) => (
+          <tr key={row.key} className={i === 0 ? 'sum' : ''}>
+            <th scope="row">{row.label}</th>
+            {amountOf(row)}
           </tr>
-        )}
+        ))}
       </tfoot>
     </table>
   );
@@ -201,6 +197,7 @@ function roomsOf({ bedrooms, bathrooms }: Pick<Unit, 'bedrooms' | 'bathrooms'>):
 
 function Details({ property, canWrite, today }: PartProps & { today: string }) {
   const { squareFeet, yearBuilt, purchasedOn, purchasePrice, county, notes, owners, units } = property;
+  const { landSharePercent, inServiceOn } = property;
   const bought = [
     purchasedOn && dayName(purchasedOn, today),
     purchasePrice && `for ${dollars(purchasePrice)}`,
@@ -220,6 +217,8 @@ function Details({ property, canWrite, today }: PartProps & { today: string }) {
     ['Size', squareFeet === null ? '' : `${squareFeet.toLocaleString('en-US')} square feet`],
     ['Built', yearBuilt === null ? '' : String(yearBuilt)],
     ['Bought', bought],
+    ['Land', landSharePercent === null ? '' : `${landSharePercent}% of the price`],
+    ['Ready to rent', inServiceOn === null ? '' : dayName(inServiceOn, today)],
     ['County', county ?? ''],
     ['Notes', notes ?? ''],
   ];

@@ -252,6 +252,8 @@ fieldset legend {
   border-radius: 10px;
   background: var(--page);
   color: var(--ink);
+  font-weight: 400;
+  font-size: 1.0625rem;
   caret-color: var(--link);
 }
 

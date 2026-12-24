@@ -9,6 +9,7 @@ import { ClusterPage } from './pages/ClusterPage.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
 import { DraftsPage } from './pages/Drafts.tsx';
 import { EditPropertyPage } from './pages/EditProperty.tsx';
+import { ExpenseNamesPage } from './pages/ExpenseNames.tsx';
 import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
@@ -37,6 +38,7 @@ export function App() {
             <Route path="properties/:propertyId" element={<PropertyPage />} />
             <Route path="properties/:propertyId/edit" element={<EditPropertyPage />} />
             <Route path="expenses" element={<ExpensesPage />} />
+            <Route path="expenses/names" element={<ExpenseNamesPage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />
             <Route path="bring-in" element={<BringInPage />} />

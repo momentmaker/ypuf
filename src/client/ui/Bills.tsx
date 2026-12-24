@@ -218,7 +218,7 @@ function BillForm({ propertyId, bill, onClose }: { propertyId: string; bill?: Bi
           </>
         )}
       </Field>
-      <Field label="Category">
+      <Field label="Tax line">
         {({ id }) => <CategorySelect id={id} value={category} onChange={setCategory} />}
       </Field>
       <Field label="Due">

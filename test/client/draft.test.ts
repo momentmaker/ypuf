@@ -7,10 +7,11 @@ import {
   nextDraft,
   SHARED,
   toFields,
+  typeDraftName,
   typeVendor,
 } from '../../src/client/draft.ts';
 import { readAmount } from '../../src/client/format.ts';
-import type { Expense } from '../../src/shared/records.ts';
+import type { Expense, ExpenseName } from '../../src/shared/records.ts';
 
 const TODAY = '2026-12-23';
 
@@ -81,12 +82,69 @@ describe('typing a vendor', () => {
   });
 });
 
+const named = (name: string, category: ExpenseName['category']): ExpenseName => ({
+  id: name,
+  name,
+  category,
+  count: 1,
+  total: '45.10',
+  lastUsedOn: TODAY,
+  elsewhere: 0,
+});
+
+describe('typing the owner’s own word', () => {
+  const names = [named('Pool guy', 'cleaning_maintenance'), named('Gate', 'other')];
+  const past = [expense({ vendor: 'Blue Water', name: 'Pool guy', category: 'cleaning_maintenance' })];
+  const start = emptyDraft(TODAY, 'maple');
+
+  it('comes from the vendor', () => {
+    expect(typeVendor(start, 'blue water', past)).toMatchObject({
+      name: 'Pool guy',
+      category: 'cleaning_maintenance',
+    });
+  });
+
+  it('brings its tax line along', () => {
+    expect(typeDraftName(start, 'pool guy', names, []).category).toBe('cleaning_maintenance');
+  });
+
+  it('brings its tax line even after another was chosen', () => {
+    const chosen = filled({ category: 'repairs', isCategoryGuessed: false });
+    expect(typeDraftName(chosen, 'Gate', names, []).category).toBe('other');
+  });
+
+  it('is read when it is new', () => {
+    expect(typeDraftName(start, 'Lawn mowing', names, []).category).toBe('cleaning_maintenance');
+  });
+
+  it('keeps the vendor’s usual line when the word says nothing', () => {
+    const typed = typeVendor(start, 'Blue Water', past);
+    expect(typeDraftName(typed, 'Thing', names, past).category).toBe('cleaning_maintenance');
+  });
+
+  it('leaves a line the owner chose when the name is new', () => {
+    const chosen = filled({ category: 'repairs', isCategoryGuessed: false });
+    expect(typeDraftName(chosen, 'Lawn mowing', names, []).category).toBe('repairs');
+  });
+
+  it('stays when the vendor is typed after it', () => {
+    const typed = typeDraftName(start, 'Gate', names, []);
+    expect(typeVendor(typed, 'Blue Water', past)).toMatchObject({ name: 'Gate', category: 'other' });
+  });
+
+  it('can come from the vendor again once it is empty', () => {
+    const cleared = typeDraftName(typeDraftName(start, 'Gate', names, []), '', names, []);
+    expect(typeVendor(cleared, 'Blue Water', past).name).toBe('Pool guy');
+  });
+});
+
 describe('sending a draft', () => {
   it('sends clean values', () => {
     expect(toFields(filled({ vendor: ' Home Depot ', amount: '$1,045.10', description: '' }))).toEqual({
       propertyId: 'maple',
       spentOn: TODAY,
       vendor: 'Home Depot',
+      name: null,
       category: 'supplies',
       description: null,
       amount: '1045.10',
@@ -97,16 +155,22 @@ describe('sending a draft', () => {
     expect(toFields(filled({ propertyId: SHARED })).propertyId).toBeNull();
   });
 
+  it('says how an improvement is depreciated', () => {
+    const fridge = filled({ category: 'improvement', depreciatesAs: 'five_year', inServiceOn: '' });
+    expect(toFields(fridge)).toMatchObject({ depreciatesAs: 'five_year', inServiceOn: null });
+  });
+
   it('says how to write an amount it cannot read', () => {
     expect(() => toFields(filled({ amount: 'forty' }))).toThrow('Write the amount like 45.10');
   });
 
   it('gives back the same expense when nothing changed', () => {
-    const { propertyId, spentOn, vendor, category, description, amount } = expense();
+    const { propertyId, spentOn, vendor, name, category, description, amount } = expense();
     expect(toFields(draftOf(expense()))).toEqual({
       propertyId,
       spentOn,
       vendor,
+      name,
       category,
       description,
       amount,
