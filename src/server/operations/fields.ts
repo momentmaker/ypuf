@@ -12,6 +12,9 @@ export const userId = z.string().min(1).max(64);
 export const line = (max: number) =>
   z.string().trim().min(1).max(max).regex(NO_CONTROL_CHARACTERS, 'Must be a single line of text');
 
+/** A room, or a part of a home such as "Outside". */
+export const room = line(60);
+
 export const paragraph = z.string().trim().min(1).max(5000);
 
 export const date = z.iso.date().describe('YYYY-MM-DD');

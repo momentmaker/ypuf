@@ -30,17 +30,26 @@ export function emailSender({
     await backup(message);
   };
 
-  async function sendWithResend(message: EmailMessage): Promise<string | null> {
+  async function sendWithResend({ fromName, replyTo, ...message }: EmailMessage): Promise<string | null> {
     const response = await request(RESEND_URL, {
       method: 'POST',
       headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: `ypuf <${from}>`, ...message }),
+      body: JSON.stringify({
+        from: `${senderName(fromName)} <${from}>`,
+        ...message,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+      }),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     });
     if (response.ok) return null;
     const reason = await response.json<{ name?: string }>().catch(() => null);
     return `${response.status} ${reason?.name ?? 'no reason given'}`;
   }
+}
+
+/** People choose their own names, so what has a meaning in an email address is taken out. */
+export function senderName(name: string | undefined): string {
+  return name?.replace(/[^\p{L}\p{N}\p{M} .'-]/gu, '').trim() || 'ypuf';
 }
 
 function escapeHtml(text: string): string {

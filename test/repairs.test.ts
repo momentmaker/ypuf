@@ -313,6 +313,24 @@ describe('photos of a repair', () => {
     expect(await call('list_files', { clusterId, propertyId })).toEqual([]);
   });
 
+  it('go to one place, not to a repair and an expense at once', async () => {
+    // #given
+    const { call, clusterId, repairId } = await withRepair();
+    const { id: expenseId } = await call('create_expense', {
+      clusterId,
+      spentOn: TODAY,
+      amount: '9.00',
+      category: 'supplies',
+    });
+    const file = { clusterId, repairId, kind: 'photo', name: 'a.jpg' };
+
+    // #when
+    const code = await errorCode(call('create_upload', { ...file, expenseId }));
+
+    // #then
+    expect(code).toBe('invalid_input');
+  });
+
   it('can’t be PDFs', async () => {
     // #given
     const { call, clusterId, repairId } = await withRepair();

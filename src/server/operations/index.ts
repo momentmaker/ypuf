@@ -3,16 +3,21 @@ import { accountOperations } from './account.ts';
 import { activityOperations } from './activity.ts';
 import { decideApproval, getApproval, listApprovals } from './approvals.ts';
 import { backupOperations } from './backups.ts';
+import { bankOperations } from './bank.ts';
 import { billOperations } from './bills.ts';
 import { clusterOperations } from './clusters.ts';
+import { conditionOperations } from './condition.ts';
 import { draftOperations } from './drafts.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
 import { homeOperation } from './home.ts';
+import { leaseOperations } from './leases.ts';
 import { memberOperations } from './members.ts';
+import { messageOperations } from './messages.ts';
 import { ownerOperations } from './owners.ts';
 import { priceOperations } from './prices.ts';
 import { propertyOperations } from './properties.ts';
+import { rentOperations } from './rent.ts';
 import { repairOperations } from './repairs.ts';
 import { stickerOperations } from './stickers.ts';
 import { unitOperations } from './units.ts';
@@ -33,6 +38,11 @@ const all: Operation[] = [
   ...vendorOperations,
   ...stickerOperations,
   ...priceOperations,
+  ...leaseOperations,
+  ...rentOperations,
+  ...bankOperations,
+  ...messageOperations,
+  ...conditionOperations,
   ...fileOperations,
   ...draftOperations,
   ...activityOperations,
