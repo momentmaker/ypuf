@@ -1,16 +1,18 @@
 import { type FormEvent, useState } from 'react';
 import { OWNER_KINDS, type OwnerKind, type PropertyWithOwners } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
+import { tx } from '../rich.tsx';
 import { Field, Problem } from './Field.tsx';
 import { Section } from './Section.tsx';
 
 export const OWNER_KIND_NAMES: Record<OwnerKind, string> = {
-  person: 'Person',
+  person: t`Person`,
   llc: 'LLC',
-  partnership: 'Partnership',
-  corporation: 'Corporation',
-  trust: 'Trust',
+  partnership: t`Partnership`,
+  corporation: t`Corporation`,
+  trust: t`Trust`,
 };
 
 const NEW_OWNER = 'new';
@@ -36,18 +38,20 @@ export function OwnerShares({ property }: { property: PropertyWithOwners }) {
   );
   return (
     <Section
-      title="Owners"
+      title={t`Owners`}
       action={
         !isAdding &&
         left > 0 && (
-          <button type="button" className="text-button" onClick={() => setAdding(true)}>
-            Add an owner
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAdding(true)}
+          >{t`Add an owner`}</button>
         )
       }
     >
       {shares.length === 0 && !isAdding && (
-        <p className="nothing">The people or companies on the deed, and how much each one owns.</p>
+        <p className="nothing">{t`The people or companies on the deed, and how much each one owns.`}</p>
       )}
       <ul className="rows">
         {shares.map((share) => (
@@ -63,15 +67,13 @@ export function OwnerShares({ property }: { property: PropertyWithOwners }) {
                 className="text-button quiet"
                 disabled={save.isBusy}
                 onClick={() => save.run(shares.filter((one) => one !== share))}
-                aria-label={`Take ${share.name} off this property`}
-              >
-                Take off
-              </button>
+                aria-label={t`Take ${share.name} off this property`}
+              >{t`Take off`}</button>
             </span>
           </li>
         ))}
       </ul>
-      {shares.length > 0 && left > 0 && <p className="soft">{left}% has no owner yet.</p>}
+      {shares.length > 0 && left > 0 && <p className="soft">{tx`${left}% has no owner yet.`}</p>}
       <Problem error={save.error} />
       {isAdding && (
         <AddOwner
@@ -114,7 +116,7 @@ function AddOwner({ clusterId, choices, left, onAdd, onClose }: AddOwnerProps) {
   return (
     <form className="inline-form" onSubmit={submit}>
       {choices.length > 0 && (
-        <Field label="Owner">
+        <Field label={t`Owner`}>
           {(ids) => (
             <select {...ids} value={choice} onChange={(event) => setChoice(event.target.value)}>
               {choices.map((owner) => (
@@ -122,14 +124,14 @@ function AddOwner({ clusterId, choices, left, onAdd, onClose }: AddOwnerProps) {
                   {owner.name}
                 </option>
               ))}
-              <option value={NEW_OWNER}>Someone new</option>
+              <option value={NEW_OWNER}>{t`Someone new`}</option>
             </select>
           )}
         </Field>
       )}
       {choice === NEW_OWNER && (
         <>
-          <Field label="Name on the deed">
+          <Field label={t`Name on the deed`}>
             {(ids) => (
               <input
                 {...ids}
@@ -140,7 +142,7 @@ function AddOwner({ clusterId, choices, left, onAdd, onClose }: AddOwnerProps) {
               />
             )}
           </Field>
-          <Field label="Kind">
+          <Field label={t`Kind`}>
             {(ids) => (
               <select {...ids} value={kind} onChange={(event) => setKind(event.target.value as OwnerKind)}>
                 {OWNER_KINDS.map((one) => (
@@ -153,7 +155,7 @@ function AddOwner({ clusterId, choices, left, onAdd, onClose }: AddOwnerProps) {
           </Field>
         </>
       )}
-      <Field label="Owns, in percent">
+      <Field label={t`Owns, in percent`}>
         {(ids) => (
           <input
             {...ids}
@@ -169,11 +171,9 @@ function AddOwner({ clusterId, choices, left, onAdd, onClose }: AddOwnerProps) {
       </Field>
       <div className="form-actions">
         <button type="submit" className="button" disabled={add.isBusy}>
-          {add.isBusy ? 'Adding…' : 'Add'}
+          {add.isBusy ? t`Adding…` : t`Add`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={add.error} />
     </form>

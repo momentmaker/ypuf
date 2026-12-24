@@ -1,6 +1,7 @@
 import { unitWords } from './buildings.ts';
 import { dollars } from './money.ts';
 import type { Listing, PostingPackage } from './records.ts';
+import { t } from './translate.ts';
 import { checkWording, type WordingFlag } from './wording.ts';
 
 const FEW_PHOTOS = 5;
@@ -59,53 +60,53 @@ export function listingGaps(listing: Listing): ListingGap[] {
   const written = [listing.headline, listing.description].join(' ');
 
   const needed: [boolean, string, string][] = [
-    [listing.rent === null, 'rent', 'Set the rent.'],
-    [listing.availableOn === null, 'availableOn', 'Say when it’s available.'],
-    [place.bedrooms === null, 'place', 'Say how many bedrooms it has.'],
-    [place.bathrooms === null, 'place', 'Say how many bathrooms it has.'],
+    [listing.rent === null, 'rent', t`Set the rent.`],
+    [listing.availableOn === null, 'availableOn', t`Say when it’s available.`],
+    [place.bedrooms === null, 'place', t`Say how many bedrooms it has.`],
+    [place.bathrooms === null, 'place', t`Say how many bathrooms it has.`],
     [
       place.hasUnits && listing.unitId === null,
       'unitId',
-      'Say which unit, unless you’re renting out the whole place.',
+      t`Say which unit, unless you’re renting out the whole place.`,
     ],
-    [listing.description === null, 'description', 'Write a description.'],
-    [photos.length === 0, 'photos', 'Add photos.'],
-    [against.length > 0, against[0]?.field ?? '', `Change ${quoted(against.map(({ words }) => words))}.`],
+    [listing.description === null, 'description', t`Write a description.`],
+    [photos.length === 0, 'photos', t`Add photos.`],
+    [against.length > 0, against[0]?.field ?? '', t`Change ${quoted(against.map(({ words }) => words))}.`],
   ];
   const better: [boolean, string, string][] = [
-    [listing.headline === null, 'headline', 'Write a headline.'],
-    [listing.deposit === null, 'deposit', 'Say how much the deposit is, even if it’s 0.'],
-    [listing.leaseMonths === null, 'leaseMonths', 'Say how long the lease is.'],
-    [place.squareFeet === null, 'place', 'Add the square feet.'],
-    [listing.pets === null, 'pets', 'Say whether pets are OK.'],
-    [listing.parking === null, 'parking', 'Say where to park.'],
-    [listing.laundry === null, 'laundry', 'Say whether there’s a washer and dryer.'],
+    [listing.headline === null, 'headline', t`Write a headline.`],
+    [listing.deposit === null, 'deposit', t`Say how much the deposit is, even if it’s 0.`],
+    [listing.leaseMonths === null, 'leaseMonths', t`Say how long the lease is.`],
+    [place.squareFeet === null, 'place', t`Add the square feet.`],
+    [listing.pets === null, 'pets', t`Say whether pets are OK.`],
+    [listing.parking === null, 'parking', t`Say where to park.`],
+    [listing.laundry === null, 'laundry', t`Say whether there’s a washer and dryer.`],
     [
       listing.utilitiesIncluded === null,
       'utilitiesIncluded',
-      'Say which utilities the rent includes, if any.',
+      t`Say which utilities the rent includes, if any.`,
     ],
     [
       photos.length > 0 && photos.length < FEW_PHOTOS,
       'photos',
-      'Add a few more photos: the front, the kitchen, the bath, and each bedroom.',
+      t`Add a few more photos: the front, the kitchen, the bath, and each bedroom.`,
     ],
     [
       wrongType.length > 0,
       'photos',
-      `Zillow doesn’t take these kinds of photos. Save them as JPG first: ${quoted(wrongType.map(({ name }) => name))}.`,
+      t`Zillow doesn’t take these kinds of photos. Save them as JPG first: ${quoted(wrongType.map(({ name }) => name))}.`,
     ],
     [
       tooBig.length > 0,
       'photos',
-      `Zillow takes photos under 10 MB. Make these smaller first: ${quoted(tooBig.map(({ name }) => name))}.`,
+      t`Zillow takes photos under 10 MB. Make these smaller first: ${quoted(tooBig.map(({ name }) => name))}.`,
     ],
     [
       PHONE.test(written) || EMAIL.test(written) || LINK.test(written),
       'description',
-      'Take the phone number, email address, or link out of the wording. Zillow doesn’t allow them there.',
+      t`Take the phone number, email address, or link out of the wording. Zillow doesn’t allow them there.`,
     ],
-    [NOT_ON_ZILLOW.includes(place.kind), 'place', 'Zillow doesn’t take vacation rentals, shops, or land.'],
+    [NOT_ON_ZILLOW.includes(place.kind), 'place', t`Zillow doesn’t take vacation rentals, shops, or land.`],
   ];
   const those = (gaps: [boolean, string, string][], isNeeded: boolean) =>
     gaps.filter(([isGap]) => isGap).map(([, field, text]) => ({ field, isNeeded, text }));
@@ -115,7 +116,7 @@ export function listingGaps(listing: Listing): ListingGap[] {
 function stillUp({ posts }: Listing): ListingGap[] {
   return posts
     .filter(({ takenDownOn }) => takenDownOn === null)
-    .map(({ site }) => ({ field: 'posts', isNeeded: true, text: `Take it down on ${site}.` }));
+    .map(({ site }) => ({ field: 'posts', isNeeded: true, text: t`Take it down on ${site}.` }));
 }
 
 export const wholeDollars = (amount: string) => dollars(amount).replace(/\.00$/, '');

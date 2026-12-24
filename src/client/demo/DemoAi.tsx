@@ -9,6 +9,8 @@ import { useMatches } from '../ui/useMatches.ts';
 import { startDemo } from './open.ts';
 import { isAsk, suggestionsFor } from './suggestions.ts';
 import './demo-ai.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 /** Wide enough for the page and the AI side by side. The same width is in demo-ai.css. */
 const SIDE_BY_SIDE = '(min-width: 1440px)';
@@ -98,25 +100,22 @@ export function DemoAi() {
     return (
       <button type="button" className="demo-pill" ref={pill} onClick={open}>
         <LitWindow />
-        Ask your AI
+        {t`Ask your AI`}
       </button>
     );
   }
   const putAway = isSideBySide ? undefined : () => setOpen(false);
   return (
-    <aside className="demo-ai" aria-label="The demo’s AI" ref={panel} tabIndex={-1}>
+    <aside className="demo-ai" aria-label={t`The demo’s AI`} ref={panel} tabIndex={-1}>
       <header>
-        <h2>Your AI</h2>
+        <h2>{t`Your AI`}</h2>
         <button type="button" className="demo-close" onClick={close}>
           <Icon name="close" />
-          <span className="unseen">Put it away</span>
+          <span className="unseen">{t`Put it away`}</span>
         </button>
       </header>
       <div className="demo-talk" ref={talk} aria-live="polite">
-        <p>
-          Hi. I follow a script here, but what I do is real, so watch the page change. The rentals are made
-          up, nothing gets sent to anyone, and it’s all gone in a day.
-        </p>
+        <p>{t`Hi. I follow a script here, but what I do is real, so watch the page change. The rentals are made up, nothing gets sent to anyone, and it’s all gone in a day.`}</p>
         {turns.map((turn, i) => (
           <Exchange
             key={i}
@@ -137,17 +136,15 @@ export function DemoAi() {
         onAsk={asking.run}
       />
       <footer>
-        <Link to="/settings" onClick={putAway}>
-          Use your own AI
-        </Link>
+        <Link to="/settings" onClick={putAway}>{t`Use your own AI`}</Link>
         <button
           type="button"
           disabled={asking.isBusy || startingOver.isBusy}
           onClick={() => startingOver.run()}
         >
-          {startingOver.isBusy ? 'Starting over…' : 'Start over'}
+          {startingOver.isBusy ? t`Starting over…` : t`Start over`}
         </button>
-        <Link to="/welcome">About ypuf</Link>
+        <Link to="/welcome">{t`About ypuf`}</Link>
       </footer>
     </aside>
   );
@@ -174,7 +171,7 @@ function Exchange({ turn: { ask, answer }, stepsShown, onGo }: ExchangeProps) {
         {!isDone && (
           <li className="demo-working">
             <LitWindow />
-            Working on it…
+            {t`Working on it…`}
           </li>
         )}
       </ul>
@@ -220,10 +217,7 @@ function Suggestions({ asks, most, isBusy, onAsk }: SuggestionsProps) {
   const [showsAll, setShowsAll] = useState(false);
   if (asks.length === 0) {
     return (
-      <p className="demo-asks">
-        That’s everything I know by heart. Start over to see it again, or connect your own AI and ask it
-        anything.
-      </p>
+      <p className="demo-asks">{t`That’s everything I know by heart. Start over to see it again, or connect your own AI and ask it anything.`}</p>
     );
   }
   const choose = (ask: DemoAskId) => {
@@ -233,7 +227,7 @@ function Suggestions({ asks, most, isBusy, onAsk }: SuggestionsProps) {
   const shown = showsAll ? asks : asks.slice(0, most);
   return (
     <div className="demo-asks">
-      <h3>Try one of these</h3>
+      <h3>{t`Try one of these`}</h3>
       <ul>
         {shown.map((ask) => (
           <li key={ask}>
@@ -245,7 +239,7 @@ function Suggestions({ asks, most, isBusy, onAsk }: SuggestionsProps) {
       </ul>
       {shown.length < asks.length && (
         <button type="button" className="text-button" onClick={() => setShowsAll(true)}>
-          {asks.length - shown.length} more
+          {tx`${asks.length - shown.length} more`}
         </button>
       )}
     </div>

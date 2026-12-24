@@ -3,6 +3,7 @@ import type { BuildingFact, RecoveryYears, Unworked } from './depreciation.ts';
 import { fromCents, toCents } from './money.ts';
 import type { NameTotal, PropertyKind, SummaryLine } from './records.ts';
 import type { Filing, OwnerShare } from './schedule-e.ts';
+import { t } from './translate.ts';
 
 const RETURNS_ARE_DONE = '05';
 
@@ -115,12 +116,12 @@ const workedOut = (line: string, label: string, amountOf: FormLine['amountOf']):
 
 /** Every line of Part I that a rental can use, in the form's order. */
 export const FORM_LINES: FormLine[] = [
-  workedOut('3', 'Rents received', ({ rent }) => rent),
+  workedOut('3', t`Rents received`, ({ rent }) => rent),
   ...CATEGORY_IDS.filter((category) => isDeductible(category) && category !== 'other').map(spentOn),
-  workedOut('18', 'Depreciation', ({ depreciation: { items, total } }) => (items.length > 0 ? total : null)),
+  workedOut('18', t`Depreciation`, ({ depreciation: { items, total } }) => (items.length > 0 ? total : null)),
   spentOn('other'),
-  workedOut('20', 'Total expenses', ({ totalExpenses }) => totalExpenses),
-  workedOut('21', 'Rent minus expenses', ({ net }) => net),
+  workedOut('20', t`Total expenses`, ({ totalExpenses }) => totalExpenses),
+  workedOut('21', t`Rent minus expenses`, ({ net }) => net),
 ];
 
 /** In whole percent, rounded down so that 100% means all of it. Null when nothing was spent. */

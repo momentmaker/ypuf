@@ -1,3 +1,5 @@
+import { isEnglish, pageLocale, t } from './translate.ts';
+
 export const MS_PER_HOUR = 60 * 60 * 1000;
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
@@ -19,13 +21,14 @@ export function monthsAfter(date: string, months: number, day = Number(date.slic
 
 /** Such as "1st" and "22nd". */
 export function ordinal(day: number): string {
+  if (!isEnglish()) return t`${day}th`;
   const isTeen = day % 100 >= 11 && day % 100 <= 13;
   return `${day}${(!isTeen && { 1: 'st', 2: 'nd', 3: 'rd' }[day % 10]) || 'th'}`;
 }
 
 /** Such as "February 1, 2027". */
 export function longDate(date: string): string {
-  return new Date(date).toLocaleDateString('en-US', {
+  return new Date(date).toLocaleDateString(pageLocale(), {
     timeZone: 'UTC',
     month: 'long',
     day: 'numeric',
@@ -34,5 +37,8 @@ export function longDate(date: string): string {
 }
 
 export function monthName(month: number): string {
-  return new Date(Date.UTC(2000, month, 1)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+  return new Date(Date.UTC(2000, month, 1)).toLocaleDateString(pageLocale(), {
+    timeZone: 'UTC',
+    month: 'long',
+  });
 }

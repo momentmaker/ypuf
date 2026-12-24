@@ -3,9 +3,11 @@ import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, taxLineWords } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Expense } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { type Draft, draftOf, nextDraft, toFields } from '../draft.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from './Confirm.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from './ExpenseInputs.tsx';
 import { Problem } from './Field.tsx';
@@ -30,22 +32,20 @@ interface ExpenseTableProps {
 export function ExpenseTable({ expenses, properties, past, today, canWrite, entry }: ExpenseTableProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const nameOf = (id: string | null) =>
-    id === null ? 'Shared by all' : (properties.find((property) => property.id === id)?.name ?? '');
+    id === null ? t`Shared by all` : (properties.find((property) => property.id === id)?.name ?? '');
   return (
     <table className="sheet expenses">
       <thead>
         <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Property</th>
-          <th scope="col">Paid to</th>
-          <th scope="col">What for</th>
-          <th scope="col">Note</th>
-          <th scope="col" className="number">
-            Amount
-          </th>
-          <th scope="col">Receipt</th>
+          <th scope="col">{t`Date`}</th>
+          <th scope="col">{t`Property`}</th>
+          <th scope="col">{t`Paid to`}</th>
+          <th scope="col">{t`What for`}</th>
+          <th scope="col">{t`Note`}</th>
+          <th scope="col" className="number">{t`Amount`}</th>
+          <th scope="col">{t`Receipt`}</th>
           <th>
-            <span className="unseen">Actions</span>
+            <span className="unseen">{t`Actions`}</span>
           </th>
         </tr>
       </thead>
@@ -78,7 +78,7 @@ export function ExpenseTable({ expenses, properties, past, today, canWrite, entr
               <td className="number">
                 {dollars(amount)}
                 {expense.paymentTotal !== null && (
-                  <span className="on-line">of {dollars(expense.paymentTotal)}</span>
+                  <span className="on-line">{tx`of ${dollars(expense.paymentTotal)}`}</span>
                 )}
               </td>
               <td className="receipt">
@@ -90,10 +90,8 @@ export function ExpenseTable({ expenses, properties, past, today, canWrite, entr
                     type="button"
                     className="text-button quiet"
                     onClick={() => setEditing(id)}
-                    aria-label={`Edit ${dollars(amount)}, ${expense.vendor ?? name ?? CATEGORIES[category].label}`}
-                  >
-                    Edit
-                  </button>
+                    aria-label={t`Edit ${dollars(amount)}, ${expense.vendor ?? name ?? CATEGORIES[category].label}`}
+                  >{t`Edit`}</button>
                 )}
               </td>
             </tr>
@@ -149,7 +147,7 @@ function EditRow({ expense, properties, past, onClose }: EditRowProps) {
   const closeOnEscape = (event: { key: string }) => {
     if (event.key === 'Escape') onClose();
   };
-  const button = <SaveButton form={formId} isBusy={save.isBusy} label="Save" busyLabel="Saving…" />;
+  const button = <SaveButton form={formId} isBusy={save.isBusy} label={t`Save`} busyLabel={t`Saving…`} />;
   return (
     <>
       <tr className="entry" onKeyDown={closeOnEscape}>
@@ -170,7 +168,7 @@ function EditRow({ expense, properties, past, onClose }: EditRowProps) {
       <tr className="entry-more">
         <td colSpan={COLUMNS_BEFORE_NAME} className="entry-note">
           {paymentTotal !== null &&
-            `One part of ${dollars(paymentTotal)}. The date, who was paid, and the receipt belong to the whole payment.`}
+            t`One part of ${dollars(paymentTotal)}. The date, who was paid, and the receipt belong to the whole payment.`}
         </td>
         <td colSpan={COLUMN_COUNT - COLUMNS_BEFORE_NAME}>
           <div className="entry-tools">
@@ -185,19 +183,14 @@ function EditRow({ expense, properties, past, onClose }: EditRowProps) {
               onDone={async () => onClose()}
             />
             <Confirm
-              label="Delete"
-              question={paymentTotal === null ? 'Delete this expense?' : 'Delete the whole payment?'}
-              yes="Delete it"
+              label={t`Delete`}
+              question={paymentTotal === null ? t`Delete this expense?` : t`Delete the whole payment?`}
+              yes={t`Delete it`}
               onYes={() => op('delete_expense', { expenseId })}
             >
-              {dollars(paymentTotal ?? amount)}
-              {vendor && ` to ${vendor}`} will be gone for good
-              {paymentTotal !== null && ', every part of it'}
-              {fileCount > 0 && ', with its receipts'}.
+              {tx`${dollars(paymentTotal ?? amount)}${vendor && t` to ${vendor}`} will be gone for good${paymentTotal !== null && t`, every part of it`}${fileCount > 0 && t`, with its receipts`}.`}
             </Confirm>
-            <button type="button" className="text-button" onClick={onClose}>
-              Cancel
-            </button>
+            <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
             <span className="entry-submit">{button}</span>
             <Problem error={save.error} />
           </div>
@@ -243,7 +236,7 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
     if (draft.propertyId) vendor.current?.focus();
     else row.querySelector('select')?.focus();
   };
-  const button = <SaveButton form={formId} isBusy={add.isBusy} label="Add" busyLabel="Adding…" />;
+  const button = <SaveButton form={formId} isBusy={add.isBusy} label={t`Add`} busyLabel={t`Adding…`} />;
   const waiting = isOpen ? '' : 'waiting';
   return (
     <>

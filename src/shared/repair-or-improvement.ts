@@ -2,16 +2,16 @@ import type { CategoryId } from './categories.ts';
 import type { AssetKind } from './depreciation.ts';
 import { DE_MINIMIS_CENTS, IRS_PAGES, type IrsPage, ROUTINE_YEARS, SMALL_TAXPAYER } from './irs.ts';
 import { dollars, fromCents } from './money.ts';
+import { t } from './translate.ts';
 
 /** Things a person can say about a bigger cost. Together they are what the IRS asks. */
 export const WORK_FACTS = {
-  loose: 'It’s something on its own, like a fridge, a washer, or furniture',
-  old_problem: 'It fixed something that was already wrong when you bought the place',
-  better: 'It made the place bigger, stronger, or better than it was, like a new room or better windows',
-  replaced:
-    'It replaced all or most of something big: the roof, the plumbing, the wiring, the heating and cooling',
-  new_use: 'It turned the place into something else, like a garage into an apartment',
-  routine: `It’s upkeep you expected to do more than once in ${ROUTINE_YEARS} years`,
+  loose: t`It’s something on its own, like a fridge, a washer, or furniture`,
+  old_problem: t`It fixed something that was already wrong when you bought the place`,
+  better: t`It made the place bigger, stronger, or better than it was, like a new room or better windows`,
+  replaced: t`It replaced all or most of something big: the roof, the plumbing, the wiring, the heating and cooling`,
+  new_use: t`It turned the place into something else, like a garage into an apartment`,
+  routine: t`It’s upkeep you expected to do more than once in ${ROUTINE_YEARS} years`,
 } as const;
 
 export type WorkFact = keyof typeof WORK_FACTS;
@@ -43,79 +43,76 @@ export interface Advice {
 
 type Leaning = Pick<Advice, 'leansTo' | 'because' | 'rule'>;
 
-const ALL_AT_ONCE = 'Line 14, all in the year you paid it.';
+const ALL_AT_ONCE = t`Line 14, all in the year you paid it.`;
 
 function lean(facts: ReadonlySet<WorkFact>): Leaning {
   if (facts.has('loose')) {
     return {
       leansTo: 'own_item',
       rule: null,
-      because:
-        'Appliances, carpet, and furniture aren’t part of the building. Their cost is spread over 5 years, often with a big first-year deduction.',
+      because: t`Appliances, carpet, and furniture aren’t part of the building. Their cost is spread over 5 years, often with a big first-year deduction.`,
     };
   }
   if (facts.has('old_problem')) {
     return {
       leansTo: 'improvement',
       rule: 'betterment',
-      because: 'Fixing what was wrong before you owned it counts as part of what the place cost you.',
+      because: t`Fixing what was wrong before you owned it counts as part of what the place cost you.`,
     };
   }
   if (facts.has('better')) {
     return {
       leansTo: 'improvement',
       rule: 'betterment',
-      because: 'It left you with more than you had before, not just the same place in working order.',
+      because: t`It left you with more than you had before, not just the same place in working order.`,
     };
   }
   if (facts.has('new_use')) {
     return {
       leansTo: 'improvement',
       rule: 'adaptation',
-      because: 'The place now does something it wasn’t meant for when you started renting it out.',
+      because: t`The place now does something it wasn’t meant for when you started renting it out.`,
     };
   }
   if (facts.has('replaced') && facts.has('routine')) {
     return {
       leansTo: 'repair',
       rule: 'routine maintenance',
-      because: `Even a big replacement can be upkeep, if you expected to do it more than once in ${ROUTINE_YEARS} years when you first rented the place out.`,
+      because: t`Even a big replacement can be upkeep, if you expected to do it more than once in ${ROUTINE_YEARS} years when you first rented the place out.`,
     };
   }
   if (facts.has('replaced')) {
     return {
       leansTo: 'improvement',
       rule: 'restoration',
-      because:
-        'Replacing a whole roof or system makes that part new again. Fixing a piece of it would be a repair.',
+      because: t`Replacing a whole roof or system makes that part new again. Fixing a piece of it would be a repair.`,
     };
   }
   return {
     leansTo: 'repair',
     rule: facts.has('routine') ? 'routine maintenance' : null,
-    because: 'It kept the place working the way it already did.',
+    because: t`It kept the place working the way it already did.`,
   };
 }
 
 const HEADLINES: Record<Advice['leansTo'], string> = {
-  repair: 'This sounds like a repair.',
-  improvement: 'This sounds like an improvement.',
-  own_item: 'This sounds like an item of its own.',
+  repair: t`This sounds like a repair.`,
+  improvement: t`This sounds like an improvement.`,
+  own_item: t`This sounds like an item of its own.`,
 };
 
 function waysToDeductNow(cents: number, building: WorkOnBuilding | null): WayToDeductNow[] {
   const ways: WayToDeductNow[] = [];
   if (cents <= DE_MINIMIS_CENTS) {
     ways.push({
-      title: `It was ${dollars(fromCents(DE_MINIMIS_CENTS)).replace('.00', '')} or less`,
-      words:
-        'You can choose, one year at a time, to deduct costs this small right away. It takes a short statement with your tax return, and it has to cover every cost like it that year. The IRS calls it the de minimis safe harbor.',
+      title: t`It was ${dollars(fromCents(DE_MINIMIS_CENTS)).replace('.00', '')} or less`,
+      words: t`You can choose, one year at a time, to deduct costs this small right away. It takes a short statement with your tax return, and it has to cover every cost like it that year. The IRS calls it the de minimis safe harbor.`,
     });
   }
   if (building && building.spentCents <= building.limitCents) {
     ways.push({
-      title: 'You spent little on this building this year',
-      words: `All the work on it comes to ${dollars(fromCents(building.spentCents))}. Up to ${dollars(fromCents(building.limitCents))}, a small landlord can choose to deduct all of it, improvements too. The IRS calls it the safe harbor for small taxpayers.`,
+      title: t`You spent little on this building this year`,
+      words: t`All the work on it comes to ${dollars(fromCents(building.spentCents))}. Up to ${dollars(fromCents(building.limitCents))}, a small landlord can choose to deduct all of it, improvements too. The IRS calls it the safe harbor for small taxpayers.`,
     });
   }
   return ways;

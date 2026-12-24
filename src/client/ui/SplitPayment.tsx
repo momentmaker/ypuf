@@ -20,6 +20,8 @@ import { DialogButton } from './DialogButton.tsx';
 import { CategorySelect, NameInput, type PropertyChoice, PropertySelect } from './ExpenseInputs.tsx';
 import { Field, Problem } from './Field.tsx';
 import './split.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 export interface SplitDone {
   /** The first part. A receipt on any part counts for all of them. */
@@ -47,8 +49,8 @@ export function SplitPayment(props: SplitPaymentProps) {
   const paymentId = expense?.paymentId;
   return (
     <DialogButton
-      label={paymentId ? 'Change the split' : 'Split it'}
-      title="Split a payment"
+      label={paymentId ? t`Change the split` : t`Split it`}
+      title={t`Split a payment`}
       dialogClass="split-dialog"
     >
       {(close) =>
@@ -136,9 +138,9 @@ function SplitForm(props: SplitFormProps) {
 
   return (
     <form className="split-form" onSubmit={submit}>
-      <p>It stays one payment with one receipt. Each part goes on its own tax line.</p>
+      <p>{t`It stays one payment with one receipt. Each part goes on its own tax line.`}</p>
       <div className="form-row">
-        <Field label="Paid to">
+        <Field label={t`Paid to`}>
           {(ids) => (
             <input
               {...ids}
@@ -148,7 +150,7 @@ function SplitForm(props: SplitFormProps) {
             />
           )}
         </Field>
-        <Field label="Date">
+        <Field label={t`Date`}>
           {(ids) => (
             <input
               {...ids}
@@ -159,7 +161,7 @@ function SplitForm(props: SplitFormProps) {
             />
           )}
         </Field>
-        <Field label="The whole payment">
+        <Field label={t`The whole payment`}>
           {(ids) => (
             <input
               {...ids}
@@ -178,7 +180,7 @@ function SplitForm(props: SplitFormProps) {
         {parts.map((part, i) => (
           <Part
             key={part.key}
-            label={`Part ${i + 1}`}
+            label={t`Part ${i + 1}`}
             part={part}
             properties={properties}
             names={names}
@@ -195,13 +197,13 @@ function SplitForm(props: SplitFormProps) {
           type="button"
           className="text-button"
           onClick={() => setParts((all) => [...all, emptyPart(propertyId)])}
-        >
-          Add a part
-        </button>
+        >{t`Add a part`}</button>
         {!isMortgage && (
-          <button type="button" className="text-button" onClick={() => setParts(mortgageParts(propertyId))}>
-            It’s a mortgage payment
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setParts(mortgageParts(propertyId))}
+          >{t`It’s a mortgage payment`}</button>
         )}
         <p className="split-left" role="status">
           <span className={progress?.isTooMuch ? 'late' : ''}>{progress?.words}</span>
@@ -211,34 +213,22 @@ function SplitForm(props: SplitFormProps) {
               className="text-button"
               onClick={() => changePart(onlyEmpty, { amount: left })}
             >
-              Put it on {onlyEmpty.name || 'the empty part'}
+              {tx`Put it on ${onlyEmpty.name || t`the empty part`}`}
             </button>
           )}
         </p>
       </div>
       {isMortgage && (
         <p className="hint">
-          Your loan statement has the interest and the principal, and they change a little every month.
-          {IN_ESCROW.some(has) && (
-            <>
-              {' '}
-              If the lender pays your taxes and insurance for you, only what they really paid out counts, not
-              what you set aside.{' '}
-              <a href={IRS_PAGES.escrow.url} target="_blank" rel="noreferrer">
-                What the IRS says
-              </a>
-            </>
-          )}
+          {tx`Your loan statement has the interest and the principal, and they change a little every month.${IN_ESCROW.some(has) && <> {tx`If the lender pays your taxes and insurance for you, only what they really paid out counts, not what you set aside. ${<a href={IRS_PAGES.escrow.url} target="_blank" rel="noreferrer">{t`What the IRS says`}</a>}`}</>}`}
         </p>
       )}
       <Problem error={save.error} />
       <div className="choices">
         <button type="submit" className="button" disabled={save.isBusy || !progress?.isDone}>
-          {save.isBusy ? 'Saving…' : 'Save the split'}
+          {save.isBusy ? t`Saving…` : t`Save the split`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
     </form>
   );
@@ -260,7 +250,7 @@ function Part(props: PartProps) {
     <li>
       <fieldset>
         <legend className="unseen">{label}</legend>
-        <Field label="What for" className="part-name">
+        <Field label={t`What for`} className="part-name">
           {({ id }) => (
             <NameInput
               id={id}
@@ -270,7 +260,7 @@ function Part(props: PartProps) {
             />
           )}
         </Field>
-        <Field label="Tax line" className="part-line">
+        <Field label={t`Tax line`} className="part-line">
           {({ id }) => (
             <CategorySelect
               id={id}
@@ -279,7 +269,7 @@ function Part(props: PartProps) {
             />
           )}
         </Field>
-        <Field label="Property" className="part-property">
+        <Field label={t`Property`} className="part-property">
           {({ id }) => (
             <PropertySelect
               id={id}
@@ -289,7 +279,7 @@ function Part(props: PartProps) {
             />
           )}
         </Field>
-        <Field label="Amount" className="part-amount">
+        <Field label={t`Amount`} className="part-amount">
           {(ids) => (
             <input
               {...ids}
@@ -305,7 +295,7 @@ function Part(props: PartProps) {
         </Field>
         {onRemove && (
           <button type="button" className="text-button quiet part-remove" onClick={onRemove}>
-            Remove<span className="unseen"> {label.toLowerCase()}</span>
+            {tx`Remove${<span className="unseen"> {label.toLowerCase()}</span>}`}
           </button>
         )}
       </fieldset>

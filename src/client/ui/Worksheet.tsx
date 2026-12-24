@@ -8,9 +8,11 @@ import {
   sumOfAmounts,
   type TaxColumn,
 } from '../../shared/tax-time.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { expensesPath, NO_NAME } from '../links.ts';
+import { tx } from '../rich.tsx';
 import { Problem } from './Field.tsx';
 
 interface WorksheetProps {
@@ -41,7 +43,10 @@ const nullIfNone = (amount: string) => (amount === '0.00' ? null : amount);
 function namesOnLine19(columns: TaxColumn[]): { nameId: string | null; label: string }[] {
   const names = new Map(columns.flatMap(({ others }) => others.map((other) => [other.nameId, other.label])));
   if (![...names.keys()].some((nameId) => nameId !== null)) return [];
-  return [...names].map(([nameId, label]) => ({ nameId, label: nameId === null ? 'Without a name' : label }));
+  return [...names].map(([nameId, label]) => ({
+    nameId,
+    label: nameId === null ? t`Without a name` : label,
+  }));
 }
 
 /** Part I of Schedule E, with a column for each property. Every amount opens to what is behind it. */
@@ -111,46 +116,40 @@ export function Worksheet(props: WorksheetProps) {
     <table className={`sheet worksheet ${isWide ? 'schedule-e' : ''}`}>
       <thead>
         <tr>
-          <th scope="col">
-            <span className="line">1a</span>Property
-          </th>
+          <th scope="col">{tx`${<span className="line">1a</span>}Property`}</th>
           {columns.map(({ propertyId, name }) => (
             <th key={propertyId} scope="col" className="number">
               <Link to={`/properties/${propertyId}`}>{name}</Link>
             </th>
           ))}
-          {hasTotal && (
-            <th scope="col" className="number">
-              All together
-            </th>
-          )}
+          {hasTotal && <th scope="col" className="number">{t`All together`}</th>}
         </tr>
       </thead>
       <tbody>
-        {factRow('1b', 'Type of property', ({ typeCode, typeLabel }) => (
+        {factRow('1b', t`Type of property`, ({ typeCode, typeLabel }) => (
           <>
             {typeCode}
             <span className="on-line">{typeLabel}</span>
           </>
         ))}
-        {daysRow('2', 'Days rented', 'daysRented')}
-        {daysRow('', 'Days you used it yourself', 'daysPersonal')}
+        {daysRow('2', t`Days rented`, 'daysRented')}
+        {daysRow('', t`Days you used it yourself`, 'daysPersonal')}
         {FORM_LINES.flatMap((one) => (one.line === '19' ? [formRow(one), ...list] : [formRow(one)]))}
       </tbody>
       <tfoot>
         {amountRow({
           key: 'improvements',
-          label: 'Improvements you paid for, depreciated over years',
+          label: t`Improvements you paid for, depreciated over years`,
           amountOf: ({ improvementTotal }) => nullIfNone(improvementTotal),
           pathOf: openTo({ category: 'improvement' }),
         })}
         {amountRow({
           key: 'principal',
-          label: 'Loan principal and escrow, not deducted',
+          label: t`Loan principal and escrow, not deducted`,
           amountOf: ({ principalTotal }) => nullIfNone(principalTotal),
           pathOf: openTo({ category: 'principal' }),
         })}
-        {factRow('', 'How much has a receipt', (column) => {
+        {factRow('', t`How much has a receipt`, (column) => {
           const percent = receiptPercent(column.receipts);
           if (percent === null) return null;
           if (column.receipts.without === 0) return `${percent}%`;
@@ -215,7 +214,7 @@ function DaysInput({ label, propertyId, year, field, days }: DaysInputProps) {
         type="number"
         min={0}
         max={366}
-        placeholder="Days"
+        placeholder={t`Days`}
         value={typed}
         onChange={(event) => setTyped(event.target.value)}
         onBlur={() => typed.trim() !== saved && void save.run()}

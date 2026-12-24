@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
-import { localDate, monthName, plural } from '../../shared/format.ts';
+import { localDate, monthName } from '../../shared/format.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { Cluster, Lease, Property } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
 import { namesOf, standingWords, termWords } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { FrontDoors } from '../street/scenes.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -26,8 +28,8 @@ export function RentPage() {
   const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
   if (!cluster) {
     return (
-      <Page title="Rent">
-        <p>Nothing is shared with you yet.</p>
+      <Page title={t`Rent`}>
+        <p>{t`Nothing is shared with you yet.`}</p>
       </Page>
     );
   }
@@ -85,11 +87,11 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
   const porches =
     leases?.filter(({ movedOutOn, startsOn }) => movedOutOn === null && startsOn <= today) ?? [];
   return (
-    <Page title="Rent" scene={porches.length > 0 && <FrontDoors porches={porches} />}>
+    <Page title={t`Rent`} scene={porches.length > 0 && <FrontDoors porches={porches} />}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
-            aria-label="Cluster"
+            aria-label={t`Cluster`}
             className="input"
             value={cluster.id}
             onChange={(event) => setParams({ cluster: event.target.value }, { replace: true })}
@@ -103,39 +105,30 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
         )}
         {due > 0 && (
           <p className="total lead">
-            <strong>{dollars(fromCents(paid))}</strong> of {dollars(fromCents(due))} is in for{' '}
-            {monthName(today)}
+            {tx`${<strong>{dollars(fromCents(paid))}</strong>} of ${dollars(fromCents(due))} is in for ${monthName(today)}`}
           </p>
         )}
-        {canWrite && (
-          <Link to="/leases/new" className="button quiet last">
-            Add a lease
-          </Link>
-        )}
+        {canWrite && <Link to="/leases/new" className="button quiet last">{t`Add a lease`}</Link>}
       </div>
       <p className="status" role="status">
         {done && (
           <>
-            {done.words} from {done.who}.{' '}
+            {tx`${done.words} from ${done.who}.`}{' '}
             <button
               type="button"
               className="text-button"
               disabled={undo.isBusy}
               onClick={() => undo.run(done)}
-            >
-              Undo
-            </button>
+            >{t`Undo`}</button>
           </>
         )}
       </p>
       <Problem error={undo.error ?? error} />
       {error && !leases && (
-        <button type="button" className="button quiet" onClick={reload}>
-          Try again
-        </button>
+        <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
       {leases && properties?.length === 0 && (
-        <p className="nothing">Add a property first. Then its lease goes here.</p>
+        <p className="nothing">{t`Add a property first. Then its lease goes here.`}</p>
       )}
       <ul className="rows">
         {leases?.map((lease) => (
@@ -151,16 +144,15 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
           <li key={key} className="row">
             <span className="grow">
               <span className="name">{name}</span>
-              <span className="soft">No lease here</span>
+              <span className="soft">{t`No lease here`}</span>
             </span>
             {canWrite && (
               <span className="row-actions">
-                <Link className="text-button" to={newListingPath(propertyId, unitId)}>
-                  Find a tenant
-                </Link>
-                <Link className="text-button" to={newLeasePath(propertyId, unitId)}>
-                  Add the lease
-                </Link>
+                <Link
+                  className="text-button"
+                  to={newListingPath(propertyId, unitId)}
+                >{t`Find a tenant`}</Link>
+                <Link className="text-button" to={newLeasePath(propertyId, unitId)}>{t`Add the lease`}</Link>
               </span>
             )}
           </li>
@@ -168,7 +160,7 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
       </ul>
       <Earlier clusterId={cluster.id} today={today} current={leases} />
       {deadlines.length > 0 && (
-        <Section title="Coming up">
+        <Section title={t`Coming up`}>
           <ul className="rows">
             {deadlines
               .toSorted((a, b) => a.due.localeCompare(b.due))
@@ -203,9 +195,9 @@ function Earlier({ clusterId, today, current }: EarlierProps) {
   const earlier = data?.filter(({ id }) => !current?.some((lease) => lease.id === id));
   return (
     <details className="more" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Earlier leases</summary>
+      <summary>{t`Earlier leases`}</summary>
       <Problem error={error} />
-      {earlier?.length === 0 && <p className="nothing">None yet.</p>}
+      {earlier?.length === 0 && <p className="nothing">{t`None yet.`}</p>}
       <ul className="rows">
         {earlier?.map((lease) => (
           <li key={lease.id} className="row">
@@ -241,7 +233,7 @@ function LeaseRow({ lease, today, canWrite, onFinish }: LeaseRowProps) {
         </Link>
         <span className="soft">
           {lease.place}
-          {lease.movedOutOn !== null && ', moved out'}
+          {lease.movedOutOn !== null && t`, moved out`}
         </span>
       </span>
       <span className={lease.isLate ? 'late' : 'soft'}>{standingWords(lease, today)}</span>
@@ -267,31 +259,24 @@ function Bank({ clusterId, today, canWrite }: { clusterId: string; today: string
   const known = data.lines.filter(({ suggestion }) => suggestion?.isSure).length;
   const to = `/rent/bank?${new URLSearchParams({ cluster: clusterId })}`;
   return (
-    <Section title="From your bank">
+    <Section title={t`From your bank`}>
       {data.open === 0 ? (
         <>
-          <p>
-            Give ypuf a statement from your bank. It finds who paid, which bills you paid, and what’s new, and
-            you say yes.
-          </p>
+          <p>{t`Give ypuf a statement from your bank. It finds who paid, which bills you paid, and what’s new, and you say yes.`}</p>
           <p className="after">
-            <Link to={to} className="button quiet">
-              Add a statement
-            </Link>
+            <Link to={to} className="button quiet">{t`Add a statement`}</Link>
           </p>
         </>
       ) : (
         <div className="row">
           <LitWindow />
           <span className="grow">
-            <span className="name">{plural(data.open, 'line')} to look at</span>
+            <span className="name">{tx`${plural(data.open, 'line')} to look at`}</span>
             {known > 0 && (
-              <span className="soft">ypuf already knows {known === data.open ? 'all of them' : known}</span>
+              <span className="soft">{tx`ypuf already knows ${known === data.open ? t`all of them` : known}`}</span>
             )}
           </span>
-          <Link to={to} className="do">
-            Go through them
-          </Link>
+          <Link to={to} className="do">{t`Go through them`}</Link>
         </div>
       )}
     </Section>
@@ -305,15 +290,15 @@ function Received({ clusterId, properties }: { clusterId: string; properties: Pr
   const received = new Map(data?.properties.map((one) => [one.propertyId, one.received]));
   const paying = properties.filter(({ id }) => received.has(id));
   return (
-    <Section title="Received" action={<YearSteps year={year} />}>
+    <Section title={t`Received`} action={<YearSteps year={year} />}>
       <Problem error={error} />
-      {data && paying.length === 0 && <p className="nothing">Nothing recorded in {year}.</p>}
+      {data && paying.length === 0 && <p className="nothing">{tx`Nothing recorded in ${year}.`}</p>}
       {data && paying.length > 0 && (
         <table className="sheet year">
           <thead className="unseen">
             <tr>
-              <th scope="col">Property</th>
-              <th scope="col">Received</th>
+              <th scope="col">{t`Property`}</th>
+              <th scope="col">{t`Received`}</th>
             </tr>
           </thead>
           <tbody>
@@ -328,7 +313,7 @@ function Received({ clusterId, properties }: { clusterId: string; properties: Pr
           </tbody>
           <tfoot>
             <tr className="sum">
-              <th scope="row">Rents received, line 3 of Schedule E</th>
+              <th scope="row">{t`Rents received, line 3 of Schedule E`}</th>
               <td className="number">{dollars(data.total)}</td>
             </tr>
           </tfoot>

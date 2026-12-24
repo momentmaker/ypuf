@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
-import { plural } from '../../shared/format.ts';
 import type { Vendor } from '../../shared/repairs.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { phoneLink } from '../repairs.ts';
@@ -16,20 +16,22 @@ export function Vendors({ clusterId, canWrite }: { clusterId: string; canWrite: 
   return (
     <Section
       id="people"
-      title="People you call"
+      title={t`People you call`}
       action={
         canWrite &&
         open !== 'new' && (
-          <button type="button" className="text-button" onClick={() => setOpen('new')}>
-            Add someone
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setOpen('new')}
+          >{t`Add someone`}</button>
         )
       }
     >
       <Problem error={error} />
       {open === 'new' && <VendorForm clusterId={clusterId} onClose={close} />}
       {vendors?.length === 0 && open !== 'new' && (
-        <p className="nothing">Your plumber, your electrician, whoever picks up on a Sunday.</p>
+        <p className="nothing">{t`Your plumber, your electrician, whoever picks up on a Sunday.`}</p>
       )}
       <ul className="rows">
         {vendors?.map((vendor) => (
@@ -64,14 +66,17 @@ function VendorRow({ vendor, onEdit }: { vendor: Vendor; onEdit: (() => void) | 
         )}
         {email && (
           <a className="text-button" href={`mailto:${email}`}>
-            {phone ? 'Email' : email}
+            {phone ? t`Email` : email}
             {phone && <span className="unseen"> {name}</span>}
           </a>
         )}
         {onEdit && (
-          <button type="button" className="text-button quiet" onClick={onEdit} aria-label={`Edit ${name}`}>
-            Edit
-          </button>
+          <button
+            type="button"
+            className="text-button quiet"
+            onClick={onEdit}
+            aria-label={t`Edit ${name}`}
+          >{t`Edit`}</button>
         )}
       </span>
     </div>
@@ -108,7 +113,7 @@ function VendorForm({ clusterId, vendor, onClose }: VendorFormProps) {
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="Name">
+      <Field label={t`Name`}>
         {(ids) => (
           <input
             {...ids}
@@ -122,19 +127,19 @@ function VendorForm({ clusterId, vendor, onClose }: VendorFormProps) {
           />
         )}
       </Field>
-      <Field label="What they do">
+      <Field label={t`What they do`}>
         {(ids) => (
           <input
             {...ids}
             maxLength={60}
             autoComplete="off"
-            placeholder="Plumber"
+            placeholder={t`Plumber`}
             value={trade}
             onChange={(event) => setTrade(event.target.value)}
           />
         )}
       </Field>
-      <Field label="Phone">
+      <Field label={t`Phone`}>
         {(ids) => (
           <input
             {...ids}
@@ -146,7 +151,7 @@ function VendorForm({ clusterId, vendor, onClose }: VendorFormProps) {
           />
         )}
       </Field>
-      <Field label="Email">
+      <Field label={t`Email`}>
         {(ids) => (
           <input
             {...ids}
@@ -158,13 +163,13 @@ function VendorForm({ clusterId, vendor, onClose }: VendorFormProps) {
           />
         )}
       </Field>
-      <Field label="Notes" className="wide">
+      <Field label={t`Notes`} className="wide">
         {(ids) => (
           <input
             {...ids}
             maxLength={500}
             autoComplete="off"
-            placeholder="Works weekends. Text first."
+            placeholder={t`Works weekends. Text first.`}
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
@@ -172,21 +177,17 @@ function VendorForm({ clusterId, vendor, onClose }: VendorFormProps) {
       </Field>
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : vendor ? 'Save' : 'Add them'}
+          {save.isBusy ? t`Saving…` : vendor ? t`Save` : t`Add them`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
         {vendor && (
           <Confirm
-            label="Delete"
-            question={`Delete ${vendor.name}?`}
-            yes="Delete them"
-            no="Keep them"
+            label={t`Delete`}
+            question={t`Delete ${vendor.name}?`}
+            yes={t`Delete them`}
+            no={t`Keep them`}
             onYes={() => op('delete_vendor', { vendorId: vendor.id })}
-          >
-            Their name and number will be gone for good. The repairs and expenses stay.
-          </Confirm>
+          >{t`Their name and number will be gone for good. The repairs and expenses stay.`}</Confirm>
         )}
       </div>
       <Problem error={save.error} />

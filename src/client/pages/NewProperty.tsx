@@ -3,9 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { BUILDING_IDS, BUILDINGS, type Building } from '../../shared/buildings.ts';
 import type { House } from '../../shared/house.ts';
 import { COUNTIES, PARCEL_BUILDINGS, type PublicHome } from '../../shared/taxes.ts';
+import { t } from '../../shared/translate.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
+import { tx } from '../rich.tsx';
 import { guessHouse } from '../street/paint.ts';
 import { useSky } from '../street/SkyProvider.tsx';
 import { type Address, AddressFields } from '../ui/AddressFields.tsx';
@@ -27,9 +29,9 @@ export function NewPropertyPage() {
 
 function StreetIsFull({ contactEmail }: { contactEmail: string | null }) {
   return (
-    <Page title="Your street is full" back={{ to: '/', label: 'Home' }}>
+    <Page title={t`Your street is full`} back={{ to: '/', label: t`Home` }}>
       <p>
-        You’ve used every property that comes with your account. <MoreRoom contactEmail={contactEmail} />
+        {t`You’ve used every property that comes with your account.`} <MoreRoom contactEmail={contactEmail} />
       </p>
     </Page>
   );
@@ -59,15 +61,13 @@ function RecordFound({ record }: { record: PublicHome }) {
   const { county, building, livingArea, yearBuilt } = record;
   const facts = [
     PARCEL_BUILDINGS[building].toLowerCase(),
-    `${livingArea.toLocaleString('en-US')} square feet`,
-    ...(yearBuilt === null ? [] : [`built in ${yearBuilt}`]),
+    t`${livingArea.toLocaleString('en-US')} square feet`,
+    ...(yearBuilt === null ? [] : [t`built in ${yearBuilt}`]),
   ];
   return (
     <p className="county-found" role="status">
       <Icon name="check" />
-      <span>
-        {COUNTIES[county].name} County has it: {facts.join(', ')}. We filled that in.
-      </span>
+      <span>{tx`${COUNTIES[county].name} County has it: ${facts.join(', ')}. We filled that in.`}</span>
     </p>
   );
 }
@@ -118,9 +118,9 @@ function NewProperty() {
   };
   return (
     <Page
-      title={address.street || 'New property'}
+      title={address.street || t`New property`}
       subtitle={address.city && `${address.city}, ${address.state} ${address.zip}`}
-      back={{ to: '/', label: 'Home' }}
+      back={{ to: '/', label: t`Home` }}
       house={house}
       isAwake
     >
@@ -138,7 +138,7 @@ function NewProperty() {
             />
             {units.length > 0 && <UnitsEditor units={units} onChange={setOwnUnits} />}
             {clusters.length > 1 && (
-              <Field label="Cluster" hint="Everyone in the cluster will see it.">
+              <Field label={t`Cluster`} hint={t`Everyone in the cluster will see it.`}>
                 {(ids) => (
                   <select {...ids} value={clusterId} onChange={(event) => setClusterId(event.target.value)}>
                     {clusters.map((cluster) => (
@@ -156,7 +156,7 @@ function NewProperty() {
         <Problem error={add.error} />
         <div className="form-actions">
           <button type="submit" className="button" disabled={add.isBusy}>
-            {add.isBusy ? 'Building…' : 'Put it on the street'}
+            {add.isBusy ? t`Building…` : t`Put it on the street`}
           </button>
         </div>
       </form>

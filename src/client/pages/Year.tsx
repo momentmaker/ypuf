@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { listOf, localDate, plural } from '../../shared/format.ts';
+import { listOf, localDate } from '../../shared/format.ts';
 import type { House } from '../../shared/house.ts';
 import { dollars } from '../../shared/money.ts';
 import { MANAGER_PERCENT, managerCut } from '../../shared/report.ts';
@@ -13,6 +13,8 @@ import { drawYear, type YearWords } from '../year/draw-year.ts';
 import { YearScene } from '../year/YearScene.tsx';
 import { Failed } from './Failed.tsx';
 import './year.css';
+import { plural, t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 const YEAR = /^\d{4}$/;
 
@@ -32,7 +34,10 @@ export function YearPage() {
   if (error && !review) return <Failed error={error} onRetry={reload} />;
   const thisYear = Number(today.slice(0, 4));
   return (
-    <Page title="Your year" subtitle={review && `${review.year}${review.year === thisYear ? ' so far' : ''}`}>
+    <Page
+      title={t`Your year`}
+      subtitle={review && `${review.year}${review.year === thisYear ? t` so far` : ''}`}
+    >
       {review && homes && <Review review={review} houses={homes.map(houseOf)} thisYear={thisYear} />}
     </Page>
   );
@@ -51,7 +56,7 @@ function Review({ review, houses, thisYear }: ReviewProps) {
   if (total === 0 && !isPaid) {
     return (
       <>
-        <p className="nothing">Nothing in the books for {year}.</p>
+        <p className="nothing">{tx`Nothing in the books for ${year}.`}</p>
         <OtherYears review={review} thisYear={thisYear} />
       </>
     );
@@ -64,19 +69,18 @@ function Review({ review, houses, thisYear }: ReviewProps) {
           words={{
             year,
             lines: yearLines(review, hasMoney),
-            note: agentCount > 0 ? 'with help from my AI' : null,
+            note: agentCount > 0 ? t`with help from my AI` : null,
           }}
         />
         <div className="year-words">
-          <h2>{plural(total, 'thing')} handled</h2>
+          <h2>{tx`${plural(total, 'thing')} handled`}</h2>
           {handled.length > 0 && <p>{listOf(handled.map(handledWords))}.</p>}
           {isPaid && (
             <p>
-              {dollars(rent)} in rent came in. A manager who takes {MANAGER_PERCENT}% would have kept{' '}
-              {dollars(managerCut(rent))} of it. You kept it.
+              {tx`${dollars(rent)} in rent came in. A manager who takes ${MANAGER_PERCENT}% would have kept ${dollars(managerCut(rent))} of it. You kept it.`}
             </p>
           )}
-          {agentCount > 0 && <p>Your AI helped {plural(agentCount, 'time')}.</p>}
+          {agentCount > 0 && <p>{tx`Your AI helped ${plural(agentCount, 'time')}.`}</p>}
           {isPaid && (
             <label className="check">
               <input
@@ -84,10 +88,10 @@ function Review({ review, houses, thisYear }: ReviewProps) {
                 checked={hasMoney}
                 onChange={(event) => setHasMoney(event.target.checked)}
               />
-              Put the money on the picture
+              {t`Put the money on the picture`}
             </label>
           )}
-          <p className="soft">The picture has no names and no addresses. Only your houses, asleep.</p>
+          <p className="soft">{t`The picture has no names and no addresses. Only your houses, asleep.`}</p>
         </div>
       </div>
       <OtherYears review={review} thisYear={thisYear} />
@@ -141,12 +145,10 @@ function Picture({ houses, words }: { houses: House[]; words: YearWords }) {
         <YearScene ref={scene} houses={houses} />
       </div>
       <div className="year-frame">
-        {drawn && <img src={drawn.url} alt={`Lights out. My street in ${words.year}: ${lines}.`} />}
+        {drawn && <img src={drawn.url} alt={t`Lights out. My street in ${words.year}: ${lines}.`} />}
       </div>
       {hasFailed && (
-        <p className="problem" role="alert">
-          This browser couldn’t draw the picture. Try another one.
-        </p>
+        <p className="problem" role="alert">{t`This browser couldn’t draw the picture. Try another one.`}</p>
       )}
       {drawn && <SaveOrShare drawn={drawn} />}
     </figure>
@@ -159,14 +161,12 @@ function SaveOrShare({ drawn: { url, file } }: { drawn: Drawn }) {
   const share = () => navigator.share({ files: [file] }).catch(() => {});
   return (
     <figcaption className="form-actions">
-      {canShare && (
-        <button type="button" className="button" onClick={share}>
-          Share it
-        </button>
-      )}
-      <a className={`button ${canShare ? 'quiet' : ''}`} href={url} download={file.name}>
-        Save the picture
-      </a>
+      {canShare && <button type="button" className="button" onClick={share}>{t`Share it`}</button>}
+      <a
+        className={`button ${canShare ? 'quiet' : ''}`}
+        href={url}
+        download={file.name}
+      >{t`Save the picture`}</a>
     </figcaption>
   );
 }
@@ -175,7 +175,7 @@ function OtherYears({ review: { year, firstYear }, thisYear }: { review: YearInR
   const hasEarlier = firstYear !== null && firstYear < year;
   if (!hasEarlier && year >= thisYear) return null;
   return (
-    <nav className="other-weeks" aria-label="Other years">
+    <nav className="other-weeks" aria-label={t`Other years`}>
       {hasEarlier && (
         <Link to={`/year?of=${year - 1}`} className="back">
           <Icon name="back" size={18} />

@@ -1,3 +1,4 @@
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import type { Finished } from './NeedAction.tsx';
@@ -16,7 +17,7 @@ interface PaidButtonProps {
 export function PaidButton({ leaseId, amount, today, about, onFinish }: PaidButtonProps) {
   const pay = useAction(async () => {
     const { id: entryId } = await op('record_payment', { leaseId, paidOn: today, amount });
-    onFinish({ words: 'Rent is in', undo: () => op('delete_rent_entry', { entryId }) });
+    onFinish({ words: t`Rent is in`, undo: () => op('delete_rent_entry', { entryId }) });
   });
   return (
     <>
@@ -24,10 +25,10 @@ export function PaidButton({ leaseId, amount, today, about, onFinish }: PaidButt
         type="button"
         className="do"
         disabled={pay.isBusy}
-        aria-label={about ? `It’s paid: ${about}` : undefined}
+        aria-label={about ? t`It’s paid: ${about}` : undefined}
         onClick={() => pay.run()}
       >
-        {pay.isBusy ? 'Saving…' : 'It’s paid'}
+        {pay.isBusy ? t`Saving…` : t`It’s paid`}
       </button>
       {pay.error && (
         <span className="problem" role="alert">

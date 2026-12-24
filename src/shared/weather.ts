@@ -1,6 +1,7 @@
 import { MS_PER_HOUR } from './dates.ts';
 import { weekday } from './format.ts';
 import type { Letter } from './letters.ts';
+import { say, t } from './translate.ts';
 
 export const SKIES = ['clear', 'clouds', 'rain', 'storm', 'snow', 'fog'] as const;
 
@@ -50,20 +51,20 @@ function dayBefore(day: string): string {
 /** "9 PM", in the time of the place itself. */
 export function hourWords(moment: string): string {
   const hour = hourAt(moment);
-  if (hour === 0) return 'midnight';
-  if (hour === 12) return 'noon';
-  return `${hour % 12} ${hour < 12 ? 'AM' : 'PM'}`;
+  if (hour === 0) return t`midnight`;
+  if (hour === 12) return t`noon`;
+  return hour < 12 ? t`${hour} AM` : t`${hour - 12} PM`;
 }
 
 /** The way people say it: a freeze that starts at 2 AM on Saturday is on Friday night. */
 export function freezeNight({ from }: Freeze): string {
   const hour = hourAt(from);
-  if (hour >= EVENING) return `${weekday(dayAt(from))} night`;
-  if (hour < MORNING) return `${weekday(dayBefore(dayAt(from)))} night`;
-  return weekday(dayAt(from));
+  if (hour >= EVENING) return t`${say(weekday(dayAt(from)))} night`;
+  if (hour < MORNING) return t`${say(weekday(dayBefore(dayAt(from))))} night`;
+  return say(weekday(dayAt(from)));
 }
 
-const dayAndHour = (moment: string) => `${weekday(dayAt(moment))} at ${hourWords(moment)}`;
+const dayAndHour = (moment: string) => t`${say(weekday(dayAt(moment)))} at ${hourWords(moment)}`;
 
 export const freezeSpan = ({ from, until }: Freeze): string =>
-  `from ${dayAndHour(from)} to ${dayAndHour(until)}`;
+  t`from ${dayAndHour(from)} to ${dayAndHour(until)}`;

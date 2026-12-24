@@ -2,11 +2,13 @@ import { Link, useSearchParams } from 'react-router';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Cluster, PropertySummary } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { addUp, type SpendingRow } from '../spending.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -22,23 +24,17 @@ export function PropertiesPage() {
   const [params] = useSearchParams();
   const year = Number(params.get('year')) || new Date().getFullYear();
   return (
-    <Page title="Properties">
+    <Page title={t`Properties`}>
       <div className="toolbar">
         <YearSteps year={year} />
         <WaySwitch />
-        {canAdd && (
-          <Link to="/properties/new" className="button quiet last">
-            Add a property
-          </Link>
-        )}
+        {canAdd && <Link to="/properties/new" className="button quiet last">{t`Add a property`}</Link>}
       </div>
       <Problem error={error} />
       {error && !homes && (
-        <button type="button" className="button quiet" onClick={reload}>
-          Try again
-        </button>
+        <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
-      {homes?.length === 0 && <p className="nothing">No rentals here yet.</p>}
+      {homes?.length === 0 && <p className="nothing">{t`No rentals here yet.`}</p>}
       {homes &&
         clusters.map((cluster) => (
           <ClusterYear
@@ -75,7 +71,7 @@ function ClusterYear({ cluster, homes, year, hasTitle }: ClusterYearProps) {
   const columns: Column[] = homes
     .toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), 'en', { numeric: true }))
     .map((home) => ({ id: home.id, name: nameOf(home), home, summary: summaryOf(home.id) }));
-  if (shared) columns.push({ id: SHARED, name: 'Shared by all', home: null, summary: shared });
+  if (shared) columns.push({ id: SHARED, name: t`Shared by all`, home: null, summary: shared });
   return (
     <section className="section">
       {hasTitle && <h2 className="cluster-name">{cluster.name}</h2>}
@@ -111,7 +107,7 @@ function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: numb
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table has to scroll by keyboard too
-    <section className="scroller" tabIndex={0} aria-label={`Spending in ${year}`}>
+    <section className="scroller" tabIndex={0} aria-label={t`Spending in ${year}`}>
       <table className="sheet schedule-e">
         <thead>
           <tr className="houses">
@@ -128,17 +124,13 @@ function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: numb
             {hasTotal && <td />}
           </tr>
           <tr>
-            <th scope="col">{isYours ? 'What for' : 'Schedule E line'}</th>
+            <th scope="col">{isYours ? t`What for` : t`Schedule E line`}</th>
             {columns.map(({ id, name, home }) => (
               <th key={id} scope="col" className="number">
                 {home ? <Link to={`/properties/${id}`}>{name}</Link> : name}
               </th>
             ))}
-            {hasTotal && (
-              <th scope="col" className="number">
-                All together
-              </th>
-            )}
+            {hasTotal && <th scope="col" className="number">{t`All together`}</th>}
           </tr>
         </thead>
         <tbody>
@@ -175,9 +167,7 @@ function Totals({ columns, year, clusterId }: { columns: Column[]; year: number;
         const words = (
           <span>
             <span className="name">{name}</span>
-            <span className="soft">
-              {dollars(spent)} spent in {year}
-            </span>
+            <span className="soft">{tx`${dollars(spent)} spent in ${year}`}</span>
           </span>
         );
         return (

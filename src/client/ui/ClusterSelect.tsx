@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 import type { Cluster } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 
 const PARAM = 'cluster';
@@ -18,7 +19,7 @@ export function ClusterSelect({ value }: { value: string }) {
   if (clusters.length < 2) return null;
   return (
     <select
-      aria-label="Cluster"
+      aria-label={t`Cluster`}
       className="input"
       value={value}
       onChange={(event) => setParams({ [PARAM]: event.target.value }, { replace: true })}

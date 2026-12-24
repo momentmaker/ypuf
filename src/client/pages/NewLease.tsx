@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
+import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useRead } from '../data.ts';
@@ -11,25 +12,23 @@ import { Page } from '../ui/Shell.tsx';
 import { UnitSelect } from '../ui/UnitSelect.tsx';
 import { Failed } from './Failed.tsx';
 
-const RENT = { to: '/rent', label: 'Rent' };
+const RENT = { to: '/rent', label: t`Rent` };
 
 export function NewLeasePage() {
   const clusters = useWritableClusters();
   const { homes, error, reload } = useHomes();
   const [params] = useSearchParams();
   if (!homes) {
-    return error ? <Failed error={error} onRetry={reload} /> : <Page title="New lease">{null}</Page>;
+    return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`New lease`}>{null}</Page>;
   }
   const places = homes.filter(({ clusterId }) => clusters.some(({ id }) => id === clusterId));
   const [first] = places;
   if (!first) {
     return (
-      <Page title="New lease" back={RENT}>
-        <p>A lease needs a rental first.</p>
+      <Page title={t`New lease`} back={RENT}>
+        <p>{t`A lease needs a rental first.`}</p>
         <p className="after">
-          <Link to="/properties/new" className="button">
-            Add a property
-          </Link>
+          <Link to="/properties/new" className="button">{t`Add a property`}</Link>
         </p>
       </Page>
     );
@@ -55,7 +54,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
   const hasUnit = property?.units.some(({ id }) => id === unitId) ?? false;
   return (
     <Page
-      title="New lease"
+      title={t`New lease`}
       subtitle={place && nameOf(place)}
       back={RENT}
       {...(place ? { house: houseOf(place) } : {})}
@@ -63,7 +62,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
     >
       <LeaseForm
         start={emptyLease()}
-        save="Add the lease"
+        save={t`Add the lease`}
         onSave={async (typed) => {
           const { id } = await op('create_lease', {
             propertyId,
@@ -83,13 +82,13 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
                 checked={isPaidUp}
                 onChange={(event) => setPaidUp(event.target.checked)}
               />
-              Everything before this month is paid
+              {t`Everything before this month is paid`}
             </label>
           )
         }
       >
         {places.length > 1 && (
-          <Field label="Which rental?">
+          <Field label={t`Which rental?`}>
             {(ids) => (
               <select {...ids} value={propertyId} onChange={(event) => setPropertyId(event.target.value)}>
                 {places.map((one) => (

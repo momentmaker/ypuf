@@ -1,3 +1,5 @@
+import { t } from './translate.ts';
+
 /**
  * Looks for wording in a rental ad that can break fair housing law. It knows common problem phrases, not the law,
  * so finding nothing never means that an ad is legal.
@@ -20,8 +22,7 @@ const OLDER_PERSONS_RULE = 'https://www.ecfr.gov/current/title-24/section-100.30
 const TEXAS_VOUCHERS = 'https://codes.findlaw.com/tx/local-government-code/loc-gov-t-sect-250-007/';
 
 /** Shown wherever the check is. */
-export const WORDING_NOTE =
-  'ypuf points out common wording that can break fair housing rules. It can’t tell you that a listing is legal. When in doubt, describe the place, not who should live there.';
+export const WORDING_NOTE = t`ypuf points out common wording that can break fair housing rules. It can’t tell you that a listing is legal. When in doubt, describe the place, not who should live there.`;
 
 export interface WordingFlag {
   /** Where the words are in the text. */
@@ -47,32 +48,32 @@ const SUITS =
 
 const CHILDREN: Omit<Rule, 'pattern'> = {
   level: 'change',
-  why: 'It turns away people with children. An ad can’t say no to children, limit them, or ask for adults, couples, or singles.',
-  instead: 'Describe the place: “Two bedrooms on a quiet street.”',
+  why: t`It turns away people with children. An ad can’t say no to children, limit them, or ask for adults, couples, or singles.`,
+  instead: t`Describe the place: “Two bedrooms on a quiet street.”`,
   source: HUD_MEMO,
 };
 const DISABILITY: Omit<Rule, 'pattern'> = {
   level: 'change',
-  why: 'It turns away people with disabilities.',
-  instead: 'Say what’s there: “Second floor, no elevator.” Renters can decide for themselves.',
+  why: t`It turns away people with disabilities.`,
+  instead: t`Say what’s there: “Second floor, no elevator.” Renters can decide for themselves.`,
   source: HUD_MEMO,
 };
 const RELIGION: Omit<Rule, 'pattern'> = {
   level: 'change',
-  why: 'It reads as a preference for people of one religion, or against them.',
-  instead: 'Leave it out. You can describe the building, such as “complex with a chapel.”',
+  why: t`It reads as a preference for people of one religion, or against them.`,
+  instead: t`Leave it out. You can describe the building, such as “complex with a chapel.”`,
   source: HUD_MEMO,
 };
 const ORIGIN: Omit<Rule, 'pattern'> = {
   level: 'change',
-  why: 'It describes people by race, color, or where they come from.',
-  instead: 'Leave it out. Describe the place or what’s nearby.',
+  why: t`It describes people by race, color, or where they come from.`,
+  instead: t`Leave it out. Describe the place or what’s nearby.`,
   source: HUD_MEMO,
 };
 const SEX: Omit<Rule, 'pattern'> = {
   level: 'change',
-  why: 'It asks for renters of one sex.',
-  instead: 'Leave it out. Describe the place.',
+  why: t`It asks for renters of one sex.`,
+  instead: t`Leave it out. Describe the place.`,
   source: AD_RULE,
 };
 
@@ -121,8 +122,8 @@ const RULES: Rule[] = [
   {
     ...DISABILITY,
     pattern: /\bno (?:service|assistance|guide) (?:animals?|dogs?)\b/iu,
-    why: 'A trained service animal isn’t a pet. You have to allow one for a renter with a disability, even with a no-pets rule.',
-    instead: '“No pets” is fine on its own.',
+    why: t`A trained service animal isn’t a pet. You have to allow one for a renter with a disability, even with a no-pets rule.`,
+    instead: t`“No pets” is fine on its own.`,
     source: ACCOMMODATION_RULE,
   },
 
@@ -151,8 +152,8 @@ const RULES: Rule[] = [
     ...ORIGIN,
     pattern:
       /\benglish[ -]?speak(?:ers?|ing)(?: (?:tenants?|renters?|people))? (?:only|preferred|required)\b|\bmust speak (?:good |fluent )?english\b/iu,
-    why: 'Asking for a language can turn people away because of where they come from.',
-    instead: 'Leave it out.',
+    why: t`Asking for a language can turn people away because of where they come from.`,
+    instead: t`Leave it out.`,
   },
 
   { ...SEX, pattern: /\b(?:females?|males?|women|woman|men|ladies|gentlemen|girls|boys)[ -]only\b/iu },
@@ -163,61 +164,61 @@ const RULES: Rule[] = [
   {
     level: 'look',
     pattern: /\b(?:female|male) (?:room ?mates?|house ?mates?)\b/iu,
-    why: 'This is only allowed when you’d share living space with them. A separate home can’t ask for one sex.',
-    instead: 'Leave it out unless you live there too.',
+    why: t`This is only allowed when you’d share living space with them. A separate home can’t ask for one sex.`,
+    instead: t`Leave it out unless you live there too.`,
     source: HUD_MEMO,
   },
   {
     level: 'look',
     pattern:
       /(?<!\d)(?:55|62)(?: ?\+| and (?:over|older|up))|\b(?:seniors?|retirees?|retired people)(?: citizens?)? (?:only|preferred|community|building|living)\b/iu,
-    why: 'Only housing that qualifies as housing for older persons can say this. Most rentals don’t qualify.',
-    instead: 'Leave it out unless your building is set up and run as 55+ housing.',
+    why: t`Only housing that qualifies as housing for older persons can say this. Most rentals don’t qualify.`,
+    instead: t`Leave it out unless your building is set up and run as 55+ housing.`,
     source: OLDER_PERSONS_RULE,
   },
   {
     level: 'look',
     pattern: new RegExp(`\\b${SUITS}famil(?:y|ies)\\b|\\bfamily[ -](?:friendly|oriented)\\b`, 'iu'),
-    why: 'It says who should live there, which can read as a preference.',
-    instead: 'Say what makes you think so: “Fenced yard, two blocks from the park.”',
+    why: t`It says who should live there, which can read as a preference.`,
+    instead: t`Say what makes you think so: “Fenced yard, two blocks from the park.”`,
     source: AD_RULE,
   },
   {
     level: 'look',
     pattern: /\bno (?:emotional support|support|comfort|therapy) (?:animals?|dogs?|cats?)\b|\bno esas?\b/iu,
-    why: 'Since May 2026, HUD acts only on trained animals, but a renter can still go to court over a support animal.',
-    instead: '“No pets” is fine on its own. Handle requests one at a time.',
+    why: t`Since May 2026, HUD acts only on trained animals, but a renter can still go to court over a support animal.`,
+    instead: t`“No pets” is fine on its own. Handle requests one at a time.`,
     source: HUD_ANIMAL_MEMO,
   },
   {
     level: 'look',
     pattern:
       /\bno pets?(?: allowed)?[,.;:!]? ?(?:absolutely |with )?no exceptions\b|\babsolutely no (?:pets|animals)\b/iu,
-    why: 'There is an exception: a renter with a disability can have a trained service animal.',
-    instead: '“No pets.”',
+    why: t`There is an exception: a renter with a disability can have a trained service animal.`,
+    instead: t`“No pets.”`,
     source: ACCOMMODATION_RULE,
   },
   {
     level: 'look',
     pattern:
       /\bno (?:section ?8|(?:housing )?vouchers?|hud|housing assistance)\b|\b(?:(?:do )?not?|don[’']?t) (?:accept|take|accepting|taking) (?:section ?8|(?:housing |hud )?vouchers?|housing assistance)\b/iu,
-    why: 'Texas lets you say this, though a city can protect veterans who use vouchers. Many other states and cities don’t allow it.',
-    instead: 'Leave it out, or check the rules where the home is.',
+    why: t`Texas lets you say this, though a city can protect veterans who use vouchers. Many other states and cities don’t allow it.`,
+    instead: t`Leave it out, or check the rules where the home is.`,
     source: TEXAS_VOUCHERS,
   },
   {
     level: 'look',
     pattern:
       /\b(?:citizens|legal residents) only\b|\bmust be (?:an? )?(?:us |u\.s\. |american )?citizens?\b/iu,
-    why: 'It can turn people away because of where they come from.',
-    instead: 'Leave it out. Ask every applicant for the same papers.',
+    why: t`It can turn people away because of where they come from.`,
+    instead: t`Leave it out. Ask every applicant for the same papers.`,
     source: AD_RULE,
   },
   {
     level: 'look',
     pattern: /\bhandicap(?:ped)?\b/iu,
-    why: 'Describing what’s accessible is fine. The word itself puts many people off.',
-    instead: '“Accessible”, or say what’s there: “ramp at the back door.”',
+    why: t`Describing what’s accessible is fine. The word itself puts many people off.`,
+    instead: t`“Accessible”, or say what’s there: “ramp at the back door.”`,
     source: HUD_MEMO,
   },
 ];

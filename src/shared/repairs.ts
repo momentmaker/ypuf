@@ -1,5 +1,6 @@
 import type { CategoryId } from './categories.ts';
 import { toCents } from './money.ts';
+import { t } from './translate.ts';
 
 interface Job {
   label: string;
@@ -9,30 +10,30 @@ interface Job {
 
 /** Kinds of work, narrow enough that what one landlord paid tells another something. */
 export const JOBS = {
-  faucet_sink: { label: 'Faucet or sink', category: 'repairs' },
-  toilet: { label: 'Toilet', category: 'repairs' },
-  drain: { label: 'Clogged drain', category: 'repairs' },
-  pipe_leak: { label: 'Leaking pipe', category: 'repairs' },
-  water_heater_repair: { label: 'Water heater, fixed', category: 'repairs' },
-  water_heater_new: { label: 'Water heater, replaced', category: 'improvement' },
-  ac_repair: { label: 'AC or heat, fixed', category: 'repairs' },
-  ac_new: { label: 'AC or furnace, replaced', category: 'improvement' },
-  electrical: { label: 'Outlets, lights, and wiring', category: 'repairs' },
-  appliance_repair: { label: 'Appliance, fixed', category: 'repairs' },
-  appliance_new: { label: 'Appliance, replaced', category: 'improvement' },
-  lock: { label: 'Locks and keys', category: 'repairs' },
-  door: { label: 'Doors', category: 'repairs' },
-  garage_door: { label: 'Garage door', category: 'repairs' },
-  window: { label: 'Windows and screens', category: 'repairs' },
-  walls_paint: { label: 'Walls and paint', category: 'repairs' },
-  floor: { label: 'Floors', category: 'repairs' },
-  roof_repair: { label: 'Roof, fixed', category: 'repairs' },
-  roof_new: { label: 'Roof, replaced', category: 'improvement' },
-  gutter: { label: 'Gutters', category: 'cleaning_maintenance' },
-  fence: { label: 'Fence', category: 'repairs' },
-  yard_tree: { label: 'Yard and trees', category: 'cleaning_maintenance' },
-  pest: { label: 'Pests', category: 'cleaning_maintenance' },
-  cleaning: { label: 'Cleaning and hauling', category: 'cleaning_maintenance' },
+  faucet_sink: { label: t`Faucet or sink`, category: 'repairs' },
+  toilet: { label: t`Toilet`, category: 'repairs' },
+  drain: { label: t`Clogged drain`, category: 'repairs' },
+  pipe_leak: { label: t`Leaking pipe`, category: 'repairs' },
+  water_heater_repair: { label: t`Water heater, fixed`, category: 'repairs' },
+  water_heater_new: { label: t`Water heater, replaced`, category: 'improvement' },
+  ac_repair: { label: t`AC or heat, fixed`, category: 'repairs' },
+  ac_new: { label: t`AC or furnace, replaced`, category: 'improvement' },
+  electrical: { label: t`Outlets, lights, and wiring`, category: 'repairs' },
+  appliance_repair: { label: t`Appliance, fixed`, category: 'repairs' },
+  appliance_new: { label: t`Appliance, replaced`, category: 'improvement' },
+  lock: { label: t`Locks and keys`, category: 'repairs' },
+  door: { label: t`Doors`, category: 'repairs' },
+  garage_door: { label: t`Garage door`, category: 'repairs' },
+  window: { label: t`Windows and screens`, category: 'repairs' },
+  walls_paint: { label: t`Walls and paint`, category: 'repairs' },
+  floor: { label: t`Floors`, category: 'repairs' },
+  roof_repair: { label: t`Roof, fixed`, category: 'repairs' },
+  roof_new: { label: t`Roof, replaced`, category: 'improvement' },
+  gutter: { label: t`Gutters`, category: 'cleaning_maintenance' },
+  fence: { label: t`Fence`, category: 'repairs' },
+  yard_tree: { label: t`Yard and trees`, category: 'cleaning_maintenance' },
+  pest: { label: t`Pests`, category: 'cleaning_maintenance' },
+  cleaning: { label: t`Cleaning and hauling`, category: 'cleaning_maintenance' },
 } as const satisfies Record<string, Job>;
 
 export type JobId = keyof typeof JOBS;

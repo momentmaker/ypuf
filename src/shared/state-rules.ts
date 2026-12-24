@@ -1,4 +1,5 @@
 import { daysAfter } from './dates.ts';
+import { t } from './translate.ts';
 
 export interface Law {
   /** Such as "Property Code 92.103". */
@@ -22,20 +23,19 @@ export interface StateRules {
 }
 
 const texasPropertyCode = (section: string): Law => ({
-  cite: `Texas Property Code ${section}`,
+  cite: t`Texas Property Code ${section}`,
   url: `https://statutes.capitol.texas.gov/Docs/PR/htm/PR.92.htm#${section}`,
 });
 
 /** Each state is one entry, so that adding one needs no other change. */
 export const STATE_RULES: Partial<Record<string, StateRules>> = {
   TX: {
-    name: 'Texas',
+    name: t`Texas`,
     checkedOn: '2026-12-24',
     deposit: {
       ...texasPropertyCode('92.103'),
       days: 30,
-      penalty:
-        'After that, the law presumes bad faith: $100, three times what was kept wrongly, and their lawyer.',
+      penalty: t`After that, the law presumes bad faith: $100, three times what was kept wrongly, and their lawyer.`,
     },
     rekey: { ...texasPropertyCode('92.156'), days: 7 },
     lateFee: { ...texasPropertyCode('92.019'), fullDays: 2, smallPercent: 12, bigPercent: 10 },

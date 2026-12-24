@@ -1,14 +1,16 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ordinal } from '../../shared/dates.ts';
-import { dayName, localDate, plural } from '../../shared/format.ts';
+import { dayName, localDate } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { FileRecord, LeaseDetail } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, useHomes } from '../properties.ts';
 import { namesOf, standingWords, statementOf, termWords } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { EntryForm } from '../ui/EntryForm.tsx';
@@ -28,7 +30,7 @@ export function LeasePage() {
   const { leaseId = '' } = useParams();
   const { data: lease, error, reload } = useRead('get_lease', { leaseId, today: localDate(new Date()) });
   if (lease) return <LeaseView key={leaseId} lease={lease} />;
-  return error ? <Failed error={error} onRetry={reload} /> : <Page title="Lease">{null}</Page>;
+  return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`Lease`}>{null}</Page>;
 }
 
 function LeaseView({ lease }: { lease: LeaseDetail }) {
@@ -45,7 +47,7 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
     <Page
       title={namesOf(lease.tenants)}
       subtitle={lease.place}
-      back={{ to: '/rent', label: 'Rent' }}
+      back={{ to: '/rent', label: t`Rent` }}
       {...(home ? { house: houseOf(home) } : {})}
       isAwake={lease.isLate || lease.deadlines.length > 0}
     >
@@ -55,7 +57,7 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
         </div>
         <div>
           {lease.deadlines.length > 0 && (
-            <Section title="Coming up">
+            <Section title={t`Coming up`}>
               <ul className="rows">
                 {lease.deadlines.map((one) => (
                   <DeadlineRow key={one.kind} deadline={one} lease={lease} today={today} />
@@ -89,16 +91,20 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
   const isOpen = toCents(lease.balance) > 0;
   return (
     <Section
-      title="Rent"
+      title={t`Rent`}
       action={
         canWrite && (
           <span className="row-actions">
-            <button type="button" className="text-button" onClick={() => setOpen('payment')}>
-              Add a payment
-            </button>
-            <button type="button" className="text-button" onClick={() => setOpen('charge')}>
-              Add a charge
-            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setOpen('payment')}
+            >{t`Add a payment`}</button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setOpen('charge')}
+            >{t`Add a charge`}</button>
           </span>
         )
       }
@@ -119,9 +125,7 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
               className="text-button"
               disabled={undo.isBusy}
               onClick={() => undo.run(done)}
-            >
-              Undo
-            </button>
+            >{t`Undo`}</button>
           </p>
         )}
       </div>
@@ -133,19 +137,13 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
         <table className="sheet statement">
           <thead>
             <tr>
-              <th scope="col">Date</th>
-              <th scope="col">What</th>
-              <th scope="col" className="number">
-                Owed
-              </th>
-              <th scope="col" className="number">
-                Paid
-              </th>
-              <th scope="col" className="number">
-                Balance
-              </th>
+              <th scope="col">{t`Date`}</th>
+              <th scope="col">{t`What`}</th>
+              <th scope="col" className="number">{t`Owed`}</th>
+              <th scope="col" className="number">{t`Paid`}</th>
+              <th scope="col" className="number">{t`Balance`}</th>
               <th>
-                <span className="unseen">Actions</span>
+                <span className="unseen">{t`Actions`}</span>
               </th>
             </tr>
           </thead>
@@ -163,14 +161,13 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
                 <td className="row-action">
                   {canWrite && entryId !== null && (
                     <Confirm
-                      label="Delete"
+                      label={t`Delete`}
                       isQuiet
-                      question={`Delete this ${what.toLowerCase()}?`}
-                      yes="Delete it"
+                      question={t`Delete this ${what.toLowerCase()}?`}
+                      yes={t`Delete it`}
                       onYes={() => op('delete_rent_entry', { entryId })}
                     >
-                      {dollars(owed ?? paid ?? '0.00')} on {dayName(on, today)} will be gone from the
-                      statement.
+                      {tx`${dollars(owed ?? paid ?? '0.00')} on ${dayName(on, today)} will be gone from the statement.`}
                     </Confirm>
                   )}
                 </td>
@@ -197,34 +194,28 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
         {phone && <a href={`tel:${phone.replace(/[^+\d]/g, '')}`}>{phone}</a>}
       </span>,
     ]),
-    ['Rent', `${dollars(lease.rent)}, due on the ${ordinal(lease.dueDay)}`],
-    ['Term', termWords(lease, today)],
-    ['Deposit', toCents(lease.deposit) > 0 && dollars(lease.deposit)],
-    ['Locks', lease.rekeyedOn && `Changed ${dayName(lease.rekeyedOn, today)}`],
-    ['Moved out', movedOutOn && dayName(movedOutOn, today)],
-    ['New address', lease.forwardingAddress],
+    [t`Rent`, t`${dollars(lease.rent)}, due on the ${ordinal(lease.dueDay)}`],
+    [t`Term`, termWords(lease, today)],
+    [t`Deposit`, toCents(lease.deposit) > 0 && dollars(lease.deposit)],
+    [t`Locks`, lease.rekeyedOn && t`Changed ${dayName(lease.rekeyedOn, today)}`],
+    [t`Moved out`, movedOutOn && dayName(movedOutOn, today)],
+    [t`New address`, lease.forwardingAddress],
     [
-      'Deposit settled',
+      t`Deposit settled`,
       depositSettledOn &&
         [
           dayName(depositSettledOn, today),
-          ...deductions.map(({ what, amount }) => `kept ${dollars(amount)} for ${what}`),
+          ...deductions.map(({ what, amount }) => t`kept ${dollars(amount)} for ${what}`),
         ].join(', '),
     ],
-    ['Before this', renewsId && <Link to={`/leases/${renewsId}`}>The earlier lease</Link>],
-    ['After this', renewedById && <Link to={`/leases/${renewedById}`}>The new lease</Link>],
-    ['Notes', lease.notes],
+    [t`Before this`, renewsId && <Link to={`/leases/${renewsId}`}>{t`The earlier lease`}</Link>],
+    [t`After this`, renewedById && <Link to={`/leases/${renewedById}`}>{t`The new lease`}</Link>],
+    [t`Notes`, lease.notes],
   ];
   return (
     <Section
-      title="The lease"
-      action={
-        canWrite && (
-          <Link className="text-button" to={`/leases/${lease.id}/edit`}>
-            Edit
-          </Link>
-        )
-      }
+      title={t`The lease`}
+      action={canWrite && <Link className="text-button" to={`/leases/${lease.id}/edit`}>{t`Edit`}</Link>}
     >
       <dl className="facts">
         {facts
@@ -243,18 +234,24 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
         <div className="form-actions after">
           {isLiving && (
             <>
-              <button type="button" className="button quiet" onClick={() => setOpen('renew')}>
-                Renew it
-              </button>
-              <button type="button" className="text-button" onClick={() => setOpen('leave')}>
-                They moved out
-              </button>
+              <button
+                type="button"
+                className="button quiet"
+                onClick={() => setOpen('renew')}
+              >{t`Renew it`}</button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setOpen('leave')}
+              >{t`They moved out`}</button>
             </>
           )}
           {owesDeposit && (
-            <button type="button" className="button" onClick={() => setOpen('deposit')}>
-              Settle the deposit
-            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => setOpen('deposit')}
+            >{t`Settle the deposit`}</button>
           )}
         </div>
       )}
@@ -270,21 +267,17 @@ function Rooms({ lease, canWrite }: PartProps) {
   const to = `/leases/${lease.id}/rooms`;
   if (!canWrite && movedIn + movedOut === 0) return null;
   return (
-    <Section title="Move-in and move-out">
+    <Section title={t`Move-in and move-out`}>
       {movedIn + movedOut === 0 ? (
-        <p>
-          Walk through with your phone and take a photo of each room. If something is broken when they leave,
-          this is your proof.
-        </p>
+        <p>{t`Walk through with your phone and take a photo of each room. If something is broken when they leave, this is your proof.`}</p>
       ) : (
         <p>
-          {plural(movedIn, 'room')} at move-in, {plural(movedOut, 'room')} at move-out,{' '}
-          {plural(photos.length, 'photo')}.
+          {tx`${plural(movedIn, 'room')} at move-in, ${plural(movedOut, 'room')} at move-out, ${plural(photos.length, 'photo')}.`}
         </p>
       )}
       <p className="after">
         <Link to={to} className="button quiet">
-          {movedIn + movedOut === 0 ? 'Start the walk-through' : 'See the rooms'}
+          {movedIn + movedOut === 0 ? t`Start the walk-through` : t`See the rooms`}
         </Link>
       </p>
     </Section>
@@ -299,17 +292,20 @@ function Papers({ lease, canWrite }: PartProps) {
   );
   return (
     <Section
-      title="Papers"
+      title={t`Papers`}
       action={
         canWrite && (
-          <FilePicker className="text-button" isBusy={add.isBusy} isMultiple onPick={add.run}>
-            Add files
-          </FilePicker>
+          <FilePicker
+            className="text-button"
+            isBusy={add.isBusy}
+            isMultiple
+            onPick={add.run}
+          >{t`Add files`}</FilePicker>
         )
       }
     >
       <Problem error={add.error ?? error} />
-      {data?.length === 0 && <p className="nothing">The signed lease can go here.</p>}
+      {data?.length === 0 && <p className="nothing">{t`The signed lease can go here.`}</p>}
       <ul className="gallery">
         {data?.map((file: FileRecord) => (
           <li key={file.id}>

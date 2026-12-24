@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Repair } from '../../shared/repairs.ts';
+import { t } from '../../shared/translate.ts';
 import { needsOwner, progressOf } from '../repairs.ts';
 import { LitWindow } from './Icon.tsx';
 
@@ -20,7 +21,7 @@ export function RepairRows({ repairs, today, nameFor }: RepairRowsProps) {
         const place = [
           nameFor?.(repair.propertyId),
           repair.unit !== null && unitWords(repair.unit),
-          repair.isUnseen && (repair.reportedBy ? `from ${repair.reportedBy}` : 'new report'),
+          repair.isUnseen && (repair.reportedBy ? t`from ${repair.reportedBy}` : t`new report`),
         ];
         return (
           <li key={repair.id} className="row">

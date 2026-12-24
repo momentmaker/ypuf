@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
+import { t } from '../../shared/translate.ts';
 import { Icon } from './Icon.tsx';
 
 interface YearStepsProps {
@@ -17,7 +18,7 @@ export function YearSteps({ year, path }: YearStepsProps) {
     return { pathname: path?.(to), search: next.toString() };
   };
   return (
-    <nav className="year-steps" aria-label="Year">
+    <nav className="year-steps" aria-label={t`Year`}>
       <Link to={linkTo(year - 1)} replace aria-label={String(year - 1)}>
         <Icon name="back" size={20} />
       </Link>

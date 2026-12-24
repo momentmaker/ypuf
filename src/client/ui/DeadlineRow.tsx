@@ -3,13 +3,14 @@ import { deadline, isLate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Lease } from '../../shared/records.ts';
 import type { Deadline } from '../../shared/state-rules.ts';
+import { t } from '../../shared/translate.ts';
 import { namesOf } from '../rent.ts';
 import { LitWindow } from './Icon.tsx';
 
 const TITLES: Record<Deadline['kind'], (lease: Lease) => string> = {
-  deposit: ({ deposit }) => `Return the ${dollars(deposit)} deposit, or say what you keep`,
-  rekey: () => 'Change the locks',
-  lease_end: () => 'The lease ends',
+  deposit: ({ deposit }) => t`Return the ${dollars(deposit)} deposit, or say what you keep`,
+  rekey: () => t`Change the locks`,
+  lease_end: () => t`The lease ends`,
 };
 
 interface DeadlineRowProps {

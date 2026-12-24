@@ -4,6 +4,7 @@ import { guessCategory } from '../shared/expense-words.ts';
 import { readAmount } from '../shared/format.ts';
 import { toCents } from '../shared/money.ts';
 import type { Expense, ExpenseName } from '../shared/records.ts';
+import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
 /** Stands for a cost that belongs to no single property. */
@@ -105,7 +106,7 @@ export function typeDraftName(draft: Draft, name: string, names: ExpenseName[], 
 
 export function typedAmount(typed: string): string {
   const amount = readAmount(typed);
-  if (amount === null) throw new ApiError('invalid_input', 'Write the amount like 45.10.');
+  if (amount === null) throw new ApiError('invalid_input', t`Write the amount like 45.10.`);
   return amount;
 }
 

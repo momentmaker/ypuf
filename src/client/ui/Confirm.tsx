@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useRef } from 'react';
+import { t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
 import { Problem } from './Field.tsx';
 
@@ -17,7 +18,7 @@ interface ConfirmProps {
 
 /** Only for what cannot be undone. */
 export function Confirm(props: ConfirmProps) {
-  const { label, question, children, yes, no = 'Keep it', isQuiet = false, onYes } = props;
+  const { label, question, children, yes, no = t`Keep it`, isQuiet = false, onYes } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const action = useAction(onYes);
@@ -47,7 +48,7 @@ export function Confirm(props: ConfirmProps) {
               if (await action.run()) close();
             }}
           >
-            {action.isBusy ? 'One moment…' : yes}
+            {action.isBusy ? t`One moment…` : yes}
           </button>
           <button type="button" className="text-button" onClick={close}>
             {no}

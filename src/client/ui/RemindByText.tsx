@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { firstNamesOf, rentReminder } from '../../shared/letters.ts';
 import type { Lease } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { textLink } from '../links.ts';
+import { tx } from '../rich.tsx';
 
 interface RemindByTextProps {
   leaseId: string;
@@ -23,17 +25,17 @@ export function RemindByText({ leaseId, phones, body }: RemindByTextProps) {
   });
   const [first] = phones;
   if (!first) return null;
-  if (step === 'noted') return <span className="soft">Reminded today</span>;
+  if (step === 'noted') return <span className="soft">{t`Reminded today`}</span>;
   if (step === 'opened') {
     return (
       <button type="button" className="text-button" disabled={note.isBusy} onClick={() => note.run()}>
-        {note.isBusy ? 'Saving…' : 'It’s sent'}
+        {note.isBusy ? t`Saving…` : t`It’s sent`}
       </button>
     );
   }
   return (
     <a className="text-button" href={textLink(first.phone, body)} onClick={() => setStep('opened')}>
-      Text {firstNamesOf([{ ...first, email: null }])}
+      {tx`Text ${firstNamesOf([{ ...first, email: null }])}`}
     </a>
   );
 }

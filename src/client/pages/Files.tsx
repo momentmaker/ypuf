@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { dayName, dayOf, fileSize, localDate } from '../../shared/format.ts';
 import { FILE_KINDS, type FileKind, type ListedFile } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { usePropertyNames } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import type { PropertyChoice } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -17,9 +19,9 @@ const PAGE_SIZE = 100;
 const MOST_ROWS = 500;
 
 const KINDS: Record<FileKind, string> = {
-  receipt: 'Receipts',
-  photo: 'Photos',
-  document: 'Papers',
+  receipt: t`Receipts`,
+  photo: t`Photos`,
+  document: t`Papers`,
 };
 
 export function FilesPage() {
@@ -64,11 +66,11 @@ export function FilesPage() {
       { replace: true },
     );
   return (
-    <Page title="Files">
+    <Page title={t`Files`}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
-            aria-label="Cluster"
+            aria-label={t`Cluster`}
             className="input"
             value={cluster?.id}
             onChange={(event) => setParams({ cluster: event.target.value }, { replace: true })}
@@ -81,12 +83,12 @@ export function FilesPage() {
           </select>
         )}
         <select
-          aria-label="Kind"
+          aria-label={t`Kind`}
           className="input"
           value={kind ?? ''}
           onChange={(event) => filterBy('kind', event.target.value)}
         >
-          <option value="">Everything</option>
+          <option value="">{t`Everything`}</option>
           {FILE_KINDS.map((one) => (
             <option key={one} value={one}>
               {KINDS[one]}
@@ -94,12 +96,12 @@ export function FilesPage() {
           ))}
         </select>
         <select
-          aria-label="Property"
+          aria-label={t`Property`}
           className="input"
           value={property}
           onChange={(event) => filterBy('property', event.target.value)}
         >
-          <option value="">All properties</option>
+          <option value="">{t`All properties`}</option>
           {properties.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
@@ -107,17 +109,20 @@ export function FilesPage() {
           ))}
         </select>
         {canAdd && canWrite && (
-          <FilePicker className="button quiet last" isBusy={add.isBusy} isMultiple onPick={add.run}>
-            Add files
-          </FilePicker>
+          <FilePicker
+            className="button quiet last"
+            isBusy={add.isBusy}
+            isMultiple
+            onPick={add.run}
+          >{t`Add files`}</FilePicker>
         )}
       </div>
       <Problem error={add.error ?? error} />
       {files?.length === 0 && (
         <p className="nothing">
           {kind || property
-            ? 'Nothing matches.'
-            : 'Receipts, leases, photos, and tax notices live here once you add them.'}
+            ? t`Nothing matches.`
+            : t`Receipts, leases, photos, and tax notices live here once you add them.`}
         </p>
       )}
       <ul className="rows files">
@@ -127,9 +132,11 @@ export function FilesPage() {
       </ul>
       {files?.length === limit && limit < MOST_ROWS && (
         <p className="nothing">
-          <button type="button" className="button quiet" onClick={() => setLimit(MOST_ROWS)}>
-            Show more
-          </button>
+          <button
+            type="button"
+            className="button quiet"
+            onClick={() => setLimit(MOST_ROWS)}
+          >{t`Show more`}</button>
         </p>
       )}
     </Page>
@@ -152,7 +159,7 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
         <FileThumb file={file} />
         <span>
           <span className="name">{file.name}</span>
-          {!canMove && <span className="soft">{file.belongsTo ?? 'Not filed yet'}</span>}
+          {!canMove && <span className="soft">{file.belongsTo ?? t`Not filed yet`}</span>}
         </span>
       </a>
       <span className="soft file-facts">
@@ -163,14 +170,12 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
           {canMove && (
             <select
               className="input"
-              aria-label={`Property for ${file.name}`}
+              aria-label={t`Property for ${file.name}`}
               value={file.propertyId ?? ''}
               disabled={move.isBusy}
               onChange={(event) => move.run(event.target.value)}
             >
-              <option value="" disabled>
-                Which property?
-              </option>
+              <option value="" disabled>{t`Which property?`}</option>
               {properties.map(({ id, name }) => (
                 <option key={id} value={id}>
                   {name}
@@ -179,13 +184,13 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
             </select>
           )}
           <Confirm
-            label="Delete"
+            label={t`Delete`}
             isQuiet
-            question="Delete this file?"
-            yes="Delete it"
+            question={t`Delete this file?`}
+            yes={t`Delete it`}
             onYes={() => op('delete_file', { fileId: file.id })}
           >
-            {file.name} will be gone for good.
+            {tx`${file.name} will be gone for good.`}
           </Confirm>
         </span>
       )}

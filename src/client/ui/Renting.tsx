@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
 import { namesOf, standingWords } from '../rent.ts';
@@ -25,7 +26,7 @@ export function Renting({ property, today, canWrite }: RentingProps) {
     ) ?? true;
   const empty = (units.length === 0 ? [null] : units).filter((unit) => !isTaken(unit?.id ?? null));
   return (
-    <Section title="Renting">
+    <Section title={t`Renting`}>
       <Problem error={error} />
       <ul className="rows">
         {leases?.map((lease) => (
@@ -37,7 +38,7 @@ export function Renting({ property, today, canWrite }: RentingProps) {
               </Link>
               <span className="soft">
                 {lease.unit !== null && `${unitWords(lease.unit)}. `}
-                {lease.movedOutOn === null ? standingWords(lease, today) : 'Moved out'}
+                {lease.movedOutOn === null ? standingWords(lease, today) : t`Moved out`}
               </span>
             </span>
           </li>
@@ -45,17 +46,19 @@ export function Renting({ property, today, canWrite }: RentingProps) {
         {empty.map((unit) => (
           <li key={unit?.id ?? 'whole'} className="row">
             <span className="grow">
-              <span className="name">{unit === null ? 'No lease yet' : unitWords(unit.name)}</span>
-              {unit !== null && <span className="soft">No lease yet</span>}
+              <span className="name">{unit === null ? t`No lease yet` : unitWords(unit.name)}</span>
+              {unit !== null && <span className="soft">{t`No lease yet`}</span>}
             </span>
             {canWrite && (
               <span className="row-actions">
-                <Link className="text-button" to={newListingPath(propertyId, unit?.id ?? null)}>
-                  Find a tenant
-                </Link>
-                <Link className="text-button" to={newLeasePath(propertyId, unit?.id ?? null)}>
-                  Add the lease
-                </Link>
+                <Link
+                  className="text-button"
+                  to={newListingPath(propertyId, unit?.id ?? null)}
+                >{t`Find a tenant`}</Link>
+                <Link
+                  className="text-button"
+                  to={newLeasePath(propertyId, unit?.id ?? null)}
+                >{t`Add the lease`}</Link>
               </span>
             )}
           </li>

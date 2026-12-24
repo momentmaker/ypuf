@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import type { PropertyWithOwners } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { nameOf } from '../properties.ts';
 import { Problem } from './Field.tsx';
@@ -18,18 +19,16 @@ export function ForRent({ property, canWrite }: ForRentProps) {
   return (
     <Section
       id="for-rent"
-      title="For rent"
+      title={t`For rent`}
       action={
         canWrite && (
-          <Link className="text-button" to={`/listings?for=${propertyId}`}>
-            Write a listing
-          </Link>
+          <Link className="text-button" to={`/listings?for=${propertyId}`}>{t`Write a listing`}</Link>
         )
       }
     >
       <Problem error={error} />
       {listings?.length === 0 && (
-        <p className="nothing">When it’s empty, write the ad here, and your AI can help you post it.</p>
+        <p className="nothing">{t`When it’s empty, write the ad here, and your AI can help you post it.`}</p>
       )}
       {listings && <ListingRows listings={listings} nameFor={() => nameOf(property)} />}
     </Section>

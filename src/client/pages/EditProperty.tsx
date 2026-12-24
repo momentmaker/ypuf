@@ -2,13 +2,15 @@ import { type FormEvent, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { unitWords, usualUnitNames } from '../../shared/buildings.ts';
 import { landSharePercent } from '../../shared/depreciation.ts';
-import { plural, readAmount } from '../../shared/format.ts';
+import { readAmount } from '../../shared/format.ts';
 import { toCents } from '../../shared/money.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, nameOf } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { type Address, AddressFields } from '../ui/AddressFields.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { SayToAi } from '../ui/CopyText.tsx';
@@ -26,7 +28,7 @@ export function EditPropertyPage() {
   const { propertyId = '' } = useParams();
   const { data: property, error, reload } = useRead('get_property', { propertyId });
   if (property) return <EditProperty key={propertyId} property={property} />;
-  return error ? <Failed error={error} onRetry={reload} /> : <Page title="Property">{null}</Page>;
+  return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`Property`}>{null}</Page>;
 }
 
 interface Typed extends Address, PlaceType {
@@ -74,7 +76,7 @@ const numberOrNull = (typed: string) => (typed.trim() === '' ? null : Number(typ
 function toFields({ street, city, state, zip, kind, building, ...typed }: Typed) {
   const purchasePrice = readAmount(typed.purchasePrice);
   if (typed.purchasePrice.trim() && purchasePrice === null) {
-    throw new ApiError('invalid_input', 'Write the price like 285000.');
+    throw new ApiError('invalid_input', t`Write the price like 285000.`);
   }
   return {
     street,
@@ -123,17 +125,20 @@ function LandFields({ landShare, inServiceOn, onWorkOut }: LandFieldsProps) {
   return (
     <div>
       <div className="form-row">
-        <Field label="Land’s part of the price, %" hint="Land doesn’t wear out, so it’s never depreciated.">
+        <Field
+          label={t`Land’s part of the price, %`}
+          hint={t`Land doesn’t wear out, so it’s never depreciated.`}
+        >
           {(ids) => <input {...ids} {...landShare} type="number" min={0} max={100} step={0.01} />}
         </Field>
-        <Field label="Ready to rent on" hint="Leave it blank if that was the day you bought it.">
+        <Field label={t`Ready to rent on`} hint={t`Leave it blank if that was the day you bought it.`}>
           {(ids) => <input {...ids} {...inServiceOn} type="date" />}
         </Field>
       </div>
       <details className="more after">
-        <summary>Work out the land from the county’s values</summary>
+        <summary>{t`Work out the land from the county’s values`}</summary>
         <div className="form-row">
-          <Field label="Land value">
+          <Field label={t`Land value`}>
             {(ids) => (
               <input
                 {...ids}
@@ -143,7 +148,7 @@ function LandFields({ landShare, inServiceOn, onWorkOut }: LandFieldsProps) {
               />
             )}
           </Field>
-          <Field label="Building value" hint="Counties also say improvements.">
+          <Field label={t`Building value`} hint={t`Counties also say improvements.`}>
             {(ids) => (
               <input
                 {...ids}
@@ -198,12 +203,12 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
   if (!canWrite) {
     return (
       <Page title={nameOf(property)} back={{ to: here, label: nameOf(property) }}>
-        <p>You can see this property, but not change it.</p>
+        <p>{t`You can see this property, but not change it.`}</p>
       </Page>
     );
   }
   return (
-    <Page title={`Edit ${nameOf(property)}`} back={{ to: here, label: 'Back to it' }} house={house} isAwake>
+    <Page title={t`Edit ${nameOf(property)}`} back={{ to: here, label: t`Back to it` }} house={house} isAwake>
       <form onSubmit={submit}>
         <div className="form split">
           <div className="form">
@@ -214,9 +219,7 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
                 type="button"
                 className="text-button"
                 onClick={() => setUnits(usualUnitNames(2).map(emptyUnit))}
-              >
-                It has more than one rental
-              </button>
+              >{t`It has more than one rental`}</button>
             ) : (
               <UnitsEditor
                 units={units}
@@ -224,32 +227,30 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
                 removeSaved={(unit) =>
                   isAdmin && (
                     <Confirm
-                      label="Remove"
+                      label={t`Remove`}
                       isQuiet
-                      question={`Remove ${unitWords(unit.name)}?`}
-                      yes="Remove it"
+                      question={t`Remove ${unitWords(unit.name)}?`}
+                      yes={t`Remove it`}
                       onYes={async () => {
                         await op('delete_unit', { unitId: unit.unitId });
                         setUnits((all) => all.filter((one) => one.key !== unit.key));
                       }}
-                    >
-                      Its records stay with the property, but no longer say which unit they were for.
-                    </Confirm>
+                    >{t`Its records stay with the property, but no longer say which unit they were for.`}</Confirm>
                   )
                 }
               />
             )}
-            <Field label="Nickname" hint="Shown instead of the address.">
+            <Field label={t`Nickname`} hint={t`Shown instead of the address.`}>
               {(ids) => <input {...ids} {...typeInto('nickname')} maxLength={100} />}
             </Field>
             {units.length === 0 && (
               <div className="form-row">
-                <Field label="Bedrooms">
+                <Field label={t`Bedrooms`}>
                   {(ids) => (
                     <input {...ids} {...typeInto('bedrooms')} type="number" min={0} max={1000} step="any" />
                   )}
                 </Field>
-                <Field label="Bathrooms">
+                <Field label={t`Bathrooms`}>
                   {(ids) => (
                     <input {...ids} {...typeInto('bathrooms')} type="number" min={0} max={1000} step={0.25} />
                   )}
@@ -257,18 +258,18 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
               </div>
             )}
             <div className="form-row">
-              <Field label={units.length === 0 ? 'Square feet' : 'Square feet in all'}>
+              <Field label={units.length === 0 ? t`Square feet` : t`Square feet in all`}>
                 {(ids) => <input {...ids} {...typeInto('squareFeet')} type="number" min={1} />}
               </Field>
-              <Field label="Year built">
+              <Field label={t`Year built`}>
                 {(ids) => <input {...ids} {...typeInto('yearBuilt')} type="number" min={1900} max={2200} />}
               </Field>
             </div>
             <div className="form-row">
-              <Field label="Bought on">
+              <Field label={t`Bought on`}>
                 {(ids) => <input {...ids} {...typeInto('purchasedOn')} type="date" />}
               </Field>
-              <Field label="Price paid">
+              <Field label={t`Price paid`}>
                 {(ids) => <input {...ids} {...typeInto('purchasePrice')} inputMode="decimal" />}
               </Field>
             </div>
@@ -277,45 +278,40 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
               inServiceOn={typeInto('inServiceOn')}
               onWorkOut={(landSharePercent) => setTyped((all) => ({ ...all, landSharePercent }))}
             />
-            <Field label="County">
+            <Field label={t`County`}>
               {(ids) => <input {...ids} {...typeInto('county')} maxLength={100} />}
             </Field>
-            <Field label="Notes">
+            <Field label={t`Notes`}>
               {(ids) => <textarea {...ids} {...typeInto('notes')} maxLength={5000} />}
             </Field>
           </div>
           <div className="form">
             <HousePicker house={house} onChange={setHouse} />
             <SayToAi
-              text={`Look at this photo of the front of ${property.street}. In ypuf, set how its house looks: the closest style, and the real colors of the walls, roof, and door in daylight.`}
-            >
-              Or give your AI a photo of it and say:
-            </SayToAi>
+              text={t`Look at this photo of the front of ${property.street}. In ypuf, set how its house looks: the closest style, and the real colors of the walls, roof, and door in daylight.`}
+            >{t`Or give your AI a photo of it and say:`}</SayToAi>
           </div>
         </div>
         <div className="save-bar">
           <button type="submit" className="button" disabled={save.isBusy}>
-            {save.isBusy ? 'Saving…' : 'Save'}
+            {save.isBusy ? t`Saving…` : t`Save`}
           </button>
           <Problem error={save.error} />
         </div>
       </form>
       <OwnerShares property={property} />
       {isAdmin && (
-        <Section title="Delete it">
-          <p>Sold it? Download everything from Settings first, then delete it here.</p>
+        <Section title={t`Delete it`}>
+          <p>{t`Sold it? Download everything from Settings first, then delete it here.`}</p>
           <Confirm
-            label={`Delete ${nameOf(property)}`}
-            question={`Delete ${nameOf(property)}?`}
-            yes="Delete it all"
+            label={t`Delete ${nameOf(property)}`}
+            question={t`Delete ${nameOf(property)}?`}
+            yes={t`Delete it all`}
             onYes={async () => {
               await op('delete_property', { propertyId });
               navigate('/properties', { replace: true });
             }}
-          >
-            Its {expenses?.count ? plural(expenses.count, 'expense') : 'records'}, bills, receipts, photos,
-            and papers go with it, for good.
-          </Confirm>
+          >{tx`Its ${expenses?.count ? plural(expenses.count, 'expense') : t`records`}, bills, receipts, photos, and papers go with it, for good.`}</Confirm>
         </Section>
       )}
     </Page>

@@ -2,10 +2,12 @@ import { type FormEvent, useState } from 'react';
 import { useParams } from 'react-router';
 import { dayName, localDate } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { namesOf } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
@@ -14,13 +16,13 @@ import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
 
 const USUAL_ROOMS = ['Outside', 'Living room', 'Kitchen', 'Bathroom', 'Bedroom 1', 'Bedroom 2'];
-const MOMENT_WORDS: Record<Moment, string> = { in: 'Move-in', out: 'Move-out' };
+const MOMENT_WORDS: Record<Moment, string> = { in: t`Move-in`, out: t`Move-out` };
 
 export function RoomsPage() {
   const { leaseId = '' } = useParams();
   const { data: lease, error, reload } = useRead('get_lease', { leaseId, today: localDate(new Date()) });
   if (lease) return <Rooms key={leaseId} lease={lease} />;
-  return error ? <Failed error={error} onRetry={reload} /> : <Page title="Rooms">{null}</Page>;
+  return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`Rooms`}>{null}</Page>;
 }
 
 function Rooms({ lease }: { lease: LeaseDetail }) {
@@ -34,24 +36,24 @@ function Rooms({ lease }: { lease: LeaseDetail }) {
   );
   return (
     <Page
-      title="Move-in and move-out"
+      title={t`Move-in and move-out`}
       subtitle={`${namesOf(lease.tenants)}, ${lease.place}`}
-      back={{ to: `/leases/${lease.id}`, label: 'The lease' }}
+      back={{ to: `/leases/${lease.id}`, label: t`The lease` }}
     >
       <div className="toolbar">
-        <p className="soft">
-          Photos keep the day they were added. Side by side, they show what changed and what didn’t.
-        </p>
-        <button type="button" className="button quiet last no-print" onClick={() => window.print()}>
-          Print it
-        </button>
+        <p className="soft">{t`Photos keep the day they were added. Side by side, they show what changed and what didn’t.`}</p>
+        <button
+          type="button"
+          className="button quiet last no-print"
+          onClick={() => window.print()}
+        >{t`Print it`}</button>
       </div>
       <table className="sheet rooms">
         <thead>
           <tr>
-            <th scope="col">Room</th>
-            <th scope="col">Move-in</th>
-            <th scope="col">Move-out</th>
+            <th scope="col">{t`Room`}</th>
+            <th scope="col">{t`Move-in`}</th>
+            <th scope="col">{t`Move-out`}</th>
           </tr>
         </thead>
         <tbody>
@@ -95,7 +97,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
   const saveIfChanged = () => {
     if (note.trim() !== saved) void save.run();
   };
-  const label = `${room} at ${MOMENT_WORDS[moment].toLowerCase()}`;
+  const label = t`${room} at ${MOMENT_WORDS[moment].toLowerCase()}`;
   return (
     <div className="room-then">
       <p className="moment">{MOMENT_WORDS[moment]}</p>
@@ -109,13 +111,13 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
               <span className="soft">{dayName(photo.createdAt, today)}</span>
               {canWrite && (
                 <Confirm
-                  label="Delete"
+                  label={t`Delete`}
                   isQuiet
-                  question="Delete this photo?"
-                  yes="Delete it"
+                  question={t`Delete this photo?`}
+                  yes={t`Delete it`}
                   onYes={() => op('delete_file', { fileId: photo.id })}
                 >
-                  {label}, added {dayName(photo.createdAt, today)}. It will be gone for good.
+                  {tx`${label}, added ${dayName(photo.createdAt, today)}. It will be gone for good.`}
                 </Confirm>
               )}
             </li>
@@ -126,8 +128,8 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
         <>
           <textarea
             className="input"
-            aria-label={`What ${label} looks like`}
-            placeholder="Clean, marks, what’s broken"
+            aria-label={t`What ${label} looks like`}
+            placeholder={t`Clean, marks, what’s broken`}
             maxLength={5000}
             rows={2}
             value={note}
@@ -141,7 +143,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
             isMultiple
             onPick={add.run}
           >
-            Add photos<span className="unseen"> of {label}</span>
+            {tx`Add photos${<span className="unseen"> {tx`of ${label}`}</span>}`}
           </FilePicker>
         </>
       ) : (
@@ -163,16 +165,14 @@ function AddRoom({ onAdd }: { onAdd: (room: string) => void }) {
     <form className="one-line after no-print" onSubmit={submit}>
       <input
         className="input room-name"
-        aria-label="Another room"
-        placeholder="Another room, such as Garage"
+        aria-label={t`Another room`}
+        placeholder={t`Another room, such as Garage`}
         required
         maxLength={60}
         value={room}
         onChange={(event) => setRoom(event.target.value)}
       />
-      <button type="submit" className="button quiet">
-        Add it
-      </button>
+      <button type="submit" className="button quiet">{t`Add it`}</button>
     </form>
   );
 }

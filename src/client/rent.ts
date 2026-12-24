@@ -2,6 +2,7 @@ import { dayName, listOf, readAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Lease, LeaseDetail, Tenant } from '../shared/records.ts';
 import type { RentEntryKind } from '../shared/rent.ts';
+import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
 export const namesOf = (tenants: Tenant[]): string => listOf(tenants.map(({ name }) => name));
@@ -23,24 +24,24 @@ export function standingWords(
 ): string {
   const cents = toCents(balance);
   if (cents > 0 && openSince !== null) {
-    return `${dollars(balance)} ${isLate ? 'late' : 'open'} since ${dayName(openSince, today)}`;
+    return t`${dollars(balance)} ${isLate ? 'late' : 'open'} since ${dayName(openSince, today)}`;
   }
   const next = nextRentOn === null ? '' : `. Next rent ${dayName(nextRentOn, today)}`;
-  return cents < 0 ? `${dollars(fromCents(-cents))} ahead${next}` : `Paid${next}`;
+  return cents < 0 ? t`${dollars(fromCents(-cents))} ahead${next}` : t`Paid${next}`;
 }
 
 export function termWords({ startsOn, endsOn }: Pick<Lease, 'startsOn' | 'endsOn'>, today: string): string {
   return endsOn === null
-    ? `Since ${dayName(startsOn, today)}, month to month`
-    : `${dayName(startsOn, today)} to ${dayName(endsOn, today)}`;
+    ? t`Since ${dayName(startsOn, today)}, month to month`
+    : t`${dayName(startsOn, today)} to ${dayName(endsOn, today)}`;
 }
 
 const ENTRY_WORDS: Record<RentEntryKind | 'rent', string> = {
-  rent: 'Rent',
-  payment: 'Payment',
-  late_fee: 'Late fee',
-  charge: 'Charge',
-  credit: 'Credit',
+  rent: t`Rent`,
+  payment: t`Payment`,
+  late_fee: t`Late fee`,
+  charge: t`Charge`,
+  credit: t`Credit`,
 };
 
 export interface StatementRow {
@@ -68,7 +69,7 @@ export function statementOf({ ledger, entries }: Pick<LeaseDetail, 'ledger' | 'e
     .map(({ entryId, kind, on, amount, note }): StatementRow => {
       cents += isOwed(kind) ? toCents(amount) : -toCents(amount);
       return {
-        key: entryId ?? `rent ${on}`,
+        key: entryId ?? t`rent ${on}`,
         on,
         what: ENTRY_WORDS[kind],
         note,
@@ -85,7 +86,7 @@ export function statementOf({ ledger, entries }: Pick<LeaseDetail, 'ledger' | 'e
 export function typedPrice(typed: string, what: string): string {
   const amount = readAmount(typed);
   if (amount === null || toCents(amount) < 0) {
-    throw new ApiError('invalid_input', `Write the ${what} like 1850 or 1850.50.`);
+    throw new ApiError('invalid_input', t`Write the ${what} like 1850 or 1850.50.`);
   }
   return amount;
 }

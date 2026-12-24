@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { ordinal } from '../../shared/dates.ts';
 import type { Lease, Tenant } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
 import { typedPrice } from '../rent.ts';
 import { Field, Problem } from './Field.tsx';
@@ -102,15 +103,15 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
       {children}
       <Tenants tenants={typed.tenants} onChange={(tenants) => change({ tenants })} />
       <div className="form-row">
-        <Field label="First day of the lease">
+        <Field label={t`First day of the lease`}>
           {(ids) => <input {...ids} {...typeInto('startsOn')} type="date" required />}
         </Field>
-        <Field label="Last day" hint="Leave empty if it’s month to month.">
+        <Field label={t`Last day`} hint={t`Leave empty if it’s month to month.`}>
           {(ids) => <input {...ids} {...typeInto('endsOn')} type="date" min={typed.startsOn} />}
         </Field>
       </div>
       <div className="form-row">
-        <Field label="Rent a month">
+        <Field label={t`Rent a month`}>
           {(ids) => (
             <input
               {...ids}
@@ -122,7 +123,7 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
             />
           )}
         </Field>
-        <Field label="Deposit you hold">
+        <Field label={t`Deposit you hold`}>
           {(ids) => (
             <input
               {...ids}
@@ -135,7 +136,7 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
         </Field>
       </div>
       <div className="form-row">
-        <Field label="Rent is due on the">
+        <Field label={t`Rent is due on the`}>
           {(ids) => (
             <select {...ids} {...typeInto('dueDay')}>
               {DUE_DAYS.map((day) => (
@@ -146,16 +147,16 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
             </select>
           )}
         </Field>
-        <Field label="Days before you call it late">
+        <Field label={t`Days before you call it late`}>
           {(ids) => <input {...ids} {...typeInto('graceDays')} type="number" min={0} max={28} required />}
         </Field>
       </div>
       {more?.(typed, change)}
-      <Field label="Notes">{(ids) => <textarea {...ids} {...typeInto('notes')} maxLength={5000} />}</Field>
+      <Field label={t`Notes`}>{(ids) => <textarea {...ids} {...typeInto('notes')} maxLength={5000} />}</Field>
       <Problem error={saving.error} />
       <div className="form-actions">
         <button type="submit" className="button" disabled={saving.isBusy}>
-          {saving.isBusy ? 'Saving…' : save}
+          {saving.isBusy ? t`Saving…` : save}
         </button>
       </div>
     </form>
@@ -173,23 +174,23 @@ function Tenants({
     onChange(tenants.map((tenant) => (tenant.key === key ? { ...tenant, ...part } : tenant)));
   return (
     <fieldset className="tenants">
-      <legend className="unseen">Tenants</legend>
+      <legend className="unseen">{t`Tenants`}</legend>
       {tenants.map((tenant, i) => (
         <div key={tenant.key} className="form-row">
-          <Field label={i === 0 ? 'Tenant' : 'And'}>
+          <Field label={i === 0 ? t`Tenant` : t`And`}>
             {(ids) => (
               <input
                 {...ids}
                 required
                 maxLength={120}
                 autoComplete="off"
-                placeholder="First and last name"
+                placeholder={t`First and last name`}
                 value={tenant.name}
                 onChange={(event) => change(tenant.key, { name: event.target.value })}
               />
             )}
           </Field>
-          <Field label="Email">
+          <Field label={t`Email`}>
             {(ids) => (
               <input
                 {...ids}
@@ -201,7 +202,7 @@ function Tenants({
               />
             )}
           </Field>
-          <Field label="Phone">
+          <Field label={t`Phone`}>
             {(ids) => (
               <input
                 {...ids}
@@ -217,18 +218,18 @@ function Tenants({
             <button
               type="button"
               className="text-button quiet"
-              aria-label={`Remove ${tenant.name || 'this tenant'}`}
+              aria-label={t`Remove ${tenant.name || t`this tenant`}`}
               onClick={() => onChange(tenants.filter(({ key }) => key !== tenant.key))}
-            >
-              Remove
-            </button>
+            >{t`Remove`}</button>
           )}
         </div>
       ))}
       {tenants.length < 12 && (
-        <button type="button" className="text-button" onClick={() => onChange([...tenants, newTenant()])}>
-          Add another tenant
-        </button>
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => onChange([...tenants, newTenant()])}
+        >{t`Add another tenant`}</button>
       )}
     </fieldset>
   );

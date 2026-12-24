@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { HouseStyle } from '../../shared/house.ts';
 import type { Outside } from '../../shared/outside.ts';
+import { t } from '../../shared/translate.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { useMatches } from '../ui/useMatches.ts';
@@ -20,12 +21,12 @@ interface Chore {
 
 /** In the order the lights go out. */
 const EVENING: Chore[] = [
-  { at: 'bungalow', needs: 'The sink leaks', handled: 'The plumber’s here', outside: VISIT },
-  { at: 'farmhouse', needs: 'A pile of receipts', handled: 'Filed for tax time' },
-  { at: 'cottage', needs: 'The county wants more', handled: 'Protest letter ready' },
-  { at: 'ranch', needs: 'Who paid rent?', handled: 'All in the books' },
-  { at: 'two_story', needs: 'An ad to write', handled: 'The ad is up', outside: SIGN },
-  { at: 'modern', needs: 'Needs your yes', handled: null },
+  { at: 'bungalow', needs: t`The sink leaks`, handled: t`The plumber’s here`, outside: VISIT },
+  { at: 'farmhouse', needs: t`A pile of receipts`, handled: t`Filed for tax time` },
+  { at: 'cottage', needs: t`The county wants more`, handled: t`Protest letter ready` },
+  { at: 'ranch', needs: t`Who paid rent?`, handled: t`All in the books` },
+  { at: 'two_story', needs: t`An ad to write`, handled: t`The ad is up`, outside: SIGN },
+  { at: 'modern', needs: t`Needs your yes`, handled: null },
 ];
 
 const HANDLED = EVENING.filter(({ handled }) => handled !== null).length;

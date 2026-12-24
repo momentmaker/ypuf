@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { firstNamesOf } from '../../shared/letters.ts';
+import { t } from '../../shared/translate.ts';
 import { textLink } from '../links.ts';
+import { tx } from '../rich.tsx';
 
 interface TextThemProps {
   phones: { name: string; phone: string }[];
@@ -17,13 +19,16 @@ export function TextThem({ phones, body, onSent, isBusy }: TextThemProps) {
     <>
       {phones.map(({ name, phone }) => (
         <a key={phone} className="button quiet" href={textLink(phone, body)} onClick={() => setOpened(true)}>
-          Text {firstNamesOf([{ name, email: null, phone }])}
+          {tx`Text ${firstNamesOf([{ name, email: null, phone }])}`}
         </a>
       ))}
       {hasOpened && (
-        <button type="button" className="text-button" disabled={isBusy} onClick={onSent}>
-          It’s sent
-        </button>
+        <button
+          type="button"
+          className="text-button"
+          disabled={isBusy}
+          onClick={onSent}
+        >{t`It’s sent`}</button>
       )}
     </>
   );

@@ -10,6 +10,8 @@ import { Agreement } from '../ui/PolicyLinks.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 const PENDING_KEY = 'ypuf.signing-in';
 
@@ -45,7 +47,7 @@ export function SignInPage() {
 function DemoDoor() {
   const { search } = useLocation();
   const params = new URLSearchParams(search);
-  useDocumentTitle('Open the demo');
+  useDocumentTitle(t`Open the demo`);
   const open = useAction(async () => {
     const { url } = await demo.open(search.slice(1));
     window.location.assign(safeReturn(url, window.location.href));
@@ -55,10 +57,10 @@ function DemoDoor() {
     <Backdrop className="sign-in">
       <main>
         <Say>
-          <h1>Bring your AI in.</h1>
-          <p>Open the demo first, and it gets made-up rentals of its own to look after for a day.</p>
+          <h1>{t`Bring your AI in.`}</h1>
+          <p>{t`Open the demo first, and it gets made-up rentals of its own to look after for a day.`}</p>
           <button type="button" className="button" disabled={open.isBusy} onClick={() => open.run()}>
-            {open.isBusy ? 'Turning on the lights…' : 'Open the demo'}
+            {open.isBusy ? t`Turning on the lights…` : t`Open the demo`}
           </button>
           <Problem error={open.error} />
         </Say>
@@ -74,7 +76,7 @@ function EmailSignIn() {
   const [link] = useState(() => readLink(hash));
   const [pending, setPending] = useState(() => (link ? readPending() : null));
   const isOwnLink = link !== null && link.email === pending?.email;
-  useDocumentTitle('Sign in');
+  useDocumentTitle(t`Sign in`);
 
   const signIn = useAction(async (email: string, code: string) => {
     const { redirect, url } = await auth.signIn(email, code, pending?.agentRequest ?? null);
@@ -138,13 +140,13 @@ function EmailSignIn() {
 /** Someone could send you a link into their account, so a link this browser did not ask for needs a yes. */
 function Arrived(props: { email: string; isOwnLink: boolean; isBusy: boolean; onSignIn: () => void }) {
   const { email, isOwnLink, isBusy, onSignIn } = props;
-  if (isOwnLink) return <h1>Opening the door…</h1>;
+  if (isOwnLink) return <h1>{t`Opening the door…`}</h1>;
   return (
     <>
-      <h1>Is this you?</h1>
-      <p>This link signs you in as {email}.</p>
+      <h1>{t`Is this you?`}</h1>
+      <p>{tx`This link signs you in as ${email}.`}</p>
       <button type="button" className="button" disabled={isBusy} onClick={onSignIn}>
-        {isBusy ? 'Signing in…' : 'Yes, sign me in'}
+        {isBusy ? t`Signing in…` : t`Yes, sign me in`}
       </button>
     </>
   );
@@ -160,15 +162,15 @@ function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolea
   };
   return (
     <>
-      <h1>Come on in.</h1>
+      <h1>{t`Come on in.`}</h1>
       <p>
         {isForAgent
-          ? 'Sign in first, then you can connect your AI.'
-          : 'We’ll email you a link. New here? Same link.'}
+          ? t`Sign in first, then you can connect your AI.`
+          : t`We’ll email you a link. New here? Same link.`}
       </p>
       <form onSubmit={submit}>
         <label>
-          <span className="unseen">Your email</span>
+          <span className="unseen">{t`Your email`}</span>
           <input
             className="input"
             type="email"
@@ -181,11 +183,11 @@ function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolea
           />
         </label>
         <button type="submit" className="button" disabled={send.isBusy}>
-          {send.isBusy ? 'Sending…' : 'Send the link'}
+          {send.isBusy ? t`Sending…` : t`Send the link`}
         </button>
       </form>
       <Problem error={send.error} />
-      <Agreement by="signing in" />
+      <Agreement by={t`signing in`} />
     </>
   );
 }
@@ -209,18 +211,18 @@ function EnterCode({ email, signIn, isSending, sendError, onSendAgain, onStartOv
   };
   return (
     <>
-      <h1>Check your email.</h1>
-      <p>We sent a link to {email}. Tap it, or type the code from the email.</p>
+      <h1>{t`Check your email.`}</h1>
+      <p>{tx`We sent a link to ${email}. Tap it, or type the code from the email.`}</p>
       <form onSubmit={submit}>
         <label>
-          <span className="unseen">Code from the email</span>
+          <span className="unseen">{t`Code from the email`}</span>
           <input
             className="input code"
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
             pattern="[0-9]{6}"
-            title="The 6 numbers in the email"
+            title={t`The 6 numbers in the email`}
             maxLength={CODE_LENGTH}
             placeholder="000000"
             required
@@ -229,17 +231,15 @@ function EnterCode({ email, signIn, isSending, sendError, onSendAgain, onStartOv
           />
         </label>
         <button type="submit" className="button" disabled={signIn.isBusy}>
-          {signIn.isBusy ? 'Signing in…' : 'Sign in'}
+          {signIn.isBusy ? t`Signing in…` : t`Sign in`}
         </button>
       </form>
       <Problem error={signIn.error ?? sendError} />
       <p>
         <button type="button" disabled={isSending} onClick={onSendAgain}>
-          {isSending ? 'Sending…' : 'Send it again'}
+          {isSending ? t`Sending…` : t`Send it again`}
         </button>
-        <button type="button" onClick={onStartOver}>
-          Use another email
-        </button>
+        <button type="button" onClick={onStartOver}>{t`Use another email`}</button>
       </p>
     </>
   );

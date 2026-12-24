@@ -1,5 +1,6 @@
 import { BUILDING_IDS, BUILDINGS, type Building, KIND_NAMES } from '../../shared/buildings.ts';
 import type { PropertyKind } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { Field } from './Field.tsx';
 
 /** Places that aren't homes. Their kind says it all. */
@@ -34,7 +35,7 @@ export function TypeFields({ value, onChange }: TypeFieldsProps) {
   };
   return (
     <>
-      <Field label="What is it?">
+      <Field label={t`What is it?`}>
         {(ids) => (
           <select {...ids} value={building ?? value.kind} onChange={(event) => choose(event.target.value)}>
             {BUILDING_IDS.map((id) => (
@@ -57,7 +58,7 @@ export function TypeFields({ value, onChange }: TypeFieldsProps) {
             checked={isNightly}
             onChange={(event) => onChange({ kind: kindOf(building, event.target.checked), building })}
           />
-          Rented by the night
+          {t`Rented by the night`}
         </label>
       )}
     </>

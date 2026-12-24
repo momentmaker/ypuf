@@ -19,6 +19,8 @@ import {
 import { Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
 import './taxes.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 export function TaxesPage() {
   const { clusters } = useAccount();
@@ -26,14 +28,12 @@ export function TaxesPage() {
   const withHomes = clusters.filter(({ id }) => homes?.some(({ clusterId }) => clusterId === id));
   return (
     <Page
-      title="Property taxes"
-      subtitle="What the county says, next to homes like yours"
+      title={t`Property taxes`}
+      subtitle={t`What the county says, next to homes like yours`}
       scene={<Courthouse />}
     >
       {homes?.length === 0 && (
-        <p className="nothing">
-          Nothing to compare yet. <Link to="/properties/new">Add a property</Link> first.
-        </p>
+        <p className="nothing">{tx`Nothing to compare yet. ${<Link to="/properties/new">{t`Add a property`}</Link>} first.`}</p>
       )}
       {withHomes.map((cluster) => (
         <ClusterTaxes key={cluster.id} cluster={cluster} hasTitle={withHomes.length > 1} />
@@ -75,16 +75,16 @@ function Summary({ overview: { properties, nextSeason }, clusterId, today }: Sum
     <div className="tax-summary">
       <div>
         <p className="tax-says">
-          {takenOff > 0 && `You got ${wholeDollars(takenOff)} taken off your values. `}
+          {takenOff > 0 && t`You got ${wholeDollars(takenOff)} taken off your values. `}
           {worth.length === 0
-            ? takenOff === 0 && 'Nothing here is worth protesting.'
-            : `${worth.length} of ${properties.length} ${worth.length === 1 ? 'looks' : 'look'} too high. Protesting could save about ${wholeDollars(saving)} a year.`}
+            ? takenOff === 0 && t`Nothing here is worth protesting.`
+            : t`${worth.length} of ${properties.length} ${worth.length === 1 ? 'looks' : 'look'} too high. Protesting could save about ${wholeDollars(saving)} a year.`}
         </p>
         <p className="soft">{seasonWords(season, nextSeason, today)}</p>
       </div>
       {worth.length > 0 && (
         <Link to={`/taxes/packets?${new URLSearchParams({ cluster: clusterId })}`} className="button quiet">
-          {worth.length === 1 ? 'Print the packet' : 'Print every packet'}
+          {worth.length === 1 ? t`Print the packet` : t`Print every packet`}
         </Link>
       )}
     </div>
@@ -109,17 +109,17 @@ function TaxRow({ taxes, today }: { taxes: PropertyTaxes<TaxCaseSummary>; today:
       {taxCase && (
         <dl>
           <div>
-            <dt>County says</dt>
+            <dt>{t`County says`}</dt>
             <dd>{wholeDollars(taxCase.home.marketValue)}</dd>
           </div>
           <div>
-            <dt>Similar homes</dt>
+            <dt>{t`Similar homes`}</dt>
             <dd>{taxCase.opinion === null ? '—' : wholeDollars(taxCase.opinion)}</dd>
           </div>
           {isWorthProtesting(taxes) && (
             <div>
-              <dt>Could save</dt>
-              <dd>{wholeDollars(taxCase.savings?.usually ?? 0)} a year</dd>
+              <dt>{t`Could save`}</dt>
+              <dd>{tx`${wholeDollars(taxCase.savings?.usually ?? 0)} a year`}</dd>
             </div>
           )}
         </dl>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
-import { dayName, dayOf, listOf, localDate, plural } from '../../shared/format.ts';
+import { dayName, dayOf, listOf, localDate } from '../../shared/format.ts';
+import { plural, t } from '../../shared/translate.ts';
 import {
   type Freeze,
   freezeNight,
@@ -9,6 +10,7 @@ import {
 } from '../../shared/weather.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
+import { tx } from '../rich.tsx';
 import { SayToAi } from '../ui/CopyText.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -27,32 +29,28 @@ export function FreezePage() {
   const freeze = coldest(weather ?? []);
   if (!freeze) {
     return (
-      <Page title="Hard freezes" back={{ to: '/', label: 'Home' }}>
+      <Page title={t`Hard freezes`} back={{ to: '/', label: t`Home` }}>
         {weather && <NoFreeze isKnown={weather.length > 0} />}
       </Page>
     );
   }
   return (
     <Page
-      title={`Hard freeze ${freezeNight(freeze)}`}
-      subtitle={`Down to ${freeze.low}°, ${freezeSpan(freeze)}`}
-      back={{ to: '/', label: 'Home' }}
+      title={t`Hard freeze ${freezeNight(freeze)}`}
+      subtitle={t`Down to ${freeze.low}°, ${freezeSpan(freeze)}`}
+      back={{ to: '/', label: t`Home` }}
     >
       <Warn tenants={weather?.flatMap(({ tenants }) => tenants) ?? []} />
-      <Section title="Before it gets here">
+      <Section title={t`Before it gets here`}>
         <ul className="freeze-steps">
-          <li>Empty places freeze first. Leave the heat on, or turn off the water and open the taps.</li>
-          <li>Cover outdoor faucets, and take the hoses off.</li>
-          <li>
-            Check that <Link to="/properties">every sticker</Link> says where the water shuts off.
-          </li>
+          <li>{t`Empty places freeze first. Leave the heat on, or turn off the water and open the taps.`}</li>
+          <li>{t`Cover outdoor faucets, and take the hoses off.`}</li>
+          <li>{tx`Check that ${<Link to="/properties">{t`every sticker`}</Link>} says where the water shuts off.`}</li>
         </ul>
-        <SayToAi text="A hard freeze is coming. Check ypuf for who still has to know, and text each of them what ypuf wrote. Email them if you can’t text.">
-          Or have your AI tell everyone:
-        </SayToAi>
-        <p className="soft after">
-          It asks you first. Unless <Link to="/rules">a house rule</Link> says it can go ahead.
-        </p>
+        <SayToAi
+          text={t`A hard freeze is coming. Check ypuf for who still has to know, and text each of them what ypuf wrote. Email them if you can’t text.`}
+        >{t`Or have your AI tell everyone:`}</SayToAi>
+        <p className="soft after">{tx`It asks you first. Unless ${<Link to="/rules">{t`a house rule`}</Link>} says it can go ahead.`}</p>
       </Section>
     </Page>
   );
@@ -63,16 +61,12 @@ function NoFreeze({ isKnown }: { isKnown: boolean }) {
     <>
       <p className="nothing">
         {isKnown
-          ? 'None in the next three days.'
-          : 'There’s no forecast for your rentals right now. We’ll try again soon.'}
+          ? t`None in the next three days.`
+          : t`There’s no forecast for your rentals right now. We’ll try again soon.`}
       </p>
-      <p className="lead">
-        We look every hour. When it’s going to be 28° or colder for four hours or more, you’ll see it on your
-        street, and a message to every tenant is ready to go: how to keep the pipes from bursting, and where
-        their own water shuts off.
-      </p>
+      <p className="lead">{t`We look every hour. When it’s going to be 28° or colder for four hours or more, you’ll see it on your street, and a message to every tenant is ready to go: how to keep the pipes from bursting, and where their own water shuts off.`}</p>
       <p className="after">
-        <Link to="/rules">Let your AI send it without asking</Link>
+        <Link to="/rules">{t`Let your AI send it without asking`}</Link>
       </p>
     </>
   );
@@ -97,11 +91,11 @@ function Warn({ tenants }: { tenants: ToWarn[] }) {
   });
   return (
     <Section
-      title={waiting.length > 0 ? `${plural(waiting.length, 'home')} to tell` : 'Everyone knows'}
+      title={waiting.length > 0 ? t`${plural(waiting.length, 'home')} to tell` : t`Everyone knows`}
       action={
         reachable.length > 1 && (
           <button type="button" className="button" disabled={emailAll.isBusy} onClick={() => emailAll.run()}>
-            {emailAll.isBusy ? 'Sending…' : `Email all ${reachable.length}`}
+            {emailAll.isBusy ? t`Sending…` : t`Email all ${reachable.length}`}
           </button>
         )
       }
@@ -130,10 +124,10 @@ function Home({ home }: { home: ToWarn }) {
         </Link>
         <span className="soft">{place}</span>
         {toldAt === null && noPhone.length > 0 && (
-          <span className="soft">No phone number for {listOf(noPhone)}</span>
+          <span className="soft">{tx`No phone number for ${listOf(noPhone)}`}</span>
         )}
         <details className="more">
-          <summary>What it says</summary>
+          <summary>{t`What it says`}</summary>
           <p className="letter">{letter.body}</p>
         </details>
       </div>
@@ -146,16 +140,16 @@ function Home({ home }: { home: ToWarn }) {
               disabled={email.isBusy}
               onClick={() => email.run()}
             >
-              {email.isBusy ? 'Sending…' : 'Email'}
+              {email.isBusy ? t`Sending…` : t`Email`}
             </button>
           )}
           <TextThem phones={phones} body={letter.body} isBusy={text.isBusy} onSent={() => void text.run()} />
           {!canEmail(home) && phones.length === 0 && (
-            <Link to={`/leases/${leaseId}`}>Add a phone or email</Link>
+            <Link to={`/leases/${leaseId}`}>{t`Add a phone or email`}</Link>
           )}
         </div>
       ) : (
-        <span className="soft">Told {dayName(dayOf(toldAt), localDate(new Date()))}</span>
+        <span className="soft">{tx`Told ${dayName(dayOf(toldAt), localDate(new Date()))}`}</span>
       )}
       <Problem error={email.error ?? text.error} />
     </li>

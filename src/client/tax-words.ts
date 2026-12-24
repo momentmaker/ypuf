@@ -1,4 +1,4 @@
-import { dayName, wholeAmount } from '../shared/format.ts';
+import { dayName, listOf, wholeAmount } from '../shared/format.ts';
 import { toCents } from '../shared/money.ts';
 import { wholeDollars } from '../shared/packet.ts';
 import {
@@ -8,6 +8,7 @@ import {
   type Season,
   type TaxCaseSummary,
 } from '../shared/taxes.ts';
+import { t } from '../shared/translate.ts';
 
 type Taxes = PropertyTaxes<TaxCaseSummary>;
 
@@ -23,24 +24,24 @@ export function verdictWords({
   gapPercent,
   savings,
 }: Pick<TaxCaseSummary, 'verdict' | 'gapPercent' | 'savings'>): Words {
-  const lower = `Similar homes are valued ${percent(gapPercent ?? 0)} lower`;
+  const lower = t`Similar homes are valued ${percent(gapPercent ?? 0)} lower`;
   switch (verdict) {
     case 'protest':
-      return { title: 'Worth protesting', text: `${lower}.` };
+      return { title: t`Worth protesting`, text: `${lower}.` };
     case 'small':
       return {
-        title: 'Close enough',
-        text: `${lower}. A protest would save about ${wholeDollars(savings?.ifTheyAgree ?? 0)} a year, if they agree with all of it.`,
+        title: t`Close enough`,
+        text: t`${lower}. A protest would save about ${wholeDollars(savings?.ifTheyAgree ?? 0)} a year, if they agree with all of it.`,
       };
     case 'capped':
-      return { title: 'Already capped', text: `${lower}, but a cap already keeps your tax below that.` };
+      return { title: t`Already capped`, text: t`${lower}, but a cap already keeps your tax below that.` };
     case 'fair':
       return {
-        title: 'Looks fair',
-        text: 'Similar homes are valued the same or higher, so don’t protest over this.',
+        title: t`Looks fair`,
+        text: t`Similar homes are valued the same or higher, so don’t protest over this.`,
       };
     case 'unknown':
-      return { title: 'Can’t tell', text: 'There aren’t enough homes like it to compare with.' };
+      return { title: t`Can’t tell`, text: t`There aren’t enough homes like it to compare with.` };
   }
 }
 
@@ -48,21 +49,21 @@ const HOUR = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digi
 
 /** The county writes the local time, so it is shown as it is written. */
 export function momentName(moment: string, today: string): string {
-  return `${dayName(moment, today)} at ${HOUR.format(new Date(`${moment}:00Z`)).replace(/\s/g, ' ')}`;
+  return t`${dayName(moment, today)} at ${HOUR.format(new Date(`${moment}:00Z`)).replace(/\s/g, ' ')}`;
 }
 
 export function protestWords({ status, filedOn, hearingAt, resultValue }: Protest, today: string): string {
   switch (status) {
     case 'prepared':
-      return 'Ready to sign and send';
+      return t`Ready to sign and send`;
     case 'filed':
-      return filedOn ? `Filed ${dayName(filedOn, today)}` : 'Filed';
+      return filedOn ? t`Filed ${dayName(filedOn, today)}` : t`Filed`;
     case 'hearing':
-      return hearingAt ? `Hearing ${momentName(hearingAt, today)}` : 'Waiting for the hearing';
+      return hearingAt ? t`Hearing ${momentName(hearingAt, today)}` : t`Waiting for the hearing`;
     case 'decided':
-      return resultValue ? `Settled at ${wholeAmount(resultValue)}` : 'Settled';
+      return resultValue ? t`Settled at ${wholeAmount(resultValue)}` : t`Settled`;
     case 'dropped':
-      return 'You let this one go';
+      return t`You let this one go`;
   }
 }
 
@@ -98,23 +99,24 @@ export function needsFiling(taxes: Taxes): boolean {
 }
 
 const NOT_MATCHED: Record<Exclude<PropertyTaxes['match'], 'chosen' | 'matched'>, Words> = {
-  choose: { title: 'Which one is it?', text: 'The county has more than one home this could be.' },
+  choose: { title: t`Which one is it?`, text: t`The county has more than one home this could be.` },
   not_found: {
-    title: 'Not found',
-    text: 'The county writes this address some other way. Look it up once, and it stays.',
+    title: t`Not found`,
+    text: t`The county writes this address some other way. Look it up once, and it stays.`,
   },
   not_covered: {
-    title: 'Not here yet',
-    text: `ypuf knows ${Object.values(COUNTIES)
-      .map(({ name }) => name)
-      .join(' and ')} counties in Texas so far.`,
+    title: t`Not here yet`,
+    text: t`ypuf knows ${listOf(Object.values(COUNTIES).map(({ name }) => name))} counties in Texas so far.`,
   },
-  no_data: { title: 'No county data', text: 'Whoever runs this ypuf hasn’t loaded any county records yet.' },
+  no_data: {
+    title: t`No county data`,
+    text: t`Whoever runs this ypuf hasn’t loaded any county records yet.`,
+  },
 };
 
 function sayTheDifference(taxes: Taxes): string {
   const less = valueTakenOff(taxes);
-  return less > 0 ? `That’s ${wholeDollars(less)} less than the county wanted.` : 'It stayed where it was.';
+  return less > 0 ? t`That’s ${wholeDollars(less)} less than the county wanted.` : t`It stayed where it was.`;
 }
 
 export function standingWords(taxes: Taxes, today: string): Words {
@@ -133,6 +135,6 @@ export function standingWords(taxes: Taxes, today: string): Words {
 
 export function seasonWords(season: Season, next: Season, today: string): string {
   if (season.isOpen)
-    return `The last day to protest ${season.taxYear} values is ${dayName(season.deadline, today)}.`;
-  return `The last day to protest ${season.taxYear} values was ${dayName(season.deadline, today)}. New ones come in April, and the next deadline is ${dayName(next.deadline, today)}.`;
+    return t`The last day to protest ${season.taxYear} values is ${dayName(season.deadline, today)}.`;
+  return t`The last day to protest ${season.taxYear} values was ${dayName(season.deadline, today)}. New ones come in April, and the next deadline is ${dayName(next.deadline, today)}.`;
 }

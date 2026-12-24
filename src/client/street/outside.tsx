@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Outside } from '../../shared/outside.ts';
+import { t } from '../../shared/translate.ts';
 import { Box } from './shapes.tsx';
 
 function Wheels({ at }: { at: number[] }) {
@@ -46,12 +47,8 @@ export function YardSign() {
       <Box x={-22} y={-58} width={44} height={4} fill="#f6f3ea" />
       <Box x={-13} y={-50} width={36} height={28} rx={2} fill="#b5452f" />
       <g className="yard-sign" fill="#fff" textAnchor="middle">
-        <text x={5} y={-39}>
-          FOR
-        </text>
-        <text x={5} y={-28}>
-          RENT
-        </text>
+        <text x={5} y={-39}>{t`FOR`}</text>
+        <text x={5} y={-28}>{t`RENT`}</text>
       </g>
     </g>
   );

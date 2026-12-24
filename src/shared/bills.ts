@@ -1,4 +1,5 @@
 import { monthsAfter } from './dates.ts';
+import { t } from './translate.ts';
 
 /** How often a bill can come, in months. */
 export const EVERY_MONTHS = [1, 3, 6, 12] as const;
@@ -6,10 +7,10 @@ export const EVERY_MONTHS = [1, 3, 6, 12] as const;
 export type EveryMonths = (typeof EVERY_MONTHS)[number];
 
 const WORDS: Record<EveryMonths, string> = {
-  1: 'every month',
-  3: 'every 3 months',
-  6: 'every 6 months',
-  12: 'every year',
+  1: t`every month`,
+  3: t`every 3 months`,
+  6: t`every 6 months`,
+  12: t`every year`,
 };
 
 export const repeatWords = (everyMonths: EveryMonths): string => WORDS[everyMonths];

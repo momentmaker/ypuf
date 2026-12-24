@@ -5,10 +5,12 @@ import { unitWords } from '../../shared/buildings.ts';
 import type { PropertyWithOwners, Unit } from '../../shared/records.ts';
 import type { Sticker } from '../../shared/repairs.ts';
 import { alsoKnows } from '../../shared/sticker-words.ts';
+import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, nameOf } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { PrintedSticker } from '../ui/PrintedSticker.tsx';
@@ -25,19 +27,14 @@ export function StickersPage() {
     property ? { clusterId: property.clusterId, propertyId } : null,
   );
   if (error) return <Failed error={error} onRetry={reload} />;
-  if (!property) return <Page title="Stickers">{null}</Page>;
+  if (!property) return <Page title={t`Stickers`}>{null}</Page>;
   return (
     <Page
-      title="Stickers"
+      title={t`Stickers`}
       back={{ to: `/properties/${propertyId}`, label: nameOf(property) }}
       house={houseOf(property)}
     >
-      <p className="sticker-intro">
-        Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor
-        sees how to stop it, and can tell you what broke, with photos. It can also answer what they text you
-        about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never
-        see your name or anything else you keep here.
-      </p>
+      <p className="sticker-intro">{t`Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor sees how to stop it, and can tell you what broke, with photos. It can also answer what they text you about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never see your name or anything else you keep here.`}</p>
       <Problem error={stickersError} />
       {stickers && <Stickers property={property} stickers={stickers} />}
     </Page>
@@ -64,7 +61,7 @@ function Stickers({ property, stickers }: { property: PropertyWithOwners; sticke
       {ready.length > 1 && (
         <p className="after not-printed">
           <button type="button" className="button" onClick={() => print(null)}>
-            Print all {ready.length}
+            {tx`Print all ${ready.length}`}
           </button>
         </p>
       )}
@@ -117,7 +114,7 @@ function OneSticker({ sticker, title, address, canWrite, onPrint }: OneStickerPr
       {isEditing ? (
         <StickerForm
           start={sticker}
-          yes="Save"
+          yes={t`Save`}
           onSave={(fields) => op('update_sticker', { stickerId, ...fields })}
           onClose={() => setEditing(false)}
         />
@@ -127,53 +124,52 @@ function OneSticker({ sticker, title, address, canWrite, onPrint }: OneStickerPr
             <>
               <PrintedSticker sticker={sticker} address={address} />
               {sticker.waterShutoff === null && (
-                <p className="sticker-hint not-printed">
-                  It doesn’t say where the water shuts off. That’s the part that saves the floor.
-                </p>
+                <p className="sticker-hint not-printed">{t`It doesn’t say where the water shuts off. That’s the part that saves the floor.`}</p>
               )}
               {canWrite && alsoKnows(sticker) === null && (
-                <p className="sticker-hint not-printed">
-                  Add trash day and the Wi-Fi, and that’s two texts you never get again.
-                </p>
+                <p className="sticker-hint not-printed">{t`Add trash day and the Wi-Fi, and that’s two texts you never get again.`}</p>
               )}
             </>
           ) : (
-            <p className="nothing">Turned off. Scanning it shows nothing, and nobody can report with it.</p>
+            <p className="nothing">{t`Turned off. Scanning it shows nothing, and nobody can report with it.`}</p>
           )}
           <div className="form-actions not-printed">
             {isOn && (
               <button type="button" className="button" onClick={onPrint}>
-                Print<span className="unseen"> the sticker for {title}</span>
+                {tx`Print${<span className="unseen"> {tx`the sticker for ${title}`}</span>}`}
               </button>
             )}
             {isOn && (
-              <a className="text-button" href={url} target="_blank" rel="noreferrer">
-                See what they see
-              </a>
+              <a
+                className="text-button"
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+              >{t`See what they see`}</a>
             )}
             {canWrite && (
               <>
-                <button type="button" className="text-button" onClick={() => setEditing(true)}>
-                  Change the words
-                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setEditing(true)}
+                >{t`Change the words`}</button>
                 <button
                   type="button"
                   className="text-button"
                   disabled={turn.isBusy}
                   onClick={() => turn.run()}
                 >
-                  {isOn ? 'Turn it off' : 'Turn it on'}
+                  {isOn ? t`Turn it off` : t`Turn it on`}
                 </button>
                 <Confirm
-                  label="Get a new code"
+                  label={t`Get a new code`}
                   isQuiet
-                  question="Get a new code?"
-                  yes="Get a new code"
-                  no="Keep this one"
+                  question={t`Get a new code?`}
+                  yes={t`Get a new code`}
+                  no={t`Keep this one`}
                   onYes={() => op('replace_sticker', { stickerId })}
-                >
-                  The sticker you printed stops working for good. Print the new one and put it up.
-                </Confirm>
+                >{t`The sticker you printed stops working for good. Print the new one and put it up.`}</Confirm>
               </>
             )}
           </div>
@@ -201,21 +197,23 @@ function MissingSticker({ propertyId, unitId, title, canWrite, same }: MissingSt
       action={
         canWrite &&
         !isAdding && (
-          <button type="button" className="text-button" onClick={() => setAdding(true)}>
-            Make its sticker
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAdding(true)}
+          >{t`Make its sticker`}</button>
         )
       }
     >
       {isAdding ? (
         <StickerForm
           start={same}
-          yes="Make it"
+          yes={t`Make it`}
           onSave={(fields) => op('create_sticker', { propertyId, unitId, ...fields })}
           onClose={() => setAdding(false)}
         />
       ) : (
-        <p className="nothing">No sticker yet.</p>
+        <p className="nothing">{t`No sticker yet.`}</p>
       )}
     </Section>
   );

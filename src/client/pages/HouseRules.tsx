@@ -9,10 +9,12 @@ import {
   REMINDER_GAP_DAYS,
 } from '../../shared/house-rules.ts';
 import type { Vendor } from '../../shared/repairs.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { messageRules, startRules, type TypedRules, toRules, withVendor } from '../house-rules.ts';
+import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
@@ -22,8 +24,12 @@ import { Page } from '../ui/Shell.tsx';
 export function HouseRulesPage() {
   const cluster = useChosenCluster();
   return (
-    <Page title="House rules" subtitle="What goes ahead without asking you">
-      {cluster ? <Rules key={cluster.id} clusterId={cluster.id} /> : <p>Nothing is shared with you yet.</p>}
+    <Page title={t`House rules`} subtitle={t`What goes ahead without asking you`}>
+      {cluster ? (
+        <Rules key={cluster.id} clusterId={cluster.id} />
+      ) : (
+        <p>{t`Nothing is shared with you yet.`}</p>
+      )}
     </Page>
   );
 }
@@ -62,13 +68,10 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
   };
   return (
     <form onSubmit={submit}>
-      <h2>ypuf writes to your tenants</h2>
-      <p className="rule-lead">
-        Tick one, and ypuf emails it by itself, in your name, from 9 to 7. No AI needed. Answers come to{' '}
-        {user.email}.
-      </p>
+      <h2>{t`ypuf writes to your tenants`}</h2>
+      <p className="rule-lead">{tx`Tick one, and ypuf emails it by itself, in your name, from 9 to 7. No AI needed. Answers come to ${user.email}.`}</p>
       <fieldset className="rule-list" disabled={!isAdmin}>
-        <legend className="unseen">What ypuf writes to tenants</legend>
+        <legend className="unseen">{t`What ypuf writes to tenants`}</legend>
         <div className="rule">
           <label className="check">
             <input
@@ -76,11 +79,11 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
               checked={typed.reminds}
               onChange={(event) => change({ reminds: event.target.checked })}
             />
-            <span className="name">Remind tenants when rent is late</span>
+            <span className="name">{t`Remind tenants when rent is late`}</span>
           </label>
           {typed.reminds && (
             <div className="rule-more">
-              <Field label="Days after it was due">
+              <Field label={t`Days after it was due`}>
                 {(ids) => (
                   <input
                     {...ids}
@@ -93,10 +96,7 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
                   />
                 )}
               </Field>
-              <p className="hint">
-                At most one every {REMINDER_GAP_DAYS} days, and {MOST_REMINDERS} in all. After that, it’s up
-                to you.
-              </p>
+              <p className="hint">{tx`At most one every ${REMINDER_GAP_DAYS} days, and ${MOST_REMINDERS} in all. After that, it’s up to you.`}</p>
             </div>
           )}
         </div>
@@ -107,7 +107,7 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
               checked={typed.tellsOfVisits}
               onChange={(event) => change({ tellsOfVisits: event.target.checked })}
             />
-            <span className="name">Tell them who’s coming, once a repair has a day</span>
+            <span className="name">{t`Tell them who’s coming, once a repair has a day`}</span>
           </label>
         </div>
         <div className="rule">
@@ -117,25 +117,20 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
               checked={typed.warnsOfFreeze}
               onChange={(event) => change({ warnsOfFreeze: event.target.checked })}
             />
-            <span className="name">Tell them when a hard freeze is coming</span>
+            <span className="name">{t`Tell them when a hard freeze is coming`}</span>
           </label>
           {typed.warnsOfFreeze && (
             <div className="rule-more">
-              <p className="hint">
-                How to keep the pipes from bursting, and where their water shuts off. Once for each freeze.
-              </p>
+              <p className="hint">{t`How to keep the pipes from bursting, and where their water shuts off. Once for each freeze.`}</p>
             </div>
           )}
         </div>
       </fieldset>
       <Preview clusterId={rules.clusterId} typed={typed} />
-      <h2>Your AI goes ahead</h2>
-      <p className="rule-lead">
-        It keeps the books without asking. It asks before it books a repair, deletes something, or lets
-        someone in. ypuf checks every time, whichever AI you use.
-      </p>
+      <h2>{t`Your AI goes ahead`}</h2>
+      <p className="rule-lead">{t`It keeps the books without asking. It asks before it books a repair, deletes something, or lets someone in. ypuf checks every time, whichever AI you use.`}</p>
       <fieldset className="rule-list" disabled={!isAdmin}>
-        <legend className="unseen">What your AI may do</legend>
+        <legend className="unseen">{t`What your AI may do`}</legend>
         <div className="rule">
           <label className="check">
             <input
@@ -143,11 +138,11 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
               checked={typed.books}
               onChange={(event) => change({ books: event.target.checked })}
             />
-            <span className="name">Book small repairs, and tell the tenant who’s coming</span>
+            <span className="name">{t`Book small repairs, and tell the tenant who’s coming`}</span>
           </label>
           {typed.books && (
             <div className="rule-more">
-              <Field label="Up to this much each">
+              <Field label={t`Up to this much each`}>
                 {(ids) => (
                   <input
                     {...ids}
@@ -164,13 +159,13 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
                 chosen={typed.vendorIds}
                 onChange={(vendorIds) => change({ vendorIds })}
               />
-              <p className="hint">After {BOOKINGS_A_WEEK} in a week, it asks you again.</p>
+              <p className="hint">{tx`After ${BOOKINGS_A_WEEK} in a week, it asks you again.`}</p>
             </div>
           )}
         </div>
         <Field
-          label="Anything else it should know"
-          hint="Your AI reads this first. ypuf can’t check that it listens."
+          label={t`Anything else it should know`}
+          hint={t`Your AI reads this first. ypuf can’t check that it listens.`}
           className="rule"
         >
           {(ids) => (
@@ -178,24 +173,24 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
               {...ids}
               rows={4}
               maxLength={5000}
-              placeholder="Nobody comes before 9 in the morning. Elena works nights, so call her after 2."
+              placeholder={t`Nobody comes before 9 in the morning. Elena works nights, so call her after 2.`}
               value={typed.notes}
               onChange={(event) => change({ notes: event.target.value })}
             />
           )}
         </Field>
       </fieldset>
-      {!isAdmin && <p className="soft after">Only an admin can change these.</p>}
+      {!isAdmin && <p className="soft after">{t`Only an admin can change these.`}</p>}
       {isChanged ? (
         <div className="form-actions">
           <button type="submit" className="button" disabled={save.isBusy}>
-            {save.isBusy ? 'Saving…' : 'Save the rules'}
+            {save.isBusy ? t`Saving…` : t`Save the rules`}
           </button>
         </div>
       ) : (
         rules.updatedAt && (
           <p className="soft after" role="status">
-            Saved {dayName(localDate(new Date(rules.updatedAt)), localDate(new Date()))}
+            {tx`Saved ${dayName(localDate(new Date(rules.updatedAt)), localDate(new Date()))}`}
           </p>
         )
       )}
@@ -212,15 +207,11 @@ function Preview({ clusterId, typed }: { clusterId: string; typed: TypedRules })
   const { data: due } = useRead('preview_messages', isAny ? { clusterId, ...rules } : null);
   if (!isAny || !due) return null;
   if (due.length === 0) {
-    return (
-      <p className="soft after" role="status">
-        Right now, that’s nobody.
-      </p>
-    );
+    return <p className="soft after" role="status">{t`Right now, that’s nobody.`}</p>;
   }
   return (
     <div className="rule-preview" role="status">
-      <p>Right now, it would write to:</p>
+      <p>{t`Right now, it would write to:`}</p>
       <ul className="rows">
         {due.map(({ leaseId, place, tenants, to, subject, body }) => (
           <li key={`${leaseId} ${subject}`}>
@@ -228,7 +219,7 @@ function Preview({ clusterId, typed }: { clusterId: string; typed: TypedRules })
               <summary>
                 {listOf(tenants)}:{' '}
                 <span className="soft">
-                  {to.length === 0 ? `${place}. No email address yet, so nothing goes out` : subject}
+                  {to.length === 0 ? t`${place}. No email address yet, so nothing goes out` : subject}
                 </span>
               </summary>
               <p className="letter">{body}</p>
@@ -236,7 +227,7 @@ function Preview({ clusterId, typed }: { clusterId: string; typed: TypedRules })
           </li>
         ))}
       </ul>
-      {site?.isDemo && <p className="soft after">A demo sends no email, whatever you tick.</p>}
+      {site?.isDemo && <p className="soft after">{t`A demo sends no email, whatever you tick.`}</p>}
     </div>
   );
 }
@@ -250,14 +241,12 @@ interface WithWhomProps {
 function WithWhom({ vendors, chosen, onChange }: WithWhomProps) {
   if (vendors.length === 0) {
     return (
-      <p>
-        It needs someone to call. <Link to="/repairs#people">Add your plumber or handyman</Link> first.
-      </p>
+      <p>{tx`It needs someone to call. ${<Link to="/repairs#people">{t`Add your plumber or handyman`}</Link>} first.`}</p>
     );
   }
   return (
     <fieldset className="options">
-      <legend>With</legend>
+      <legend>{t`With`}</legend>
       {vendors.map(({ id, name, trade }) => (
         <label key={id}>
           <input
@@ -282,7 +271,7 @@ function Lately({ clusterId }: { clusterId: string }) {
   const { data: entries } = useRead('list_activity', { clusterId, isByHouseRule: true, limit: SHOWN });
   if (!entries || entries.length === 0) return null;
   return (
-    <Section title="What went ahead without asking">
+    <Section title={t`What went ahead without asking`}>
       <ul className="rows changes">
         {entries.map(({ id, agent, summary, houseRule, createdAt }) => (
           <li key={id} className="row">

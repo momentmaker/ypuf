@@ -1,5 +1,5 @@
 import { daysAfter, MS_PER_HOUR } from '../shared/dates.ts';
-import { localDate, longDay, plural, weekday } from '../shared/format.ts';
+import { localDate, longDay, weekday } from '../shared/format.ts';
 import { dollars } from '../shared/money.ts';
 import {
   managerWords,
@@ -10,6 +10,7 @@ import {
   reportSections,
   type WeekReport,
 } from '../shared/report.ts';
+import { plural } from '../shared/translate.ts';
 import type { AccountContext, EmailMessage } from './context.ts';
 import { emailButton, emailPage, escapeHtml } from './email.ts';
 import { readReport } from './operations/reports.ts';

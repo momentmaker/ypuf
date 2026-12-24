@@ -1,6 +1,6 @@
 import { CATEGORIES, type CategoryId } from '../../shared/categories.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
-import { listOf, plural } from '../../shared/format.ts';
+import { listOf } from '../../shared/format.ts';
 import type { Home } from '../../shared/home.ts';
 import {
   FREEZE_RULE_WORDS,
@@ -29,6 +29,7 @@ import {
   type WeekReport,
 } from '../../shared/report.ts';
 import { STATE_RULES } from '../../shared/state-rules.ts';
+import { plural } from '../../shared/translate.ts';
 import { freezeNight, type LocalWeather } from '../../shared/weather.ts';
 import { handledWords, wholeDollars, type YearInReview } from '../../shared/year.ts';
 import { type Answer, done, inLines, type Script, type Use } from './script.ts';

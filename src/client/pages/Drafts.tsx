@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { CATEGORIES } from '../../shared/categories.ts';
-import { dayName, listOf, localDate, plural, recordWords, taxLineWords } from '../../shared/format.ts';
+import { dayName, listOf, localDate, recordWords, taxLineWords } from '../../shared/format.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { Cluster, DraftExpense, DraftList, DraftProperty } from '../../shared/records.ts';
 import { roleAllows } from '../../shared/roles.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { type DraftGroup, groupDrafts, leftovers, type Selection, select, toAdd } from '../selection.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
@@ -18,7 +20,7 @@ import { MoreRoom } from '../ui/MoreRoom.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed, NotFoundPage } from './Failed.tsx';
 
-const TITLE = 'Found in your records';
+const TITLE = t`Found in your records`;
 const ROWS_AT_FIRST = 12;
 
 interface Added {
@@ -32,8 +34,8 @@ export function DraftsPage() {
   if (!cluster) return <NotFoundPage />;
   if (roleAllows(cluster.role, 'manager')) return <Drafts key={cluster.id} cluster={cluster} />;
   return (
-    <Page title={TITLE} back={{ to: '/', label: 'Home' }}>
-      <p>These wait for someone who can add records to {cluster.name}. You can look around it, not add.</p>
+    <Page title={TITLE} back={{ to: '/', label: t`Home` }}>
+      <p>{tx`These wait for someone who can add records to ${cluster.name}. You can look around it, not add.`}</p>
     </Page>
   );
 }
@@ -47,19 +49,20 @@ function Drafts({ cluster }: { cluster: Cluster }) {
   const records = [...drafts.properties, ...drafts.expenses];
   const agents = [...new Set(records.flatMap(({ agent }) => agent ?? []))];
   return (
-    <Page title={TITLE} back={{ to: '/mailbox', label: 'Mailbox' }}>
+    <Page title={TITLE} back={{ to: '/mailbox', label: t`Mailbox` }}>
       {added && (
         <p className="status" role="status">
-          Added {recordWords(added)}.{' '}
-          <Link to={added.properties > 0 ? '/' : '/expenses'} className="text-button">
-            {added.properties > 0 ? 'See your street' : 'See your expenses'}
-          </Link>
+          {tx`Added ${recordWords(added)}. ${(
+            <Link to={added.properties > 0 ? '/' : '/expenses'} className="text-button">
+              {added.properties > 0 ? t`See your street` : t`See your expenses`}
+            </Link>
+          )}`}
         </p>
       )}
       {records.length > 0 ? (
         <Review clusterId={cluster.id} drafts={drafts} agents={agents} onAdd={setAdded} />
       ) : (
-        !added && <p className="nothing">Nothing is waiting to be checked.</p>
+        !added && <p className="nothing">{t`Nothing is waiting to be checked.`}</p>
       )}
     </Page>
   );
@@ -98,14 +101,13 @@ function Review({ clusterId, drafts, agents, onAdd }: ReviewProps) {
   return (
     <>
       <p>
-        {agents.length > 0 ? `${listOf(agents)} drafted these. ` : ''}Nothing counts until you add it. Untick
-        what’s wrong, or tell your AI what to fix, and it changes the draft.
+        {tx`${agents.length > 0 ? t`${listOf(agents)} drafted these. ` : ''}Nothing counts until you add it. Untick what’s wrong, or tell your AI what to fix, and it changes the draft.`}
       </p>
       {room !== null && newHouses > room && (
         <p className="after">
           {room === 0
-            ? 'Your street has no room for new houses.'
-            : `Your street has room for ${room} of these ${newHouses} houses.`}{' '}
+            ? t`Your street has no room for new houses.`
+            : t`Your street has room for ${room} of these ${newHouses} houses.`}{' '}
           <MoreRoom contactEmail={contactEmail} />
         </p>
       )}
@@ -122,13 +124,11 @@ function Review({ clusterId, drafts, agents, onAdd }: ReviewProps) {
       {rest.length > 0 && (
         <div className="throw-away">
           <Confirm
-            label={isNothingTicked ? 'Throw it all away' : `Throw away the ${rest.length} not ticked`}
-            question={`Throw away ${plural(rest.length, 'draft')}?`}
-            yes="Throw away"
+            label={isNothingTicked ? t`Throw it all away` : t`Throw away the ${rest.length} not ticked`}
+            question={t`Throw away ${plural(rest.length, 'draft')}?`}
+            yes={t`Throw away`}
             onYes={() => op('decide_drafts', { clusterId, add: [], drop: rest })}
-          >
-            Your own files stay as they are, so your AI can find these again.
-          </Confirm>
+          >{t`Your own files stay as they are, so your AI can find these again.`}</Confirm>
         </div>
       )}
       <div className="save-bar">
@@ -138,7 +138,7 @@ function Review({ clusterId, drafts, agents, onAdd }: ReviewProps) {
           disabled={isNothingTicked || add.isBusy}
           onClick={() => add.run()}
         >
-          {add.isBusy ? 'Adding…' : isNothingTicked ? 'Nothing ticked' : `Add ${recordWords(ticked)}`}
+          {add.isBusy ? t`Adding…` : isNothingTicked ? t`Nothing ticked` : t`Add ${recordWords(ticked)}`}
         </button>
         <Problem error={add.error} />
       </div>
@@ -197,7 +197,7 @@ function Group({ group, home, selection, isRoomGone, onChoose }: GroupProps) {
         {expenses.length > 0 && (
           <p className="draft-sum">
             <span className="soft">
-              {ticked.length < expenses.length && `${ticked.length} of `}
+              {ticked.length < expenses.length && t`${ticked.length} of `}
               {plural(expenses.length, 'expense')}
             </span>{' '}
             <strong>{dollars(sumOf(ticked))}</strong>
@@ -212,7 +212,7 @@ function Group({ group, home, selection, isRoomGone, onChoose }: GroupProps) {
                   )
                 }
               >
-                {ticked.length === 0 ? 'Tick all' : 'Untick all'}
+                {ticked.length === 0 ? t`Tick all` : t`Untick all`}
               </button>
             )}
           </p>
@@ -231,7 +231,7 @@ function Group({ group, home, selection, isRoomGone, onChoose }: GroupProps) {
       </ul>
       {shown.length < expenses.length && (
         <button type="button" className="text-button" onClick={() => setOpen(true)}>
-          Show all {expenses.length}
+          {tx`Show all ${expenses.length}`}
         </button>
       )}
     </section>
@@ -247,11 +247,13 @@ function describe({ kind, property, expenses }: DraftGroup): string[] {
     case 'new':
       return property ? detailsOf(property) : [];
     case 'known':
-      return [expenses.length > 0 ? 'Already on your street' : 'Already on your street. Nothing new to add.'];
+      return [
+        expenses.length > 0 ? t`Already on your street` : t`Already on your street. Nothing new to add.`,
+      ];
     case 'lost':
-      return ['This property is gone. Ask your AI to draft it again, or throw these away.'];
+      return [t`This property is gone. Ask your AI to draft it again, or throw these away.`];
     case 'shared':
-      return ['Costs that belong to no single property'];
+      return [t`Costs that belong to no single property`];
   }
 }
 
@@ -265,10 +267,10 @@ function detailsOf({
   yearBuilt,
 }: DraftProperty): string[] {
   const facts = [
-    bedrooms && `${bedrooms} bed`,
-    bathrooms && `${bathrooms} bath`,
-    squareFeet && `${squareFeet.toLocaleString('en-US')} sq ft`,
-    yearBuilt && `built ${yearBuilt}`,
+    bedrooms && t`${bedrooms} bed`,
+    bathrooms && t`${bathrooms} bath`,
+    squareFeet && t`${squareFeet.toLocaleString('en-US')} sq ft`,
+    yearBuilt && t`built ${yearBuilt}`,
   ].filter(Boolean);
   return [`${city}, ${state} ${zip}`, facts.join(', ')].filter(Boolean);
 }
@@ -292,7 +294,7 @@ function DraftRow({ expense, isTicked, isDisabled, onTick }: DraftRowProps) {
           onChange={(event) => onTick(event.target.checked)}
         />
         <span className="date">{dayName(spentOn, localDate(new Date()))}</span>
-        <span className="vendor">{vendor ?? description ?? 'No name'}</span>
+        <span className="vendor">{vendor ?? description ?? t`No name`}</span>
         <span className="category">
           {name ?? CATEGORIES[category].label}
           <span className="soft">{taxLineWords(category, name !== null)}</span>
@@ -313,7 +315,7 @@ function DraftRow({ expense, isTicked, isDisabled, onTick }: DraftRowProps) {
 function lookAlikeWords({ vendor, source }: NonNullable<DraftExpense['duplicateOf']>): string {
   const twin =
     source === null
-      ? `You already have this amount${vendor ? ` to ${vendor}` : ''} on this day.`
-      : `Same day and amount as ${source}.`;
-  return `${twin} Tick it if it’s another one.`;
+      ? t`You already have this amount${vendor ? t` to ${vendor}` : ''} on this day.`
+      : t`Same day and amount as ${source}.`;
+  return t`${twin} Tick it if it’s another one.`;
 }

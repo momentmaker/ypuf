@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { t } from '../shared/translate.ts';
 import { ApiError, type Input, op, type Reads } from './api.ts';
 
 interface Entry {
@@ -30,7 +31,7 @@ const ACCOUNT_KEY = keyOf('get_account', {});
 function asApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   console.error(error);
-  return new ApiError('internal', 'Something went wrong. Reload the page and try again.');
+  return new ApiError('internal', t`Something went wrong. Reload the page and try again.`);
 }
 
 /** The account is what the app checks to decide whether to show the sign-in page. */

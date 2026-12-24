@@ -1,5 +1,6 @@
 import { listOf } from './format.ts';
 import { dollars } from './money.ts';
+import { t } from './translate.ts';
 
 /** What goes ahead in one cluster without asking. ypuf sends the messages itself, and an AI may, too. */
 export interface HouseRules {
@@ -33,14 +34,14 @@ export const MOST_REMINDERS = 3;
 export const BOOKINGS_A_WEEK = 3;
 
 export const reminderRuleWords = (days: number): string =>
-  `Rent reminders, ${days} ${days === 1 ? 'day' : 'days'} after it was due`;
+  t`Rent reminders, ${days} ${days === 1 ? 'day' : 'days'} after it was due`;
 
-export const FREEZE_RULE_WORDS = 'Freeze warnings';
+export const FREEZE_RULE_WORDS = t`Freeze warnings`;
 
-export const VISIT_RULE_WORDS = 'Who comes for a repair, and when';
+export const VISIT_RULE_WORDS = t`Who comes for a repair, and when`;
 
 export const repairRuleWords = ({ limit, vendors }: RepairRule): string =>
-  `Repairs up to ${dollars(limit)} with ${listOf(vendors.map(({ name }) => name))}`;
+  t`Repairs up to ${dollars(limit)} with ${listOf(vendors.map(({ name }) => name))}`;
 
 const TIME_WORDS = new Set(
   'after afternoon am and around at before between by early evening from in late midday morning noon or pm the to until'.split(

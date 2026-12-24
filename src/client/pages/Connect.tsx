@@ -8,6 +8,8 @@ import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 /** Where an owner lets an AI agent in. Better Auth sends them here with a signed request. */
 export function ConnectPage() {
@@ -17,7 +19,7 @@ export function ConnectPage() {
   const canWrite = params.get('scope')?.split(' ').includes('ypuf:write') ?? false;
   const place = placeName(params.get('redirect_uri'));
   const [name, setName] = useState<string | null>(null);
-  useDocumentTitle('Connect your AI');
+  useDocumentTitle(t`Connect your AI`);
   useEffect(() => {
     if (!clientId) return;
     auth.agentName(clientId).then(
@@ -36,8 +38,8 @@ export function ConnectPage() {
       <Backdrop className="sign-in">
         <main>
           <Say>
-            <h1>Start from your AI.</h1>
-            <p>Add ypuf there first, and it will bring you back here.</p>
+            <h1>{t`Start from your AI.`}</h1>
+            <p>{t`Add ypuf there first, and it will bring you back here.`}</p>
           </Say>
           <Neighbors />
         </main>
@@ -48,16 +50,13 @@ export function ConnectPage() {
     <Backdrop className="sign-in">
       <main>
         <Say>
-          <h1>Let {name ?? 'this app'} in?</h1>
+          <h1>{tx`Let ${name ?? t`this app`} in?`}</h1>
           <p>
             {canWrite
-              ? 'It will see what you see, and add and change things for you. Deleting and inviting always wait for your yes.'
-              : 'It will see what you see. It can’t change anything.'}
+              ? t`It will see what you see, and add and change things for you. Deleting and inviting always wait for your yes.`
+              : t`It will see what you see. It can’t change anything.`}
           </p>
-          <p>
-            Anyone can give an app any name, so only say yes if you started this
-            {place && ` from ${place}`}.
-          </p>
+          <p>{tx`Anyone can give an app any name, so only say yes if you started this${place && t` from ${place}`}.`}</p>
           <div className="form-actions answer">
             <button
               type="button"
@@ -65,12 +64,14 @@ export function ConnectPage() {
               disabled={answer.isBusy}
               onClick={() => answer.run(true)}
             >
-              {answer.isBusy ? 'One moment…' : 'Let it in'}
+              {answer.isBusy ? t`One moment…` : t`Let it in`}
             </button>
             <p>
-              <button type="button" disabled={answer.isBusy} onClick={() => answer.run(false)}>
-                No
-              </button>
+              <button
+                type="button"
+                disabled={answer.isBusy}
+                onClick={() => answer.run(false)}
+              >{t`No`}</button>
             </p>
           </div>
           <Problem error={answer.error} />

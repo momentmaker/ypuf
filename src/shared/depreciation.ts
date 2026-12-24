@@ -1,4 +1,5 @@
 import type { PropertyKind } from './records.ts';
+import { t } from './translate.ts';
 
 /** Years over which the IRS spreads the cost of a building. */
 export type RecoveryYears = 27.5 | 39;
@@ -167,7 +168,7 @@ export function depreciate(building: Building, improvements: Improvement[], year
   if (!isLand && cost !== null && cost > 0 && building.inServiceOn !== null) {
     add({
       id: null,
-      label: 'The building',
+      label: t`The building`,
       cents: cost,
       inServiceOn: building.inServiceOn,
       asset: 'building',

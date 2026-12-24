@@ -31,6 +31,8 @@ import { CountyRecord } from './CountyRecord.tsx';
 import { Failed } from './Failed.tsx';
 import { ProtestSection } from './ProtestSection.tsx';
 import './taxes.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 export function TaxCasePage() {
   const { propertyId = '' } = useParams();
@@ -39,13 +41,13 @@ export function TaxCasePage() {
   const { homes } = useHomes();
   const home = homes?.find(({ id }) => id === propertyId);
   if (!taxes) {
-    return error ? <Failed error={error} onRetry={reload} /> : <Page title="Property tax">{null}</Page>;
+    return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`Property tax`}>{null}</Page>;
   }
   return (
     <Page
       title={nameOf(taxes)}
       subtitle={`${taxes.nickname ? `${taxes.street}, ` : ''}${taxes.city}, ${taxes.state} ${taxes.zip}`}
-      back={{ to: '/taxes', label: 'Property taxes' }}
+      back={{ to: '/taxes', label: t`Property taxes` }}
       {...(home && { house: houseOf(home) })}
       isAwake={needsFiling(taxes)}
     >
@@ -65,11 +67,11 @@ function YearlyBill({ taxes }: { taxes: PropertyTaxes }) {
   const change = useAction(() => op('set_tax_payer', { propertyId, lenderPays: !lenderPays }));
   if (taxes.state !== 'TX') return null;
   return (
-    <Section title="Your tax bill">
+    <Section title={t`Your tax bill`}>
       <p>
         {lenderPays
-          ? 'Your lender pays it out of escrow, so ypuf leaves it off your list.'
-          : 'It’s due January 31. ypuf puts it on your list each fall, unless your mortgage in ypuf has escrow.'}{' '}
+          ? t`Your lender pays it out of escrow, so ypuf leaves it off your list.`
+          : t`It’s due January 31. ypuf puts it on your list each fall, unless your mortgage in ypuf has escrow.`}{' '}
         {canWrite && (
           <button
             type="button"
@@ -77,7 +79,7 @@ function YearlyBill({ taxes }: { taxes: PropertyTaxes }) {
             disabled={change.isBusy}
             onClick={() => change.run()}
           >
-            {lenderPays ? 'I pay it myself' : 'My lender pays'}
+            {lenderPays ? t`I pay it myself` : t`My lender pays`}
           </button>
         )}
       </p>
@@ -114,7 +116,7 @@ function Case({ taxes, taxCase, today }: CaseProps) {
       <p className="tax-says">{title}.</p>
       <p className="verdict">
         {!isSettled &&
-          `${COUNTIES[home.county].name} County values this home at ${wholeDollars(home.marketValue)} for ${home.taxYear}. `}
+          t`${COUNTIES[home.county].name} County values this home at ${wholeDollars(home.marketValue)} for ${home.taxYear}. `}
         {text}
       </p>
       {opinion !== null && (
@@ -126,10 +128,7 @@ function Case({ taxes, taxCase, today }: CaseProps) {
         />
       )}
       {taxes.hasHomestead && (
-        <p className="heads-up">
-          The county still has a homestead exemption on this home. That’s only for the home you live in, so
-          tell them if you rent it out.
-        </p>
+        <p className="heads-up">{t`The county still has a homestead exemption on this home. That’s only for the home you live in, so tell them if you rent it out.`}</p>
       )}
       <div className="columns tax-case">
         <div>
@@ -153,27 +152,27 @@ function Numbers({ taxes, taxCase, today }: CaseProps) {
   const { home, opinion, savings, odds } = taxCase;
   const isCapped = home.appraisedValue < home.marketValue;
   const facts: [string, ReactNode][] = [
-    ['County value', wholeDollars(home.marketValue)],
+    [t`County value`, wholeDollars(home.marketValue)],
     ...(isCapped
-      ? [['Taxed on', `${wholeDollars(home.appraisedValue)}, because of a cap`] as [string, string]]
+      ? [[t`Taxed on`, t`${wholeDollars(home.appraisedValue)}, because of a cap`] as [string, string]]
       : []),
-    ...(home.lastYearValue ? [['Last year', wholeDollars(home.lastYearValue)] as [string, string]] : []),
-    ...(opinion === null ? [] : [['Similar homes', wholeDollars(opinion)] as [string, string]]),
+    ...(home.lastYearValue ? [[t`Last year`, wholeDollars(home.lastYearValue)] as [string, string]] : []),
+    ...(opinion === null ? [] : [[t`Similar homes`, wholeDollars(opinion)] as [string, string]]),
   ];
   if (isWorthProtesting(taxes) && savings && odds) {
     facts.push(
       [
-        'Could save',
-        `About ${wholeDollars(savings.usually)} a year, and ${wholeDollars(savings.ifTheyAgree)} if they agree with all of it. That’s an estimate.`,
+        t`Could save`,
+        t`About ${wholeDollars(savings.usually)} a year, and ${wholeDollars(savings.ifTheyAgree)} if they agree with all of it. That’s an estimate.`,
       ],
       [
-        'Your odds',
-        `About ${Math.round(odds.loweredPercent / 10)} in 10 owners with a gap like this got a lower value, usually by ${odds.usualCutPercent}%. That’s from ${odds.protests} protests in Williamson County in 2026, by owners without an agent who showed up.`,
+        t`Your odds`,
+        t`About ${Math.round(odds.loweredPercent / 10)} in 10 owners with a gap like this got a lower value, usually by ${odds.usualCutPercent}%. That’s from ${odds.protests} protests in Williamson County in 2026, by owners without an agent who showed up.`,
       ],
     );
   }
   return (
-    <Section title="The numbers">
+    <Section title={t`The numbers`}>
       <dl className="facts">
         {facts.map(([label, value]) => (
           <div key={label}>
@@ -185,8 +184,7 @@ function Numbers({ taxes, taxCase, today }: CaseProps) {
       </dl>
       {taxes.roll && (
         <p className="hint after">
-          {taxes.roll.stage === 'certified' ? 'Final' : 'First'} {taxes.roll.taxYear} values from the{' '}
-          {COUNTIES[taxes.roll.county].district}, as of {dayName(taxes.roll.asOf, today)}.
+          {tx`${taxes.roll.stage === 'certified' ? t`Final` : t`First`} ${taxes.roll.taxYear} values from the ${COUNTIES[taxes.roll.county].district}, as of ${dayName(taxes.roll.asOf, today)}.`}
         </p>
       )}
     </Section>
@@ -200,7 +198,7 @@ function TaxRate({ taxes }: { taxes: PropertyTaxes }) {
   const save = useAction(async (value: string) => {
     const rate = Number(value);
     if (value !== '' && !(rate >= 0.1 && rate <= 10)) {
-      throw new ApiError('invalid_input', 'Write it like 1.98, for each $100 of value.');
+      throw new ApiError('invalid_input', t`Write it like 1.98, for each $100 of value.`);
     }
     await op('set_tax_rate', { propertyId, taxRate: value === '' ? null : rate });
     setTyped(null);
@@ -211,26 +209,25 @@ function TaxRate({ taxes }: { taxes: PropertyTaxes }) {
   };
   return (
     <div>
-      <dt>Tax rate</dt>
+      <dt>{t`Tax rate`}</dt>
       <dd>
         {typed === null ? (
-          <>
-            ${taxRate.toFixed(2)} for each $100{isUsualTaxRate && ', which is a usual rate and not yours'}
-            {canWrite && (
+          tx`$${taxRate.toFixed(2)} for each $100${isUsualTaxRate && t`, which is a usual rate and not yours`}${
+            canWrite && (
               <button
                 type="button"
                 className="text-button in-line"
                 onClick={() => setTyped(isUsualTaxRate ? '' : String(taxRate))}
               >
-                {isUsualTaxRate ? 'Use mine' : 'Change'}
+                {isUsualTaxRate ? t`Use mine` : t`Change`}
               </button>
-            )}
-          </>
+            )
+          }`
         ) : (
           <form className="inline-form" onSubmit={submit}>
             <Field
-              label="Your rate for each $100"
-              hint="Add up the rates on your tax bill. Empty goes back to the usual one."
+              label={t`Your rate for each $100`}
+              hint={t`Add up the rates on your tax bill. Empty goes back to the usual one.`}
             >
               {(ids) => (
                 <input
@@ -247,11 +244,13 @@ function TaxRate({ taxes }: { taxes: PropertyTaxes }) {
             <Problem error={save.error} />
             <div className="form-actions">
               <button type="submit" className="button" disabled={save.isBusy}>
-                {save.isBusy ? 'Saving…' : 'Save'}
+                {save.isBusy ? t`Saving…` : t`Save`}
               </button>
-              <button type="button" className="text-button" onClick={() => setTyped(null)}>
-                Cancel
-              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setTyped(null)}
+              >{t`Cancel`}</button>
             </div>
           </form>
         )}
@@ -263,11 +262,8 @@ function TaxRate({ taxes }: { taxes: PropertyTaxes }) {
 function HowToFile({ home, isOpen }: { home: CountyHome; isOpen: boolean }) {
   const { steps, phone } = FILING[home.county];
   return (
-    <Section title={isOpen ? 'How to file it' : 'How to file, when it’s time'}>
-      <p>
-        You send it, not ypuf. Questions? The {COUNTIES[home.county].district} is at{' '}
-        <a href={`tel:${phone}`}>{phone}</a>.
-      </p>
+    <Section title={isOpen ? t`How to file it` : t`How to file, when it’s time`}>
+      <p>{tx`You send it, not ypuf. Questions? The ${COUNTIES[home.county].district} is at ${<a href={`tel:${phone}`}>{phone}</a>}.`}</p>
       <ol className="steps filing">
         {steps.map(({ title, text, link }) => (
           <li key={title}>
@@ -289,34 +285,23 @@ function Comparables({ taxCase }: { taxCase: TaxCase }) {
   const { home, comparables, closeness, found, opinion, buildingRate } = taxCase;
   if (!closeness || opinion === null) return null;
   return (
-    <Section title={`The ${comparables.length} homes it’s compared with`}>
+    <Section title={t`The ${comparables.length} homes it’s compared with`}>
       <p>
-        Same neighborhood in the county’s records, same kind of building (
-        {PARCEL_BUILDINGS[home.building].toLowerCase()}), same class ({home.class || 'none given'}), within{' '}
-        {closeness.sizePercent}% in size and {closeness.years} years in age.{' '}
-        {found > comparables.length
-          ? `${found} homes fit, and these are the nearest in size.`
-          : 'Every home that fits is here, whether it helps you or not.'}
+        {tx`Same neighborhood in the county’s records, same kind of building (${PARCEL_BUILDINGS[home.building].toLowerCase()}), same class (${home.class || t`none given`}), within ${closeness.sizePercent}% in size and ${closeness.years} years in age. ${
+          found > comparables.length
+            ? t`${found} homes fit, and these are the nearest in size.`
+            : t`Every home that fits is here, whether it helps you or not.`
+        }`}
       </p>
       <table className="sheet comparables">
         <thead>
           <tr>
-            <th scope="col">Home</th>
-            <th scope="col" className="number">
-              Size
-            </th>
-            <th scope="col" className="number">
-              Built
-            </th>
-            <th scope="col" className="number">
-              County value
-            </th>
-            <th scope="col" className="number">
-              Building, a sq ft
-            </th>
-            <th scope="col" className="number">
-              Made like yours
-            </th>
+            <th scope="col">{t`Home`}</th>
+            <th scope="col" className="number">{t`Size`}</th>
+            <th scope="col" className="number">{t`Built`}</th>
+            <th scope="col" className="number">{t`County value`}</th>
+            <th scope="col" className="number">{t`Building, a sq ft`}</th>
+            <th scope="col" className="number">{t`Made like yours`}</th>
           </tr>
         </thead>
         <tbody>
@@ -327,7 +312,7 @@ function Comparables({ taxCase }: { taxCase: TaxCase }) {
         </tbody>
         <tfoot>
           <tr className="sum">
-            <th scope="row">The middle one</th>
+            <th scope="row">{t`The middle one`}</th>
             <td colSpan={5} className="number">
               {wholeDollars(opinion)}
             </td>
@@ -335,19 +320,9 @@ function Comparables({ taxCase }: { taxCase: TaxCase }) {
         </tfoot>
       </table>
       <details className="more">
-        <summary>How each one is made like yours</summary>
-        <p>
-          No two homes are the same size on the same land. So we take what the county puts on a square foot of
-          the other building, times your {home.livingArea.toLocaleString('en-US')} square feet, plus your own
-          land at {wholeDollars(home.landValue)}. For the first home here, that’s{' '}
-          {comparables[0] && perSquareFoot(comparables[0].buildingRate)} ×{' '}
-          {home.livingArea.toLocaleString('en-US')} + {wholeDollars(home.landValue)} ={' '}
-          {comparables[0] && wholeDollars(comparables[0].adjustedValue)}.
-        </p>
-        <p>
-          The county’s building value has everything on the lot in it, such as a garage or a pool. If one of
-          these homes has something yours doesn’t, say so before they do.
-        </p>
+        <summary>{t`How each one is made like yours`}</summary>
+        <p>{tx`No two homes are the same size on the same land. So we take what the county puts on a square foot of the other building, times your ${home.livingArea.toLocaleString('en-US')} square feet, plus your own land at ${wholeDollars(home.landValue)}. For the first home here, that’s ${comparables[0] && perSquareFoot(comparables[0].buildingRate)} × ${home.livingArea.toLocaleString('en-US')} + ${wholeDollars(home.landValue)} = ${comparables[0] && wholeDollars(comparables[0].adjustedValue)}.`}</p>
+        <p>{t`The county’s building value has everything on the lot in it, such as a garage or a pool. If one of these homes has something yours doesn’t, say so before they do.`}</p>
       </details>
     </Section>
   );
@@ -357,10 +332,10 @@ function HomeRow({ home, isYours = false }: { home: Comparable; isYours?: boolea
   return (
     <tr className={isYours ? 'yours' : ''}>
       <th scope="row">
-        {isYours ? 'Yours' : readable(home.address)}
+        {isYours ? t`Yours` : readable(home.address)}
         <span className="soft">{isYours ? readable(home.address) : home.account}</span>
       </th>
-      <td className="number size">{home.livingArea.toLocaleString('en-US')} sq ft</td>
+      <td className="number size">{tx`${home.livingArea.toLocaleString('en-US')} sq ft`}</td>
       <td className="number built">{home.yearBuilt}</td>
       <td className="number value">{wholeDollars(home.marketValue)}</td>
       <td className="number rate">{perSquareFoot(home.buildingRate)}</td>

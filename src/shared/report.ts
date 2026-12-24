@@ -2,6 +2,7 @@ import { asDone, dayName, dayOf } from './format.ts';
 import type { Home, Need } from './home.ts';
 import { dollars, fromCents, toCents } from './money.ts';
 import { mailLines, needPath, needWords } from './need-words.ts';
+import { t } from './translate.ts';
 
 /** Where most of Texas is. For whoever's own time zone isn't known. */
 export const HOME_TIME_ZONE = 'America/Chicago';
@@ -78,9 +79,9 @@ export interface WeekReport {
 export function moneyWords({ rent, spent }: Pick<WeekReport, 'rent' | 'spent'>): string {
   const isIn = rent.count > 0;
   const isOut = spent.count > 0;
-  if (isIn && isOut) return `${dollars(rent.total)} came in, and ${dollars(spent.total)} went out.`;
-  if (isIn) return `${dollars(rent.total)} came in, and nothing went out.`;
-  return isOut ? `${dollars(spent.total)} went out. No rent came in.` : 'No money came in or went out.';
+  if (isIn && isOut) return t`${dollars(rent.total)} came in, and ${dollars(spent.total)} went out.`;
+  if (isIn) return t`${dollars(rent.total)} came in, and nothing went out.`;
+  return isOut ? t`${dollars(spent.total)} went out. No rent came in.` : t`No money came in or went out.`;
 }
 
 export const managerCut = (rent: string): string =>
@@ -89,7 +90,7 @@ export const managerCut = (rent: string): string =>
 /** What doing it yourself was worth. Null in a week without rent. */
 export function managerWords({ rent }: Pick<WeekReport, 'rent'>): string | null {
   if (rent.count === 0) return null;
-  return `A manager who takes ${MANAGER_PERCENT}% would have kept ${dollars(managerCut(rent.total))} of the rent.`;
+  return t`A manager who takes ${MANAGER_PERCENT}% would have kept ${dollars(managerCut(rent.total))} of the rent.`;
 }
 
 export interface ReportRow {
@@ -126,7 +127,7 @@ function openRows({ open, mailbox }: WeekReport, today: string, timeZone?: strin
   const inMail = mailLines(mailbox).map((line) => ({
     key: line,
     what: line,
-    about: 'In your mailbox',
+    about: t`In your mailbox`,
     amount: null,
     path: '/mailbox',
   }));
@@ -138,9 +139,9 @@ export function reportSections(report: WeekReport, today: string, timeZone?: str
   const { rent, spent, repairs, agents } = report;
   const more = ({ count, lines }: Listed<unknown>) => count - lines.length;
   const sections: ReportSection[] = [
-    { title: 'Open now', isOpen: true, rows: openRows(report, today, timeZone), more: 0 },
+    { title: t`Open now`, isOpen: true, rows: openRows(report, today, timeZone), more: 0 },
     {
-      title: 'Rent that came in',
+      title: t`Rent that came in`,
       isOpen: false,
       rows: rent.lines.map(({ id, leaseId, who, place, amount, on }) => ({
         key: id,
@@ -152,36 +153,36 @@ export function reportSections(report: WeekReport, today: string, timeZone?: str
       more: more(rent),
     },
     {
-      title: 'What you spent',
+      title: t`What you spent`,
       isOpen: false,
       rows: spent.lines.map(({ id, what, place, amount, on }) => ({
         key: id,
         what,
-        about: `${place ?? 'All rentals'}, ${dayName(on, today)}`,
+        about: `${place ?? t`All rentals`}, ${dayName(on, today)}`,
         amount: dollars(amount),
         path: '/expenses',
       })),
       more: more(spent),
     },
     {
-      title: 'Repairs',
+      title: t`Repairs`,
       isOpen: false,
       rows: repairs.lines.map(({ id, title, place, doneOn, cost }) => ({
         key: id,
         what: title,
-        about: `${place}, ${doneOn === null ? 'new' : `fixed ${dayName(doneOn, today)}`}`,
+        about: `${place}, ${doneOn === null ? 'new' : t`fixed ${dayName(doneOn, today)}`}`,
         amount: cost === null ? null : dollars(cost),
         path: `/repairs/${id}`,
       })),
       more: more(repairs),
     },
     {
-      title: 'What your AI did',
+      title: t`What your AI did`,
       isOpen: false,
       rows: agents.lines.map(({ id, agent, summary, houseRule, at }) => ({
         key: id,
         what: asDone(summary),
-        about: `${agent}${houseRule === null ? '' : ', by your house rules'}, ${dayName(dayOf(at, timeZone), today)}`,
+        about: `${agent}${houseRule === null ? '' : t`, by your house rules`}, ${dayName(dayOf(at, timeZone), today)}`,
         amount: null,
         path: null,
       })),

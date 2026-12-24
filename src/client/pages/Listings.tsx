@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { HomeProperty } from '../../shared/home.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { roleAllows } from '../../shared/roles.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -22,16 +23,16 @@ export function ListingsPage() {
   const chosen = params.get('for');
   const start = (propertyId: string) => setParams({ for: propertyId }, { replace: true });
   return (
-    <Page title="Listings" scene={<SignOnLawn />}>
-      <p>
-        Write the ad for an empty place, and see how it reads. Then post it yourself, or have your AI do it.
-      </p>
+    <Page title={t`Listings`} scene={<SignOnLawn />}>
+      <p>{t`Write the ad for an empty place, and see how it reads. Then post it yourself, or have your AI do it.`}</p>
       <Problem error={error} />
       {rentable.length > 0 && chosen === null && (
         <p className="after">
-          <button type="button" className="button" onClick={() => start(rentable[0]?.id ?? '')}>
-            Write a listing
-          </button>
+          <button
+            type="button"
+            className="button"
+            onClick={() => start(rentable[0]?.id ?? '')}
+          >{t`Write a listing`}</button>
         </p>
       )}
       {rentable.length > 0 && chosen !== null && (
@@ -48,7 +49,7 @@ export function ListingsPage() {
           key={cluster.id}
           cluster={cluster}
           homes={homes ?? []}
-          title={clusters.length > 1 ? cluster.name : 'Your listings'}
+          title={clusters.length > 1 ? cluster.name : t`Your listings`}
         />
       ))}
     </Page>
@@ -78,7 +79,7 @@ function NewListing({ homes, chosen, startUnit, onChoose, onCancel }: NewListing
   };
   return (
     <form className="inline-form new-listing" onSubmit={submit}>
-      <Field label="Which place?">
+      <Field label={t`Which place?`}>
         {(ids) => (
           <select
             {...ids}
@@ -96,14 +97,17 @@ function NewListing({ homes, chosen, startUnit, onChoose, onCancel }: NewListing
           </select>
         )}
       </Field>
-      <UnitSelect units={property?.units ?? []} value={unitId} onChange={setUnitId} whole="The whole place" />
+      <UnitSelect
+        units={property?.units ?? []}
+        value={unitId}
+        onChange={setUnitId}
+        whole={t`The whole place`}
+      />
       <div className="form-actions">
         <button type="submit" className="button" disabled={create.isBusy}>
-          {create.isBusy ? 'One moment…' : 'Start writing'}
+          {create.isBusy ? t`One moment…` : t`Start writing`}
         </button>
-        <button type="button" className="text-button" onClick={onCancel}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onCancel}>{t`Cancel`}</button>
       </div>
       <Problem error={create.error} />
     </form>
@@ -123,7 +127,7 @@ function ClusterListings({ cluster, homes, title }: ClusterListingsProps) {
   return (
     <Section title={title}>
       <Problem error={error} />
-      {listings?.length === 0 && <p className="nothing">Nothing for rent right now. That’s good.</p>}
+      {listings?.length === 0 && <p className="nothing">{t`Nothing for rent right now. That’s good.`}</p>}
       {listings && <ListingRows listings={listings} nameFor={nameFor} />}
     </Section>
   );

@@ -7,12 +7,11 @@ import { isWorthProtesting } from '../tax-words.ts';
 import { Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
 import './taxes.css';
+import { t } from '../../shared/translate.ts';
 
 function PrintButton() {
   return (
-    <button type="button" className="button" onClick={() => window.print()}>
-      Print or save as PDF
-    </button>
+    <button type="button" className="button" onClick={() => window.print()}>{t`Print or save as PDF`}</button>
   );
 }
 
@@ -21,7 +20,7 @@ export function PacketPage() {
   const today = localDate(new Date());
   const { data: packet, error } = useRead('get_protest_packet', { propertyId, today });
   return (
-    <Page title="Your packet" back={{ to: `/taxes/${propertyId}`, label: 'The case' }}>
+    <Page title={t`Your packet`} back={{ to: `/taxes/${propertyId}`, label: t`The case` }}>
       <Problem error={error} />
       {packet && (
         <>
@@ -38,8 +37,8 @@ function PacketNote({ isPractice, taxYear }: { isPractice: boolean; taxYear: num
     <div className="tax-summary no-print">
       <p>
         {isPractice
-          ? `This one is for practice. The ${taxYear} deadline has passed, so make a new one when your next notice comes.`
-          : 'Read it, print it, and sign the first page. You send it, not ypuf.'}
+          ? t`This one is for practice. The ${taxYear} deadline has passed, so make a new one when your next notice comes.`
+          : t`Read it, print it, and sign the first page. You send it, not ypuf.`}
       </p>
       <PrintButton />
     </div>
@@ -55,9 +54,9 @@ export function PacketsPage() {
   const worth = data?.properties.filter(isWorthProtesting) ?? [];
   const isOpen = worth.some(({ season }) => season?.isOpen);
   return (
-    <Page title="Every packet" back={{ to: '/taxes', label: 'Property taxes' }}>
+    <Page title={t`Every packet`} back={{ to: '/taxes', label: t`Property taxes` }}>
       <Problem error={error} />
-      {data && worth.length === 0 && <p className="nothing">Nothing here is worth protesting.</p>}
+      {data && worth.length === 0 && <p className="nothing">{t`Nothing here is worth protesting.`}</p>}
       {worth.length > 0 && <PacketNote isPractice={!isOpen} taxYear={worth[0]?.season?.taxYear ?? 0} />}
       {worth.map(({ propertyId }) => (
         <OnePacket key={propertyId} propertyId={propertyId} today={today} />

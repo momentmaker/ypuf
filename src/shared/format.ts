@@ -1,6 +1,7 @@
 import { CATEGORIES, type CategoryId } from './categories.ts';
 import { daysBetween } from './dates.ts';
 import { dollars } from './money.ts';
+import { isEnglish, pageLocale, plural, say, t } from './translate.ts';
 
 const MONTHS = [
   'January',
@@ -36,6 +37,16 @@ function parts(date: string): { year: string; month: string; day: number } {
   return { year, month: MONTHS[Number(month) - 1] ?? '', day: Number(day) };
 }
 
+/** A day the way another language writes it. */
+function dayElsewhere(date: string, hasYear: boolean): string {
+  return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString(pageLocale(), {
+    ...(hasYear && { year: 'numeric' }),
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 /** The date in a time zone. In a browser, leave the zone out for the person's own date. */
 export function localDate(at: Date, timeZone?: string): string {
   if (timeZone) return at.toLocaleDateString('sv-SE', { timeZone });
@@ -50,15 +61,18 @@ export function dayOf(timestamp: string, timeZone?: string): string {
 
 export function dayName(date: string, today: string): string {
   const { year, month, day } = parts(date);
-  return `${month.slice(0, 3)} ${day}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
+  const hasYear = year !== today.slice(0, 4);
+  if (!isEnglish()) return dayElsewhere(date, hasYear);
+  return `${month.slice(0, 3)} ${day}${hasYear ? `, ${year}` : ''}`;
 }
 
-export const monthName = (date: string): string => parts(date).month;
+export const monthName = (date: string): string => say(parts(date).month);
 
 /** Leaves out the year unless the date is more than about a year away. */
 export function longDay(date: string, today: string): string {
   const { year, month, day } = parts(date);
   const isFar = Math.abs(daysBetween(today, date)) > 330;
+  if (!isEnglish()) return dayElsewhere(date, isFar);
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;
 }
 
@@ -67,10 +81,10 @@ export const weekday = (date: string): string =>
 
 export function deadline(due: string, today: string): string {
   const days = daysBetween(today, due);
-  if (days < 0) return `${-days} ${days === -1 ? 'day' : 'days'} late`;
-  if (days === 0) return 'due today';
-  if (days === 1) return 'by tomorrow';
-  return `by ${longDay(due, today)}`;
+  if (days < 0) return t`${plural(-days, 'day')} late`;
+  if (days === 0) return t`due today`;
+  if (days === 1) return t`by tomorrow`;
+  return t`by ${longDay(due, today)}`;
 }
 
 export function isLate(due: string | null, today: string): boolean {
@@ -90,25 +104,28 @@ export function fileSize(bytes: number): string {
   return `${Math.max(1, Math.round((bytes / size) * 10) / 10)} ${unit}`;
 }
 
-export function listOf(items: string[]): string {
-  if (items.length < 3) return items.join(' and ');
-  return `${items.slice(0, -1).join(', ')}, and ${items.at(-1)}`;
+function joined(items: string[], word: 'and' | 'or'): string {
+  const [last = '', ...before] = items.toReversed();
+  if (before.length === 0) return last;
+  if (!isEnglish()) return `${before.toReversed().join('、')}${say(word)}${last}`;
+  const comma = items.length > 2 ? ',' : '';
+  return `${before.toReversed().join(', ')}${comma} ${word} ${last}`;
 }
+
+export const listOf = (items: string[]): string => joined(items, 'and');
+
+export const anyOf = (items: string[]): string => joined(items, 'or');
 
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function plural(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 /** Where a cost goes on the form, under what it was for. Says which line that is when the owner named it. */
 export function taxLineWords(category: CategoryId, isNamed: boolean): string {
   const { label, scheduleELine } = CATEGORIES[category];
-  if (category === 'principal') return 'Not deducted';
-  if (category === 'improvement') return 'Improvement, depreciated over years';
-  return isNamed ? `Line ${scheduleELine}, ${label}` : `Line ${scheduleELine}`;
+  if (category === 'principal') return t`Not deducted`;
+  if (category === 'improvement') return t`Improvement, depreciated over years`;
+  return isNamed ? t`Line ${scheduleELine ?? ''}, ${label}` : t`Line ${scheduleELine ?? ''}`;
 }
 
 /** Such as "2 properties and 211 expenses". */
@@ -164,6 +181,7 @@ const DONE: Record<string, string> = {
 
 /** A change is described the way it is asked for ("Add bill"). In the log it has already happened. */
 export function asDone(summary: string): string {
+  if (!isEnglish()) return say(summary);
   const [verb = '', ...rest] = summary.split(' ');
   return [DONE[verb] ?? verb, ...rest].join(' ');
 }

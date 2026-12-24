@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import type { BillNeed, Need } from '../../shared/home.ts';
 import { NEED_PAGES } from '../../shared/need-words.ts';
 import type { FileRecord } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { op, upload } from '../api.ts';
 import { enterAmountPath } from '../bills.ts';
 import { useAction } from '../data.ts';
@@ -35,11 +36,7 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
   const finish = useAction(async (work: () => Promise<Finished>) => onFinish(await work()));
 
   if (need.kind === 'request') {
-    return (
-      <Link className="do" to={`/approvals/${need.id}`}>
-        Review
-      </Link>
-    );
+    return <Link className="do" to={`/approvals/${need.id}`}>{t`Review`}</Link>;
   }
 
   if (need.kind === 'rent' && need.amount !== null) {
@@ -49,9 +46,7 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
         {need.reminder && need.reminder.phones.length > 0 ? (
           <RemindByText leaseId={need.recordId} {...need.reminder} />
         ) : (
-          <Link className="text-button" to={NEED_PAGES.rent.path(need.recordId)}>
-            See the lease
-          </Link>
+          <Link className="text-button" to={NEED_PAGES.rent.path(need.recordId)}>{t`See the lease`}</Link>
         )}
       </>
     );
@@ -70,22 +65,18 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
     if (need.amount === null) {
       const leaveToLender = async () => {
         await op('set_tax_payer', { propertyId, lenderPays: true });
-        return { words: 'Your lender pays it', undo: () => payItMyself(need, propertyId) };
+        return { words: t`Your lender pays it`, undo: () => payItMyself(need, propertyId) };
       };
       return (
         <>
-          <Link className="do" to={enterAmountPath(propertyId, need.id)}>
-            Enter amount
-          </Link>
+          <Link className="do" to={enterAmountPath(propertyId, need.id)}>{t`Enter amount`}</Link>
           {need.category === 'taxes' && (
             <button
               type="button"
               className="text-button"
               disabled={finish.isBusy}
               onClick={() => finish.run(leaveToLender)}
-            >
-              My lender pays
-            </button>
+            >{t`My lender pays`}</button>
           )}
           <Problem error={finish.error} />
         </>
@@ -98,7 +89,7 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
     return (
       <>
         <button type="button" className="do" disabled={finish.isBusy} onClick={() => finish.run(pay)}>
-          {finish.isBusy ? 'Saving…' : 'Mark as paid'}
+          {finish.isBusy ? t`Saving…` : t`Mark as paid`}
         </button>
         <Problem error={finish.error} />
       </>
@@ -112,7 +103,7 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
   const giveUp = async () => {
     await op('update_expense', { expenseId: need.id, noReceipt: true });
     const undo = () => op('update_expense', { expenseId: need.id, noReceipt: false });
-    return { words: 'OK, no receipt', undo };
+    return { words: t`OK, no receipt`, undo };
   };
   return (
     <>
@@ -120,17 +111,13 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
         className="do"
         isBusy={finish.isBusy}
         onPick={([file]) => file && finish.run(() => attach(file))}
-      >
-        Add receipt
-      </FilePicker>
+      >{t`Add receipt`}</FilePicker>
       <button
         type="button"
         className="text-button"
         disabled={finish.isBusy}
         onClick={() => finish.run(giveUp)}
-      >
-        Don’t have it
-      </button>
+      >{t`Don’t have it`}</button>
       <Problem error={finish.error} />
     </>
   );

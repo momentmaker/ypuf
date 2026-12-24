@@ -12,6 +12,7 @@ import {
 } from '../street/paint.ts';
 import { PhotoMatch } from './PhotoMatch.tsx';
 import './house-picker.css';
+import { t } from '../../shared/translate.ts';
 
 interface HousePickerProps {
   house: House;
@@ -23,7 +24,7 @@ export function HousePicker({ house, onChange }: HousePickerProps) {
   return (
     <div className="house-picker">
       <fieldset>
-        <legend>Which one looks most like it?</legend>
+        <legend>{t`Which one looks most like it?`}</legend>
         <div className="styles">
           {HOUSE_STYLES.map((style) => (
             <Choice
@@ -40,7 +41,7 @@ export function HousePicker({ house, onChange }: HousePickerProps) {
       </fieldset>
       <PhotoMatch house={house} onChange={change} />
       <fieldset>
-        <legend>Made of</legend>
+        <legend>{t`Made of`}</legend>
         <div className="trees">
           {SIDINGS.map((siding) => (
             <Choice
@@ -55,15 +56,25 @@ export function HousePicker({ house, onChange }: HousePickerProps) {
         </div>
       </fieldset>
       <PaintPicker
-        label="Walls"
+        label={t`Walls`}
         paints={WALL_PAINTS}
         color={house.walls}
         onPick={(walls) => change({ walls })}
       />
-      <PaintPicker label="Roof" paints={ROOF_PAINTS} color={house.roof} onPick={(roof) => change({ roof })} />
-      <PaintPicker label="Door" paints={DOOR_PAINTS} color={house.door} onPick={(door) => change({ door })} />
+      <PaintPicker
+        label={t`Roof`}
+        paints={ROOF_PAINTS}
+        color={house.roof}
+        onPick={(roof) => change({ roof })}
+      />
+      <PaintPicker
+        label={t`Door`}
+        paints={DOOR_PAINTS}
+        color={house.door}
+        onPick={(door) => change({ door })}
+      />
       <fieldset>
-        <legend>Trees</legend>
+        <legend>{t`Trees`}</legend>
         <div className="trees">
           {TREES.map((trees) => (
             <Choice
@@ -83,7 +94,7 @@ export function HousePicker({ house, onChange }: HousePickerProps) {
           checked={house.hasFence ?? false}
           onChange={(event) => change({ hasFence: event.target.checked })}
         />
-        A picket fence
+        {t`A picket fence`}
       </label>
     </div>
   );
@@ -134,7 +145,7 @@ function PaintPicker({ label, paints, color, onPick }: PaintPickerProps) {
         ))}
         <span className={`exact ${isCustom ? 'chosen' : ''}`}>
           <input id={id} type="color" value={color} onChange={(event) => onPick(event.target.value)} />
-          <label htmlFor={id}>Exact color</label>
+          <label htmlFor={id}>{t`Exact color`}</label>
         </span>
       </div>
     </fieldset>

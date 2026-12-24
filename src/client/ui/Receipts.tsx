@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { plural } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { Expense } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from './Confirm.tsx';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
@@ -34,8 +35,7 @@ export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: bo
         {isMissing(expense) && <LitWindow />}
         <FilePicker className="text-button quiet" isBusy={add.isBusy} isMultiple onPick={add.run}>
           <span>
-            Add<span className="spelled-out"> receipt</span>
-            <span className="unseen"> for {title}</span>
+            {tx`Add${<span className="spelled-out"> {t`receipt`}</span>}${<span className="unseen"> {tx`for ${title}`}</span>}`}
           </span>
         </FilePicker>
         <Problem error={add.error} />
@@ -59,7 +59,7 @@ export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: bo
       <dialog
         ref={dialog}
         className="dialog wide"
-        aria-label={`Receipts for ${title}`}
+        aria-label={t`Receipts for ${title}`}
         onClose={() => setOpen(false)}
       >
         <h2>{title}</h2>
@@ -67,13 +67,18 @@ export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: bo
         <Problem error={add.error} />
         <div className="choices">
           {canWrite && (
-            <FilePicker className="button quiet" isBusy={add.isBusy} isMultiple onPick={add.run}>
-              Add another
-            </FilePicker>
+            <FilePicker
+              className="button quiet"
+              isBusy={add.isBusy}
+              isMultiple
+              onPick={add.run}
+            >{t`Add another`}</FilePicker>
           )}
-          <button type="button" className="text-button" onClick={() => dialog.current?.close()}>
-            Close
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => dialog.current?.close()}
+          >{t`Close`}</button>
         </div>
       </dialog>
     </>
@@ -96,12 +101,12 @@ function ReceiptList({ expense, canWrite }: { expense: Expense; canWrite: boolea
             </a>
             {canWrite && (
               <Confirm
-                label="Delete"
-                question="Delete this receipt?"
-                yes="Delete it"
+                label={t`Delete`}
+                question={t`Delete this receipt?`}
+                yes={t`Delete it`}
                 onYes={() => op('delete_file', { fileId: file.id })}
               >
-                {file.name} will be gone for good. The expense stays.
+                {tx`${file.name} will be gone for good. The expense stays.`}
               </Confirm>
             )}
           </li>

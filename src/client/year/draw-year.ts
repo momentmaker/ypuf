@@ -1,3 +1,4 @@
+import { t } from '../../shared/translate.ts';
 import type { YearLine } from '../../shared/year.ts';
 import { HEIGHT, WIDTH } from './picture-layout.ts';
 
@@ -25,8 +26,8 @@ function write(
 }
 
 function drawWords(context: CanvasRenderingContext2D, { year, lines, note }: YearWords): void {
-  write(context, 'Lights out.', { y: 190, font: `400 132px ${DISPLAY}`, color: INK });
-  write(context, `My street in ${year}`, { y: 270, font: `500 40px ${PLAIN}`, color: SOFT });
+  write(context, t`Lights out.`, { y: 190, font: `400 132px ${DISPLAY}`, color: INK });
+  write(context, t`My street in ${year}`, { y: 270, font: `500 40px ${PLAIN}`, color: SOFT });
   lines.forEach(({ number, words }, i) => {
     const y = 462 + i * 184;
     write(context, number, { y, font: `400 100px ${DISPLAY}`, color: INK });

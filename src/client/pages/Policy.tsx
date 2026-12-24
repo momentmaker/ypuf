@@ -4,8 +4,9 @@ import type { Site } from '../../shared/demo.ts';
 import { useSite } from '../site.tsx';
 import { PublicPage } from '../ui/PublicPage.tsx';
 import './policy.css';
+import { t } from '../../shared/translate.ts';
 
-const SINCE = 'December 24, 2026';
+const SINCE = t`December 24, 2026`;
 
 /** Someone who can be named and written to. */
 export type RunSite = Site & { runBy: string; contactEmail: string };
@@ -25,19 +26,19 @@ export function PolicyPage({ title, next, children }: PolicyPageProps) {
   if (!isRun(site)) {
     return (
       <PublicPage title={title}>
-        <p>Whoever runs this ypuf hasn’t written one. Ask them before you put anything in.</p>
+        <p>{t`Whoever runs this ypuf hasn’t written one. Ask them before you put anything in.`}</p>
         <p className="after">
-          <Link to="/">Go to ypuf</Link>
+          <Link to="/">{t`Go to ypuf`}</Link>
         </p>
       </PublicPage>
     );
   }
   return (
-    <PublicPage title={title} subtitle={`In effect since ${SINCE}`}>
+    <PublicPage title={title} subtitle={t`In effect since ${SINCE}`}>
       <div className="policy">{children(site)}</div>
       <p className="policy-next">
         <Link to={next.to}>{next.label}</Link>
-        <Link to="/">Go to ypuf</Link>
+        <Link to="/">{t`Go to ypuf`}</Link>
       </p>
     </PublicPage>
   );

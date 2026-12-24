@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { plural } from '../../shared/format.ts';
 import type { Property } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { Problem } from './Field.tsx';
 import { RepairForm } from './RepairForm.tsx';
@@ -24,13 +24,15 @@ export function PropertyRepairs({ property, today, canWrite }: PropertyRepairsPr
   return (
     <Section
       id="repairs"
-      title="Repairs"
+      title={t`Repairs`}
       action={
         canWrite &&
         !isAdding && (
-          <button type="button" className="text-button" onClick={() => setAdding(true)}>
-            Add a repair
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAdding(true)}
+          >{t`Add a repair`}</button>
         )
       }
     >
@@ -42,7 +44,7 @@ export function PropertyRepairs({ property, today, canWrite }: PropertyRepairsPr
           onClose={() => setAdding(false)}
         />
       )}
-      {repairs && open.length === 0 && !isAdding && <p className="nothing">Nothing to fix.</p>}
+      {repairs && open.length === 0 && !isAdding && <p className="nothing">{t`Nothing to fix.`}</p>}
       <RepairRows repairs={open} today={today} />
       {done.length > 0 && (
         <details className="more">
@@ -51,8 +53,8 @@ export function PropertyRepairs({ property, today, canWrite }: PropertyRepairsPr
         </details>
       )}
       <p className="after-table">
-        <Link to={`/properties/${propertyId}/stickers`}>Stickers for inside</Link>
-        <span className="soft">: where the water shuts off, and a way to report what broke</span>
+        <Link to={`/properties/${propertyId}/stickers`}>{t`Stickers for inside`}</Link>
+        <span className="soft">{t`: where the water shuts off, and a way to report what broke`}</span>
       </p>
     </Section>
   );

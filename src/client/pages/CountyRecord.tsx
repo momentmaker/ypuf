@@ -8,6 +8,8 @@ import { useAction } from '../data.ts';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import './taxes.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 const ACCOUNT_NUMBER = /^[RMPN]?\d+$/i;
 
@@ -22,8 +24,8 @@ export function homeFacts({
 }: Pick<CountyHome, 'building' | 'livingArea' | 'yearBuilt' | 'marketValue'>): string {
   return [
     PARCEL_BUILDINGS[building],
-    `${livingArea.toLocaleString('en-US')} sq ft`,
-    yearBuilt && `built ${yearBuilt}`,
+    t`${livingArea.toLocaleString('en-US')} sq ft`,
+    yearBuilt && t`built ${yearBuilt}`,
     wholeDollars(marketValue),
   ]
     .filter(Boolean)
@@ -49,13 +51,15 @@ export function CountyRecord({ taxes, isOpen = false }: { taxes: PropertyTaxes; 
 
   return (
     <Section
-      title="In the county’s records"
+      title={t`In the county’s records`}
       action={
         canWrite &&
         !isLooking && (
-          <button type="button" className="text-button" onClick={() => setLooking(true)}>
-            Not this one?
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setLooking(true)}
+          >{t`Not this one?`}</button>
         )
       }
     >
@@ -63,7 +67,7 @@ export function CountyRecord({ taxes, isOpen = false }: { taxes: PropertyTaxes; 
         <p>
           {readable(home.address)}
           <span className="soft under">
-            {COUNTIES[home.county].name} County account {home.account}. {homeFacts(home)}
+            {tx`${COUNTIES[home.county].name} County account ${home.account}. ${homeFacts(home)}`}
           </span>
         </p>
       )}
@@ -72,7 +76,7 @@ export function CountyRecord({ taxes, isOpen = false }: { taxes: PropertyTaxes; 
           <SearchForm onSearch={(typed, zip) => search.run(typed, zip)} isBusy={search.isBusy} />
           <Problem error={search.error ?? choose.error} />
           {found?.length === 0 && (
-            <p className="nothing">Nothing like that. Try the account number on your tax bill or notice.</p>
+            <p className="nothing">{t`Nothing like that. Try the account number on your tax bill or notice.`}</p>
           )}
           {found && found.length > 0 && (
             <ul className="rows">
@@ -86,25 +90,27 @@ export function CountyRecord({ taxes, isOpen = false }: { taxes: PropertyTaxes; 
                     type="button"
                     className="text-button"
                     disabled={choose.isBusy}
-                    aria-label={`This is mine: ${readable(one.address)}`}
+                    aria-label={t`This is mine: ${readable(one.address)}`}
                     onClick={() => choose.run({ county: one.county, account: one.account })}
-                  >
-                    This is mine
-                  </button>
+                  >{t`This is mine`}</button>
                 </li>
               ))}
             </ul>
           )}
           <p className="form-actions after">
             {match === 'chosen' && (
-              <button type="button" className="text-button" onClick={() => choose.run(null)}>
-                Go by the address again
-              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => choose.run(null)}
+              >{t`Go by the address again`}</button>
             )}
             {!isOpen && (
-              <button type="button" className="text-button" onClick={() => setLooking(false)}>
-                Cancel
-              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setLooking(false)}
+              >{t`Cancel`}</button>
             )}
           </p>
         </>
@@ -127,7 +133,7 @@ function SearchForm({ isBusy, onSearch }: SearchFormProps) {
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="Address or account number" className="wide">
+      <Field label={t`Address or account number`} className="wide">
         {(ids) => (
           <input
             {...ids}
@@ -138,13 +144,13 @@ function SearchForm({ isBusy, onSearch }: SearchFormProps) {
           />
         )}
       </Field>
-      <Field label="ZIP code, if it’s another one">
+      <Field label={t`ZIP code, if it’s another one`}>
         {(ids) => (
           <input
             {...ids}
             inputMode="numeric"
             pattern="\d{5}"
-            title="Five numbers, such as 78664"
+            title={t`Five numbers, such as 78664`}
             value={zip}
             onChange={(event) => setZip(event.target.value)}
           />
@@ -152,7 +158,7 @@ function SearchForm({ isBusy, onSearch }: SearchFormProps) {
       </Field>
       <div className="form-actions">
         <button type="submit" className="button" disabled={isBusy}>
-          {isBusy ? 'Looking…' : 'Look it up'}
+          {isBusy ? t`Looking…` : t`Look it up`}
         </button>
       </div>
     </form>

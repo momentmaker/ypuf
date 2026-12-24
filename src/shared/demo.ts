@@ -1,23 +1,25 @@
+import { t } from './translate.ts';
+
 /** Where the demo leaves off, and where it is. */
 export const REAL_URL = 'https://ypuf.com';
 export const DEMO_URL = 'https://demo.ypuf.com';
 
 /** What a visitor can ask the demo's scripted AI. */
 export const DEMO_ASKS = {
-  week: 'What needs me this week?',
-  sink: 'Priya’s sink leaks. Get it handled.',
-  bank: 'Go through my bank lines.',
-  receipt: 'There’s a receipt in the pile. File it.',
-  deposit: 'Tom moved out. What do I do about his deposit?',
-  rules: 'What can you do without asking me?',
-  listing: 'Get the ad for Unit C ready to post.',
-  quote: 'Is the water heater quote fair?',
-  renewal: 'Dana and Lee’s lease ends soon. Offer them another year.',
-  freeze: 'Is a hard freeze coming? Who has to know?',
-  county: 'Is the county charging me too much?',
-  taxes: 'Get me ready for tax time.',
-  monday: 'How did my week go? Email me that on Mondays.',
-  year: 'How did my whole year go?',
+  week: t`What needs me this week?`,
+  sink: t`Priya’s sink leaks. Get it handled.`,
+  bank: t`Go through my bank lines.`,
+  receipt: t`There’s a receipt in the pile. File it.`,
+  deposit: t`Tom moved out. What do I do about his deposit?`,
+  rules: t`What can you do without asking me?`,
+  listing: t`Get the ad for Unit C ready to post.`,
+  quote: t`Is the water heater quote fair?`,
+  renewal: t`Dana and Lee’s lease ends soon. Offer them another year.`,
+  freeze: t`Is a hard freeze coming? Who has to know?`,
+  county: t`Is the county charging me too much?`,
+  taxes: t`Get me ready for tax time.`,
+  monday: t`How did my week go? Email me that on Mondays.`,
+  year: t`How did my whole year go?`,
 } as const;
 
 export type DemoAskId = keyof typeof DEMO_ASKS;

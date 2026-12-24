@@ -1,7 +1,8 @@
 import { FILING } from '../shared/filing.ts';
-import { listOf, plural } from '../shared/format.ts';
+import { listOf } from '../shared/format.ts';
 import { headlineOf, signUpPath, standingOf, whatItMeans } from '../shared/public-answer.ts';
 import type { PublicAnswer } from '../shared/taxes.ts';
+import { plural } from '../shared/translate.ts';
 import type { EmailMessage } from './context.ts';
 import { emailButton, emailPage, escapeHtml } from './email.ts';
 

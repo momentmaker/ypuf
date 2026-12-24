@@ -1,6 +1,7 @@
 import type { CategoryId } from './categories.ts';
 import { longDate, monthName } from './dates.ts';
 import type { BuildingFact } from './depreciation.ts';
+import { anyOf, listOf } from './format.ts';
 import {
   contractorFormDue,
   contractorThreshold,
@@ -12,6 +13,7 @@ import {
 import { dollars, fromCents } from './money.ts';
 import type { Expense, PropertyKind } from './records.ts';
 import { mayBeOther, smallTaxpayerLimit } from './repair-or-improvement.ts';
+import { t } from './translate.ts';
 
 export interface YearProperty {
   id: string;
@@ -79,7 +81,7 @@ const total = (expenses: YearExpense[]) => expenses.reduce((sum, { cents }) => s
 const countOf = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 const wordsOf = ({ name, vendor, description }: YearExpense) =>
   [name, vendor, description].filter(Boolean).join(' ');
-const titleOf = ({ name, description, vendor }: YearExpense) => name ?? description ?? vendor ?? 'Something';
+const titleOf = ({ name, description, vendor }: YearExpense) => name ?? description ?? vendor ?? t`Something`;
 
 const NOTHING = { expense: null, look: null, page: null };
 
@@ -98,9 +100,8 @@ function usualCosts({ property, expenses, records }: AtProperty): YearEndCheck[]
       ...NOTHING,
       kind: 'no_property_tax',
       propertyId,
-      title: `${name}: no property tax in ${records.year}`,
-      words:
-        'If it’s part of your mortgage payment, split that payment and the tax shows up here. If you pay it yourself, it counts in the year you pay.',
+      title: t`${name}: no property tax in ${records.year}`,
+      words: t`If it’s part of your mortgage payment, split that payment and the tax shows up here. If you pay it yourself, it counts in the year you pay.`,
     });
   }
   if (!has('insurance') && property.kind !== 'land') {
@@ -108,8 +109,8 @@ function usualCosts({ property, expenses, records }: AtProperty): YearEndCheck[]
       ...NOTHING,
       kind: 'no_insurance',
       propertyId,
-      title: `${name}: no insurance in ${records.year}`,
-      words: 'It may be inside your mortgage payment, or paid once for several places.',
+      title: t`${name}: no insurance in ${records.year}`,
+      words: t`It may be inside your mortgage payment, or paid once for several places.`,
     });
   }
   return checks;
@@ -145,14 +146,13 @@ function skippedMonths({ property, expenses, records }: AtProperty): YearEndChec
     const what = first.name ?? first.vendor;
     if (!what) return [];
     const months = skipped.map(monthName);
-    const when =
-      months.length < 3 ? months.join(' or ') : `${months.slice(0, -1).join(', ')}, or ${months.at(-1)}`;
+    const when = anyOf(months);
     return {
       ...NOTHING,
       kind: 'skipped_month' as const,
       propertyId: property.id,
-      title: `${what} at ${property.name}: nothing in ${when}`,
-      words: 'It’s there in the other months. Fine if there was no bill.',
+      title: t`${what} at ${property.name}: nothing in ${when}`,
+      words: t`It’s there in the other months. Fine if there was no bill.`,
       look: first.vendor ? { vendor: first.vendor } : { category: first.category },
     };
   });
@@ -175,8 +175,8 @@ function wholeMortgage({ property, expenses }: AtProperty): YearEndCheck[] {
       ...NOTHING,
       kind: 'whole_mortgage',
       propertyId: property.id,
-      title: `${property.name}: is that only the interest?`,
-      words: `${countOf(same.length, 'payment')} of exactly ${money(first.cents)} are under mortgage interest. Interest usually shrinks a little every month. Your lender’s Form 1098 has the year’s interest, and splitting a payment puts the rest where it goes.`,
+      title: t`${property.name}: is that only the interest?`,
+      words: t`${countOf(same.length, 'payment')} of exactly ${money(first.cents)} are under mortgage interest. Interest usually shrinks a little every month. Your lender’s Form 1098 has the year’s interest, and splitting a payment puts the rest where it goes.`,
       look: { category: 'mortgage_interest' },
       page: IRS_PAGES.scheduleE,
     },
@@ -192,10 +192,10 @@ function otherSide({ property, expenses }: AtProperty): YearEndCheck[] {
     return {
       kind: isImprovement ? ('may_be_improvement' as const) : ('may_be_repair' as const),
       propertyId: property.id,
-      title: `${titleOf(expense)}, ${money(cents)}: ${isImprovement ? 'repair or improvement?' : 'improvement or repair?'}`,
+      title: `${titleOf(expense)}, ${money(cents)}: ${isImprovement ? t`repair or improvement?` : t`improvement or repair?`}`,
       words: isImprovement
-        ? `It’s deducted all at once for ${property.name}. If it replaced a whole part or made the place better, it’s spread over years instead.`
-        : `It’s spread over years for ${property.name}. If it only fixed something, you could deduct it all this year.`,
+        ? t`It’s deducted all at once for ${property.name}. If it replaced a whole part or made the place better, it’s spread over years instead.`
+        : t`It’s spread over years for ${property.name}. If it only fixed something, you could deduct it all this year.`,
       expense: { id: expense.id, spentOn: expense.spentOn, amount: fromCents(cents), category },
       look: { category },
       page: IRS_PAGES.repairs,
@@ -205,21 +205,20 @@ function otherSide({ property, expenses }: AtProperty): YearEndCheck[] {
 
 function depreciationFacts({ property }: AtProperty): YearEndCheck[] {
   const words: Record<BuildingFact, string> = {
-    price: 'what you paid',
-    land_share: 'how much of that was land',
-    date: 'the day it was first ready to rent',
+    price: t`what you paid`,
+    land_share: t`how much of that was land`,
+    date: t`the day it was first ready to rent`,
   };
   if (property.missing.length === 0) return [];
   const needs = property.missing.map((fact) => words[fact]);
-  const list =
-    needs.length < 3 ? needs.join(' and ') : `${needs.slice(0, -1).join(', ')}, and ${needs.at(-1)}`;
+  const list = listOf(needs);
   return [
     {
       ...NOTHING,
       kind: 'depreciation',
       propertyId: property.id,
-      title: `${property.name}: depreciation is still blank`,
-      words: `It’s often the biggest deduction a rental has. ypuf needs ${list}.`,
+      title: t`${property.name}: depreciation is still blank`,
+      words: t`It’s often the biggest deduction a rental has. ypuf needs ${list}.`,
       page: IRS_PAGES.rentals,
     },
   ];
@@ -237,8 +236,8 @@ function smallLandlord({ property, expenses }: AtProperty): YearEndCheck[] {
       ...NOTHING,
       kind: 'small_landlord',
       propertyId: property.id,
-      title: `${property.name}: you may be able to deduct the improvements now`,
-      words: `All the work on it comes to ${money(spent)}, under this building’s ${money(limit)} limit. Ask your tax preparer about the safe harbor election for small taxpayers.`,
+      title: t`${property.name}: you may be able to deduct the improvements now`,
+      words: t`All the work on it comes to ${money(spent)}, under this building’s ${money(limit)} limit. Ask your tax preparer about the safe harbor election for small taxpayers.`,
       look: { category: 'improvement' },
       page: IRS_PAGES.repairs,
     },
@@ -256,8 +255,8 @@ function missingReceipts({ property, expenses }: AtProperty): YearEndCheck[] {
       ...NOTHING,
       kind: 'no_receipt',
       propertyId: property.id,
-      title: `${property.name}: ${countOf(without.length, 'improvement')} without a receipt`,
-      words: `${money(total(without))} in all. You may need the receipts again years from now, when you sell.`,
+      title: t`${property.name}: ${countOf(without.length, 'improvement')} without a receipt`,
+      words: t`${money(total(without))} in all. You may need the receipts again years from now, when you sell.`,
       look: { category: 'improvement', receipt: 'missing' },
     },
   ];
@@ -271,9 +270,8 @@ function sharedCosts({ expenses }: YearRecords): YearEndCheck[] {
       ...NOTHING,
       kind: 'no_property',
       propertyId: null,
-      title: `${countOf(shared.length, 'expense')} shared by all, ${money(total(shared))}`,
-      words:
-        'The form has a column for each property and none for shared costs. Pick a property for each, or split it between them.',
+      title: t`${countOf(shared.length, 'expense')} shared by all, ${money(total(shared))}`,
+      words: t`The form has a column for each property and none for shared costs. Pick a property for each, or split it between them.`,
     },
   ];
 }
@@ -300,8 +298,8 @@ function contractors({ year, expenses }: YearRecords): YearEndCheck[] {
         ...NOTHING,
         kind: 'contractor',
         propertyId: null,
-        title: `${vendor}: do they need a 1099?`,
-        words: `You paid them ${money(total(group))} for work. A landlord who runs rentals as a business sends Form 1099-NEC by ${longDate(contractorFormDue(year))} to anyone paid ${money(threshold).replace('.00', '')} or more for services. Corporations usually don’t get one${isLegal ? ', but lawyers do' : ''}. What you paid by card or payment app, and what you bought in a store, doesn’t count.`,
+        title: t`${vendor}: do they need a 1099?`,
+        words: t`You paid them ${money(total(group))} for work. A landlord who runs rentals as a business sends Form 1099-NEC by ${longDate(contractorFormDue(year))} to anyone paid ${money(threshold).replace('.00', '')} or more for services. Corporations usually don’t get one${isLegal ? t`, but lawyers do` : ''}. What you paid by card or payment app, and what you bought in a store, doesn’t count.`,
         look: { vendor },
         page: IRS_PAGES.contractors,
       };
@@ -318,8 +316,8 @@ function smallCosts({ expenses }: YearRecords): YearEndCheck[] {
       ...NOTHING,
       kind: 'small_costs',
       propertyId: null,
-      title: `${countOf(small.length, 'improvement')} of ${money(DE_MINIMIS_CENTS).replace('.00', '')} or less`,
-      words: `${money(total(small))} in all. You can choose each year to deduct costs this small right away. Ask your tax preparer about the de minimis safe harbor election.`,
+      title: t`${countOf(small.length, 'improvement')} of ${money(DE_MINIMIS_CENTS).replace('.00', '')} or less`,
+      words: t`${money(total(small))} in all. You can choose each year to deduct costs this small right away. Ask your tax preparer about the de minimis safe harbor election.`,
       look: { category: 'improvement' },
       page: IRS_PAGES.repairs,
     },
@@ -331,15 +329,15 @@ function mileage({ year, expenses }: YearRecords): YearEndCheck[] {
   if (rates.length === 0 || expenses.length === 0) return [];
   if (expenses.some(({ category }) => category === 'auto_travel')) return [];
   const words = rates.map(({ to, centsPerMile }) =>
-    to.endsWith('-12-31') ? `${centsPerMile} cents` : `${centsPerMile} cents until ${longDate(to)}`,
+    to.endsWith('-12-31') ? t`${centsPerMile} cents` : t`${centsPerMile} cents until ${longDate(to)}`,
   );
   return [
     {
       ...NOTHING,
       kind: 'mileage',
       propertyId: null,
-      title: 'No driving this year?',
-      words: `Trips to look after your rentals can count. For ${year} the IRS rate per mile is ${words.join(', then ')}. Driving from home may not count unless you run the rentals from there.`,
+      title: t`No driving this year?`,
+      words: t`Trips to look after your rentals can count. For ${year} the IRS rate per mile is ${words.join(', then ')}. Driving from home may not count unless you run the rentals from there.`,
       page: IRS_PAGES.mileage,
     },
   ];

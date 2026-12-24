@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { readAmount, wholeAmount } from '../../shared/format.ts';
 import type { PropertyTaxes, Protest, Season, TaxCase } from '../../shared/taxes.ts';
+import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, type Input, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -20,7 +21,7 @@ type OpenForm = 'notice' | 'hearing' | 'result' | null;
 function amountOrNull(typed: string): string | null {
   if (typed.trim() === '') return null;
   const amount = readAmount(typed);
-  if (amount === null) throw new ApiError('invalid_input', 'Write the value like 412,000.');
+  if (amount === null) throw new ApiError('invalid_input', t`Write the value like 412,000.`);
   return amount;
 }
 
@@ -48,7 +49,7 @@ export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
   const isWaiting = protest?.status === 'filed' || protest?.status === 'hearing';
 
   return (
-    <Section title={`Your ${season.taxYear} protest`}>
+    <Section title={t`Your ${season.taxYear} protest`}>
       <p>{sayWhereItStands(protest, taxCase, season, today)}</p>
       {!isWaiting && protest?.status !== 'decided' && (
         <p className={season.isOpen ? '' : 'soft'}>
@@ -66,12 +67,12 @@ export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
               if (await change.run(() => ({}))) navigate(packetPath);
             }}
           >
-            {change.isBusy ? 'One moment…' : 'Get my packet'}
+            {change.isBusy ? t`One moment…` : t`Get my packet`}
           </button>
         )}
         {hasPacket && (protest || !season.isOpen || !canWrite) && protest?.status !== 'decided' && (
           <Link to={packetPath} className={`button ${protest?.status === 'prepared' ? '' : 'quiet'}`}>
-            {season.isOpen || protest ? 'See the packet' : 'See what a packet looks like'}
+            {season.isOpen || protest ? t`See the packet` : t`See what a packet looks like`}
           </Link>
         )}
         {canWrite && protest?.status === 'prepared' && (
@@ -80,48 +81,48 @@ export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
             className="button quiet"
             disabled={change.isBusy}
             onClick={() => change.run(() => ({ status: 'filed', filedOn: today }))}
-          >
-            I sent it
-          </button>
+          >{t`I sent it`}</button>
         )}
         {canWrite && isWaiting && (
           <>
             <button type="button" className="text-button" onClick={() => setForm('hearing')}>
-              {protest.hearingAt ? 'Change the hearing' : 'Add the hearing'}
+              {protest.hearingAt ? t`Change the hearing` : t`Add the hearing`}
             </button>
-            <button type="button" className="text-button" onClick={() => setForm('result')}>
-              It’s settled
-            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setForm('result')}
+            >{t`It’s settled`}</button>
           </>
         )}
         {canWrite && protest?.status === 'decided' && (
-          <button type="button" className="text-button" onClick={() => setForm('result')}>
-            Change the result
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setForm('result')}
+          >{t`Change the result`}</button>
         )}
         {canWrite && protest?.status === 'dropped' && (
           <button
             type="button"
             className="text-button"
             onClick={() => change.run(() => ({ status: 'prepared' }))}
-          >
-            Pick it up again
-          </button>
+          >{t`Pick it up again`}</button>
         )}
         {canWrite && season.isOpen && (!protest || protest.status === 'prepared') && (
           <>
-            <button type="button" className="text-button" onClick={() => setForm('notice')}>
-              My notice says something else
-            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setForm('notice')}
+            >{t`My notice says something else`}</button>
             {hasPacket && (
               <button
                 type="button"
                 className="text-button quiet"
                 disabled={change.isBusy}
                 onClick={() => change.run(() => ({ status: 'dropped' }))}
-              >
-                Not this year
-              </button>
+              >{t`Not this year`}</button>
             )}
           </>
         )}
@@ -136,25 +137,23 @@ export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
 
 function sayWhereItStands(protest: Protest | null, taxCase: TaxCase, season: Season, today: string): string {
   if (!protest && !season.isOpen && taxCase.verdict === 'protest') {
-    return 'This one was worth protesting. We’ll look again as soon as the new values are out.';
+    return t`This one was worth protesting. We’ll look again as soon as the new values are out.`;
   }
   if (!protest) {
     return {
-      protest:
-        'You have a case. The packet has everything in it: the letter to sign, and every home with the math.',
-      small: 'There’s a packet if you want one, but it’s hardly worth your afternoon.',
-      capped: 'Nothing to do this year. The cap is already doing the work.',
-      fair: 'Nothing to do. If the home needs big repairs, or you just bought it for less, that’s another reason to protest, and this page can’t judge it.',
-      unknown:
-        'We can’t make this case for you. If you just bought it for less, or it needs big repairs, you can still protest over that.',
+      protest: t`You have a case. The packet has everything in it: the letter to sign, and every home with the math.`,
+      small: t`There’s a packet if you want one, but it’s hardly worth your afternoon.`,
+      capped: t`Nothing to do this year. The cap is already doing the work.`,
+      fair: t`Nothing to do. If the home needs big repairs, or you just bought it for less, that’s another reason to protest, and this page can’t judge it.`,
+      unknown: t`We can’t make this case for you. If you just bought it for less, or it needs big repairs, you can still protest over that.`,
     }[taxCase.verdict];
   }
   const words = `${protestWords(protest, today)}.`;
   switch (protest.status) {
     case 'filed':
-      return `${words} Next comes an offer, or a letter with a hearing date. Write it down here when it does.`;
+      return t`${words} Next comes an offer, or a letter with a hearing date. Write it down here when it does.`;
     case 'hearing':
-      return `${words} Bring the packet on paper, and don’t miss it. In Williamson County in 2026, about 1 in 4 owners didn’t show up, and almost none of them got anything.`;
+      return t`${words} Bring the packet on paper, and don’t miss it. In Williamson County in 2026, about 1 in 4 owners didn’t show up, and almost none of them got anything.`;
     default:
       return words;
   }
@@ -198,11 +197,9 @@ function InlineForm({
       {children}
       <div className="form-actions">
         <button type="submit" className="button" disabled={change.isBusy}>
-          {change.isBusy ? 'Saving…' : 'Save'}
+          {change.isBusy ? t`Saving…` : t`Save`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
     </form>
   );
@@ -219,7 +216,7 @@ function NoticeForm({ protest, change, onClose }: FormProps) {
   });
   return (
     <InlineForm fields={fields} change={change} onClose={onClose}>
-      <Field label="Date on the notice" hint="A late notice gives you more time.">
+      <Field label={t`Date on the notice`} hint={t`A late notice gives you more time.`}>
         {(ids) => (
           <input
             {...ids}
@@ -229,7 +226,7 @@ function NoticeForm({ protest, change, onClose }: FormProps) {
           />
         )}
       </Field>
-      <Field label="Market value on it">
+      <Field label={t`Market value on it`}>
         {(ids) => (
           <input
             {...ids}
@@ -239,7 +236,7 @@ function NoticeForm({ protest, change, onClose }: FormProps) {
           />
         )}
       </Field>
-      <Field label="What you’ll ask for" hint="Empty asks for what similar homes say.">
+      <Field label={t`What you’ll ask for`} hint={t`Empty asks for what similar homes say.`}>
         {(ids) => (
           <input
             {...ids}
@@ -263,7 +260,7 @@ function HearingForm({ protest, change, onClose }: FormProps) {
       change={change}
       onClose={onClose}
     >
-      <Field label="Day of the hearing">
+      <Field label={t`Day of the hearing`}>
         {(ids) => (
           <input
             {...ids}
@@ -274,7 +271,7 @@ function HearingForm({ protest, change, onClose }: FormProps) {
           />
         )}
       </Field>
-      <Field label="Time">
+      <Field label={t`Time`}>
         {(ids) => (
           <input
             {...ids}
@@ -297,7 +294,7 @@ function ResultForm({ protest, change, onClose }: FormProps) {
       change={change}
       onClose={onClose}
     >
-      <Field label="The value they settled on" hint="Even if it didn’t change.">
+      <Field label={t`The value they settled on`} hint={t`Even if it didn’t change.`}>
         {(ids) => (
           <input
             {...ids}

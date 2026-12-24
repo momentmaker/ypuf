@@ -3,6 +3,7 @@ import type { AssetKind } from '../shared/depreciation.ts';
 import { readAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Expense } from '../shared/records.ts';
+import { t } from '../shared/translate.ts';
 import { type Draft, type Purpose, SHARED, toPropertyId, typedAmount } from './draft.ts';
 
 /** One part of a payment as it is being typed. */
@@ -53,10 +54,10 @@ export function startSplit(draft: Draft): TypedPart[] {
 }
 
 const MORTGAGE: [string, CategoryId][] = [
-  ['Mortgage interest', 'mortgage_interest'],
-  ['Loan principal', 'principal'],
-  ['Property tax', 'taxes'],
-  ['Insurance', 'insurance'],
+  [t`Mortgage interest`, 'mortgage_interest'],
+  [t`Loan principal`, 'principal'],
+  [t`Property tax`, 'taxes'],
+  [t`Insurance`, 'insurance'],
 ];
 
 export function mortgageParts(propertyId: string): TypedPart[] {
@@ -111,10 +112,10 @@ export function splitProgress(total: string, parts: TypedPart[]): SplitProgress 
   const left = leftToSplit(total, parts);
   if (left === null) return null;
   const cents = toCents(left);
-  if (cents === 0) return { isDone: true, isTooMuch: false, words: 'It all adds up.' };
+  if (cents === 0) return { isDone: true, isTooMuch: false, words: t`It all adds up.` };
   const isTooMuch = cents > 0 !== (centsOf(total) ?? 0) > 0;
   const size = dollars(fromCents(Math.abs(cents)));
-  return { isDone: false, isTooMuch, words: isTooMuch ? `${size} too much` : `${size} left to split` };
+  return { isDone: false, isTooMuch, words: isTooMuch ? t`${size} too much` : t`${size} left to split` };
 }
 
 export function toParts(parts: TypedPart[]) {

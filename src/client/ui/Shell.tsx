@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { Link, NavLink } from 'react-router';
 import type { House } from '../../shared/house.ts';
+import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
@@ -20,7 +21,7 @@ export function TopBar({ name }: { name: string }) {
       <Link to="/" className="name">
         {name}
       </Link>
-      <nav className="places" aria-label="Main">
+      <nav className="places" aria-label={t`Main`}>
         {IN_BAR.map(({ to, label }) => (
           <NavLink key={to} to={to} end={to === '/'}>
             {label}
@@ -29,9 +30,7 @@ export function TopBar({ name }: { name: string }) {
       </nav>
       {canWrite && (
         <>
-          <Link to="/expenses?add" className="button for-computers">
-            Add expense
-          </Link>
+          <Link to="/expenses?add" className="button for-computers">{t`Add expense`}</Link>
           <AddReceipt className="button for-phones" />
         </>
       )}
@@ -41,7 +40,7 @@ export function TopBar({ name }: { name: string }) {
 
 export function Tabs() {
   return (
-    <nav className="tabs" aria-label="Main">
+    <nav className="tabs" aria-label={t`Main`}>
       {IN_TABS.map(({ to, label, icon }) => (
         <NavLink key={to} to={to} end={to === '/'}>
           <Icon name={icon} />

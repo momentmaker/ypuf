@@ -9,6 +9,7 @@ import { useDocumentTitle } from '../ui/Shell.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
 import './check.css';
+import { t } from '../../shared/translate.ts';
 
 /** Where the link in a reminder email goes. Opening it is the yes, and here's also the way off. */
 export function ReminderPage() {
@@ -16,7 +17,7 @@ export function ReminderPage() {
   const [list, setList] = useState<ReminderList | null>(null);
   const [problem, setProblem] = useState<ApiError | null>(null);
   const [isGone, setGone] = useState(false);
-  useDocumentTitle('Your list');
+  useDocumentTitle(t`Your list`);
   useEffect(() => {
     reminders
       .open(id)
@@ -24,7 +25,7 @@ export function ReminderPage() {
         setProblem(
           thrown instanceof ApiError
             ? thrown
-            : new ApiError('internal', 'Something went wrong. Reload the page.'),
+            : new ApiError('internal', t`Something went wrong. Reload the page.`),
         ),
       );
   }, [id]);
@@ -35,36 +36,32 @@ export function ReminderPage() {
   return (
     <Backdrop className="sign-in check-page">
       <header className="top-bar on-sky">
-        <Link to="/" className="name">
-          ypuf
-        </Link>
+        <Link to="/" className="name">{t`ypuf`}</Link>
       </header>
       <main>
         <Say isLive>
           {isGone && <Gone />}
           {!isGone && list && (
             <>
-              <h1>You’re on the list.</h1>
+              <h1>{t`You’re on the list.`}</h1>
               <p>{promiseOf(list)}</p>
               <p className="next">
-                <Link to="/check" className="button">
-                  Check another home
-                </Link>
-                <button type="button" disabled={drop.isBusy} onClick={() => drop.run()}>
-                  Take me off
-                </button>
+                <Link to="/check" className="button">{t`Check another home`}</Link>
+                <button
+                  type="button"
+                  disabled={drop.isBusy}
+                  onClick={() => drop.run()}
+                >{t`Take me off`}</button>
               </p>
               <Problem error={drop.error} />
             </>
           )}
           {problem && (
             <>
-              <h1>{problem.code === 'not_found' ? 'That’s an old link.' : 'Not right now.'}</h1>
+              <h1>{problem.code === 'not_found' ? t`That’s an old link.` : t`Not right now.`}</h1>
               <p>{problem.message}</p>
               <p className="next">
-                <Link to="/check" className="button">
-                  Check a home
-                </Link>
+                <Link to="/check" className="button">{t`Check a home`}</Link>
               </p>
             </>
           )}
@@ -76,17 +73,17 @@ export function ReminderPage() {
 }
 
 function promiseOf({ homes, wantsOpening }: ReminderList): string {
-  const opening = 'the day ypuf opens';
-  if (homes.length === 0) return `We’ll write to you ${opening}, and that’s all.`;
-  const values = `We’ll write when the new county values for ${listOf(homes)} are out`;
-  return wantsOpening ? `${values}, and again ${opening}.` : `${values}, and that’s all.`;
+  const opening = t`the day ypuf opens`;
+  if (homes.length === 0) return t`We’ll write to you ${opening}, and that’s all.`;
+  const values = t`We’ll write when the new county values for ${listOf(homes)} are out`;
+  return wantsOpening ? t`${values}, and again ${opening}.` : t`${values}, and that’s all.`;
 }
 
 function Gone() {
   return (
     <>
-      <h1>Done. You’re off the list.</h1>
-      <p>We’ve deleted your email address.</p>
+      <h1>{t`Done. You’re off the list.`}</h1>
+      <p>{t`We’ve deleted your email address.`}</p>
     </>
   );
 }

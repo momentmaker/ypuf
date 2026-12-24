@@ -1,5 +1,6 @@
-import { dayName, listOf, plural, readAmount } from '../shared/format.ts';
+import { dayName, listOf, readAmount } from '../shared/format.ts';
 import type { Listing, ListingDetail, ListingPhoto, Unit } from '../shared/records.ts';
+import { plural, t } from '../shared/translate.ts';
 import type { WordingFlag } from '../shared/wording.ts';
 import { ApiError } from './api.ts';
 
@@ -49,7 +50,7 @@ function readListing(typed: TypedListing) {
 export function listingFields(typed: TypedListing) {
   const fields = readListing(typed);
   if ((typed.rent.trim() && !fields.rent) || (typed.deposit.trim() && !fields.deposit)) {
-    throw new ApiError('invalid_input', 'Write the amount like 1850 or 1850.50.');
+    throw new ApiError('invalid_input', t`Write the amount like 1850 or 1850.50.`);
   }
   return fields;
 }
@@ -95,10 +96,10 @@ export function movePhoto(photos: ListingPhoto[], id: string, by: -1 | 1): strin
 
 export function statusWords({ status, posts, gaps }: ListingDetail): string {
   const up = posts.filter(({ takenDownOn }) => takenDownOn === null).map(({ site }) => site);
-  if (status === 'closed') return up.length > 0 ? `Closed, but still up on ${listOf(up)}` : 'Closed';
-  if (up.length > 0) return `Up on ${listOf(up)}`;
+  if (status === 'closed') return up.length > 0 ? t`Closed, but still up on ${listOf(up)}` : t`Closed`;
+  if (up.length > 0) return t`Up on ${listOf(up)}`;
   const needed = gaps.filter(({ isNeeded }) => isNeeded).length;
-  return needed > 0 ? `Draft, ${plural(needed, 'thing')} to do` : 'Ready to post';
+  return needed > 0 ? t`Draft, ${plural(needed, 'thing')} to do` : t`Ready to post`;
 }
 
 export function postDays(
@@ -106,5 +107,5 @@ export function postDays(
   today: string,
 ): string {
   const start = dayName(postedOn, today);
-  return takenDownOn === null ? `Since ${start}` : `${start} to ${dayName(takenDownOn, today)}`;
+  return takenDownOn === null ? t`Since ${start}` : t`${start} to ${dayName(takenDownOn, today)}`;
 }

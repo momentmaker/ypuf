@@ -6,6 +6,7 @@ import { dayName, dayOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
 import { FEWEST_LANDLORDS, JOBS, type Repair } from '../../shared/repairs.ts';
+import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { amountOrNull } from '../bills.ts';
@@ -13,6 +14,7 @@ import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { contactLink, needsOwner, phoneLink, progressOf, URGENCY_WORDS, verdictWords } from '../repairs.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { CategorySelect } from '../ui/ExpenseInputs.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
@@ -25,7 +27,7 @@ import { Page } from '../ui/Shell.tsx';
 import { TellTenant } from '../ui/TellTenant.tsx';
 import { Failed } from './Failed.tsx';
 
-const REPAIRS = { to: '/repairs', label: 'Repairs' };
+const REPAIRS = { to: '/repairs', label: t`Repairs` };
 
 export function RepairPage() {
   const { repairId = '' } = useParams();
@@ -34,7 +36,7 @@ export function RepairPage() {
   if (repair && property) return <RepairDetail key={repairId} repair={repair} property={property} />;
   if (error) return <Failed error={error} onRetry={reload} />;
   return (
-    <Page title="Repair" back={REPAIRS}>
+    <Page title={t`Repair`} back={REPAIRS}>
       {null}
     </Page>
   );
@@ -69,15 +71,15 @@ function RepairDetail({ repair, property }: Pick<PartProps, 'repair' | 'property
       </div>
       {canWrite && (
         <Confirm
-          label="Delete this repair"
-          question={`Delete “${repair.title}”?`}
-          yes="Delete it"
+          label={t`Delete this repair`}
+          question={t`Delete “${repair.title}”?`}
+          yes={t`Delete it`}
           onYes={async () => {
             await op('delete_repair', { repairId: repair.id });
             navigate('/repairs', { replace: true });
           }}
         >
-          Its photos go too, for good.{repair.expenseId !== null && ' What it cost stays in your expenses.'}
+          {tx`Its photos go too, for good.${repair.expenseId !== null && t` What it cost stays in your expenses.`}`}
         </Confirm>
       )}
     </Page>
@@ -90,31 +92,29 @@ function About({ repair, property, today, canWrite }: PartProps) {
   if (isEditing) {
     const close = () => setEditing(false);
     return (
-      <Section title="What’s wrong">
+      <Section title={t`What’s wrong`}>
         <RepairForm properties={[property]} repair={repair} onSaved={close} onClose={close} />
       </Section>
     );
   }
   const link = reportedContact && contactLink(reportedContact);
   const facts: [string, ReactNode][] = [
-    ['How soon', URGENCY_WORDS[urgency]],
-    ['Kind of work', job && JOBS[job].label],
-    ['Told by', reportedBy],
-    ['Reach them', link ? <a href={link}>{reportedContact}</a> : reportedContact],
+    [t`How soon`, URGENCY_WORDS[urgency]],
+    [t`Kind of work`, job && JOBS[job].label],
+    [t`Told by`, reportedBy],
+    [t`Reach them`, link ? <a href={link}>{reportedContact}</a> : reportedContact],
     [
-      'Since',
+      t`Since`,
       status !== 'done' &&
-        `${dayName(dayOf(createdAt), today)}${isFromSticker ? ', reported from the sticker inside' : ''}`,
+        `${dayName(dayOf(createdAt), today)}${isFromSticker ? t`, reported from the sticker inside` : ''}`,
     ],
   ];
   return (
     <Section
-      title="What’s wrong"
+      title={t`What’s wrong`}
       action={
         canWrite && (
-          <button type="button" className="text-button" onClick={() => setEditing(true)}>
-            Edit
-          </button>
+          <button type="button" className="text-button" onClick={() => setEditing(true)}>{t`Edit`}</button>
         )
       }
     >
@@ -149,19 +149,22 @@ function Photos({ repair, canWrite }: PartProps) {
   );
   return (
     <Section
-      title="Photos"
+      title={t`Photos`}
       action={
         canWrite && (
-          <FilePicker className="text-button" isBusy={add.isBusy} isMultiple onPick={add.run}>
-            Add photos
-          </FilePicker>
+          <FilePicker
+            className="text-button"
+            isBusy={add.isBusy}
+            isMultiple
+            onPick={add.run}
+          >{t`Add photos`}</FilePicker>
         )
       }
     >
       <Problem error={add.error ?? error} />
       {files?.length === 0 && (
         <p className="nothing">
-          {repair.status === 'done' ? 'None.' : 'None yet. One picture saves the plumber a trip.'}
+          {repair.status === 'done' ? t`None.` : t`None yet. One picture saves the plumber a trip.`}
         </p>
       )}
       <ul className="gallery">
@@ -190,22 +193,22 @@ function GettingItFixed(props: PartProps) {
   const see = useAction(() => op('update_repair', { repairId, isSeen: true }));
   const { words, isLate } = progressOf(repair, today);
   return (
-    <Section title="Getting it fixed">
+    <Section title={t`Getting it fixed`}>
       <ul className="rows">
         {isUnseen && (
           <li className="row">
             <LitWindow />
             <span className="grow">
-              <span className="name">New report</span>
+              <span className="name">{t`New report`}</span>
               {isFromSticker && (
                 <span className="soft">
-                  Someone scanned the sticker in {unit === null ? nameOf(property) : unitWords(unit)}
+                  {tx`Someone scanned the sticker in ${unit === null ? nameOf(property) : unitWords(unit)}`}
                 </span>
               )}
             </span>
             {canWrite && (
               <button type="button" className="do" disabled={see.isBusy} onClick={() => see.run()}>
-                {see.isBusy ? 'Saving…' : 'Got it'}
+                {see.isBusy ? t`Saving…` : t`Got it`}
               </button>
             )}
             <Problem error={see.error} />
@@ -221,9 +224,9 @@ function GettingItFixed(props: PartProps) {
                   {words}
                   {scheduledOn !== null && arrival && `, ${arrival}`}
                 </span>
-                {isLate && <span className="soft">Did they fix it?</span>}
+                {isLate && <span className="soft">{t`Did they fix it?`}</span>}
                 {scheduledOn === null && repair.vendor && (
-                  <span className="soft">You picked {repair.vendor}</span>
+                  <span className="soft">{tx`You picked ${repair.vendor}`}</span>
                 )}
               </span>
               <span className="row-actions">
@@ -234,8 +237,8 @@ function GettingItFixed(props: PartProps) {
                 )}
                 {canWrite && (
                   <button type="button" className="text-button" onClick={() => setOpen('visit')}>
-                    {scheduledOn === null ? 'Set a day' : 'Change'}
-                    {scheduledOn !== null && <span className="unseen"> when they come</span>}
+                    {scheduledOn === null ? t`Set a day` : t`Change`}
+                    {scheduledOn !== null && <span className="unseen"> {t`when they come`}</span>}
                   </button>
                 )}
               </span>
@@ -248,13 +251,13 @@ function GettingItFixed(props: PartProps) {
           ) : (
             <div className="row">
               <span className="grow">
-                <span className="name">{quote === null ? 'No quote yet' : `Quoted ${dollars(quote)}`}</span>
+                <span className="name">{quote === null ? t`No quote yet` : t`Quoted ${dollars(quote)}`}</span>
                 {quote !== null && <QuoteCheck repair={repair} zip={property.zip} quote={quote} />}
               </span>
               {canWrite && (
                 <button type="button" className="text-button" onClick={() => setOpen('quote')}>
-                  {quote === null ? 'Add a quote' : 'Change'}
-                  {quote !== null && <span className="unseen"> the quote</span>}
+                  {quote === null ? t`Add a quote` : t`Change`}
+                  {quote !== null && <span className="unseen"> {t`the quote`}</span>}
                 </button>
               )}
             </div>
@@ -271,9 +274,7 @@ function GettingItFixed(props: PartProps) {
               type="button"
               className={isUnseen ? 'button quiet' : 'button'}
               onClick={() => setOpen('done')}
-            >
-              Mark as done
-            </button>
+            >{t`Mark as done`}</button>
           </p>
         ))}
     </Section>
@@ -284,15 +285,12 @@ function GettingItFixed(props: PartProps) {
 function QuoteCheck({ repair: { job }, zip, quote }: { repair: Repair; zip: string; quote: string }) {
   const { data } = useRead('look_up_price', job && { job, zip, quote });
   if (job === null) {
-    return <span className="soft">Edit the kind of work, and ypuf can tell you if that’s fair.</span>;
+    return <span className="soft">{t`Edit the kind of work, and ypuf can tell you if that’s fair.`}</span>;
   }
   if (!data) return null;
   if (!data.range || !data.verdict) {
     return (
-      <span className="soft">
-        Can’t say if that’s fair yet. It takes {FEWEST_LANDLORDS} other landlords nearby who shared what they
-        paid.
-      </span>
+      <span className="soft">{tx`Can’t say if that’s fair yet. It takes ${FEWEST_LANDLORDS} other landlords nearby who shared what they paid.`}</span>
     );
   }
   return <span className="soft">{verdictWords(data.verdict, data.range)}</span>;
@@ -328,22 +326,22 @@ function VisitForm({ repair, onClose }: FormProps) {
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="Who’s coming?" className="wide">
+      <Field label={t`Who’s coming?`} className="wide">
         {(ids) => (
           <select {...ids} value={vendorId} onChange={(event) => setVendorId(event.target.value)}>
-            <option value="">Not saying</option>
+            <option value="">{t`Not saying`}</option>
             {vendors?.map((vendor) => (
               <option key={vendor.id} value={vendor.id}>
                 {vendor.trade ? `${vendor.name}, ${vendor.trade.toLowerCase()}` : vendor.name}
               </option>
             ))}
-            <option value={SOMEONE_NEW}>Someone new…</option>
+            <option value={SOMEONE_NEW}>{t`Someone new…`}</option>
           </select>
         )}
       </Field>
       {vendorId === SOMEONE_NEW && (
         <>
-          <Field label="Their name">
+          <Field label={t`Their name`}>
             {(ids) => (
               <input
                 {...ids}
@@ -355,7 +353,7 @@ function VisitForm({ repair, onClose }: FormProps) {
               />
             )}
           </Field>
-          <Field label="Their phone">
+          <Field label={t`Their phone`}>
             {(ids) => (
               <input
                 {...ids}
@@ -369,7 +367,7 @@ function VisitForm({ repair, onClose }: FormProps) {
           </Field>
         </>
       )}
-      <Field label="Which day?">
+      <Field label={t`Which day?`}>
         {(ids) => (
           <input
             {...ids}
@@ -380,21 +378,23 @@ function VisitForm({ repair, onClose }: FormProps) {
           />
         )}
       </Field>
-      <Field label="What time?">
+      <Field label={t`What time?`}>
         {(ids) => (
           <input
             {...ids}
             maxLength={100}
             autoComplete="off"
-            placeholder="between 9 and noon"
+            placeholder={t`between 9 and noon`}
             value={arrival}
             onChange={(event) => setArrival(event.target.value)}
           />
         )}
       </Field>
-      <FormEnd save={save} yes="Save" onClose={onClose}>
-        This only writes it down. Call or text them yourself.
-      </FormEnd>
+      <FormEnd
+        save={save}
+        yes={t`Save`}
+        onClose={onClose}
+      >{t`This only writes it down. Call or text them yourself.`}</FormEnd>
     </form>
   );
 }
@@ -411,7 +411,7 @@ function QuoteForm({ repair, onClose }: FormProps) {
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="What do they want for it?" className="wide">
+      <Field label={t`What do they want for it?`} className="wide">
         {(ids) => (
           <input
             {...ids}
@@ -426,7 +426,7 @@ function QuoteForm({ repair, onClose }: FormProps) {
           />
         )}
       </Field>
-      <FormEnd save={save} yes="Save" onClose={onClose} />
+      <FormEnd save={save} yes={t`Save`} onClose={onClose} />
     </form>
   );
 }
@@ -454,7 +454,7 @@ function DoneForm({ repair, today, onClose }: FormProps & { today: string }) {
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="Fixed on">
+      <Field label={t`Fixed on`}>
         {(ids) => (
           <input
             {...ids}
@@ -466,7 +466,7 @@ function DoneForm({ repair, today, onClose }: FormProps & { today: string }) {
           />
         )}
       </Field>
-      <Field label="What it cost, if anything">
+      <Field label={t`What it cost, if anything`}>
         {(ids) => (
           <input
             {...ids}
@@ -480,11 +480,11 @@ function DoneForm({ repair, today, onClose }: FormProps & { today: string }) {
         )}
       </Field>
       {cost.trim() !== '' && (
-        <Field label="Goes in your expenses as" className="wide">
+        <Field label={t`Goes in your expenses as`} className="wide">
           {({ id }) => <CategorySelect id={id} value={category} onChange={setCategory} />}
         </Field>
       )}
-      <FormEnd save={save} yes="Mark as done" onClose={onClose} />
+      <FormEnd save={save} yes={t`Mark as done`} onClose={onClose} />
     </form>
   );
 }
@@ -502,11 +502,9 @@ function FormEnd({ save, yes, onClose, children }: FormEndProps) {
       {children && <p className="hint wide">{children}</p>}
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : yes}
+          {save.isBusy ? t`Saving…` : yes}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </>
@@ -518,11 +516,11 @@ function Done({ repair, property, today, canWrite }: PartProps) {
   const year = Number((doneOn ?? today).slice(0, 4));
   const reopen = useAction(() => op('reopen_repair', { repairId }));
   return (
-    <Section title="Fixed">
+    <Section title={t`Fixed`}>
       <p>
         {doneOn !== null && dayName(doneOn, today)}
-        {vendor && ` by ${vendor}`}
-        {cost === null ? '. It cost nothing.' : ', for '}
+        {vendor && t` by ${vendor}`}
+        {cost === null ? t`. It cost nothing.` : t`, for `}
         {cost !== null && (
           <>
             <Link to={expensesPath({ cluster: clusterId, year, property: property.id })}>
@@ -548,21 +546,16 @@ function Done({ repair, property, today, canWrite }: PartProps) {
               className="text-button"
               disabled={reopen.isBusy}
               onClick={() => reopen.run()}
-            >
-              It’s not fixed after all
-            </button>
+            >{t`It’s not fixed after all`}</button>
           ) : (
             <Confirm
-              label="It’s not fixed after all"
+              label={t`It’s not fixed after all`}
               isQuiet
-              question="Open it again?"
-              yes="Open it again"
-              no="Leave it"
+              question={t`Open it again?`}
+              yes={t`Open it again`}
+              no={t`Leave it`}
               onYes={() => op('delete_expense', { expenseId })}
-            >
-              The {cost !== null && dollars(cost)} in your expenses goes away, with its receipts. You can
-              enter what it cost once it’s really done.
-            </Confirm>
+            >{tx`The ${cost !== null && dollars(cost)} in your expenses goes away, with its receipts. You can enter what it cost once it’s really done.`}</Confirm>
           )}
         </div>
       )}
@@ -599,7 +592,7 @@ function ExpenseReceipts({
       {canWrite && files && (
         <p className="after">
           <FilePicker className="button quiet" isBusy={add.isBusy} isMultiple onPick={add.run}>
-            {files.length === 0 ? 'Add the receipt' : 'Add another receipt'}
+            {files.length === 0 ? t`Add the receipt` : t`Add another receipt`}
           </FilePicker>
         </p>
       )}

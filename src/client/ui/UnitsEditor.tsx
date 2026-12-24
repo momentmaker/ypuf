@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from 'react';
+import { t } from '../../shared/translate.ts';
 import { emptyUnit, nextUnitName, type TypedUnit } from '../units.ts';
 
 interface UnitsEditorProps {
@@ -9,9 +10,9 @@ interface UnitsEditorProps {
 }
 
 const NUMBERS = [
-  { part: 'bedrooms', label: 'Beds', min: 0, step: 1 },
-  { part: 'bathrooms', label: 'Baths', min: 0, step: 0.25 },
-  { part: 'squareFeet', label: 'Sq ft', min: 1, step: 1 },
+  { part: 'bedrooms', label: t`Beds`, min: 0, step: 1 },
+  { part: 'bathrooms', label: t`Baths`, min: 0, step: 0.25 },
+  { part: 'squareFeet', label: t`Sq ft`, min: 1, step: 1 },
 ] as const;
 
 export function UnitsEditor({ units, onChange, removeSaved }: UnitsEditorProps) {
@@ -20,20 +21,18 @@ export function UnitsEditor({ units, onChange, removeSaved }: UnitsEditorProps) 
     onChange(units.map((unit) => (unit.key === key ? { ...unit, ...part } : unit)));
   return (
     <fieldset className="units">
-      <legend>Units</legend>
+      <legend>{t`Units`}</legend>
       <table>
         <thead>
           <tr>
-            <th scope="col" id={`${id}-name`}>
-              Name
-            </th>
+            <th scope="col" id={`${id}-name`}>{t`Name`}</th>
             {NUMBERS.map(({ part, label }) => (
               <th key={part} scope="col" id={`${id}-${part}`}>
                 {label}
               </th>
             ))}
             <th scope="col">
-              <span className="unseen">Remove</span>
+              <span className="unseen">{t`Remove`}</span>
             </th>
           </tr>
         </thead>
@@ -73,11 +72,9 @@ export function UnitsEditor({ units, onChange, removeSaved }: UnitsEditorProps) 
                       <button
                         type="button"
                         className="text-button quiet"
-                        aria-label={`Remove ${unit.name || 'this unit'}`}
+                        aria-label={t`Remove ${unit.name || t`this unit`}`}
                         onClick={() => onChange(units.filter((one) => one.key !== unit.key))}
-                      >
-                        Remove
-                      </button>
+                      >{t`Remove`}</button>
                     )}
               </td>
             </tr>
@@ -88,9 +85,7 @@ export function UnitsEditor({ units, onChange, removeSaved }: UnitsEditorProps) 
         type="button"
         className="text-button"
         onClick={() => onChange([...units, emptyUnit(nextUnitName(units))])}
-      >
-        Add a unit
-      </button>
+      >{t`Add a unit`}</button>
     </fieldset>
   );
 }

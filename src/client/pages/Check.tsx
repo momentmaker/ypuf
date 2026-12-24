@@ -15,6 +15,8 @@ import { homeFacts, homePlace } from './CountyRecord.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
 import './check.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 /** For anyone, without an account: is this home valued higher than homes like it? */
 export function CheckPage() {
@@ -23,7 +25,7 @@ export function CheckPage() {
   const check = useAction(async (question: Parameters<typeof checkAddress>[0]) => {
     setResult(await checkAddress(question));
   });
-  useDocumentTitle('Is your property tax too high?');
+  useDocumentTitle(t`Is your property tax too high?`);
   const linked = homeInLink(useLocation().hash);
   const hasStarted = useRef(false);
   useEffect(() => {
@@ -38,12 +40,10 @@ export function CheckPage() {
   return (
     <Backdrop className="sign-in check-page">
       <header className="top-bar on-sky">
-        <Link to="/" className="name">
-          ypuf
-        </Link>
+        <Link to="/" className="name">{t`ypuf`}</Link>
         {site && (
           <Link to="/sign-in" className="come-in">
-            {site.isDemo ? 'Open the demo' : 'Sign in'}
+            {site.isDemo ? t`Open the demo` : t`Sign in`}
           </Link>
         )}
       </header>
@@ -55,15 +55,13 @@ export function CheckPage() {
             <Choose homes={result.homes} onChoose={check.run} isBusy={check.isBusy} onAgain={startOver} />
           )}
           {result?.kind === 'not_found' && (
-            <Sorry title="Can’t find it." onAgain={startOver}>
-              We looked in Travis and Williamson counties, Texas. Try the address the way your tax bill has
-              it.
-            </Sorry>
+            <Sorry
+              title={t`Can’t find it.`}
+              onAgain={startOver}
+            >{t`We looked in Travis and Williamson counties, Texas. Try the address the way your tax bill has it.`}</Sorry>
           )}
           {result?.kind === 'no_data' && (
-            <Sorry title="Not today." onAgain={startOver}>
-              This ypuf has no county records yet.
-            </Sorry>
+            <Sorry title={t`Not today.`} onAgain={startOver}>{t`This ypuf has no county records yet.`}</Sorry>
           )}
           <Problem error={check.error} />
         </Say>
@@ -90,19 +88,16 @@ function Ask({ onAsk, isBusy }: { onAsk: OnAsk; isBusy: boolean }) {
   };
   return (
     <>
-      <h1>Is your property tax too high?</h1>
-      <p>
-        We’ll hold your home up against ones just like it, with the county’s own numbers. Free, no account.
-        Travis and Williamson counties, Texas, for now.
-      </p>
+      <h1>{t`Is your property tax too high?`}</h1>
+      <p>{t`We’ll hold your home up against ones just like it, with the county’s own numbers. Free, no account. Travis and Williamson counties, Texas, for now.`}</p>
       <form onSubmit={submit}>
         <label className="street-field">
-          <span className="unseen">Street address</span>
+          <span className="unseen">{t`Street address`}</span>
           <input
             className="input"
             name="street"
             autoComplete="address-line1"
-            placeholder="123 Main St"
+            placeholder={t`123 Main St`}
             required
             maxLength={200}
             value={street}
@@ -110,22 +105,22 @@ function Ask({ onAsk, isBusy }: { onAsk: OnAsk; isBusy: boolean }) {
           />
         </label>
         <label className="zip-field">
-          <span className="unseen">ZIP code</span>
+          <span className="unseen">{t`ZIP code`}</span>
           <input
             className="input"
             name="zip"
             autoComplete="postal-code"
             inputMode="numeric"
             pattern="\d{5}(-\d{4})?"
-            title="Five numbers, such as 78664"
-            placeholder="ZIP code"
+            title={t`Five numbers, such as 78664`}
+            placeholder={t`ZIP code`}
             required
             value={zip}
             onChange={(event) => setZip(event.target.value)}
           />
         </label>
         <button type="submit" className="button" disabled={isBusy}>
-          {isBusy ? 'Looking…' : 'Check it'}
+          {isBusy ? t`Looking…` : t`Check it`}
         </button>
       </form>
     </>
@@ -134,7 +129,7 @@ function Ask({ onAsk, isBusy }: { onAsk: OnAsk; isBusy: boolean }) {
 
 /** New values come out in April, and people protest them until the middle of May. */
 const tellMeWords = (today: string): string =>
-  ['04', '05'].includes(today.slice(5, 7)) ? 'Tell me next April' : 'Tell me in April';
+  ['04', '05'].includes(today.slice(5, 7)) ? t`Tell me next April` : t`Tell me in April`;
 
 function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void }) {
   const { home, verdict } = answer;
@@ -143,11 +138,7 @@ function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void
   const [isAsking, setAsking] = useState(site?.isOpeningSoon ?? false);
   const [askedFrom, setAskedFrom] = useState<string | null>(null);
   if (askedFrom !== null) return <CheckEmail email={askedFrom} onAgain={onAgain} />;
-  const again = (
-    <button type="button" onClick={onAgain}>
-      Check another
-    </button>
-  );
+  const again = <button type="button" onClick={onAgain}>{t`Check another`}</button>;
   return (
     <>
       <h1>{headlineOf(answer)}</h1>
@@ -155,15 +146,17 @@ function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void
       <p>{whatItMeans(answer, today)}</p>
       {isAsking ? (
         <>
-          <TellMe home={home} label={tellMeWords(today)} onAsked={setAskedFrom}>
-            One email when the new values are out. Then we forget your address.
-          </TellMe>
+          <TellMe
+            home={home}
+            label={tellMeWords(today)}
+            onAsked={setAskedFrom}
+          >{t`One email when the new values are out. Then we forget your address.`}</TellMe>
           <p>{again}</p>
         </>
       ) : (
         <p className="next">
           <Link to={signUpPath(home)} className="button">
-            {verdict === 'protest' ? 'Get the case and the letter' : 'Let ypuf watch it for me'}
+            {verdict === 'protest' ? t`Get the case and the letter` : t`Let ypuf watch it for me`}
           </Link>
           {site?.isDemo && (
             <a href={`${REAL_URL}/check#${home.county}/${home.account}`}>{tellMeWords(today)}</a>
@@ -178,7 +171,7 @@ function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void
       )}
       {verdict === 'protest' && (
         <p className="small">
-          {!isAsking && 'It’s free. '}Savings are estimates at $2 for each $100 of value.
+          {tx`${!isAsking && t`It’s free. `}Savings are estimates at $2 for each $100 of value.`}
         </p>
       )}
     </>
@@ -188,15 +181,10 @@ function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void
 function CheckEmail({ email, onAgain }: { email: string; onAgain: () => void }) {
   return (
     <>
-      <h1>Check your email.</h1>
-      <p>
-        We sent a link to {email}. Click it, and you’re on the list. Asking about more homes? One click covers
-        them all.
-      </p>
+      <h1>{t`Check your email.`}</h1>
+      <p>{tx`We sent a link to ${email}. Click it, and you’re on the list. Asking about more homes? One click covers them all.`}</p>
       <p className="next">
-        <button type="button" className="button" onClick={onAgain}>
-          Check another home
-        </button>
+        <button type="button" className="button" onClick={onAgain}>{t`Check another home`}</button>
       </p>
     </>
   );
@@ -212,7 +200,7 @@ interface ChooseProps {
 function Choose({ homes, onChoose, isBusy, onAgain }: ChooseProps) {
   return (
     <>
-      <h1>Which one?</h1>
+      <h1>{t`Which one?`}</h1>
       <ul className="which">
         {homes.map((home) => (
           <li key={`${home.county} ${home.account}`}>
@@ -228,9 +216,7 @@ function Choose({ homes, onChoose, isBusy, onAgain }: ChooseProps) {
         ))}
       </ul>
       <p>
-        <button type="button" onClick={onAgain}>
-          None of these
-        </button>
+        <button type="button" onClick={onAgain}>{t`None of these`}</button>
       </p>
     </>
   );
@@ -242,9 +228,7 @@ function Sorry({ title, children, onAgain }: { title: string; children: string; 
       <h1>{title}</h1>
       <p>{children}</p>
       <p>
-        <button type="button" onClick={onAgain}>
-          Try again
-        </button>
+        <button type="button" onClick={onAgain}>{t`Try again`}</button>
       </p>
     </>
   );

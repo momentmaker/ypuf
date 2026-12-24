@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { localDate, plural } from '../../shared/format.ts';
+import { localDate } from '../../shared/format.ts';
 import type { Cluster } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { nameOf, useHomes } from '../properties.ts';
 import { needsOwner } from '../repairs.ts';
+import { tx } from '../rich.tsx';
 import { ToolsOnLawn } from '../street/scenes.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Prices } from '../ui/Prices.tsx';
@@ -23,17 +25,17 @@ export function RepairsPage() {
   const hasVisit = homes?.some(({ outside }) => outside.some(({ kind }) => kind === 'visit')) ?? false;
   if (!cluster) {
     return (
-      <Page title="Repairs">
-        <p>Nothing is shared with you yet.</p>
+      <Page title={t`Repairs`}>
+        <p>{t`Nothing is shared with you yet.`}</p>
       </Page>
     );
   }
   return (
-    <Page title="Repairs" scene={<ToolsOnLawn hasVisit={hasVisit} />}>
+    <Page title={t`Repairs`} scene={<ToolsOnLawn hasVisit={hasVisit} />}>
       {clusters.length > 1 && (
         <div className="toolbar">
           <select
-            aria-label="Cluster"
+            aria-label={t`Cluster`}
             className="input"
             value={cluster.id}
             onChange={(event) => setParams({ cluster: event.target.value }, { replace: true })}
@@ -70,14 +72,16 @@ function Repairs({ cluster }: { cluster: Cluster }) {
   return (
     <>
       <Section
-        title={waiting.length > 0 ? `${plural(waiting.length, 'repair')} waiting on you` : 'To fix'}
+        title={waiting.length > 0 ? t`${plural(waiting.length, 'repair')} waiting on you` : t`To fix`}
         action={
           canWrite &&
           hasProperties &&
           !isAdding && (
-            <button type="button" className="text-button" onClick={() => setAdding(true)}>
-              Add a repair
-            </button>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setAdding(true)}
+            >{t`Add a repair`}</button>
           )
         }
       >
@@ -91,12 +95,11 @@ function Repairs({ cluster }: { cluster: Cluster }) {
         )}
         {properties?.length === 0 && (
           <p className="nothing">
-            {canWrite ? <Link to="/properties/new">Add a property</Link> : 'There are no properties'} first.
-            What breaks there goes here.
+            {tx`${canWrite ? <Link to="/properties/new">{t`Add a property`}</Link> : t`There are no properties`} first. What breaks there goes here.`}
           </p>
         )}
         {repairs && open.length === 0 && hasProperties && !isAdding && (
-          <p className="nothing">Nothing to fix. Enjoy it.</p>
+          <p className="nothing">{t`Nothing to fix. Enjoy it.`}</p>
         )}
         <RepairRows repairs={open} today={today} nameFor={nameFor} />
         {done.length > 0 && (
@@ -119,10 +122,10 @@ function Repairs({ cluster }: { cluster: Cluster }) {
 function StickerHint({ propertyId, count }: { propertyId: string; count: number }) {
   return (
     <p className="after-table">
-      <Link to={count === 1 ? `/properties/${propertyId}/stickers` : '/properties'}>
-        Put a sticker inside each home
-      </Link>
-      <span className="soft">, and whoever lives there can report what broke by pointing a phone at it.</span>
+      <Link
+        to={count === 1 ? `/properties/${propertyId}/stickers` : '/properties'}
+      >{t`Put a sticker inside each home`}</Link>
+      <span className="soft">{t`, and whoever lives there can report what broke by pointing a phone at it.`}</span>
     </p>
   );
 }

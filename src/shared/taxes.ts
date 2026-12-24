@@ -1,4 +1,5 @@
 import { BUILDINGS, type Building } from './buildings.ts';
+import { t } from './translate.ts';
 
 /** Property is taxed at so many dollars for each $100 of value. This is a round number near what most homes here pay. */
 export const USUAL_TAX_RATE = 2;
@@ -19,8 +20,8 @@ export const PARCEL_BUILDINGS = {
     string
   >),
   /** Williamson doesn't tell triplexes and fourplexes apart. */
-  three_or_more: 'Building with 3 or more units',
-  rural: 'Home on rural land',
+  three_or_more: t`Building with 3 or more units`,
+  rural: t`Home on rural land`,
 } as const;
 
 export type ParcelBuilding = keyof typeof PARCEL_BUILDINGS;

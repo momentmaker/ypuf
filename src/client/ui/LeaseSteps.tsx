@@ -5,9 +5,11 @@ import { readAmount } from '../../shared/format.ts';
 import { depositLetter } from '../../shared/letters.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { type Action, useAction } from '../data.ts';
 import { typedPrice } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { Field, Problem } from './Field.tsx';
 
 interface StepProps {
@@ -33,11 +35,9 @@ function StepForm({ save, label, onClose, children }: StepFormProps) {
       {children}
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : label}
+          {save.isBusy ? t`Saving…` : label}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>
@@ -61,8 +61,8 @@ export function RenewForm({ lease, today, onClose }: StepProps) {
     navigate(`/leases/${id}`);
   });
   return (
-    <StepForm save={save} label="Renew it" onClose={onClose}>
-      <Field label="New term starts">
+    <StepForm save={save} label={t`Renew it`} onClose={onClose}>
+      <Field label={t`New term starts`}>
         {(ids) => (
           <input
             {...ids}
@@ -73,7 +73,7 @@ export function RenewForm({ lease, today, onClose }: StepProps) {
           />
         )}
       </Field>
-      <Field label="Ends" hint="Leave empty for month to month.">
+      <Field label={t`Ends`} hint={t`Leave empty for month to month.`}>
         {(ids) => (
           <input
             {...ids}
@@ -84,7 +84,7 @@ export function RenewForm({ lease, today, onClose }: StepProps) {
           />
         )}
       </Field>
-      <Field label="Rent a month">
+      <Field label={t`Rent a month`}>
         {(ids) => (
           <input
             {...ids}
@@ -109,8 +109,8 @@ export function MoveOutForm({ lease, today, onClose }: StepProps) {
     onClose();
   });
   return (
-    <StepForm save={save} label="Save the move-out" onClose={onClose}>
-      <Field label="The day they gave it back">
+    <StepForm save={save} label={t`Save the move-out`} onClose={onClose}>
+      <Field label={t`The day they gave it back`}>
         {(ids) => (
           <input
             {...ids}
@@ -121,7 +121,7 @@ export function MoveOutForm({ lease, today, onClose }: StepProps) {
           />
         )}
       </Field>
-      <Field label="Where to send the deposit" className="wide">
+      <Field label={t`Where to send the deposit`} className="wide">
         {(ids) => (
           <input
             {...ids}
@@ -163,14 +163,11 @@ export function DepositForm({ lease, today, sender, onClose }: StepProps & { sen
     onClose();
   });
   return (
-    <StepForm save={save} label="Settle it" onClose={onClose}>
-      <p className="wide">
-        Send back <strong>{dollars(fromCents(toCents(lease.deposit) - typedCents))}</strong> of{' '}
-        {dollars(lease.deposit)}. Normal wear is not something you can keep money for.
-      </p>
+    <StepForm save={save} label={t`Settle it`} onClose={onClose}>
+      <p className="wide">{tx`Send back ${<strong>{dollars(fromCents(toCents(lease.deposit) - typedCents))}</strong>} of ${dollars(lease.deposit)}. Normal wear is not something you can keep money for.`}</p>
       {kept.map(({ key, what, amount }) => (
         <div key={key} className="wide kept">
-          <Field label="What you keep money for">
+          <Field label={t`What you keep money for`}>
             {(ids) => (
               <input
                 {...ids}
@@ -184,7 +181,7 @@ export function DepositForm({ lease, today, sender, onClose }: StepProps & { sen
               />
             )}
           </Field>
-          <Field label="Amount">
+          <Field label={t`Amount`}>
             {(ids) => (
               <input
                 {...ids}
@@ -201,15 +198,13 @@ export function DepositForm({ lease, today, sender, onClose }: StepProps & { sen
             type="button"
             className="text-button quiet"
             onClick={() => setKept((all) => all.filter((one) => one.key !== key))}
-          >
-            Remove
-          </button>
+          >{t`Remove`}</button>
         </div>
       ))}
       <button type="button" className="text-button" onClick={() => setKept((all) => [...all, nothingKept()])}>
-        {kept.length === 0 ? 'Keep some of it' : 'Keep something else'}
+        {kept.length === 0 ? t`Keep some of it` : t`Keep something else`}
       </button>
-      <Field label="Settled on" className="wide">
+      <Field label={t`Settled on`} className="wide">
         {(ids) => (
           <input
             {...ids}
@@ -222,7 +217,7 @@ export function DepositForm({ lease, today, sender, onClose }: StepProps & { sen
       </Field>
       <label className="check wide">
         <input type="checkbox" checked={hasLetter} onChange={(event) => setLetter(event.target.checked)} />
-        Write the letter that lists it all, for me to check and send
+        {t`Write the letter that lists it all, for me to check and send`}
       </label>
     </StepForm>
   );

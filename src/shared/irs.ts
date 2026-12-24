@@ -1,3 +1,5 @@
+import { t } from './translate.ts';
+
 /** What the IRS says for tax year 2026, read on irs.gov on this day. Look all of it up again every December. */
 export const IRS_CHECKED_ON = '2026-12-24';
 
@@ -11,32 +13,32 @@ export interface IrsPage {
 
 export const IRS_PAGES = {
   scheduleE: {
-    title: 'Instructions for Schedule E',
+    title: t`Instructions for Schedule E`,
     url: 'https://www.irs.gov/instructions/i1040se',
   },
-  form8825: { title: 'Instructions for Form 8825', url: 'https://www.irs.gov/instructions/i8825' },
+  form8825: { title: t`Instructions for Form 8825`, url: 'https://www.irs.gov/instructions/i8825' },
   rentals: {
-    title: 'Publication 527, Residential Rental Property',
+    title: t`Publication 527, Residential Rental Property`,
     url: 'https://www.irs.gov/publications/p527',
   },
   depreciation: {
-    title: 'Publication 946, How To Depreciate Property',
+    title: t`Publication 946, How To Depreciate Property`,
     url: 'https://www.irs.gov/publications/p946',
   },
   repairs: {
-    title: 'Tangible property regulations: frequently asked questions',
+    title: t`Tangible property regulations: frequently asked questions`,
     url: 'https://www.irs.gov/businesses/small-businesses-self-employed/tangible-property-final-regulations',
   },
   contractors: {
-    title: 'Instructions for Forms 1099-MISC and 1099-NEC',
+    title: t`Instructions for Forms 1099-MISC and 1099-NEC`,
     url: 'https://www.irs.gov/instructions/i1099mec',
   },
   escrow: {
-    title: 'Publication 530, Tax Information for Homeowners',
+    title: t`Publication 530, Tax Information for Homeowners`,
     url: 'https://www.irs.gov/publications/p530',
   },
   mileage: {
-    title: 'Standard mileage rates',
+    title: t`Standard mileage rates`,
     url: 'https://www.irs.gov/tax-professionals/standard-mileage-rates',
   },
 } as const satisfies Record<string, IrsPage>;

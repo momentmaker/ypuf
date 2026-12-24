@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { wholeDollars } from '../../shared/packet.ts';
 import { LitWindow } from './Icon.tsx';
 import '../pages/taxes.css';
+import { tx } from '../rich.tsx';
 
 interface SpreadProps {
   /** What each similar home says this one should be valued at. */
@@ -24,13 +25,11 @@ export function Spread({ values, middle, yours, needsOwner }: SpreadProps) {
   return (
     <figure className="spread">
       <figcaption className="unseen">
-        {values.length} similar homes run from {wholeDollars(Math.min(...values))} to{' '}
-        {wholeDollars(Math.max(...values))}. The middle is {wholeDollars(middle)}, and the county says{' '}
-        {wholeDollars(yours)} for this one.
+        {tx`${values.length} similar homes run from ${wholeDollars(Math.min(...values))} to ${wholeDollars(Math.max(...values))}. The middle is ${wholeDollars(middle)}, and the county says ${wholeDollars(yours)} for this one.`}
       </figcaption>
       <div aria-hidden="true">
         <span className="spread-label above" style={place(yours)}>
-          The county says <strong>{wholeDollars(yours)}</strong>
+          {tx`The county says ${<strong>{wholeDollars(yours)}</strong>}`}
         </span>
         <div className="spread-line">
           {values.map((value, i) => (
@@ -42,7 +41,7 @@ export function Spread({ values, middle, yours, needsOwner }: SpreadProps) {
           </span>
         </div>
         <span className="spread-label" style={place(middle)}>
-          The middle of {values.length} like it is <strong>{wholeDollars(middle)}</strong>
+          {tx`The middle of ${values.length} like it is ${<strong>{wholeDollars(middle)}</strong>}`}
         </span>
       </div>
     </figure>

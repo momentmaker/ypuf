@@ -19,6 +19,8 @@ import { LightsOut } from './LightsOut.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import { Walk } from './Walk.tsx';
 import './welcome.css';
+import { t } from '../../shared/translate.ts';
+import { tx } from '../rich.tsx';
 
 const NAME = 'your property, unf*ed';
 const OWN_PATH = '/welcome';
@@ -67,28 +69,26 @@ function SoonWayIn() {
   const [askedFrom, setAskedFrom] = useState<string | null>(null);
   if (isAsking && askedFrom === null) {
     return (
-      <TellMe home={null} label="Tell me" onAsked={setAskedFrom}>
-        One email, the day ypuf opens. Then we forget your address. Until then, there’s{' '}
-        <a href={DEMO_URL}>the demo</a>.
-      </TellMe>
+      <TellMe
+        home={null}
+        label={t`Tell me`}
+        onAsked={setAskedFrom}
+      >{tx`One email, the day ypuf opens. Then we forget your address. Until then, there’s ${<a href={DEMO_URL}>{t`the demo`}</a>}.`}</TellMe>
     );
   }
   return (
     <>
-      <a href={DEMO_URL} className="button">
-        Look around the demo
-      </a>
+      <a href={DEMO_URL} className="button">{t`Look around the demo`}</a>
       {askedFrom === null ? (
         <p className="small-print">
-          Made-up rentals, no sign-up. ypuf opens for yours soon.{' '}
-          <button type="button" onClick={() => setAsking(true)}>
-            Tell me when
-          </button>
+          {t`Made-up rentals, no sign-up. ypuf opens for yours soon.`}{' '}
+          <button type="button" onClick={() => setAsking(true)}>{t`Tell me when`}</button>
         </p>
       ) : (
-        <p className="small-print" role="status">
-          Check your email. We sent a link to {askedFrom}. Click it, and you’re on the list.
-        </p>
+        <p
+          className="small-print"
+          role="status"
+        >{tx`Check your email. We sent a link to ${askedFrom}. Click it, and you’re on the list.`}</p>
       )}
     </>
   );
@@ -99,21 +99,17 @@ function WayIn({ door }: { door: Door }) {
   if (!door.isDemo) {
     return (
       <>
-        <Link to="/sign-in" className="button">
-          Add your first rental
-        </Link>
-        <p className="small-print">
-          Free for up to 3 rentals. Or <a href={DEMO_URL}>look around the demo</a> first.
-        </p>
+        <Link to="/sign-in" className="button">{t`Add your first rental`}</Link>
+        <p className="small-print">{tx`Free for up to 3 rentals. Or ${<a href={DEMO_URL}>{t`look around the demo`}</a>} first.`}</p>
       </>
     );
   }
   return (
     <>
       <button type="button" className="button" disabled={door.isBusy} onClick={() => door.go(door.next)}>
-        {door.isBusy ? 'Turning on the lights…' : 'Open the demo'}
+        {door.isBusy ? t`Turning on the lights…` : t`Open the demo`}
       </button>
-      <p className="small-print">Made-up rentals. No email, no sign-up.</p>
+      <p className="small-print">{t`Made-up rentals. No email, no sign-up.`}</p>
       <Problem error={door.error} />
     </>
   );
@@ -123,22 +119,13 @@ function Hero({ door }: { door: Door }) {
   return (
     <Backdrop className="welcome-hero">
       <header className="top-bar on-sky">
-        <span className="name">ypuf</span>
-        <Link to="/check" className="come-in">
-          Property tax too high?
-        </Link>
-        {!door.isDemo && (
-          <Link to="/sign-in" className="come-in">
-            Sign in
-          </Link>
-        )}
+        <span className="name">{t`ypuf`}</span>
+        <Link to="/check" className="come-in">{t`Property tax too high?`}</Link>
+        {!door.isDemo && <Link to="/sign-in" className="come-in">{t`Sign in`}</Link>}
       </header>
       <Say>
         <h1>{NAME}</h1>
-        <p>
-          For landlords who do it all themselves. Rent, repairs, receipts, and taxes in one place, and your
-          own AI does the busywork.
-        </p>
+        <p>{t`For landlords who do it all themselves. Rent, repairs, receipts, and taxes in one place, and your own AI does the busywork.`}</p>
         <WayIn door={door} />
       </Say>
       <LightsOut />
@@ -148,10 +135,10 @@ function Hero({ door }: { door: Door }) {
 }
 
 const SINK_STEPS = [
-  'Read Priya’s report and photo',
-  'Found the plumber you use',
-  'Booked them, because your house rules allow it',
-  'Wrote the message to Priya',
+  t`Read Priya’s report and photo`,
+  t`Found the plumber you use`,
+  t`Booked them, because your house rules allow it`,
+  t`Wrote the message to Priya`,
 ];
 
 const OTHER_ASKS: DemoAskId[] = ['county', 'bank', 'rules', 'deposit', 'quote', 'taxes'];
@@ -162,17 +149,15 @@ function OneAsk({ door }: { door: Door }) {
       <figure>
         <img
           src="/demo/sink-leak.jpg"
-          alt="Water under a kitchen sink, with a bucket catching the drip"
+          alt={t`Water under a kitchen sink, with a bucket catching the drip`}
           width={1200}
           height={800}
         />
-        <figcaption>
-          Priya scanned the sticker inside her cabinet, and this showed up in your repairs.
-        </figcaption>
+        <figcaption>{t`Priya scanned the sticker inside her cabinet, and this showed up in your repairs.`}</figcaption>
       </figure>
       <div>
         <h2>“{DEMO_ASKS.sink}”</h2>
-        <p>That’s all you have to say. Your AI does the rest right in ypuf:</p>
+        <p>{t`That’s all you have to say. Your AI does the rest right in ypuf:`}</p>
         <ul className="ask-steps">
           {SINK_STEPS.map((step) => (
             <li key={step}>
@@ -182,17 +167,15 @@ function OneAsk({ door }: { door: Door }) {
           ))}
           <li className="your-turn">
             <LitWindow />
-            Waits for your yes before it writes to a tenant
+            {t`Waits for your yes before it writes to a tenant`}
           </li>
         </ul>
         <p className="watch">
-          <DemoLink door={door} to="/?ask=sink">
-            Watch it happen
-          </DemoLink>
+          <DemoLink door={door} to="/?ask=sink">{t`Watch it happen`}</DemoLink>
         </p>
       </div>
       <div className="other-asks">
-        <h3>Or try one of these</h3>
+        <h3>{t`Or try one of these`}</h3>
         <ul>
           {OTHER_ASKS.map((ask) => (
             <li key={ask}>
@@ -205,11 +188,8 @@ function OneAsk({ door }: { door: Door }) {
         </ul>
         {door.isDemo && (
           <div className="own-ai">
-            <h3>Or ask it anything, with your own AI</h3>
-            <p>
-              Add this address to Claude, ChatGPT, or any AI that takes connectors. It gets the same made-up
-              rentals to look after for a day.
-            </p>
+            <h3>{t`Or ask it anything, with your own AI`}</h3>
+            <p>{t`Add this address to Claude, ChatGPT, or any AI that takes connectors. It gets the same made-up rentals to look after for a day.`}</p>
             <AgentAddress />
           </div>
         )}
@@ -221,37 +201,28 @@ function OneAsk({ door }: { door: Door }) {
 function Yours({ site: { isDemo, contactEmail, sourceUrl } }: { site: Site }) {
   return (
     <section className="yours-to-keep">
-      <h2>Yours to keep.</h2>
+      <h2>{t`Yours to keep.`}</h2>
       <dl>
         <div>
-          <dt>Bring your own AI</dt>
-          <dd>
-            Claude, ChatGPT, or any AI that takes connectors. It works in ypuf the way you do, and it never
-            touches your money.
-          </dd>
+          <dt>{t`Bring your own AI`}</dt>
+          <dd>{t`Claude, ChatGPT, or any AI that takes connectors. It works in ypuf the way you do, and it never touches your money.`}</dd>
         </div>
         <div>
-          <dt>Leave whenever you like</dt>
-          <dd>One button gives you every record as spreadsheets, and every receipt and photo as it was.</dd>
+          <dt>{t`Leave whenever you like`}</dt>
+          <dd>{t`One button gives you every record as spreadsheets, and every receipt and photo as it was.`}</dd>
         </div>
         {sourceUrl && (
           <div>
-            <dt>Free and open source</dt>
-            <dd>
-              Anyone may <a href={sourceUrl}>read the code</a>, change it, or run a copy that’s theirs alone.
-            </dd>
+            <dt>{t`Free and open source`}</dt>
+            <dd>{tx`Anyone may ${<a href={sourceUrl}>{t`read the code`}</a>}, change it, or run a copy that’s theirs alone.`}</dd>
           </div>
         )}
       </dl>
       {isDemo && (
-        <p className="ask-us">
-          Want it for your own rentals? That’s <a href={REAL_URL}>ypuf.com</a>.
-        </p>
+        <p className="ask-us">{tx`Want it for your own rentals? That’s ${<a href={REAL_URL}>{t`ypuf.com`}</a>}.`}</p>
       )}
       {!isDemo && contactEmail && (
-        <p className="ask-us">
-          Want it for your own rentals? Write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
-        </p>
+        <p className="ask-us">{tx`Want it for your own rentals? Write to ${<a href={`mailto:${contactEmail}`}>{contactEmail}</a>}.`}</p>
       )}
       <PolicyLinks />
     </section>
@@ -262,8 +233,8 @@ function Goodnight({ door }: { door: Door }) {
   return (
     <Backdrop className="welcome-hero goodnight asleep">
       <Say>
-        <h2>Lights out.</h2>
-        <p>The rest of the evening is yours.</p>
+        <h2>{t`Lights out.`}</h2>
+        <p>{t`The rest of the evening is yours.`}</p>
         <WayIn door={door} />
       </Say>
       <Neighbors isAsleep />

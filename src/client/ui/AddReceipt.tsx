@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { upload } from '../api.ts';
 import { useAction } from '../data.ts';
@@ -34,14 +35,17 @@ export function AddReceipt({ className }: { className: string }) {
 
   return (
     <>
-      <FilePicker className={className} isBusy={send.isBusy} isMultiple onPick={pick}>
-        Add receipt
-      </FilePicker>
-      <dialog ref={dialog} className="dialog" aria-label="Add receipt">
+      <FilePicker
+        className={className}
+        isBusy={send.isBusy}
+        isMultiple
+        onPick={pick}
+      >{t`Add receipt`}</FilePicker>
+      <dialog ref={dialog} className="dialog" aria-label={t`Add receipt`}>
         {send.error ? (
           <Problem error={send.error} />
         ) : (
-          <p>Which properties is this for? You can choose the house when you file it.</p>
+          <p>{t`Which properties is this for? You can choose the house when you file it.`}</p>
         )}
         <div className="choices">
           {clusters.map((cluster) => (
@@ -52,12 +56,14 @@ export function AddReceipt({ className }: { className: string }) {
               disabled={send.isBusy}
               onClick={() => sendTo(cluster.id, waiting)}
             >
-              {clusters.length === 1 ? 'Try again' : cluster.name}
+              {clusters.length === 1 ? t`Try again` : cluster.name}
             </button>
           ))}
-          <button type="button" className="text-button" onClick={() => dialog.current?.close()}>
-            Cancel
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => dialog.current?.close()}
+          >{t`Cancel`}</button>
         </div>
       </dialog>
     </>

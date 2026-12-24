@@ -1,6 +1,6 @@
-import { plural } from './format.ts';
 import { dollars } from './money.ts';
 import { MANAGER_PERCENT, managerCut } from './report.ts';
+import { plural, t } from './translate.ts';
 
 export const HANDLED_KINDS = [
   'payment',
@@ -30,14 +30,14 @@ export interface YearInReview {
 }
 
 const WORDS: Record<HandledKind, [one: string, many?: string]> = {
-  payment: ['rent payment logged', 'rent payments logged'],
-  bill: ['bill paid', 'bills paid'],
-  expense: ['expense logged', 'expenses logged'],
-  repair: ['repair done', 'repairs done'],
-  message: ['message to tenants', 'messages to tenants'],
-  lease: ['lease signed', 'leases signed'],
-  deposit: ['deposit settled', 'deposits settled'],
-  protest: ['property tax protest filed', 'property tax protests filed'],
+  payment: [t`rent payment logged`, t`rent payments logged`],
+  bill: [t`bill paid`, t`bills paid`],
+  expense: [t`expense logged`, t`expenses logged`],
+  repair: [t`repair done`, t`repairs done`],
+  message: [t`message to tenants`, t`messages to tenants`],
+  lease: [t`lease signed`, t`leases signed`],
+  deposit: [t`deposit settled`, t`deposits settled`],
+  protest: [t`property tax protest filed`, t`property tax protests filed`],
 };
 
 export const handledWords = ({ kind, count }: YearInReview['handled'][number]): string =>
@@ -67,15 +67,15 @@ export const wholeDollars = (amount: string): string =>
 
 /** The few lines on the picture. Money is only there for people who want it there. */
 export function yearLines({ total, rent, handled }: YearInReview, hasMoney: boolean): YearLine[] {
-  const things = { number: String(total), words: total === 1 ? 'thing handled' : 'things handled' };
+  const things = { number: String(total), words: total === 1 ? t`thing handled` : t`things handled` };
   const isPaid = Number(rent) > 0;
   if (hasMoney && isPaid) {
     return [
       things,
-      { number: wholeDollars(rent), words: 'in rent came in' },
+      { number: wholeDollars(rent), words: t`in rent came in` },
       {
         number: wholeDollars(managerCut(rent)),
-        words: `a manager at ${MANAGER_PERCENT}% would have kept`,
+        words: t`a manager at ${MANAGER_PERCENT}% would have kept`,
       },
     ];
   }

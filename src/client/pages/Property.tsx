@@ -1,16 +1,18 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
-import { dayName, listOf, localDate, plural } from '../../shared/format.ts';
+import { dayName, listOf, localDate } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { needWords } from '../../shared/need-words.ts';
 import type { PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import type { SpendingRow } from '../spending.ts';
 import { standingWords } from '../tax-words.ts';
 import { Bills } from '../ui/Bills.tsx';
@@ -38,7 +40,7 @@ export function PropertyPage() {
   const { homes } = useHomes();
   const needs = homes?.find(({ id }) => id === propertyId)?.needs ?? [];
   if (property) return <Property key={propertyId} property={property} needs={needs} />;
-  return error ? <Failed error={error} onRetry={reload} /> : <Page title="Property">{null}</Page>;
+  return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`Property`}>{null}</Page>;
 }
 
 function useScrollToHash(): void {
@@ -58,7 +60,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
     <Page
       title={nameOf(property)}
       subtitle={`${property.nickname ? `${street}, ` : ''}${city}, ${state} ${zip}`}
-      back={{ to: '/properties', label: 'Properties' }}
+      back={{ to: '/properties', label: t`Properties` }}
       house={houseOf(property)}
       isAwake={needs.length > 0}
     >
@@ -99,7 +101,7 @@ interface LooseEndsProps {
 
 function LooseEnds({ needs, property, today, canWrite }: LooseEndsProps) {
   return (
-    <Section title="Loose ends">
+    <Section title={t`Loose ends`}>
       <ul className="rows">
         {needs.map((need) => {
           const { what, amount, when } = needWords(need, today);
@@ -136,11 +138,11 @@ function Year({ property }: { property: PropertyWithOwners }) {
   const { data, error } = useRead('summarize_expenses', { clusterId: property.clusterId, year });
   const summary = data?.properties.find(({ propertyId }) => propertyId === property.id);
   return (
-    <Section title="The year" action={<YearSteps year={year} />}>
+    <Section title={t`The year`} action={<YearSteps year={year} />}>
       <Problem error={error} />
       {summary && <WaySwitch />}
       {summary && <YearLines summary={summary} year={year} property={property} />}
-      {data && !summary && <p className="nothing">Nothing spent in {year}.</p>}
+      {data && !summary && <p className="nothing">{tx`Nothing spent in ${year}.`}</p>}
     </Section>
   );
 }
@@ -165,8 +167,8 @@ function YearLines({ summary, year, property }: YearLinesProps) {
     <table className="sheet year">
       <thead className="unseen">
         <tr>
-          <th scope="col">{isYours ? 'What for' : 'Schedule E line'}</th>
-          <th scope="col">Spent</th>
+          <th scope="col">{isYours ? t`What for` : t`Schedule E line`}</th>
+          <th scope="col">{t`Spent`}</th>
         </tr>
       </thead>
       <tbody>
@@ -208,42 +210,41 @@ function Details({ property, canWrite, today }: PartProps & { today: string }) {
   const { landSharePercent, inServiceOn } = property;
   const bought = [
     purchasedOn && dayName(purchasedOn, today),
-    purchasePrice && `for ${dollars(purchasePrice)}`,
+    purchasePrice && t`for ${dollars(purchasePrice)}`,
   ]
     .filter(Boolean)
     .join(' ');
   const facts: [string, string][] = [
-    ['What it is', placeType(property)],
+    [t`What it is`, placeType(property)],
     [
-      'Units',
+      t`Units`,
       units
         .map(({ name, ...unit }) => [unitWords(name), roomsOf(unit)].filter(Boolean).join(': '))
         .join('; '),
     ],
-    ['Owned by', listOf(owners.map(({ name, percent }) => (percent === 100 ? name : `${name} ${percent}%`)))],
-    ['Rooms', roomsOf(property)],
-    ['Size', squareFeet === null ? '' : `${squareFeet.toLocaleString('en-US')} square feet`],
-    ['Built', yearBuilt === null ? '' : String(yearBuilt)],
-    ['Bought', bought],
-    ['Land', landSharePercent === null ? '' : `${landSharePercent}% of the price`],
-    ['Ready to rent', inServiceOn === null ? '' : dayName(inServiceOn, today)],
-    ['County', county ?? ''],
-    ['Notes', notes ?? ''],
+    [
+      t`Owned by`,
+      listOf(owners.map(({ name, percent }) => (percent === 100 ? name : `${name} ${percent}%`))),
+    ],
+    [t`Rooms`, roomsOf(property)],
+    [t`Size`, squareFeet === null ? '' : t`${squareFeet.toLocaleString('en-US')} square feet`],
+    [t`Built`, yearBuilt === null ? '' : String(yearBuilt)],
+    [t`Bought`, bought],
+    [t`Land`, landSharePercent === null ? '' : t`${landSharePercent}% of the price`],
+    [t`Ready to rent`, inServiceOn === null ? '' : dayName(inServiceOn, today)],
+    [t`County`, county ?? ''],
+    [t`Notes`, notes ?? ''],
   ];
   const known = facts.filter(([, value]) => value !== '');
   return (
     <Section
-      title="Details"
+      title={t`Details`}
       action={
-        canWrite && (
-          <Link className="text-button" to={`/properties/${property.id}/edit`}>
-            Edit
-          </Link>
-        )
+        canWrite && <Link className="text-button" to={`/properties/${property.id}/edit`}>{t`Edit`}</Link>
       }
     >
       {known.length === 0 ? (
-        <p className="nothing">Owners, rooms, and what you paid can go here.</p>
+        <p className="nothing">{t`Owners, rooms, and what you paid can go here.`}</p>
       ) : (
         <dl className="facts">
           {known.map(([label, value]) => (
@@ -264,12 +265,8 @@ function CountyValue({ propertyId, today }: { propertyId: string; today: string 
   const { title, text } = standingWords(taxes, today);
   return (
     <Section
-      title="Property tax"
-      action={
-        <Link className="text-button" to={`/taxes/${propertyId}`}>
-          See the case
-        </Link>
-      }
+      title={t`Property tax`}
+      action={<Link className="text-button" to={`/taxes/${propertyId}`}>{t`See the case`}</Link>}
     >
       <p>
         <strong>{title}.</strong> {text}
@@ -285,17 +282,11 @@ function Latest({ property, today, canWrite }: PartProps & { today: string }) {
   const here = `/expenses?${new URLSearchParams({ cluster: clusterId, property: id })}`;
   return (
     <Section
-      title="Latest expenses"
-      action={
-        canWrite && (
-          <Link className="text-button" to={`${here}&add`}>
-            Add an expense
-          </Link>
-        )
-      }
+      title={t`Latest expenses`}
+      action={canWrite && <Link className="text-button" to={`${here}&add`}>{t`Add an expense`}</Link>}
     >
       <Problem error={error} />
-      {data?.count === 0 && <p className="nothing">None yet.</p>}
+      {data?.count === 0 && <p className="nothing">{t`None yet.`}</p>}
       {data && data.count > 0 && (
         <div className="one-property">
           <ExpenseTable
@@ -310,7 +301,7 @@ function Latest({ property, today, canWrite }: PartProps & { today: string }) {
       {data && data.count > LATEST && (
         <p className="after-table">
           <Link to={expensesPath({ cluster: clusterId, year: 'all', property: id })}>
-            See all {data.count}
+            {tx`See all ${data.count}`}
           </Link>
         </p>
       )}
@@ -335,17 +326,20 @@ function Files({ property, canWrite }: PartProps) {
   const files = data?.filter(({ kind, repairId }) => kind !== 'receipt' && repairId === null);
   return (
     <Section
-      title="Photos and papers"
+      title={t`Photos and papers`}
       action={
         canWrite && (
-          <FilePicker className="text-button" isBusy={add.isBusy} isMultiple onPick={add.run}>
-            Add files
-          </FilePicker>
+          <FilePicker
+            className="text-button"
+            isBusy={add.isBusy}
+            isMultiple
+            onPick={add.run}
+          >{t`Add files`}</FilePicker>
         )
       }
     >
       <Problem error={add.error ?? error} />
-      {files?.length === 0 && <p className="nothing">Leases, inspections, and photos can go here.</p>}
+      {files?.length === 0 && <p className="nothing">{t`Leases, inspections, and photos can go here.`}</p>}
       <ul className="gallery">
         {files?.map((file) => (
           <li key={file.id}>

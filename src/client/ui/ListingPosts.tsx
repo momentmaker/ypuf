@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import type { ListingDetail } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { postDays } from '../listings.ts';
@@ -19,21 +20,21 @@ export function ListingPosts({ listing, canWrite, today }: ListingPostsProps) {
   return (
     <Section
       id="listing-posts"
-      title="Where it’s up"
+      title={t`Where it’s up`}
       action={
         canWrite &&
         !isAdding && (
-          <button type="button" className="text-button" onClick={() => setAdding(true)}>
-            Add a post
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAdding(true)}
+          >{t`Add a post`}</button>
         )
       }
     >
       {isAdding && <PostForm listingId={listing.id} today={today} onClose={() => setAdding(false)} />}
       {posts.length === 0 && !isAdding && (
-        <p className="nothing">
-          Nowhere yet. Once it’s up on a site, note it here so you remember to take it down.
-        </p>
+        <p className="nothing">{t`Nowhere yet. Once it’s up on a site, note it here so you remember to take it down.`}</p>
       )}
       <ul className="rows">
         {posts.map((post) => (
@@ -53,11 +54,9 @@ export function ListingPosts({ listing, canWrite, today }: ListingPostsProps) {
                 type="button"
                 className="text-button"
                 disabled={takeDown.isBusy}
-                aria-label={`It’s down from ${post.site}`}
+                aria-label={t`It’s down from ${post.site}`}
                 onClick={() => takeDown.run(post.id)}
-              >
-                It’s down
-              </button>
+              >{t`It’s down`}</button>
             )}
           </li>
         ))}
@@ -81,7 +80,7 @@ function PostForm({ listingId, today, onClose }: { listingId: string; today: str
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="Site">
+      <Field label={t`Site`}>
         {(ids) => (
           <input
             {...ids}
@@ -95,7 +94,7 @@ function PostForm({ listingId, today, onClose }: { listingId: string; today: str
           />
         )}
       </Field>
-      <Field label="Address of the post">
+      <Field label={t`Address of the post`}>
         {(ids) => (
           <input
             {...ids}
@@ -107,7 +106,7 @@ function PostForm({ listingId, today, onClose }: { listingId: string; today: str
           />
         )}
       </Field>
-      <Field label="Up since">
+      <Field label={t`Up since`}>
         {(ids) => (
           <input
             {...ids}
@@ -120,11 +119,9 @@ function PostForm({ listingId, today, onClose }: { listingId: string; today: str
       </Field>
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : 'Save'}
+          {save.isBusy ? t`Saving…` : t`Save`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>

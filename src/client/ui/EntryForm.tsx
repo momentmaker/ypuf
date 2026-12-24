@@ -3,15 +3,17 @@ import { dayName } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import type { RentEntryKind } from '../../shared/rent.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { typedPrice } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { Field, Problem } from './Field.tsx';
 
 const CHARGES: Record<Exclude<RentEntryKind, 'payment'>, string> = {
-  charge: 'Something they owe',
-  late_fee: 'A late fee',
-  credit: 'Something you take off',
+  charge: t`Something they owe`,
+  late_fee: t`A late fee`,
+  credit: t`Something you take off`,
 };
 
 interface EntryFormProps {
@@ -41,7 +43,7 @@ export function EntryForm({ lease, today, what, onClose }: EntryFormProps) {
   return (
     <form className="inline-form" onSubmit={submit}>
       {!isPayment && (
-        <Field label="What is it?" className="wide">
+        <Field label={t`What is it?`} className="wide">
           {(ids) => (
             <select
               {...ids}
@@ -57,7 +59,7 @@ export function EntryForm({ lease, today, what, onClose }: EntryFormProps) {
           )}
         </Field>
       )}
-      <Field label="Amount">
+      <Field label={t`Amount`}>
         {(ids) => (
           <input
             {...ids}
@@ -72,12 +74,12 @@ export function EntryForm({ lease, today, what, onClose }: EntryFormProps) {
           />
         )}
       </Field>
-      <Field label={isPayment ? 'Paid on' : 'Due on'}>
+      <Field label={isPayment ? t`Paid on` : t`Due on`}>
         {(ids) => (
           <input {...ids} type="date" required value={on} onChange={(event) => setOn(event.target.value)} />
         )}
       </Field>
-      <Field label={isPayment ? 'How, if you like' : 'What for'}>
+      <Field label={isPayment ? t`How, if you like` : t`What for`}>
         {(ids) => (
           <input
             {...ids}
@@ -91,26 +93,20 @@ export function EntryForm({ lease, today, what, onClose }: EntryFormProps) {
       </Field>
       {!isPayment && kind === 'late_fee' && (
         <p className="hint wide">
-          {lateFee ? (
-            <>
-              Only if your lease says so. Allowed from {dayName(lateFee.allowedFrom, today)}. Up to{' '}
-              {dollars(lateFee.most)} counts as reasonable.{' '}
-              <a href={lateFee.url} target="_blank" rel="noreferrer">
-                {lateFee.cite}
-              </a>
-            </>
-          ) : (
-            'Only if your lease says so. Check what your state allows.'
-          )}
+          {lateFee
+            ? tx`Only if your lease says so. Allowed from ${dayName(lateFee.allowedFrom, today)}. Up to ${dollars(lateFee.most)} counts as reasonable. ${(
+                <a href={lateFee.url} target="_blank" rel="noreferrer">
+                  {lateFee.cite}
+                </a>
+              )}`
+            : t`Only if your lease says so. Check what your state allows.`}
         </p>
       )}
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : 'Add it'}
+          {save.isBusy ? t`Saving…` : t`Add it`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>

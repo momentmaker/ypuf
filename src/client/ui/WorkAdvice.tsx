@@ -11,8 +11,10 @@ import {
   WORK_FACTS,
   type WorkFact,
 } from '../../shared/repair-or-improvement.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, toPropertyId } from '../draft.ts';
+import { tx } from '../rich.tsx';
 import { DialogButton } from './DialogButton.tsx';
 import { Problem } from './Field.tsx';
 
@@ -37,7 +39,7 @@ interface WorkAdviceProps {
   onChoose: (choice: WorkChoice) => Promise<unknown> | undefined;
 }
 
-const LABEL = 'Repair or improvement?';
+const LABEL = t`Repair or improvement?`;
 
 /** Plain questions about a bigger cost, and what the IRS makes of the answers. The owner decides. */
 export function WorkAdvice({ cost, onChoose }: WorkAdviceProps) {
@@ -49,9 +51,9 @@ export function WorkAdvice({ cost, onChoose }: WorkAdviceProps) {
 }
 
 const CHOICES: Record<Advice['leansTo'], { isAlready: string; change: string }> = {
-  repair: { isAlready: 'Keep it as a repair', change: 'Make it a repair' },
-  improvement: { isAlready: 'Keep it as an improvement', change: 'Make it an improvement' },
-  own_item: { isAlready: 'Keep it as an improvement', change: 'Make it an improvement' },
+  repair: { isAlready: t`Keep it as a repair`, change: t`Make it a repair` },
+  improvement: { isAlready: t`Keep it as an improvement`, change: t`Make it an improvement` },
+  own_item: { isAlready: t`Keep it as an improvement`, change: t`Make it an improvement` },
 };
 
 const UPKEEP: CategoryId[] = ['repairs', 'cleaning_maintenance'];
@@ -82,7 +84,7 @@ function Questions({ cost, onChoose, onClose }: WorkAdviceProps & { onClose: () 
   });
   return (
     <>
-      <p>A repair is deducted this year. An improvement is spread over years. Tick what’s true.</p>
+      <p>{t`A repair is deducted this year. An improvement is spread over years. Tick what’s true.`}</p>
       <ul className="ticks">
         {WORK_FACT_IDS.map((fact) => (
           <li key={fact}>
@@ -103,11 +105,11 @@ function Questions({ cost, onChoose, onClose }: WorkAdviceProps & { onClose: () 
         <p className="ask">{advice.headline}</p>
         <p>
           {advice.because}
-          {advice.rule && ` The IRS’s word for it is ${advice.rule}.`}
+          {advice.rule && t` The IRS’s word for it is ${say(advice.rule)}.`}
         </p>
         {advice.waysToDeductNow.length > 0 && (
           <>
-            <p>You may still be able to deduct it now:</p>
+            <p>{t`You may still be able to deduct it now:`}</p>
             <ul className="outcomes">
               {advice.waysToDeductNow.map(({ title, words }) => (
                 <li key={title}>
@@ -118,10 +120,7 @@ function Questions({ cost, onChoose, onClose }: WorkAdviceProps & { onClose: () 
           </>
         )}
         <p className="soft">
-          You decide, and your tax preparer has the last word.{' '}
-          <a href={advice.page.url} target="_blank" rel="noreferrer">
-            What the IRS says
-          </a>
+          {tx`You decide, and your tax preparer has the last word. ${<a href={advice.page.url} target="_blank" rel="noreferrer">{t`What the IRS says`}</a>}`}
         </p>
       </div>
       <Problem error={choose.error} />
@@ -129,9 +128,7 @@ function Questions({ cost, onChoose, onClose }: WorkAdviceProps & { onClose: () 
         <button type="button" className="button" disabled={choose.isBusy} onClick={() => choose.run()}>
           {CHOICES[advice.leansTo][isAlready ? 'isAlready' : 'change']}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Close
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Close`}</button>
       </div>
     </>
   );

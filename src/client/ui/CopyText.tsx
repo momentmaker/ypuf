@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../../shared/translate.ts';
 import { Icon } from './Icon.tsx';
 
 const SHOWN_FOR_MS = 2000;
@@ -9,7 +10,7 @@ interface CopyTextProps {
   className?: string;
 }
 
-export function CopyText({ text, label = 'Copy', className = 'text-button' }: CopyTextProps) {
+export function CopyText({ text, label = t`Copy`, className = 'text-button' }: CopyTextProps) {
   const [state, setState] = useState<'ready' | 'copied' | 'failed'>('ready');
   useEffect(() => {
     if (state !== 'copied') return;
@@ -24,7 +25,7 @@ export function CopyText({ text, label = 'Copy', className = 'text-button' }: Co
   return (
     <button type="button" className={`${className} copy`} onClick={copy} aria-live="polite">
       <Icon name={state === 'copied' ? 'check' : 'copy'} size={18} />
-      {state === 'copied' ? 'Copied' : state === 'failed' ? 'Select it and copy' : label}
+      {state === 'copied' ? t`Copied` : state === 'failed' ? t`Select it and copy` : label}
     </button>
   );
 }

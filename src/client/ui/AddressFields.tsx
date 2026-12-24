@@ -1,3 +1,4 @@
+import { t } from '../../shared/translate.ts';
 import { STATES } from '../street/sky.ts';
 import { Field } from './Field.tsx';
 
@@ -20,18 +21,18 @@ export function AddressFields<T extends Address>({ value, onChange }: AddressFie
   });
   return (
     <>
-      <Field label="Street address">
+      <Field label={t`Street address`}>
         {(ids) => (
           <input {...ids} {...typeInto('street')} required maxLength={200} autoComplete="address-line1" />
         )}
       </Field>
-      <Field label="City">
+      <Field label={t`City`}>
         {(ids) => (
           <input {...ids} {...typeInto('city')} required maxLength={100} autoComplete="address-level2" />
         )}
       </Field>
       <div className="form-row">
-        <Field label="State">
+        <Field label={t`State`}>
           {(ids) => (
             <select {...ids} {...typeInto('state')} autoComplete="address-level1">
               {STATES.map((state) => (
@@ -40,7 +41,7 @@ export function AddressFields<T extends Address>({ value, onChange }: AddressFie
             </select>
           )}
         </Field>
-        <Field label="ZIP code">
+        <Field label={t`ZIP code`}>
           {(ids) => (
             <input
               {...ids}
@@ -48,7 +49,7 @@ export function AddressFields<T extends Address>({ value, onChange }: AddressFie
               required
               inputMode="numeric"
               pattern="\d{5}(-\d{4})?"
-              title="Five numbers, such as 78664"
+              title={t`Five numbers, such as 78664`}
               autoComplete="postal-code"
             />
           )}

@@ -1,3 +1,5 @@
+import { t } from './translate.ts';
+
 export interface Category {
   label: string;
   /** Line on the 2026 Schedule E. Null when what was paid isn't deducted that year, or ever. */
@@ -6,51 +8,54 @@ export interface Category {
 }
 
 export const CATEGORIES = {
-  advertising: { label: 'Advertising', scheduleELine: '5', covers: 'listing fees, signs' },
-  auto_travel: { label: 'Auto and travel', scheduleELine: '6', covers: 'mileage and trips to the property' },
+  advertising: { label: t`Advertising`, scheduleELine: '5', covers: t`listing fees, signs` },
+  auto_travel: {
+    label: t`Auto and travel`,
+    scheduleELine: '6',
+    covers: t`mileage and trips to the property`,
+  },
   cleaning_maintenance: {
-    label: 'Cleaning and maintenance',
+    label: t`Cleaning and maintenance`,
     scheduleELine: '7',
-    covers: 'cleaning, lawn, pest control, routine upkeep',
+    covers: t`cleaning, lawn, pest control, routine upkeep`,
   },
-  commissions: { label: 'Commissions', scheduleELine: '8', covers: 'leasing agent fees' },
-  insurance: { label: 'Insurance', scheduleELine: '9', covers: 'landlord, flood, and umbrella policies' },
+  commissions: { label: t`Commissions`, scheduleELine: '8', covers: t`leasing agent fees` },
+  insurance: { label: t`Insurance`, scheduleELine: '9', covers: t`landlord, flood, and umbrella policies` },
   legal_professional: {
-    label: 'Legal and other professional fees',
+    label: t`Legal and other professional fees`,
     scheduleELine: '10',
-    covers: 'attorney, accountant, tax protest fees',
+    covers: t`attorney, accountant, tax protest fees`,
   },
-  management_fees: { label: 'Management fees', scheduleELine: '11', covers: 'property manager, software' },
+  management_fees: { label: t`Management fees`, scheduleELine: '11', covers: t`property manager, software` },
   mortgage_interest: {
-    label: 'Mortgage interest paid to banks, etc.',
+    label: t`Mortgage interest paid to banks, etc.`,
     scheduleELine: '12',
-    covers: 'interest only, never principal',
+    covers: t`interest only, never principal`,
   },
   vehicle_loan_interest: {
-    label: 'Vehicle loan interest',
+    label: t`Vehicle loan interest`,
     scheduleELine: '13a',
-    covers: 'vehicle loan interest',
+    covers: t`vehicle loan interest`,
   },
   other_interest: {
-    label: 'Other interest',
+    label: t`Other interest`,
     scheduleELine: '13b',
-    covers: 'interest on other loans and cards',
+    covers: t`interest on other loans and cards`,
   },
-  repairs: { label: 'Repairs', scheduleELine: '14', covers: 'fixes that keep the property working' },
-  supplies: { label: 'Supplies', scheduleELine: '15', covers: 'filters, bulbs, small tools' },
-  taxes: { label: 'Taxes', scheduleELine: '16', covers: 'property tax' },
-  utilities: { label: 'Utilities', scheduleELine: '17', covers: 'water, power, gas, trash, internet' },
-  other: { label: 'Other', scheduleELine: '19', covers: 'HOA dues, licenses, anything else' },
+  repairs: { label: t`Repairs`, scheduleELine: '14', covers: t`fixes that keep the property working` },
+  supplies: { label: t`Supplies`, scheduleELine: '15', covers: t`filters, bulbs, small tools` },
+  taxes: { label: t`Taxes`, scheduleELine: '16', covers: t`property tax` },
+  utilities: { label: t`Utilities`, scheduleELine: '17', covers: t`water, power, gas, trash, internet` },
+  other: { label: t`Other`, scheduleELine: '19', covers: t`HOA dues, licenses, anything else` },
   principal: {
-    label: 'Loan principal or escrow',
+    label: t`Loan principal or escrow`,
     scheduleELine: null,
-    covers:
-      'the part of a loan payment that pays the loan down, or that the lender sets aside for taxes and insurance: worth recording, never deducted',
+    covers: t`the part of a loan payment that pays the loan down, or that the lender sets aside for taxes and insurance: worth recording, never deducted`,
   },
   improvement: {
-    label: 'Improvement (depreciated)',
+    label: t`Improvement (depreciated)`,
     scheduleELine: null,
-    covers: 'new roof, HVAC, remodels, appliances: depreciated over years, not deducted at once',
+    covers: t`new roof, HVAC, remodels, appliances: depreciated over years, not deducted at once`,
   },
 } as const satisfies Record<string, Category>;
 
@@ -66,5 +71,5 @@ export const isDeductible = (id: CategoryId): boolean => CATEGORIES[id].schedule
 /** Such as "Line 7, Cleaning and maintenance". */
 export function taxLine(id: CategoryId): string {
   const { label, scheduleELine } = CATEGORIES[id];
-  return scheduleELine === null ? label : `Line ${scheduleELine}, ${label}`;
+  return scheduleELine === null ? label : t`Line ${scheduleELine}, ${label}`;
 }

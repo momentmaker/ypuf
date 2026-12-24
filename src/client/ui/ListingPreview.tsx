@@ -1,8 +1,10 @@
 import { listOf } from '../../shared/format.ts';
 import { type ListingWording, listingAddress, listingFacts, listingWording } from '../../shared/listings.ts';
 import type { Listing } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { WORDING_NOTE } from '../../shared/wording.ts';
 import { markFlags } from '../listings.ts';
+import { tx } from '../rich.tsx';
 import { FileThumb } from './FileThumb.tsx';
 
 export function ListingPreview({ listing, today }: { listing: Listing; today: string }) {
@@ -12,12 +14,12 @@ export function ListingPreview({ listing, today }: { listing: Listing; today: st
   const hasRent = rent?.label === 'Rent';
   return (
     <article className="listing-preview">
-      {first && <FileThumb file={{ ...first, kind: 'photo' }} alt="The first photo" />}
+      {first && <FileThumb file={{ ...first, kind: 'photo' }} alt={t`The first photo`} />}
       <h3>
         {listing.headline ? (
           <Marked text={listing.headline} flags={wording.filter(({ field }) => field === 'headline')} />
         ) : (
-          <span className="soft">Your headline</span>
+          <span className="soft">{t`Your headline`}</span>
         )}
       </h3>
       {hasRent && <p className="rent">{rent.value}</p>}
@@ -26,7 +28,7 @@ export function ListingPreview({ listing, today }: { listing: Listing; today: st
         {listing.description ? (
           <Marked text={listing.description} flags={wording.filter(({ field }) => field === 'description')} />
         ) : (
-          <span className="soft">Your description</span>
+          <span className="soft">{t`Your description`}</span>
         )}
       </p>
       <dl className="facts">
@@ -58,16 +60,13 @@ export function WordingNotes({ wording }: { wording: ListingWording[] }) {
           return (
             <li key={why}>
               <p className="name">
-                {first?.level === 'change' ? 'Change' : 'Look at'}{' '}
+                {first?.level === 'change' ? t`Change` : t`Look at`}{' '}
                 {listOf([...new Set(flags.map(({ words }) => `“${words}”`))])}
               </p>
               <p>
-                {why}{' '}
-                <a href={first?.source} target="_blank" rel="noreferrer">
-                  See the rule
-                </a>
+                {why} <a href={first?.source} target="_blank" rel="noreferrer">{t`See the rule`}</a>
               </p>
-              <p className="soft">Instead: {first?.instead}</p>
+              <p className="soft">{tx`Instead: ${first?.instead}`}</p>
             </li>
           );
         })}

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { dayName, isLate, plural } from '../../shared/format.ts';
+import { dayName, isLate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import { billAmount } from '../../shared/need-words.ts';
 import type { Bill } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { amountOrNull, billWords, ENTER_AMOUNT, splitWords } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
+import { tx } from '../rich.tsx';
 import { BillForm } from './BillForm.tsx';
 import type { PropertyChoice } from './ExpenseInputs.tsx';
 import { Field, Problem } from './Field.tsx';
@@ -39,13 +41,15 @@ export function Bills({ clusterId, propertyId, today, canWrite, dueSoon }: Bills
   return (
     <Section
       id="bills"
-      title="Bills"
+      title={t`Bills`}
       action={
         canWrite &&
         !isAdding && (
-          <button type="button" className="text-button" onClick={() => setAdding(true)}>
-            Add a bill
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAdding(true)}
+          >{t`Add a bill`}</button>
         )
       }
     >
@@ -97,13 +101,13 @@ export function BillRows(props: BillRowsProps) {
   const unpaid = bills.filter((bill) => bill.expenseId === null);
   const paid = bills.filter((bill) => bill.expenseId !== null).reverse();
   const placeOf = ({ propertyId }: Bill): string | null =>
-    properties ? (properties.find(({ id }) => id === propertyId)?.name ?? 'Every property') : null;
+    properties ? (properties.find(({ id }) => id === propertyId)?.name ?? t`Every property`) : null;
   return (
     <>
-      {unpaid.length === 0 && !isQuiet && <p className="nothing">Nothing to pay.</p>}
+      {unpaid.length === 0 && !isQuiet && <p className="nothing">{t`Nothing to pay.`}</p>}
       {lenderPays && (
         <p className="soft" role="status">
-          OK, no property tax bill here. <Link to={`/taxes/${lenderPays}`}>Change that</Link>
+          {tx`OK, no property tax bill here. ${<Link to={`/taxes/${lenderPays}`}>{t`Change that`}</Link>}`}
         </p>
       )}
       <Problem error={leaveToLender.error} />
@@ -130,7 +134,7 @@ export function BillRows(props: BillRowsProps) {
                   </span>
                   <span className="number">
                     {bill.amount === null ? (
-                      <span className="soft">{billAmount(bill, 'Not in yet')}</span>
+                      <span className="soft">{billAmount(bill, t`Not in yet`)}</span>
                     ) : (
                       dollars(bill.amount)
                     )}
@@ -153,18 +157,14 @@ export function BillRows(props: BillRowsProps) {
                           className="text-button"
                           disabled={leaveToLender.isBusy}
                           onClick={() => leaveToLender.run(bill.propertyId ?? '')}
-                        >
-                          My lender pays
-                        </button>
+                        >{t`My lender pays`}</button>
                       )}
                       <button
                         type="button"
                         className="text-button quiet"
                         onClick={() => setOpen(`edit ${bill.id}`)}
-                        aria-label={`Edit ${bill.title}`}
-                      >
-                        Edit
-                      </button>
+                        aria-label={t`Edit ${bill.title}`}
+                      >{t`Edit`}</button>
                     </span>
                   )}
                 </div>
@@ -186,7 +186,7 @@ export function BillRows(props: BillRowsProps) {
                 <span className="grow">
                   <span className="name">{bill.title}</span>
                   <span className="soft">
-                    {properties && `${placeOf(bill)}, `}was due {dayName(bill.dueOn, today)}
+                    {tx`${properties && `${placeOf(bill)}, `}was due ${dayName(bill.dueOn, today)}`}
                   </span>
                 </span>
                 <span className="number">{bill.amount === null ? '' : dollars(bill.amount)}</span>
@@ -199,7 +199,7 @@ export function BillRows(props: BillRowsProps) {
   );
 }
 
-const nextStep = ({ amount }: Bill): string => (amount === null ? 'Enter amount' : 'Mark as paid');
+const nextStep = ({ amount }: Bill): string => (amount === null ? t`Enter amount` : t`Mark as paid`);
 
 interface AmountFormProps {
   bill: Bill;
@@ -223,9 +223,9 @@ function AmountForm({ bill, onPaid, onClose }: AmountFormProps) {
       }}
     >
       <Field
-        label="Amount on the bill"
+        label={t`Amount on the bill`}
         {...(bill.category === 'taxes' && {
-          hint: 'The tax office mails it in November or December, and has it on its website.',
+          hint: t`The tax office mails it in November or December, and has it on its website.`,
         })}
       >
         {(ids) => (
@@ -244,14 +244,10 @@ function AmountForm({ bill, onPaid, onClose }: AmountFormProps) {
       </Field>
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : 'Save'}
+          {save.isBusy ? t`Saving…` : t`Save`}
         </button>
-        <button type="button" className="text-button" onClick={onPaid}>
-          I paid it already
-        </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onPaid}>{t`I paid it already`}</button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>
@@ -275,7 +271,7 @@ function PayForm({ bill, today, onClose }: { bill: Bill; today: string; onClose:
         void pay.run();
       }}
     >
-      <Field label="Amount paid">
+      <Field label={t`Amount paid`}>
         {(ids) => (
           <input
             {...ids}
@@ -290,7 +286,7 @@ function PayForm({ bill, today, onClose }: { bill: Bill; today: string; onClose:
           />
         )}
       </Field>
-      <Field label="Paid on">
+      <Field label={t`Paid on`}>
         {(ids) => (
           <input
             {...ids}
@@ -301,14 +297,12 @@ function PayForm({ bill, today, onClose }: { bill: Bill; today: string; onClose:
           />
         )}
       </Field>
-      {split && <p className="hint">That’s {split}.</p>}
+      {split && <p className="hint">{tx`That’s ${split}.`}</p>}
       <div className="form-actions">
         <button type="submit" className="button" disabled={pay.isBusy}>
-          {pay.isBusy ? 'Saving…' : 'Mark as paid'}
+          {pay.isBusy ? t`Saving…` : t`Mark as paid`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={pay.error} />
     </form>

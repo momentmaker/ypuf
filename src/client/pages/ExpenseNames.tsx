@@ -1,28 +1,30 @@
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import type { CategoryId } from '../../shared/categories.ts';
-import { dayName, localDate, plural, taxLineWords } from '../../shared/format.ts';
+import { dayName, localDate, taxLineWords } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { ExpenseName } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
+import { tx } from '../rich.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { CategorySelect, lineLabel } from '../ui/ExpenseInputs.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
 
-const BACK = { to: '/expenses', label: 'Expenses' };
-const TITLE = 'Your names';
+const BACK = { to: '/expenses', label: t`Expenses` };
+const TITLE = t`Your names`;
 
 export function ExpenseNamesPage() {
   const cluster = useChosenCluster();
   if (cluster) return <ExpenseNames key={cluster.id} clusterId={cluster.id} />;
   return (
     <Page title={TITLE} back={BACK}>
-      <p>Nothing is shared with you yet.</p>
+      <p>{t`Nothing is shared with you yet.`}</p>
     </Page>
   );
 }
@@ -37,19 +39,18 @@ function ExpenseNames({ clusterId }: { clusterId: string }) {
       <div className="toolbar">
         <ClusterSelect value={clusterId} />
         {canWrite && open !== 'new' && (
-          <button type="button" className="button quiet last" onClick={() => setOpen('new')}>
-            Add a name
-          </button>
+          <button
+            type="button"
+            className="button quiet last"
+            onClick={() => setOpen('new')}
+          >{t`Add a name`}</button>
         )}
       </div>
-      <p className="after">
-        Call things what you like. Each name remembers its line on the tax form, so your words and the IRS’s
-        always add up to the same money.
-      </p>
+      <p className="after">{t`Call things what you like. Each name remembers its line on the tax form, so your words and the IRS’s always add up to the same money.`}</p>
       <Problem error={error} />
       {open === 'new' && <NameForm clusterId={clusterId} onClose={close} />}
       {names?.length === 0 && open !== 'new' && (
-        <p className="nothing">None yet. Type one under “What for” when you add an expense.</p>
+        <p className="nothing">{t`None yet. Type one under “What for” when you add an expense.`}</p>
       )}
       <ul className="rows after">
         {names?.map((name) => (
@@ -85,13 +86,11 @@ function NameRow({ name: expenseName, clusterId, onEdit }: NameRowProps) {
         <span className="name">{name}</span>
         <span className="soft">
           {taxLineWords(category, true)}
-          {elsewhere > 0 && `. ${elsewhere} of ${count} on another line`}
+          {elsewhere > 0 && t`. ${elsewhere} of ${count} on another line`}
         </span>
       </span>
       {lastUsedOn && (
-        <span className="soft">
-          {plural(count, 'time')}, last {dayName(lastUsedOn, today)}
-        </span>
+        <span className="soft">{tx`${plural(count, 'time')}, last ${dayName(lastUsedOn, today)}`}</span>
       )}
       {count > 0 && (
         <span className="number">
@@ -99,9 +98,12 @@ function NameRow({ name: expenseName, clusterId, onEdit }: NameRowProps) {
         </span>
       )}
       {onEdit && (
-        <button type="button" className="text-button quiet" onClick={onEdit} aria-label={`Edit ${name}`}>
-          Edit
-        </button>
+        <button
+          type="button"
+          className="text-button quiet"
+          onClick={onEdit}
+          aria-label={t`Edit ${name}`}
+        >{t`Edit`}</button>
       )}
     </div>
   );
@@ -144,7 +146,7 @@ function NameForm({ clusterId, name: saved, others = [], onClose }: NameFormProp
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="Your name for it">
+      <Field label={t`Your name for it`}>
         {(ids) => (
           <input
             {...ids}
@@ -158,32 +160,28 @@ function NameForm({ clusterId, name: saved, others = [], onClose }: NameFormProp
           />
         )}
       </Field>
-      <Field label="Tax line">
+      <Field label={t`Tax line`}>
         {({ id }) => <CategorySelect id={id} value={category} onChange={setCategory} />}
       </Field>
       {isRetied && (
-        <Field label="What about the ones you already have?" className="wide">
+        <Field label={t`What about the ones you already have?`} className="wide">
           {(ids) => (
             <select {...ids} value={moving} onChange={(event) => setMoving(event.target.value as Moving)}>
-              <option value="none">Leave them under {lineLabel(saved.category)}</option>
-              <option value="year">Move the ones from {thisYear}</option>
-              <option value="all">Move all of them</option>
+              <option value="none">{tx`Leave them under ${lineLabel(saved.category)}`}</option>
+              <option value="year">{tx`Move the ones from ${thisYear}`}</option>
+              <option value="all">{t`Move all of them`}</option>
             </select>
           )}
         </Field>
       )}
       {isRetied && moving === 'all' && (
-        <p className="hint wide">
-          That changes years you may have filed already. Ask your tax preparer first.
-        </p>
+        <p className="hint wide">{t`That changes years you may have filed already. Ask your tax preparer first.`}</p>
       )}
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : saved ? 'Save' : 'Add it'}
+          {save.isBusy ? t`Saving…` : saved ? t`Save` : t`Add it`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
         {saved && <RemoveName name={saved} others={others.filter(({ id }) => id !== saved.id)} />}
       </div>
       <Problem error={save.error} />
@@ -201,25 +199,23 @@ function RemoveName({
   const [moveTo, setMoveTo] = useState('');
   return (
     <Confirm
-      label="Remove"
-      question={`Remove “${name}”?`}
-      yes="Remove it"
+      label={t`Remove`}
+      question={t`Remove “${name}”?`}
+      yes={t`Remove it`}
       onYes={() => op('delete_expense_name', { nameId, ...(moveTo ? { moveToNameId: moveTo } : {}) })}
     >
-      {count === 0 && 'Nothing uses it.'}
-      {count > 0 && `Its ${plural(count, 'expense')} stay, each on the same tax line.`}
+      {count === 0 && t`Nothing uses it.`}
+      {count > 0 && t`Its ${plural(count, 'expense')} stay, each on the same tax line.`}
       {count > 0 && others.length > 0 && (
         <select
-          aria-label="Call them something else"
+          aria-label={t`Call them something else`}
           className="input after"
           value={moveTo}
           onChange={(event) => setMoveTo(event.target.value)}
         >
-          <option value="">Without a name</option>
+          <option value="">{t`Without a name`}</option>
           {others.map((other) => (
-            <option key={other.id} value={other.id}>
-              Call them “{other.name}”
-            </option>
+            <option key={other.id} value={other.id}>{tx`Call them “${other.name}”`}</option>
           ))}
         </select>
       )}

@@ -3,6 +3,7 @@ import type { CategoryId } from '../shared/categories.ts';
 import { deadline, longDay, readAmount, wholeAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Bill, BillLoan } from '../shared/records.ts';
+import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 import { toPropertyId } from './draft.ts';
 
@@ -59,7 +60,7 @@ export const isLoanLine = (category: CategoryId | ''): boolean =>
 export function amountOrNull(typed: string): string | null {
   if (typed.trim() === '') return null;
   const amount = readAmount(typed);
-  if (amount === null) throw new ApiError('invalid_input', 'Write the amount like 45.10.');
+  if (amount === null) throw new ApiError('invalid_input', t`Write the amount like 45.10.`);
   return amount;
 }
 
@@ -70,7 +71,7 @@ function loanOf({ category, rate, balance, escrow }: TypedBill): BillLoan | null
   if (typed.rate === '' || typed.balance === null) {
     throw new ApiError(
       'invalid_input',
-      'To split the payments, ypuf needs both the rate and what you still owe.',
+      t`To split the payments, ypuf needs both the rate and what you still owe.`,
     );
   }
   return { rate: typed.rate, balance: typed.balance, escrow: amountOrNull(escrow) };
@@ -100,11 +101,11 @@ export const whoseBill = (propertyId: string, clusterId: string) =>
 
 /** Such as "pays itself January 5, every month, $241,300 to go". */
 export function billWords({ dueOn, everyMonths, paysItself, loan }: Bill, today: string): string {
-  const day = paysItself ? `pays itself ${longDay(dueOn, today)}` : deadline(dueOn, today);
+  const day = paysItself ? t`pays itself ${longDay(dueOn, today)}` : deadline(dueOn, today);
   return [
     day,
     ...(everyMonths ? [repeatWords(everyMonths)] : []),
-    ...(loan ? [`${wholeAmount(loan.balance)} to go`] : []),
+    ...(loan ? [t`${wholeAmount(loan.balance)} to go`] : []),
   ].join(', ');
 }
 

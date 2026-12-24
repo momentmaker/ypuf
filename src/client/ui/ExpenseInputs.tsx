@@ -2,6 +2,7 @@ import { type ReactElement, type RefObject, useId } from 'react';
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
 import { ASSET_KINDS, type AssetKind } from '../../shared/depreciation.ts';
 import type { Expense, ExpenseName } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { type Draft, SHARED, typeDraftName, typeVendor } from '../draft.ts';
 import { Field } from './Field.tsx';
@@ -37,7 +38,7 @@ export function ExpenseInputs(props: ExpenseInputsProps) {
     <>
       {place(
         'spentOn',
-        'Date',
+        t`Date`,
         <input
           type="date"
           form={form}
@@ -48,7 +49,7 @@ export function ExpenseInputs(props: ExpenseInputsProps) {
       )}
       {place(
         'propertyId',
-        'Property',
+        t`Property`,
         <PropertySelect
           form={form}
           properties={properties}
@@ -58,7 +59,7 @@ export function ExpenseInputs(props: ExpenseInputsProps) {
       )}
       {place(
         'vendor',
-        'Paid to',
+        t`Paid to`,
         <>
           <input
             ref={vendorRef}
@@ -78,7 +79,7 @@ export function ExpenseInputs(props: ExpenseInputsProps) {
       )}
       {place(
         'name',
-        'What for',
+        t`What for`,
         <NameInput
           form={form}
           names={names}
@@ -88,7 +89,7 @@ export function ExpenseInputs(props: ExpenseInputsProps) {
       )}
       {place(
         'description',
-        'Note',
+        t`Note`,
         <input
           form={form}
           maxLength={500}
@@ -98,7 +99,7 @@ export function ExpenseInputs(props: ExpenseInputsProps) {
       )}
       {place(
         'amount',
-        'Amount',
+        t`Amount`,
         <input
           className="amount"
           form={form}
@@ -138,7 +139,7 @@ export function NameInput({ id, className, label, form, names, value, onChange }
         maxLength={80}
         list={listId}
         autoComplete="off"
-        placeholder="In your words"
+        placeholder={t`In your words`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -164,15 +165,13 @@ interface PropertySelectProps {
 export function PropertySelect({ id, form, properties, value, onChange }: PropertySelectProps) {
   return (
     <select id={id} form={form} required value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="" disabled>
-        Which one?
-      </option>
+      <option value="" disabled>{t`Which one?`}</option>
       {properties.map((property) => (
         <option key={property.id} value={property.id}>
           {property.name}
         </option>
       ))}
-      <option value={SHARED}>Shared by all</option>
+      <option value={SHARED}>{t`Shared by all`}</option>
     </select>
   );
 }
@@ -180,7 +179,7 @@ export function PropertySelect({ id, form, properties, value, onChange }: Proper
 /** Starts with the words, so typing the first letters in a list finds it. */
 export function lineLabel(category: CategoryId): string {
   const { label, scheduleELine } = CATEGORIES[category];
-  return scheduleELine === null ? label : `${label}, line ${scheduleELine}`;
+  return scheduleELine === null ? label : t`${label}, line ${scheduleELine}`;
 }
 
 interface CategorySelectProps {
@@ -199,9 +198,7 @@ export function CategorySelect({ id, form, value, onChange }: CategorySelectProp
       value={value}
       onChange={(event) => onChange(event.target.value as CategoryId)}
     >
-      <option value="" disabled>
-        Which tax line?
-      </option>
+      <option value="" disabled>{t`Which tax line?`}</option>
       {CATEGORY_IDS.map((category) => (
         <option key={category} value={category}>
           {lineLabel(category)}
@@ -212,9 +209,9 @@ export function CategorySelect({ id, form, value, onChange }: CategorySelectProp
 }
 
 const ASSET_WORDS: Record<AssetKind, string> = {
-  building: 'Part of the building',
-  five_year: 'Appliance, carpet, or furniture',
-  fifteen_year: 'Fence, driveway, or shrubs',
+  building: t`Part of the building`,
+  five_year: t`Appliance, carpet, or furniture`,
+  fifteen_year: t`Fence, driveway, or shrubs`,
 };
 
 interface TaxLineInputsProps {
@@ -228,7 +225,7 @@ export function TaxLineInputs({ draft, onChange, form }: TaxLineInputsProps) {
   const change = (part: Partial<Draft>) => onChange({ ...draft, ...part });
   return (
     <>
-      <Field label="Tax line" className="tax-line">
+      <Field label={t`Tax line`} className="tax-line">
         {({ id }) => (
           <CategorySelect
             id={id}
@@ -240,7 +237,7 @@ export function TaxLineInputs({ draft, onChange, form }: TaxLineInputsProps) {
       </Field>
       {draft.category === 'improvement' && (
         <>
-          <Field label="What it is" className="tax-line">
+          <Field label={t`What it is`} className="tax-line">
             {(ids) => (
               <select
                 {...ids}
@@ -256,7 +253,7 @@ export function TaxLineInputs({ draft, onChange, form }: TaxLineInputsProps) {
               </select>
             )}
           </Field>
-          <Field label="Ready to use on" className="tax-line">
+          <Field label={t`Ready to use on`} className="tax-line">
             {(ids) => (
               <input
                 {...ids}

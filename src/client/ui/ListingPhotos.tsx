@@ -1,4 +1,5 @@
 import type { ListingDetail, ListingPhoto } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { movePhoto } from '../listings.ts';
@@ -26,7 +27,7 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
   return (
     <Section
       id="listing-photos"
-      title="Photos"
+      title={t`Photos`}
       action={
         canWrite && (
           <FilePicker
@@ -35,29 +36,25 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
             isBusy={add.isBusy}
             isMultiple
             onPick={add.run}
-          >
-            Add photos
-          </FilePicker>
+          >{t`Add photos`}</FilePicker>
         )
       }
     >
       <Problem error={add.error ?? arrange.error} />
       {photos.length === 0 && (
-        <p className="nothing">
-          None yet. Put the front of the home first. Then the kitchen, the bath, and each bedroom.
-        </p>
+        <p className="nothing">{t`None yet. Put the front of the home first. Then the kitchen, the bath, and each bedroom.`}</p>
       )}
       <ol className="gallery">
         {photos.map((photo, i) => (
           <li key={photo.id}>
-            <Photo photo={photo} label={i === 0 ? `First: ${photo.name}` : photo.name} />
+            <Photo photo={photo} label={i === 0 ? t`First: ${photo.name}` : photo.name} />
             {canWrite && (
               <span className="photo-actions">
                 <button
                   type="button"
                   className="move"
                   disabled={arrange.isBusy || i === 0}
-                  aria-label={`Move ${photo.name} earlier`}
+                  aria-label={t`Move ${photo.name} earlier`}
                   onClick={() => arrange.run(movePhoto(photos, photo.id, -1))}
                 >
                   <Icon name="back" />
@@ -66,7 +63,7 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
                   type="button"
                   className="move later"
                   disabled={arrange.isBusy || i === photos.length - 1}
-                  aria-label={`Move ${photo.name} later`}
+                  aria-label={t`Move ${photo.name} later`}
                   onClick={() => arrange.run(movePhoto(photos, photo.id, 1))}
                 >
                   <Icon name="back" />
@@ -75,11 +72,9 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
                   type="button"
                   className="text-button quiet"
                   disabled={arrange.isBusy}
-                  aria-label={`Leave out ${photo.name}`}
+                  aria-label={t`Leave out ${photo.name}`}
                   onClick={() => arrange.run(ids.filter((id) => id !== photo.id))}
-                >
-                  Leave out
-                </button>
+                >{t`Leave out`}</button>
               </span>
             )}
           </li>
@@ -87,7 +82,7 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
       </ol>
       {canWrite && others && others.length > 0 && (
         <details className="more">
-          <summary>Other photos of this property</summary>
+          <summary>{t`Other photos of this property`}</summary>
           <ul className="gallery">
             {others.map((photo) => (
               <li key={photo.id}>
@@ -96,11 +91,9 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
                   type="button"
                   className="text-button quiet"
                   disabled={arrange.isBusy}
-                  aria-label={`Use ${photo.name}`}
+                  aria-label={t`Use ${photo.name}`}
                   onClick={() => arrange.run([...ids, photo.id])}
-                >
-                  Use it
-                </button>
+                >{t`Use it`}</button>
               </li>
             ))}
           </ul>

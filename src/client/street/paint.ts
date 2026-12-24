@@ -1,6 +1,7 @@
 import type { Building } from '../../shared/buildings.ts';
 import type { House, HouseStyle, SidingKind, Trees } from '../../shared/house.ts';
 import type { PropertyKind } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 
 export interface Paint {
   name: string;
@@ -8,71 +9,71 @@ export interface Paint {
 }
 
 export const WALL_PAINTS: Paint[] = [
-  { name: 'White', color: '#f4f0e6' },
-  { name: 'Cream', color: '#e2cfa8' },
-  { name: 'Limestone', color: '#cdbf9f' },
-  { name: 'Tan brick', color: '#c49a72' },
-  { name: 'Red brick', color: '#b5654a' },
-  { name: 'Dark brick', color: '#8a4b3c' },
-  { name: 'Pink', color: '#d98d78' },
-  { name: 'Yellow', color: '#e8cb7a' },
-  { name: 'Sage', color: '#9fba9a' },
-  { name: 'Blue', color: '#8fabc0' },
-  { name: 'Gray', color: '#a9adb0' },
-  { name: 'Charcoal', color: '#5b6068' },
+  { name: t`White`, color: '#f4f0e6' },
+  { name: t`Cream`, color: '#e2cfa8' },
+  { name: t`Limestone`, color: '#cdbf9f' },
+  { name: t`Tan brick`, color: '#c49a72' },
+  { name: t`Red brick`, color: '#b5654a' },
+  { name: t`Dark brick`, color: '#8a4b3c' },
+  { name: t`Pink`, color: '#d98d78' },
+  { name: t`Yellow`, color: '#e8cb7a' },
+  { name: t`Sage`, color: '#9fba9a' },
+  { name: t`Blue`, color: '#8fabc0' },
+  { name: t`Gray`, color: '#a9adb0' },
+  { name: t`Charcoal`, color: '#5b6068' },
 ];
 
 export const ROOF_PAINTS: Paint[] = [
-  { name: 'Brown', color: '#75594c' },
-  { name: 'Dark brown', color: '#4b423d' },
-  { name: 'Slate', color: '#4a5868' },
-  { name: 'Gray', color: '#7d8086' },
-  { name: 'Red tile', color: '#a9553b' },
-  { name: 'Green', color: '#4f6b5c' },
-  { name: 'Silver metal', color: '#b4bcc2' },
+  { name: t`Brown`, color: '#75594c' },
+  { name: t`Dark brown`, color: '#4b423d' },
+  { name: t`Slate`, color: '#4a5868' },
+  { name: t`Gray`, color: '#7d8086' },
+  { name: t`Red tile`, color: '#a9553b' },
+  { name: t`Green`, color: '#4f6b5c' },
+  { name: t`Silver metal`, color: '#b4bcc2' },
 ];
 
 export const DOOR_PAINTS: Paint[] = [
-  { name: 'Teal', color: '#2f7f86' },
-  { name: 'Red', color: '#c5533c' },
-  { name: 'Yellow', color: '#e0a63a' },
-  { name: 'Navy', color: '#28333f' },
-  { name: 'Green', color: '#3f6f5f' },
-  { name: 'Wood', color: '#8a5a35' },
-  { name: 'White', color: '#f3efe6' },
+  { name: t`Teal`, color: '#2f7f86' },
+  { name: t`Red`, color: '#c5533c' },
+  { name: t`Yellow`, color: '#e0a63a' },
+  { name: t`Navy`, color: '#28333f' },
+  { name: t`Green`, color: '#3f6f5f' },
+  { name: t`Wood`, color: '#8a5a35' },
+  { name: t`White`, color: '#f3efe6' },
 ];
 
 export const STYLE_NAMES: Record<HouseStyle, string> = {
-  ranch: 'Ranch',
-  two_story: 'Two-story',
-  farmhouse: 'Farmhouse',
-  bungalow: 'Bungalow',
-  cottage: 'Cottage',
-  modern: 'Modern',
-  duplex: 'Duplex',
-  triplex: 'Triplex',
-  fourplex: 'Fourplex',
-  townhouse: 'Townhouse',
-  apartments: 'Apartments',
-  shop: 'Shop',
-  land: 'Land',
+  ranch: t`Ranch`,
+  two_story: t`Two-story`,
+  farmhouse: t`Farmhouse`,
+  bungalow: t`Bungalow`,
+  cottage: t`Cottage`,
+  modern: t`Modern`,
+  duplex: t`Duplex`,
+  triplex: t`Triplex`,
+  fourplex: t`Fourplex`,
+  townhouse: t`Townhouse`,
+  apartments: t`Apartments`,
+  shop: t`Shop`,
+  land: t`Land`,
 };
 
 export const TREE_NAMES: Record<Trees, string> = {
-  oak: 'Oak',
-  cypress: 'Cypress',
-  pine: 'Pine',
-  palm: 'Palm',
-  crape_myrtle: 'Crape myrtle',
-  agave: 'Agave',
-  none: 'No trees',
+  oak: t`Oak`,
+  cypress: t`Cypress`,
+  pine: t`Pine`,
+  palm: t`Palm`,
+  crape_myrtle: t`Crape myrtle`,
+  agave: t`Agave`,
+  none: t`No trees`,
 };
 
 export const SIDING_NAMES: Record<SidingKind, string> = {
-  boards: 'Boards',
-  brick: 'Brick',
-  stone: 'Stone',
-  smooth: 'Stucco',
+  boards: t`Boards`,
+  brick: t`Brick`,
+  stone: t`Stone`,
+  smooth: t`Stucco`,
 };
 
 const LIKELY_STYLES: Record<Building | PropertyKind, HouseStyle[]> = {
@@ -117,26 +118,26 @@ const ERAS: Era[] = [
     until: 1946,
     styles: () => ['bungalow', 'cottage'],
     sidings: ['boards'],
-    walls: ['White', 'Yellow', 'Sage', 'Blue', 'Gray'],
+    walls: [t`White`, t`Yellow`, t`Sage`, t`Blue`, t`Gray`],
   },
   {
     until: 1980,
     styles: () => ['ranch'],
     sidings: ['brick'],
-    walls: ['Tan brick', 'Red brick', 'Limestone', 'Dark brick'],
+    walls: [t`Tan brick`, t`Red brick`, t`Limestone`, t`Dark brick`],
   },
   {
     until: 2012,
     styles: (squareFeet) => (squareFeet < 1700 ? ['ranch', 'cottage'] : ['two_story']),
     sidings: ['brick', 'stone'],
-    walls: ['Limestone', 'Tan brick', 'Cream', 'Red brick'],
+    walls: [t`Limestone`, t`Tan brick`, t`Cream`, t`Red brick`],
   },
   {
     until: Number.POSITIVE_INFINITY,
     styles: (squareFeet) =>
       squareFeet < 1500 ? ['modern', 'farmhouse'] : ['farmhouse', 'modern', 'two_story'],
     sidings: ['boards', 'smooth', 'stone'],
-    walls: ['White', 'Cream', 'Gray', 'Limestone', 'Charcoal'],
+    walls: [t`White`, t`Cream`, t`Gray`, t`Limestone`, t`Charcoal`],
   },
 ];
 

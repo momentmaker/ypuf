@@ -1,4 +1,5 @@
 import type { DraftExpense, DraftList, DraftProperty } from '../shared/records.ts';
+import { t } from '../shared/translate.ts';
 
 /** What the person ticked or unticked, by draft id. Everything else keeps its starting state. */
 export type Choices = ReadonlyMap<string, boolean>;
@@ -89,7 +90,7 @@ export function groupDrafts(
     const group = groups.get(key) ?? {
       key,
       kind,
-      name: kind === 'shared' ? 'Shared by all' : (nameOf(key) ?? expense.property ?? ''),
+      name: kind === 'shared' ? t`Shared by all` : (nameOf(key) ?? expense.property ?? ''),
       property: null,
       expenses: [],
     };

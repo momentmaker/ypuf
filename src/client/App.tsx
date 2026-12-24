@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { t } from '../shared/translate.ts';
 import { AccountProvider } from './account.tsx';
 import type { ApiError } from './api.ts';
 import { useRead } from './data.ts';
@@ -149,11 +150,9 @@ function OnTheWay({ error, reload }: { error: ApiError | undefined; reload: () =
       <Say>
         {error && (
           <>
-            <h1>The lights are out.</h1>
+            <h1>{t`The lights are out.`}</h1>
             <p>{error.message}</p>
-            <button type="button" className="button" onClick={reload}>
-              Try again
-            </button>
+            <button type="button" className="button" onClick={reload}>{t`Try again`}</button>
           </>
         )}
       </Say>

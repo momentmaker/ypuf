@@ -1,4 +1,5 @@
 import { type ReactNode, useRef } from 'react';
+import { t } from '../../shared/translate.ts';
 
 /** Leaves HEIC out so that iPhones send a JPEG, which every browser and spreadsheet can show. */
 export const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
@@ -26,7 +27,7 @@ export function FilePicker({
   return (
     <>
       <button type="button" className={className} disabled={isBusy} onClick={() => input.current?.click()}>
-        {isBusy ? 'Uploading…' : children}
+        {isBusy ? t`Uploading…` : children}
       </button>
       <input
         ref={input}

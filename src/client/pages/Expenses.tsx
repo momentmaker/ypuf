@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CATEGORY_IDS, DEDUCTIBLE } from '../../shared/categories.ts';
-import { listOf, localDate, plural } from '../../shared/format.ts';
+import { listOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Cluster } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { emptyDraft, SHARED } from '../draft.ts';
 import { NO_NAME } from '../links.ts';
 import { usePropertyNames } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { TableOfReceipts } from '../street/scenes.tsx';
 import { lineLabel } from '../ui/ExpenseInputs.tsx';
 import { type Added, ExpenseTable, NewExpenseRow } from '../ui/ExpenseTable.tsx';
@@ -33,8 +35,8 @@ export function ExpensesPage() {
   const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? usual;
   if (!cluster) {
     return (
-      <Page title="Expenses">
-        <p>Nothing is shared with you yet.</p>
+      <Page title={t`Expenses`}>
+        <p>{t`Nothing is shared with you yet.`}</p>
       </Page>
     );
   }
@@ -93,19 +95,19 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     );
   const isFiltered = FILTERS.some((name) => params.has(name));
   const alsoOnly = [
-    ...(vendor ? [`paid to ${vendor}`] : []),
-    ...(isMissingReceipt ? ['without a receipt'] : []),
-    ...(nameId === NO_NAME ? ['without a name of yours'] : []),
+    ...(vendor ? [t`paid to ${vendor}`] : []),
+    ...(isMissingReceipt ? [t`without a receipt`] : []),
+    ...(nameId === NO_NAME ? [t`without a name of yours`] : []),
   ];
   const years = [...new Set([Number(year) || thisYear, ...previousYears(thisYear)])].sort((a, b) => b - a);
   const onlyProperty = properties?.length === 1 ? properties[0]?.id : undefined;
 
   return (
-    <Page title="Expenses" scene={<TableOfReceipts />}>
+    <Page title={t`Expenses`} scene={<TableOfReceipts />}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
-            aria-label="Cluster"
+            aria-label={t`Cluster`}
             className="input"
             value={cluster.id}
             onChange={(event) => setParams({ cluster: event.target.value }, { replace: true })}
@@ -118,7 +120,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           </select>
         )}
         <select
-          aria-label="Year"
+          aria-label={t`Year`}
           className="input"
           value={year}
           onChange={(event) => filterBy({ year: event.target.value })}
@@ -126,24 +128,24 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           {years.map((one) => (
             <option key={one}>{one}</option>
           ))}
-          <option value={ALL_YEARS}>All years</option>
+          <option value={ALL_YEARS}>{t`All years`}</option>
         </select>
         <select
-          aria-label="Property"
+          aria-label={t`Property`}
           className="input"
           value={property}
           onChange={(event) => filterBy({ property: event.target.value })}
         >
-          <option value="">All properties</option>
+          <option value="">{t`All properties`}</option>
           {properties?.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
             </option>
           ))}
-          <option value={SHARED}>Shared by all</option>
+          <option value={SHARED}>{t`Shared by all`}</option>
         </select>
         <select
-          aria-label="What for"
+          aria-label={t`What for`}
           className="input what-for"
           value={category ? `${ON_LINE}${category}` : nameId === NO_NAME ? '' : nameId}
           onChange={({ target: { value } }) =>
@@ -154,9 +156,9 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
             )
           }
         >
-          <option value="">Everything</option>
+          <option value="">{t`Everything`}</option>
           {names && names.length > 0 && (
-            <optgroup label="In your words">
+            <optgroup label={t`In your words`}>
               {names.map(({ id, name }) => (
                 <option key={id} value={id}>
                   {name}
@@ -164,8 +166,8 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
               ))}
             </optgroup>
           )}
-          <optgroup label="On the tax form">
-            <option value={`${ON_LINE}${DEDUCTIBLE}`}>All that’s deducted this year</option>
+          <optgroup label={t`On the tax form`}>
+            <option value={`${ON_LINE}${DEDUCTIBLE}`}>{t`All that’s deducted this year`}</option>
             {CATEGORY_IDS.map((id) => (
               <option key={id} value={`${ON_LINE}${id}`}>
                 {lineLabel(id)}
@@ -174,9 +176,11 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           </optgroup>
         </select>
         {isFiltered && (
-          <Link className="text-button" replace to={clusters.length > 1 ? `?cluster=${cluster.id}` : '?'}>
-            Clear
-          </Link>
+          <Link
+            className="text-button"
+            replace
+            to={clusters.length > 1 ? `?cluster=${cluster.id}` : '?'}
+          >{t`Clear`}</Link>
         )}
         {data && (
           <p className="total">
@@ -185,43 +189,35 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
         )}
       </div>
       <p className="status" role="status">
-        {!lastAdded && alsoOnly.length > 0 && <span className="soft">Only those {listOf(alsoOnly)}.</span>}
+        {!lastAdded && alsoOnly.length > 0 && (
+          <span className="soft">{tx`Only those ${listOf(alsoOnly)}.`}</span>
+        )}
         {lastAdded && (
           <>
-            Added {dollars(lastAdded.amount)}
-            {lastAdded.vendor && ` to ${lastAdded.vendor}`}.{' '}
-            {year !== ALL_YEARS && !lastAdded.spentOn.startsWith(year) && (
-              <>It’s in {lastAdded.spentOn.slice(0, 4)}, so it isn’t on this list. </>
-            )}
+            {tx`Added ${dollars(lastAdded.amount)}${lastAdded.vendor && t` to ${lastAdded.vendor}`}. ${year !== ALL_YEARS && !lastAdded.spentOn.startsWith(year) && <>{tx`It’s in ${lastAdded.spentOn.slice(0, 4)}, so it isn’t on this list.`} </>}`}
             <button
               type="button"
               className="text-button"
               disabled={undo.isBusy}
               onClick={() => undo.run(lastAdded)}
-            >
-              Undo
-            </button>
+            >{t`Undo`}</button>
           </>
         )}
         <span className="elsewhere">
-          <Link className="text-button" to={`/expenses/names?cluster=${cluster.id}`}>
-            Your names
-          </Link>
-          <Link className="text-button" to={`/tax-time?cluster=${cluster.id}`}>
-            Tax time
-          </Link>
+          <Link className="text-button" to={`/expenses/names?cluster=${cluster.id}`}>{t`Your names`}</Link>
+          <Link className="text-button" to={`/tax-time?cluster=${cluster.id}`}>{t`Tax time`}</Link>
         </span>
       </p>
       <Problem error={undo.error ?? error} />
       {error && !data && (
-        <button type="button" className="button quiet" onClick={reload}>
-          Try again
-        </button>
+        <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
       {canWrite && !isTyping && (
-        <button type="button" className="button quiet type-one-in" onClick={() => setTyping(true)}>
-          Type one in
-        </button>
+        <button
+          type="button"
+          className="button quiet type-one-in"
+          onClick={() => setTyping(true)}
+        >{t`Type one in`}</button>
       )}
       {data && properties && (
         <ExpenseTable
@@ -248,7 +244,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
       )}
       {data?.count === 0 && (
         <p className="nothing">
-          {isFiltered ? 'Nothing matches.' : `Nothing spent in ${year} yet. Lucky you.`}
+          {isFiltered ? t`Nothing matches.` : t`Nothing spent in ${year} yet. Lucky you.`}
         </p>
       )}
       {data && data.count > data.expenses.length && (
@@ -258,11 +254,9 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
               type="button"
               className="button quiet"
               onClick={() => setLimit(Math.min(limit + PAGE_SIZE, MOST_ROWS))}
-            >
-              Show more
-            </button>
+            >{t`Show more`}</button>
           ) : (
-            `Showing the newest ${MOST_ROWS}. Choose a year or a property to see the rest.`
+            t`Showing the newest ${MOST_ROWS}. Choose a year or a property to see the rest.`
           )}
         </p>
       )}

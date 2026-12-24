@@ -5,6 +5,7 @@ import { HouseOnLot } from '../street/Lot.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { DemoLink, type Door } from './DemoLink.tsx';
 import './walk.css';
+import { t } from '../../shared/translate.ts';
 
 interface Stop {
   name: string;
@@ -21,9 +22,8 @@ interface Stop {
 /** Everything ypuf does, as houses along a street. The lights go out from the first to the last. */
 const STOPS: Stop[] = [
   {
-    name: 'Rent',
-    about:
-      'Who paid, who’s late, and a kind reminder ready to send. Drop in a bank file, and it finds the payments.',
+    name: t`Rent`,
+    about: t`Who paid, who’s late, and a kind reminder ready to send. Drop in a bank file, and it finds the payments.`,
     to: '/rent',
     house: {
       style: 'ranch',
@@ -33,22 +33,21 @@ const STOPS: Stop[] = [
       trees: 'oak',
       siding: 'brick',
     },
-    needs: 'Who paid?',
-    handled: 'All in the books',
+    needs: t`Who paid?`,
+    handled: t`All in the books`,
   },
   {
-    name: 'Repairs',
-    about:
-      'Tenants scan a sticker to report a problem, photo and all. It also knows trash day and the Wi-Fi.',
+    name: t`Repairs`,
+    about: t`Tenants scan a sticker to report a problem, photo and all. It also knows trash day and the Wi-Fi.`,
     to: '/repairs',
     house: { style: 'bungalow', walls: '#9fba9a', roof: '#5f4c46', door: '#e0a63a', trees: 'oak' },
-    needs: 'The sink leaks',
-    handled: 'The plumber’s here',
+    needs: t`The sink leaks`,
+    handled: t`The plumber’s here`,
     outside: [{ kind: 'visit', who: null, arrival: null }],
   },
   {
-    name: 'Fair prices',
-    about: 'Hold a quote up against what other landlords nearby paid for the same job.',
+    name: t`Fair prices`,
+    about: t`Hold a quote up against what other landlords nearby paid for the same job.`,
     to: '/repairs',
     house: {
       style: 'shop',
@@ -58,21 +57,20 @@ const STOPS: Stop[] = [
       trees: 'none',
       siding: 'brick',
     },
-    needs: 'Is $1,780 too much?',
-    handled: 'No, that’s fair',
+    needs: t`Is $1,780 too much?`,
+    handled: t`No, that’s fair`,
   },
   {
-    name: 'Expenses',
-    about: 'Snap a receipt and call it whatever you like. It lands on the right line of the tax form.',
+    name: t`Expenses`,
+    about: t`Snap a receipt and call it whatever you like. It lands on the right line of the tax form.`,
     to: '/expenses',
     house: { style: 'farmhouse', walls: '#f4f0e6', roof: '#4a5868', door: '#c5533c', trees: 'oak' },
-    needs: 'A pile of receipts',
-    handled: 'Filed',
+    needs: t`A pile of receipts`,
+    handled: t`Filed`,
   },
   {
-    name: 'Bills',
-    about:
-      'Mortgage, insurance, and lawn care fill themselves in. Loan payments split into interest and principal.',
+    name: t`Bills`,
+    about: t`Mortgage, insurance, and lawn care fill themselves in. Loan payments split into interest and principal.`,
     to: '/bills',
     house: {
       style: 'townhouse',
@@ -82,12 +80,12 @@ const STOPS: Stop[] = [
       trees: 'cypress',
       siding: 'brick',
     },
-    needs: 'The mortgage again',
-    handled: 'Already in the books',
+    needs: t`The mortgage again`,
+    handled: t`Already in the books`,
   },
   {
-    name: 'Property tax',
-    about: 'Is the county charging you too much? See the homes that say so, and get the protest letter.',
+    name: t`Property tax`,
+    about: t`Is the county charging you too much? See the homes that say so, and get the protest letter.`,
     to: '/taxes',
     house: {
       style: 'cottage',
@@ -97,20 +95,20 @@ const STOPS: Stop[] = [
       trees: 'cypress',
       siding: 'stone',
     },
-    needs: 'The county wants more',
-    handled: 'Protest letter ready',
+    needs: t`The county wants more`,
+    handled: t`Protest letter ready`,
   },
   {
-    name: 'Tax time',
-    about: 'Your year laid out like Schedule E, depreciation included, with anything odd pointed out.',
+    name: t`Tax time`,
+    about: t`Your year laid out like Schedule E, depreciation included, with anything odd pointed out.`,
     to: '/tax-time',
     house: { style: 'duplex', walls: '#d9cdb8', roof: '#5a4c48', door: '#8f3f36', trees: 'pine' },
-    needs: 'Schedule E',
-    handled: 'Filled in',
+    needs: t`Schedule E`,
+    handled: t`Filled in`,
   },
   {
-    name: 'Listings',
-    about: 'An ad that reads well, stays clear of fair housing trouble, and is ready for Zillow.',
+    name: t`Listings`,
+    about: t`An ad that reads well, stays clear of fair housing trouble, and is ready for Zillow.`,
     to: '/listings',
     house: {
       style: 'two_story',
@@ -120,40 +118,38 @@ const STOPS: Stop[] = [
       trees: 'oak',
       siding: 'brick',
     },
-    needs: 'An ad to write',
-    handled: 'The ad is up',
+    needs: t`An ad to write`,
+    handled: t`The ad is up`,
     outside: [{ kind: 'sign' }],
   },
   {
-    name: 'Leases and deadlines',
-    about: 'Deposits, renewals, and notices, with the Texas rules and how many days you have left.',
+    name: t`Leases and deadlines`,
+    about: t`Deposits, renewals, and notices, with the Texas rules and how many days you have left.`,
     to: '/rent',
     house: { style: 'triplex', walls: '#b9c4b1', roof: '#4a4f5c', door: '#c5533c', trees: 'oak' },
-    needs: 'A lease to sign',
-    handled: 'Moving day',
+    needs: t`A lease to sign`,
+    handled: t`Moving day`,
     outside: [{ kind: 'moving', isIn: true }],
   },
   {
-    name: 'Every kind of place',
-    about:
-      'Houses, condos, townhouses, and fourplexes with a door for each unit. Owned by you, your LLC, or both.',
+    name: t`Every kind of place`,
+    about: t`Houses, condos, townhouses, and fourplexes with a door for each unit. Owned by you, your LLC, or both.`,
     to: '/properties',
     house: { style: 'fourplex', walls: '#d6c3a5', roof: '#3f5d50', door: '#c79a3a', trees: 'oak' },
-    needs: 'Four doors, one roof',
-    handled: 'Each on its own page',
+    needs: t`Four doors, one roof`,
+    handled: t`Each on its own page`,
   },
   {
-    name: 'Hard freezes',
-    about:
-      'Before one, every tenant gets a message: how to keep the pipes from bursting, and where their own water shuts off.',
+    name: t`Hard freezes`,
+    about: t`Before one, every tenant gets a message: how to keep the pipes from bursting, and where their own water shuts off.`,
     to: '/freeze',
     house: { style: 'cottage', walls: '#e8e4da', roof: '#4a5868', door: '#c5533c', trees: 'pine' },
-    needs: '19° on Friday night',
-    handled: 'Everyone knows',
+    needs: t`19° on Friday night`,
+    handled: t`Everyone knows`,
   },
   {
-    name: 'Your week',
-    about: 'What came in, what went out, what’s open, and what your AI did. In your email on Monday morning.',
+    name: t`Your week`,
+    about: t`What came in, what went out, what’s open, and what your AI did. In your email on Monday morning.`,
     to: '/report',
     house: {
       style: 'apartments',
@@ -163,24 +159,23 @@ const STOPS: Stop[] = [
       trees: 'pine',
       siding: 'smooth',
     },
-    needs: 'How did it go?',
-    handled: 'In your email',
+    needs: t`How did it go?`,
+    handled: t`In your email`,
   },
   {
-    name: 'Your year',
-    about: 'Everything you got done, on a picture of your street with every light out. Show it around.',
+    name: t`Your year`,
+    about: t`Everything you got done, on a picture of your street with every light out. Show it around.`,
     to: '/year',
     house: { style: 'farmhouse', walls: '#9fba9a', roof: '#4b423d', door: '#e0a63a', trees: 'crape_myrtle' },
-    needs: 'Was it worth it?',
-    handled: '166 things handled',
+    needs: t`Was it worth it?`,
+    handled: t`166 things handled`,
   },
   {
-    name: 'The last word',
-    about:
-      'Your AI asks before it books a repair, writes to a tenant, or deletes anything. Write a house rule, and the small things go ahead.',
+    name: t`The last word`,
+    about: t`Your AI asks before it books a repair, writes to a tenant, or deletes anything. Write a house rule, and the small things go ahead.`,
     to: '/rules',
     house: { style: 'modern', walls: '#ece4d6', roof: '#4b423d', door: '#28333f', trees: 'oak' },
-    needs: 'Needs your yes',
+    needs: t`Needs your yes`,
     handled: null,
   },
 ];
@@ -194,7 +189,7 @@ function useIsPassed(ref: RefObject<HTMLElement | null>): boolean {
       ([entry]) => {
         if (entry) setPassed(entry.isIntersecting || entry.boundingClientRect.top < 0);
       },
-      { rootMargin: '0px 0px -36% 0px', threshold: 0.9 },
+      { rootMargin: t`0px 0px -36% 0px`, threshold: 0.9 },
     );
     observer.observe(ref.current);
     return () => observer.disconnect();
@@ -205,7 +200,7 @@ function useIsPassed(ref: RefObject<HTMLElement | null>): boolean {
 export function Walk({ door }: { door: Door }) {
   return (
     <section>
-      <h2>Everything you’d pay a manager for.</h2>
+      <h2>{t`Everything you’d pay a manager for.`}</h2>
       <ul className="walk">
         {STOPS.map((stop) => (
           <OneStop key={stop.name} stop={stop} door={door} />

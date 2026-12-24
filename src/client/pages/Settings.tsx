@@ -2,9 +2,11 @@ import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { dayName, dayOf, fileSize, localDate } from '../../shared/format.ts';
 import type { Backup } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
 import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
+import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
 import { AiLogin } from '../ui/AiLogin.tsx';
@@ -20,7 +22,7 @@ export function SettingsPage() {
   const clusters = useWritableClusters();
   const isDemo = useSite()?.isDemo ?? false;
   return (
-    <Page title="Settings">
+    <Page title={t`Settings`}>
       <div className="settings">
         <You isDemo={isDemo} />
         <YourAi />
@@ -29,7 +31,7 @@ export function SettingsPage() {
           <EmailedReceipts
             key={id}
             clusterId={id}
-            title={clusters.length > 1 ? `Receipts by email for ${name}` : 'Receipts by email'}
+            title={clusters.length > 1 ? t`Receipts by email for ${name}` : t`Receipts by email`}
           />
         ))}
         <LightChoice />
@@ -56,9 +58,9 @@ function You({ isDemo }: { isDemo: boolean }) {
     void rename.run();
   };
   return (
-    <Section title="You">
+    <Section title={t`You`}>
       <form className="one-line" onSubmit={submit}>
-        <Field label="Your name" hint="People you share with see it.">
+        <Field label={t`Your name`} hint={t`People you share with see it.`}>
           {(ids) => (
             <input
               {...ids}
@@ -72,19 +74,22 @@ function You({ isDemo }: { isDemo: boolean }) {
         </Field>
         {name.trim() !== user.name && (
           <button type="submit" className="button" disabled={rename.isBusy}>
-            {rename.isBusy ? 'Saving…' : 'Save'}
+            {rename.isBusy ? t`Saving…` : t`Save`}
           </button>
         )}
       </form>
       <Problem error={rename.error ?? leave.error} />
       {isDemo ? (
-        <p className="after">You’re trying the demo. This account is gone a day after you opened it.</p>
+        <p className="after">{t`You’re trying the demo. This account is gone a day after you opened it.`}</p>
       ) : (
         <p className="after">
-          Signed in as {user.email}.{' '}
-          <button type="button" className="text-button" disabled={leave.isBusy} onClick={() => leave.run()}>
-            Sign out
-          </button>
+          {tx`Signed in as ${user.email}.`}{' '}
+          <button
+            type="button"
+            className="text-button"
+            disabled={leave.isBusy}
+            onClick={() => leave.run()}
+          >{t`Sign out`}</button>
         </p>
       )}
     </Section>
@@ -95,12 +100,8 @@ function YourAi() {
   const { data: agents, error } = useRead('list_agents');
   const today = localDate(new Date());
   return (
-    <Section title="Your AI">
-      <p>
-        Bring Claude, ChatGPT, Muse, or any AI that takes connectors. Add this address there, and it can do
-        what you can. It asks you before it books a repair, writes to a tenant, deletes anything, or lets
-        anyone in. <Link to="/rules">Your house rules</Link> say what it can go ahead with.
-      </p>
+    <Section title={t`Your AI`}>
+      <p>{tx`Bring Claude, ChatGPT, Muse, or any AI that takes connectors. Add this address there, and it can do what you can. It asks you before it books a repair, writes to a tenant, deletes anything, or lets anyone in. ${<Link to="/rules">{t`Your house rules`}</Link>} say what it can go ahead with.`}</p>
       <AgentAddress />
       <AiLogin />
       {agents && agents.length > 0 ? (
@@ -108,28 +109,26 @@ function YourAi() {
           {agents.map(({ id, name, canWrite, connectedAt, isExpected }) => (
             <li key={id} className="row">
               <span className="grow">
-                <span className="name">{name ?? 'An app with no name'}</span>
+                <span className="name">{name ?? t`An app with no name`}</span>
                 <span className="soft">
-                  {canWrite ? 'Sees and changes things' : 'Only sees things'},{' '}
-                  {isExpected ? 'and hasn’t signed in yet' : `since ${dayName(dayOf(connectedAt), today)}`}
+                  {canWrite ? t`Sees and changes things` : t`Only sees things`},{' '}
+                  {isExpected ? t`and hasn’t signed in yet` : t`since ${dayName(dayOf(connectedAt), today)}`}
                 </span>
               </span>
               <Confirm
-                label="Disconnect"
-                question={`Disconnect ${name ?? 'this app'}?`}
-                yes="Disconnect it"
+                label={t`Disconnect`}
+                question={t`Disconnect ${name ?? t`this app`}?`}
+                yes={t`Disconnect it`}
                 onYes={() => op('disconnect_agent', { agentId: id })}
-              >
-                It loses access right away. You can connect it again whenever you like.
-              </Confirm>
+              >{t`It loses access right away. You can connect it again whenever you like.`}</Confirm>
             </li>
           ))}
         </ul>
       ) : (
-        <SayToAi text="What needs me at my rentals this month?">Once it’s in, try asking it:</SayToAi>
+        <SayToAi text={t`What needs me at my rentals this month?`}>{t`Once it’s in, try asking it:`}</SayToAi>
       )}
       <p className="after">
-        <Link to="/bring-in">Bring in old records with it</Link>
+        <Link to="/bring-in">{t`Bring in old records with it`}</Link>
       </p>
       <Problem error={error} />
     </Section>
@@ -151,32 +150,31 @@ function Clusters() {
   };
   return (
     <Section
-      title="Sharing"
+      title={t`Sharing`}
       action={
         !isAdding && (
-          <button type="button" className="text-button" onClick={() => setAdding(true)}>
-            Make another cluster
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setAdding(true)}
+          >{t`Make another cluster`}</button>
         )
       }
     >
-      <p>
-        A cluster is a group of properties you share as one. Open it to invite a partner, a handyman, or an
-        accountant.
-      </p>
+      <p>{t`A cluster is a group of properties you share as one. Open it to invite a partner, a handyman, or an accountant.`}</p>
       <ul className="rows">
         {clusters.map(({ id, name: clusterName, role }) => (
           <li key={id} className="row">
             <Link to={`/clusters/${id}`} className="grow name">
               {clusterName}
             </Link>
-            <span className="soft">You’re {role === 'admin' ? 'an admin' : `a ${role}`}</span>
+            <span className="soft">{tx`You’re ${role === 'admin' ? t`an admin` : `a ${role}`}`}</span>
           </li>
         ))}
       </ul>
       {isAdding && (
         <form className="one-line" onSubmit={submit}>
-          <Field label="Name of the new cluster">
+          <Field label={t`Name of the new cluster`}>
             {(ids) => (
               <input
                 {...ids}
@@ -190,7 +188,7 @@ function Clusters() {
             )}
           </Field>
           <button type="submit" className="button" disabled={add.isBusy}>
-            {add.isBusy ? 'Making…' : 'Make it'}
+            {add.isBusy ? t`Making…` : t`Make it`}
           </button>
         </form>
       )}
@@ -200,17 +198,17 @@ function Clusters() {
 }
 
 const LIGHTS: { theme: Theme; label: string }[] = [
-  { theme: 'sun', label: 'Follow the sun at my houses' },
-  { theme: 'day', label: 'Always light' },
-  { theme: 'night', label: 'Always dark' },
+  { theme: 'sun', label: t`Follow the sun at my houses` },
+  { theme: 'day', label: t`Always light` },
+  { theme: 'night', label: t`Always dark` },
 ];
 
 function LightChoice() {
   const { theme, setTheme } = useSky();
   return (
-    <Section title="Light">
+    <Section title={t`Light`}>
       <fieldset className="options">
-        <legend className="unseen">Light</legend>
+        <legend className="unseen">{t`Light`}</legend>
         {LIGHTS.map((choice) => (
           <label key={choice.theme}>
             <input
@@ -223,7 +221,7 @@ function LightChoice() {
           </label>
         ))}
       </fieldset>
-      <p className="soft after">The street on the home screen always shows the real sky.</p>
+      <p className="soft after">{t`The street on the home screen always shows the real sky.`}</p>
     </Section>
   );
 }
@@ -232,42 +230,34 @@ function YourData() {
   const { propertiesUsed, propertyLimit, storageUsedBytes, storageLimitBytes, contactEmail } = useAccount();
   const { data, error } = useRead('get_backup');
   return (
-    <Section title="Your records">
-      <p>
-        They’re yours. Download everything in one ZIP: spreadsheets that open in Excel, a complete data file,
-        and every receipt, photo, and paper.
-      </p>
+    <Section title={t`Your records`}>
+      <p>{t`They’re yours. Download everything in one ZIP: spreadsheets that open in Excel, a complete data file, and every receipt, photo, and paper.`}</p>
       <p className="after">
-        <a className="button quiet" href="/api/export" download>
-          Download everything
-        </a>
+        <a className="button quiet" href="/api/export" download>{t`Download everything`}</a>
       </p>
       <dl className="facts">
         {data && (
           <div>
-            <dt>Weekly backup</dt>
+            <dt>{t`Weekly backup`}</dt>
             <dd>
-              {backupWords(data.backup)} <Link to="/backup">{data.backup ? 'See it' : 'Set it up'}</Link>
+              {backupWords(data.backup)} <Link to="/backup">{data.backup ? t`See it` : t`Set it up`}</Link>
             </dd>
           </div>
         )}
         <div>
-          <dt>Properties</dt>
-          <dd>{propertyLimit === null ? propertiesUsed : `${propertiesUsed} of ${propertyLimit}`}</dd>
+          <dt>{t`Properties`}</dt>
+          <dd>{propertyLimit === null ? propertiesUsed : t`${propertiesUsed} of ${propertyLimit}`}</dd>
         </div>
         <div>
-          <dt>Files</dt>
+          <dt>{t`Files`}</dt>
           <dd>
             {storageUsedBytes === 0 ? '0 MB' : fileSize(storageUsedBytes)}
-            {storageLimitBytes !== null && ` of ${fileSize(storageLimitBytes)}`}
+            {storageLimitBytes !== null && t` of ${fileSize(storageLimitBytes)}`}
           </dd>
         </div>
       </dl>
       {contactEmail && (
-        <p>
-          Need room for more? Write to{' '}
-          <a href={`mailto:${contactEmail}?subject=More%20properties`}>{contactEmail}</a>.
-        </p>
+        <p>{tx`Need room for more? Write to ${<a href={`mailto:${contactEmail}?subject=More%20properties`}>{contactEmail}</a>}.`}</p>
       )}
       <Problem error={error} />
     </Section>
@@ -275,31 +265,29 @@ function YourData() {
 }
 
 function backupWords(backup: Backup | null): string {
-  if (!backup) return 'Off.';
-  if (backup.isRunning) return `To ${backup.bucket}. It’s running now.`;
-  if (backup.problem) return `To ${backup.bucket}. It needs a look.`;
-  if (!backup.finishedAt) return `To ${backup.bucket}. The first one isn’t finished.`;
-  return `To ${backup.bucket}. Last one ${dayName(dayOf(backup.finishedAt), localDate(new Date()))}.`;
+  if (!backup) return t`Off.`;
+  if (backup.isRunning) return t`To ${backup.bucket}. It’s running now.`;
+  if (backup.problem) return t`To ${backup.bucket}. It needs a look.`;
+  if (!backup.finishedAt) return t`To ${backup.bucket}. The first one isn’t finished.`;
+  return t`To ${backup.bucket}. Last one ${dayName(dayOf(backup.finishedAt), localDate(new Date()))}.`;
 }
 
 function DeleteAccount() {
   const navigate = useNavigate();
   return (
-    <Section title="Leaving">
-      <p>Download everything first. Deleting is instant, and there’s no undo.</p>
+    <Section title={t`Leaving`}>
+      <p>{t`Download everything first. Deleting is instant, and there’s no undo.`}</p>
       <Confirm
-        label="Delete my account"
-        question="Delete your account?"
-        yes="Delete everything"
-        no="Stay"
+        label={t`Delete my account`}
+        question={t`Delete your account?`}
+        yes={t`Delete everything`}
+        no={t`Stay`}
         onYes={async () => {
           await op('delete_account');
           navigate('/sign-in', { replace: true });
           forgetEverything();
         }}
-      >
-        Every property, expense, and file that only you use will be gone for good.
-      </Confirm>
+      >{t`Every property, expense, and file that only you use will be gone for good.`}</Confirm>
     </Section>
   );
 }

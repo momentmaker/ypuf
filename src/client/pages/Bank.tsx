@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { CATEGORIES } from '../../shared/categories.ts';
-import { dayName, localDate, plural } from '../../shared/format.ts';
+import { dayName, localDate } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { BankLineRecord, Cluster } from '../../shared/records.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer } from '../bank.ts';
@@ -11,6 +12,7 @@ import { useAction, useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
 import { usePropertyNames } from '../properties.ts';
 import { namesOf } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { readStatement } from '../statement.ts';
 import { SayToAi } from '../ui/CopyText.tsx';
 import { CategorySelect, NameInput } from '../ui/ExpenseInputs.tsx';
@@ -19,13 +21,12 @@ import { FilePicker } from '../ui/FilePicker.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 
-const RENT = { to: '/rent', label: 'Rent' };
+const RENT = { to: '/rent', label: t`Rent` };
 /** The most the server takes at once. */
 const LINES_AT_ONCE = 1000;
 const ANSWERS_AT_ONCE = 200;
 
-const REQUEST =
-  'Look at the open bank lines in ypuf. Settle the ones ypuf is sure about. For the rest, tell me what you think each one is and why, and ask me before you settle it.';
+const REQUEST = t`Look at the open bank lines in ypuf. Settle the ones ypuf is sure about. For the rest, tell me what you think each one is and why, and ask me before you settle it.`;
 
 export function BankPage() {
   const clusters = useWritableClusters();
@@ -33,8 +34,8 @@ export function BankPage() {
   const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
   if (!cluster) {
     return (
-      <Page title="From your bank" back={RENT}>
-        <p>You can see these rentals, but not change them.</p>
+      <Page title={t`From your bank`} back={RENT}>
+        <p>{t`You can see these rentals, but not change them.`}</p>
       </Page>
     );
   }
@@ -54,7 +55,7 @@ async function importStatements(clusterId: string, files: File[]): Promise<Impor
     if (!statement || statement.lines.length === 0) {
       throw new ApiError(
         'invalid_input',
-        `Can’t read “${file.name}”. Download it from your bank as a CSV file, with a date, a description, and an amount.`,
+        t`Can’t read “${file.name}”. Download it from your bank as a CSV file, with a date, a description, and an amount.`,
       );
     }
     total.skipped += statement.skipped;
@@ -73,9 +74,9 @@ async function importStatements(clusterId: string, files: File[]): Promise<Impor
 
 function importedWords({ added, alreadyHere, skipped }: Imported): string {
   return [
-    `Added ${plural(added, 'line')}.`,
-    alreadyHere > 0 && `${alreadyHere} ${alreadyHere === 1 ? 'was' : 'were'} already here.`,
-    skipped > 0 && `Couldn’t read ${plural(skipped, 'row')}.`,
+    t`Added ${plural(added, 'line')}.`,
+    alreadyHere > 0 && t`${alreadyHere} ${alreadyHere === 1 ? 'was' : 'were'} already here.`,
+    skipped > 0 && t`Couldn’t read ${plural(skipped, 'row')}.`,
   ]
     .filter(Boolean)
     .join(' ');
@@ -96,7 +97,7 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
     const now = decisions.slice(0, ANSWERS_AT_ONCE);
     await op('settle_bank_lines', { clusterId, decisions: now });
     setAnswers({});
-    setWords(`${plural(now.length, 'line')} done.`);
+    setWords(t`${plural(now.length, 'line')} done.`);
   });
   const known = data?.lines.filter(({ suggestion }) => suggestion?.isSure) ?? [];
   const others = data?.lines.filter(({ suggestion }) => !suggestion?.isSure) ?? [];
@@ -118,7 +119,7 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
       </Section>
     );
   return (
-    <Page title="From your bank" back={RENT}>
+    <Page title={t`From your bank`} back={RENT}>
       <div className="toolbar">
         <FilePicker
           className={data?.open === 0 ? 'button' : 'button quiet'}
@@ -126,24 +127,18 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
           isMultiple
           isBusy={bring.isBusy}
           onPick={bring.run}
-        >
-          Add a statement
-        </FilePicker>
-        <p className="soft">
-          Sign in to your bank, download a CSV file, and choose it here. The same line never counts twice.
-        </p>
+        >{t`Add a statement`}</FilePicker>
+        <p className="soft">{t`Sign in to your bank, download a CSV file, and choose it here. The same line never counts twice.`}</p>
       </div>
       <p className="status" role="status">
         {words}
       </p>
       <Problem error={bring.error ?? error} />
-      {data?.open === 0 && <p className="nothing">Every line is taken care of.</p>}
-      {group('These look right', known)}
-      {group('What are these?', others)}
+      {data?.open === 0 && <p className="nothing">{t`Every line is taken care of.`}</p>}
+      {group(t`These look right`, known)}
+      {group(t`What are these?`, others)}
       {data && data.open > data.lines.length && (
-        <p className="nothing">
-          Showing the newest {data.lines.length} of {data.open}. The rest come up as you go.
-        </p>
+        <p className="nothing">{tx`Showing the newest ${data.lines.length} of ${data.open}. The rest come up as you go.`}</p>
       )}
       {data && data.open > 0 && (
         <div className="save-bar">
@@ -154,17 +149,17 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
             onClick={() => settle.run()}
           >
             {settle.isBusy
-              ? 'Saving…'
+              ? t`Saving…`
               : decisions.length === 0
-                ? 'Choose what they are'
-                : `Save ${plural(Math.min(decisions.length, ANSWERS_AT_ONCE), 'line')}`}
+                ? t`Choose what they are`
+                : t`Save ${plural(Math.min(decisions.length, ANSWERS_AT_ONCE), 'line')}`}
           </button>
           <Problem error={settle.error} />
         </div>
       )}
       {data && data.open > 0 && (
         <div className="after-list">
-          <SayToAi text={REQUEST}>Or let your AI go through them:</SayToAi>
+          <SayToAi text={REQUEST}>{t`Or let your AI go through them:`}</SayToAi>
         </div>
       )}
       <Handled clusterId={clusterId} today={today} />
@@ -191,16 +186,16 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
   const maybe = isUnsure ? suggestedAnswer(line) : null;
   const billName = (id: string) => {
     const bill = bills?.find((one) => one.id === id);
-    return bill ? `${bill.title}, due ${dayName(bill.dueOn, today)}` : 'A bill';
+    return bill ? t`${bill.title}, due ${dayName(bill.dueOn, today)}` : t`A bill`;
   };
   const maybeWords = () => {
     if (suggestion?.as === 'rent') {
       const lease = leases?.find(({ id }) => id === suggestion.leaseId);
-      return `Rent from ${lease ? namesOf(lease.tenants) : 'a tenant'}`;
+      return t`Rent from ${lease ? namesOf(lease.tenants) : t`a tenant`}`;
     }
     if (suggestion?.as !== 'expense') return '';
-    const place = properties.find(({ id }) => id === suggestion.propertyId)?.name ?? 'all of them';
-    return `${suggestion.name ?? CATEGORIES[suggestion.category].label} for ${place}, like last time`;
+    const place = properties.find(({ id }) => id === suggestion.propertyId)?.name ?? t`all of them`;
+    return t`${suggestion.name ?? CATEGORIES[suggestion.category].label} for ${place}, like last time`;
   };
   return (
     <li className="row">
@@ -217,15 +212,15 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
       <span className="answer">
         <select
           className="input"
-          aria-label={`What is ${line.description}?`}
+          aria-label={t`What is ${line.description}?`}
           value={answer.what}
           onChange={(event) => onAnswer({ ...answer, what: event.target.value })}
         >
-          <option value="">Skip for now</option>
+          <option value="">{t`Skip for now`}</option>
           {cameIn &&
             leases?.map(({ id, tenants, place }) => (
               <option key={id} value={`rent ${id}`}>
-                Rent from {namesOf(tenants)}, {place}
+                {tx`Rent from ${namesOf(tenants)}, ${place}`}
               </option>
             ))}
           {!cameIn &&
@@ -233,36 +228,34 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
               ?.filter(({ expenseId }) => expenseId === null)
               .map(({ id }) => (
                 <option key={id} value={`bill ${id}`}>
-                  Pays {billName(id)}
+                  {tx`Pays ${billName(id)}`}
                 </option>
               ))}
           {suggestion?.as === 'booked' && (
-            <option value={`booked ${suggestion.expenseId}`}>Already in your expenses</option>
+            <option value={`booked ${suggestion.expenseId}`}>{t`Already in your expenses`}</option>
           )}
-          <option value="expense">{cameIn ? 'A refund' : 'An expense'}</option>
-          <option value="ignore">Not about my rentals</option>
+          <option value="expense">{cameIn ? t`A refund` : t`An expense`}</option>
+          <option value="ignore">{t`Not about my rentals`}</option>
         </select>
         {answer.what === 'expense' && (
           <>
             <select
               className="input"
-              aria-label="Property"
+              aria-label={t`Property`}
               value={answer.propertyId}
               onChange={(event) => onAnswer({ ...answer, propertyId: event.target.value })}
             >
-              <option value="" disabled>
-                Which one?
-              </option>
+              <option value="" disabled>{t`Which one?`}</option>
               {properties.map(({ id, name }) => (
                 <option key={id} value={id}>
                   {name}
                 </option>
               ))}
-              <option value={SHARED}>Shared by all</option>
+              <option value={SHARED}>{t`Shared by all`}</option>
             </select>
             <NameInput
               className="input"
-              label="What for"
+              label={t`What for`}
               names={names}
               value={answer.name}
               onChange={(name) => {
@@ -297,16 +290,16 @@ function Handled({ clusterId, today }: { clusterId: string; today: string }) {
   const lines = data?.lines.filter(({ status }) => status !== 'open') ?? [];
   return (
     <details className="more after-list" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>What you did with earlier lines</summary>
+      <summary>{t`What you did with earlier lines`}</summary>
       <Problem error={takeBack.error ?? error} />
-      {data && lines.length === 0 && <p className="nothing">Nothing yet.</p>}
+      {data && lines.length === 0 && <p className="nothing">{t`Nothing yet.`}</p>}
       <ul className="rows">
         {lines.map((line) => (
           <li key={line.id} className="row">
             <span className="date soft">{dayName(line.postedOn, today)}</span>
             <span className="grow">
               <span className="name">{line.description}</span>
-              <span className="soft">{line.record ?? 'Not about your rentals'}</span>
+              <span className="soft">{line.record ?? t`Not about your rentals`}</span>
             </span>
             <span className="number">{dollars(line.amount)}</span>
             <button
@@ -314,9 +307,7 @@ function Handled({ clusterId, today }: { clusterId: string; today: string }) {
               className="text-button quiet"
               disabled={takeBack.isBusy}
               onClick={() => takeBack.run(line)}
-            >
-              Take it back
-            </button>
+            >{t`Take it back`}</button>
           </li>
         ))}
       </ul>

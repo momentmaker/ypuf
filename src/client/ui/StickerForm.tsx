@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { type StickerWords, WEEKDAYS, type Weekday } from '../../shared/repairs.ts';
+import { t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
 import { Field, Problem } from './Field.tsx';
 
@@ -76,15 +77,15 @@ export function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
   return (
     <form className="inline-form narrow" onSubmit={submit}>
       <Field
-        label="Where does the water shut off?"
-        hint="Say where it is and which way it turns, for someone who has never seen it."
+        label={t`Where does the water shut off?`}
+        hint={t`Say where it is and which way it turns, for someone who has never seen it.`}
         className="wide"
       >
         {(ids) => (
           <textarea
             {...ids}
             maxLength={300}
-            placeholder="Under the kitchen sink, back left. Turn the red handle to the right until it stops."
+            placeholder={t`Under the kitchen sink, back left. Turn the red handle to the right until it stops.`}
             value={typed.waterShutoff}
             // biome-ignore lint/a11y/noAutofocus: the person just opened this form
             autoFocus
@@ -92,30 +93,30 @@ export function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
           />
         )}
       </Field>
-      <Line label="Where’s the breaker box?" example="In the garage, gray door" {...line('breaker')} />
+      <Line label={t`Where’s the breaker box?`} example={t`In the garage, gray door`} {...line('breaker')} />
       <Line
-        label="Where does the gas shut off?"
-        example="At the meter outside, east wall"
+        label={t`Where does the gas shut off?`}
+        example={t`At the meter outside, east wall`}
         {...line('gasShutoff')}
       />
-      <Line label="Who can they call at any hour?" type="tel" longest={40} {...line('emergencyPhone')} />
+      <Line label={t`Who can they call at any hour?`} type="tel" longest={40} {...line('emergencyPhone')} />
       <Line
-        label="Anything else in an emergency?"
-        example="The side gate sticks. Lift it."
+        label={t`Anything else in an emergency?`}
+        example={t`The side gate sticks. Lift it.`}
         longest={500}
         isWide
         {...line('emergencyNotes')}
       />
-      <h3 className="sticker-part">What they’d text you about</h3>
+      <h3 className="sticker-part">{t`What they’d text you about`}</h3>
       <div className="form-row wide">
-        <Field label="Trash day">
+        <Field label={t`Trash day`}>
           {(ids) => (
             <select
               {...ids}
               value={typed.trashDay}
               onChange={(event) => change('trashDay')(event.target.value)}
             >
-              <option value="">Leave it out</option>
+              <option value="">{t`Leave it out`}</option>
               {WEEKDAYS.map((day) => (
                 <option key={day}>{day}</option>
               ))}
@@ -123,38 +124,34 @@ export function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
           )}
         </Field>
         <Line
-          label="More about the trash"
-          example="Recycling every other week. Bins go in the alley."
+          label={t`More about the trash`}
+          example={t`Recycling every other week. Bins go in the alley.`}
           {...line('trashNotes')}
         />
       </div>
       <div className="form-row wide">
-        <Line label="Wi-Fi name" hint="Only if you provide it." longest={32} {...line('wifiName')} />
-        <Line label="Wi-Fi password" longest={63} {...line('wifiPassword')} />
+        <Line label={t`Wi-Fi name`} hint={t`Only if you provide it.`} longest={32} {...line('wifiName')} />
+        <Line label={t`Wi-Fi password`} longest={63} {...line('wifiPassword')} />
       </div>
       <Line
-        label="Where do they park?"
-        example="Two spots in the driveway. Not on the grass."
+        label={t`Where do they park?`}
+        example={t`Two spots in the driveway. Not on the grass.`}
         isWide
         {...line('parking')}
       />
       <Line
-        label="How do they pay rent?"
-        hint="Leave out account numbers. An AI can’t change this without asking you."
-        example="Zelle to rent@example.com by the 1st"
+        label={t`How do they pay rent?`}
+        hint={t`Leave out account numbers. An AI can’t change this without asking you.`}
+        example={t`Zelle to rent@example.com by the 1st`}
         isWide
         {...line('howToPay')}
       />
-      <p className="hint">
-        Anyone who scans the sticker can read all of this. Leave out names, door codes, and alarm numbers.
-      </p>
+      <p className="hint">{t`Anyone who scans the sticker can read all of this. Leave out names, door codes, and alarm numbers.`}</p>
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : yes}
+          {save.isBusy ? t`Saving…` : yes}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>

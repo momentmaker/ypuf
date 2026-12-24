@@ -1,6 +1,7 @@
 import { readAmount } from '../shared/format.ts';
 import { type HouseRules, MOST_REMINDER_DAYS } from '../shared/house-rules.ts';
 import { toCents } from '../shared/money.ts';
+import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
 /** House rules as they are being typed. */
@@ -40,9 +41,9 @@ export function startRules({
 function toRepairRule({ limit, vendorIds }: TypedRules) {
   const amount = readAmount(limit);
   if (amount === null || toCents(amount) <= 0) {
-    throw new ApiError('invalid_input', 'Write the most a repair may cost, like 200.');
+    throw new ApiError('invalid_input', t`Write the most a repair may cost, like 200.`);
   }
-  if (vendorIds.length === 0) throw new ApiError('invalid_input', 'Pick who it may book.');
+  if (vendorIds.length === 0) throw new ApiError('invalid_input', t`Pick who it may book.`);
   return { limit: amount, vendorIds };
 }
 

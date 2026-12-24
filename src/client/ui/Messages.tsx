@@ -2,9 +2,11 @@ import { type FormEvent, useState } from 'react';
 import { dayName, dayOf, listOf } from '../../shared/format.ts';
 import { firstNamesOf, LETTER_KINDS, type LetterKind, writeLetter } from '../../shared/letters.ts';
 import type { LeaseDetail, Message } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
+import { tx } from '../rich.tsx';
 import { Confirm } from './Confirm.tsx';
 import { CopyText } from './CopyText.tsx';
 import { Field, Problem } from './Field.tsx';
@@ -27,22 +29,19 @@ export function Messages({ lease, today, canWrite }: MessagesProps) {
   return (
     <Section
       id="messages"
-      title="Messages"
+      title={t`Messages`}
       action={
         canWrite &&
         open !== 'new' && (
           <button type="button" className="text-button" onClick={() => setOpen('new')}>
-            Write to {firstNamesOf(lease.tenants)}
+            {tx`Write to ${firstNamesOf(lease.tenants)}`}
           </button>
         )
       }
     >
       {open === 'new' && <NewMessage lease={lease} today={today} onClose={close} />}
       {lease.messages.length === 0 && open !== 'new' && (
-        <p className="nothing">
-          Reminders, visits, and new leases. You see every word before it goes out, unless your house rules
-          say it can.
-        </p>
+        <p className="nothing">{t`Reminders, visits, and new leases. You see every word before it goes out, unless your house rules say it can.`}</p>
       )}
       <ul className="messages">
         {unsent.map((message) => (
@@ -74,8 +73,8 @@ export function Messages({ lease, today, canWrite }: MessagesProps) {
 }
 
 function sentWords({ sentBy, isText, to, phones }: Pick<Message, 'sentBy' | 'isText' | 'to' | 'phones'>) {
-  if (isText) return `Texted to ${listOf(phones.map(({ name }) => name))}`;
-  return sentBy === 'email' ? `Emailed to ${listOf(to)}` : 'Sent by you';
+  if (isText) return t`Texted to ${listOf(phones.map(({ name }) => name))}`;
+  return sentBy === 'email' ? t`Emailed to ${listOf(to)}` : t`Sent by you`;
 }
 
 interface UnsentProps {
@@ -97,36 +96,35 @@ function Unsent({ message, canWrite, onEdit }: UnsentProps) {
         {subject}
       </h3>
       <p className="soft">
-        {agent ? `${agent} wrote this. ` : ''}
+        {agent ? t`${agent} wrote this. ` : ''}
         {to.length > 0
-          ? `Not sent yet. It goes to ${listOf(to)}, and answers come to ${user.email}.`
-          : 'Not sent yet. Add an email address to the lease to send it from here.'}
+          ? t`Not sent yet. It goes to ${listOf(to)}, and answers come to ${user.email}.`
+          : t`Not sent yet. Add an email address to the lease to send it from here.`}
       </p>
       <p className="letter">{body}</p>
       {canWrite && (
         <div className="form-actions">
           {to.length > 0 && (
             <button type="button" className="button" disabled={send.isBusy} onClick={() => send.run()}>
-              {send.isBusy ? 'Sending…' : 'Email it'}
+              {send.isBusy ? t`Sending…` : t`Email it`}
             </button>
           )}
           <TextThem phones={phones} body={body} isBusy={text.isBusy} onSent={() => void text.run()} />
-          <button type="button" className="text-button" onClick={onEdit}>
-            Edit
-          </button>
+          <button type="button" className="text-button" onClick={onEdit}>{t`Edit`}</button>
           <CopyText text={body} />
-          <button type="button" className="text-button" disabled={mark.isBusy} onClick={() => mark.run()}>
-            I sent it myself
-          </button>
+          <button
+            type="button"
+            className="text-button"
+            disabled={mark.isBusy}
+            onClick={() => mark.run()}
+          >{t`I sent it myself`}</button>
           <Confirm
-            label="Delete"
+            label={t`Delete`}
             isQuiet
-            question={`Delete “${subject}”?`}
-            yes="Delete it"
+            question={t`Delete “${subject}”?`}
+            yes={t`Delete it`}
             onYes={() => op('delete_message', { messageId })}
-          >
-            Nobody has received it.
-          </Confirm>
+          >{t`Nobody has received it.`}</Confirm>
         </div>
       )}
       <Problem error={send.error ?? text.error ?? mark.error} />
@@ -143,7 +141,7 @@ interface TextProps {
 function MessageText({ subject, body, onChange }: TextProps) {
   return (
     <>
-      <Field label="Subject" className="wide">
+      <Field label={t`Subject`} className="wide">
         {(ids) => (
           <input
             {...ids}
@@ -154,7 +152,7 @@ function MessageText({ subject, body, onChange }: TextProps) {
           />
         )}
       </Field>
-      <Field label="Message" className="wide">
+      <Field label={t`Message`} className="wide">
         {(ids) => (
           <textarea
             {...ids}
@@ -185,7 +183,7 @@ function NewMessage({ lease, today, onClose }: { lease: LeaseDetail; today: stri
   };
   return (
     <form className="inline-form letter-form" onSubmit={submit}>
-      <Field label="What is it about?" className="wide">
+      <Field label={t`What is it about?`} className="wide">
         {(ids) => (
           <select
             {...ids}
@@ -207,11 +205,9 @@ function NewMessage({ lease, today, onClose }: { lease: LeaseDetail; today: stri
       <MessageText {...text} onChange={(part) => setText((all) => ({ ...all, ...part }))} />
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : 'Look it over'}
+          {save.isBusy ? t`Saving…` : t`Look it over`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>
@@ -235,11 +231,9 @@ function EditMessage({ message, onClose }: { message: Message; onClose: () => vo
       <MessageText {...text} onChange={(part) => setText((all) => ({ ...all, ...part }))} />
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : 'Save'}
+          {save.isBusy ? t`Saving…` : t`Save`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>

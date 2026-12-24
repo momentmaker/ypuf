@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import type { Property } from '../../shared/records.ts';
 import { JOB_IDS, JOBS, type JobId, type Repair, URGENCIES, type Urgency } from '../../shared/repairs.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { nameOf } from '../properties.ts';
@@ -52,14 +53,14 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
   };
   return (
     <form className="inline-form narrow" onSubmit={submit}>
-      <Field label="What’s wrong?" className="wide">
+      <Field label={t`What’s wrong?`} className="wide">
         {(ids) => (
           <input
             {...ids}
             required
             maxLength={200}
             autoComplete="off"
-            placeholder="Kitchen sink leaks"
+            placeholder={t`Kitchen sink leaks`}
             value={title}
             // biome-ignore lint/a11y/noAutofocus: the person just opened this form
             autoFocus
@@ -68,7 +69,7 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
         )}
       </Field>
       {!repair && properties.length > 1 && (
-        <Field label="Where?">
+        <Field label={t`Where?`}>
           {(ids) => (
             <select
               {...ids}
@@ -79,9 +80,7 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
                 setUnitId(null);
               }}
             >
-              <option value="" disabled>
-                Choose one
-              </option>
+              <option value="" disabled>{t`Choose one`}</option>
               {properties.map((one) => (
                 <option key={one.id} value={one.id}>
                   {nameOf(one)}
@@ -92,9 +91,9 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
         </Field>
       )}
       {property && (
-        <UnitSelect units={property.units} value={unitId} onChange={setUnitId} whole="The whole place" />
+        <UnitSelect units={property.units} value={unitId} onChange={setUnitId} whole={t`The whole place`} />
       )}
-      <Field label="How soon?">
+      <Field label={t`How soon?`}>
         {(ids) => (
           <select {...ids} value={urgency} onChange={(event) => setUrgency(event.target.value as Urgency)}>
             {URGENCIES.map((one) => (
@@ -105,10 +104,10 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
           </select>
         )}
       </Field>
-      <Field label="Kind of work">
-        {({ id }) => <JobSelect id={id} value={job} onChange={setJob} none="Not sure yet" />}
+      <Field label={t`Kind of work`}>
+        {({ id }) => <JobSelect id={id} value={job} onChange={setJob} none={t`Not sure yet`} />}
       </Field>
-      <Field label="Anything else to know" className="wide">
+      <Field label={t`Anything else to know`} className="wide">
         {(ids) => (
           <textarea
             {...ids}
@@ -118,7 +117,7 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
           />
         )}
       </Field>
-      <Field label="Who told you?">
+      <Field label={t`Who told you?`}>
         {(ids) => (
           <input
             {...ids}
@@ -129,7 +128,7 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
           />
         )}
       </Field>
-      <Field label="Their phone or email">
+      <Field label={t`Their phone or email`}>
         {(ids) => (
           <input
             {...ids}
@@ -142,11 +141,9 @@ export function RepairForm({ properties, repair, onSaved, onClose }: RepairFormP
       </Field>
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : repair ? 'Save' : 'Add it'}
+          {save.isBusy ? t`Saving…` : repair ? t`Save` : t`Add it`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
       </div>
       <Problem error={save.error} />
     </form>
@@ -165,7 +162,7 @@ export function JobSelect({ id, value, onChange, none }: JobSelectProps) {
   return (
     <select id={id} value={value} onChange={(event) => onChange(event.target.value as JobId | '')}>
       <option value="" disabled={none === undefined}>
-        {none ?? 'Choose one'}
+        {none ?? t`Choose one`}
       </option>
       {JOB_IDS.map((job) => (
         <option key={job} value={job}>

@@ -5,6 +5,7 @@ import { useAction } from '../data.ts';
 import { useSite } from '../site.tsx';
 import { Problem } from './Field.tsx';
 import './tell-me.css';
+import { t } from '../../shared/translate.ts';
 
 interface TellMeProps {
   /** Which home to write about. Null is only about the day ypuf opens. */
@@ -36,7 +37,7 @@ export function TellMe({ home, label, children, onAsked }: TellMeProps) {
     <form className="tell-me" onSubmit={submit}>
       <div className="tell-me-line">
         <label>
-          <span className="unseen">Your email</span>
+          <span className="unseen">{t`Your email`}</span>
           <input
             className="input"
             type="email"
@@ -50,7 +51,7 @@ export function TellMe({ home, label, children, onAsked }: TellMeProps) {
           />
         </label>
         <button type="submit" className="button" disabled={ask.isBusy}>
-          {ask.isBusy ? 'Sending…' : label}
+          {ask.isBusy ? t`Sending…` : label}
         </button>
       </div>
       {home && site?.isOpeningSoon && (
@@ -60,7 +61,7 @@ export function TellMe({ home, label, children, onAsked }: TellMeProps) {
             checked={wantsOpening}
             onChange={(event) => setWantsOpening(event.target.checked)}
           />
-          And tell me the day ypuf opens
+          {t`And tell me the day ypuf opens`}
         </label>
       )}
       <p className="tell-me-small">{children}</p>

@@ -44,6 +44,7 @@ import type {
 import type { WeekReport } from '../shared/report.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, PublicHome, TaxOverview } from '../shared/taxes.ts';
+import { plural, say, t } from '../shared/translate.ts';
 import type { LocalWeather } from '../shared/weather.ts';
 import type { YearInReview } from '../shared/year.ts';
 import type { YearEndCheck } from '../shared/year-end.ts';
@@ -108,7 +109,7 @@ export class ApiError extends Error {
   }
 }
 
-const UNREACHABLE = new ApiError('unreachable', 'Can’t reach ypuf. Check your connection and try again.');
+const UNREACHABLE = new ApiError('unreachable', t`Can’t reach ypuf. Check your connection and try again.`);
 
 interface ProblemReport {
   code?: string;
@@ -122,8 +123,8 @@ function readProblem(body: unknown): ProblemReport {
 }
 
 function tooManyTries(seconds: string | null): ApiError {
-  const wait = Number(seconds) > 0 ? `${seconds} second${seconds === '1' ? '' : 's'}` : 'a minute';
-  return new ApiError('too_many_tries', `Too many tries. Wait ${wait}, then try again.`);
+  const wait = Number(seconds) > 0 ? plural(Number(seconds), 'second') : t`a minute`;
+  return new ApiError('too_many_tries', t`Too many tries. Wait ${wait}, then try again.`);
 }
 
 async function send<Result>(url: string, init: RequestInit): Promise<Result> {
@@ -136,7 +137,7 @@ async function send<Result>(url: string, init: RequestInit): Promise<Result> {
   const { code, message } = readProblem(body);
   throw new ApiError(
     code ?? 'internal',
-    message ?? 'Something went wrong on our side. Try again in a minute.',
+    message ? say(message) : t`Something went wrong on our side. Try again in a minute.`,
   );
 }
 
@@ -198,7 +199,7 @@ export async function upload(file: File, options: UploadOptions): Promise<FileRe
   if (file.size > maxBytes) {
     throw new ApiError(
       'invalid_input',
-      `“${file.name}” is too big. Files can be up to ${maxBytes / 1024 ** 2} MB.`,
+      t`“${file.name}” is too big. Files can be up to ${maxBytes / 1024 ** 2} MB.`,
     );
   }
   return send(uploadUrl, { method: 'PUT', body: file });

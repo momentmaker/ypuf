@@ -2,10 +2,12 @@ import { useNavigate } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import { firstNamesOf, repairLetter } from '../../shared/letters.ts';
 import type { Repair } from '../../shared/repairs.ts';
+import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { leaseAt, namesOf } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { Problem } from './Field.tsx';
 
 interface TellTenantProps {
@@ -31,10 +33,10 @@ export function TellTenant({ repair, today }: TellTenantProps) {
     <li className="row">
       <span className="grow">
         <span className="name">{namesOf(lease.tenants)}</span>
-        <span className="soft">Lives {lease.unit === null ? 'here' : `in ${unitWords(lease.unit)}`}</span>
+        <span className="soft">{tx`Lives ${lease.unit === null ? t`here` : t`in ${unitWords(lease.unit)}`}`}</span>
       </span>
       <button type="button" className="text-button" disabled={write.isBusy} onClick={() => write.run()}>
-        {write.isBusy ? 'One moment…' : `Tell ${firstNamesOf(lease.tenants)}`}
+        {write.isBusy ? t`One moment…` : t`Tell ${firstNamesOf(lease.tenants)}`}
       </button>
       <Problem error={write.error} />
     </li>

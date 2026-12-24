@@ -1,4 +1,5 @@
 import type { CategoryId, DEDUCTIBLE } from '../shared/categories.ts';
+import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
 const THIS_SITE = 'https://this-site.invalid';
@@ -16,7 +17,7 @@ const UNSAFE_PROTOCOLS = ['javascript:', 'data:', 'blob:', 'vbscript:'];
 export function safeReturn(url: string | null | undefined, here: string): string {
   const target = url && URL.canParse(url, here) ? new URL(url, here) : null;
   if (!target || UNSAFE_PROTOCOLS.includes(target.protocol)) {
-    throw new ApiError('internal', 'That app gave an address we can’t open. Start again there.');
+    throw new ApiError('internal', t`That app gave an address we can’t open. Start again there.`);
   }
   return target.href;
 }
@@ -24,8 +25,8 @@ export function safeReturn(url: string | null | undefined, here: string): string
 export function placeName(redirect: string | null): string | null {
   if (!redirect || !URL.canParse(redirect)) return null;
   const { protocol, hostname } = new URL(redirect);
-  if (['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return 'an app on this computer';
-  return protocol === 'https:' ? hostname : 'an app on this device';
+  if (['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return t`an app on this computer`;
+  return protocol === 'https:' ? hostname : t`an app on this device`;
 }
 
 /** Starts a lease for a rental, or for one of its units. */

@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { EVERY_MONTHS, type EveryMonths, repeatWords } from '../../shared/bills.ts';
 import { capitalize } from '../../shared/format.ts';
 import type { Bill } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { isLoanLine, startBill, toBillFields, typeTitle, USUAL_BILLS, whoseBill } from '../bills.ts';
 import { useAction } from '../data.ts';
@@ -36,7 +37,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
   };
   return (
     <form className="inline-form" onSubmit={submit}>
-      <Field label="What is it for?" className="wide">
+      <Field label={t`What is it for?`} className="wide">
         {(ids) => (
           <>
             <input
@@ -59,7 +60,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
         )}
       </Field>
       {properties && !bill && (
-        <Field label="Property">
+        <Field label={t`Property`}>
           {({ id }) => (
             <PropertySelect
               id={id}
@@ -70,12 +71,12 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
           )}
         </Field>
       )}
-      <Field label="Tax line">
+      <Field label={t`Tax line`}>
         {({ id }) => (
           <CategorySelect id={id} value={typed.category} onChange={(category) => change({ category })} />
         )}
       </Field>
-      <Field label="Paid to, if you like">
+      <Field label={t`Paid to, if you like`}>
         {(ids) => (
           <input
             {...ids}
@@ -86,7 +87,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
           />
         )}
       </Field>
-      <Field label="Amount, if you know it">
+      <Field label={t`Amount, if you know it`}>
         {(ids) => (
           <input
             {...ids}
@@ -99,7 +100,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
           />
         )}
       </Field>
-      <Field label={typed.everyMonths ? 'Next due' : 'Due'}>
+      <Field label={typed.everyMonths ? t`Next due` : t`Due`}>
         {(ids) => (
           <input
             {...ids}
@@ -110,7 +111,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
           />
         )}
       </Field>
-      <Field label="How often">
+      <Field label={t`How often`}>
         {(ids) => (
           <select
             {...ids}
@@ -119,7 +120,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
               change({ everyMonths: value === ONCE ? null : (Number(value) as EveryMonths) })
             }
           >
-            <option value={ONCE}>Just once</option>
+            <option value={ONCE}>{t`Just once`}</option>
             {EVERY_MONTHS.map((months) => (
               <option key={months} value={months}>
                 {capitalize(repeatWords(months))}
@@ -130,8 +131,8 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
       </Field>
       {isLoanLine(typed.category) && (
         <fieldset className="loan-fields">
-          <legend>Want ypuf to split every payment? These are on your loan statement.</legend>
-          <Field label="Interest rate, %">
+          <legend>{t`Want ypuf to split every payment? These are on your loan statement.`}</legend>
+          <Field label={t`Interest rate, %`}>
             {(ids) => (
               <input
                 {...ids}
@@ -142,7 +143,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
               />
             )}
           </Field>
-          <Field label="What you still owe">
+          <Field label={t`What you still owe`}>
             {(ids) => (
               <input
                 {...ids}
@@ -153,7 +154,7 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
               />
             )}
           </Field>
-          <Field label="Escrow in each payment, if any">
+          <Field label={t`Escrow in each payment, if any`}>
             {(ids) => (
               <input
                 {...ids}
@@ -172,25 +173,23 @@ export function BillForm({ clusterId, propertyId, properties, bill, onClose }: B
           checked={typed.paysItself}
           onChange={(event) => change({ paysItself: event.target.checked })}
         />
-        The bank pays it by itself, so just put it in my books that day
+        {t`The bank pays it by itself, so just put it in my books that day`}
       </label>
       <div className="form-actions">
         <button type="submit" className="button" disabled={save.isBusy}>
-          {save.isBusy ? 'Saving…' : bill ? 'Save' : 'Add it'}
+          {save.isBusy ? t`Saving…` : bill ? t`Save` : t`Add it`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>
-          Cancel
-        </button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
         {bill && (
           <Confirm
-            label="Delete"
-            question={`Delete “${bill.title}”?`}
-            yes="Delete it"
+            label={t`Delete`}
+            question={t`Delete “${bill.title}”?`}
+            yes={t`Delete it`}
             onYes={() => op('delete_bill', { billId: bill.id })}
           >
             {bill.everyMonths
-              ? 'It won’t come back. What you already paid stays in your books.'
-              : 'ypuf will stop reminding you about it.'}
+              ? t`It won’t come back. What you already paid stays in your books.`
+              : t`ypuf will stop reminding you about it.`}
           </Confirm>
         )}
       </div>

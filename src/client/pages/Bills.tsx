@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { localDate, wholeAmount } from '../../shared/format.ts';
 import type { Cluster } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { monthlyTotal } from '../bills.ts';
 import { useRead } from '../data.ts';
@@ -15,8 +16,8 @@ export function BillsPage() {
   const cluster = useChosenCluster();
   if (!cluster) {
     return (
-      <Page title="Bills">
-        <p>Nothing is shared with you yet.</p>
+      <Page title={t`Bills`}>
+        <p>{t`Nothing is shared with you yet.`}</p>
       </Page>
     );
   }
@@ -33,13 +34,15 @@ function EveryBill({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const total = monthlyTotal(bills?.filter(({ expenseId }) => expenseId === null) ?? []);
   const needs = [...(home?.homes.flatMap((one) => one.needs) ?? []), ...(home?.mailbox.bills ?? [])];
   return (
-    <Page title="Bills" subtitle={total ? `About ${wholeAmount(total)} in a usual month` : undefined}>
+    <Page title={t`Bills`} subtitle={total ? t`About ${wholeAmount(total)} in a usual month` : undefined}>
       <div className="toolbar">
         <ClusterSelect value={clusterId} />
         {canWrite && !isAdding && (
-          <button type="button" className="button quiet" onClick={() => setAdding(true)}>
-            Add a bill
-          </button>
+          <button
+            type="button"
+            className="button quiet"
+            onClick={() => setAdding(true)}
+          >{t`Add a bill`}</button>
         )}
       </div>
       <Problem error={error} />

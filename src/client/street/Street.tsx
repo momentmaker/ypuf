@@ -1,18 +1,20 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { CategoryId } from '../../shared/categories.ts';
-import { capitalize, localDate, plural, recordWords } from '../../shared/format.ts';
+import { capitalize, localDate, recordWords } from '../../shared/format.ts';
 import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { mailLines, needPath, needWords } from '../../shared/need-words.ts';
 import { outsideWords } from '../../shared/outside.ts';
 import { roleAllows } from '../../shared/roles.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { freezeNight } from '../../shared/weather.ts';
 import { isYearEnd } from '../../shared/year.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
@@ -36,7 +38,7 @@ export function StreetPage() {
   const { data: home, error, reload } = useRead('get_home', { today });
   const { standAt } = useSky();
   const [first] = home?.homes ?? [];
-  useDocumentTitle('Home');
+  useDocumentTitle(t`Home`);
   useEffect(() => {
     if (first) standAt(first.state, first.zip);
   }, [first, standAt]);
@@ -47,11 +49,9 @@ export function StreetPage() {
       <Say>
         {error && (
           <>
-            <h1>Can’t see the street.</h1>
+            <h1>{t`Can’t see the street.`}</h1>
             <p>{error.message}</p>
-            <button type="button" className="button" onClick={reload}>
-              Try again
-            </button>
+            <button type="button" className="button" onClick={reload}>{t`Try again`}</button>
           </>
         )}
       </Say>
@@ -165,9 +165,7 @@ function Street({ home, today }: { home: Home; today: string }) {
                 {lastHere && !isAsleep && (
                   <p className="just-done">
                     {lastHere.words}.{' '}
-                    <UndoButton isBusy={undo.isBusy} onUndo={() => undo.run(lastHere)}>
-                      Undo
-                    </UndoButton>
+                    <UndoButton isBusy={undo.isBusy} onUndo={() => undo.run(lastHere)}>{t`Undo`}</UndoButton>
                   </p>
                 )}
               </div>
@@ -179,9 +177,9 @@ function Street({ home, today }: { home: Home; today: string }) {
             <Hillside homes={behind} />
             <div className="info">
               <h2>
-                <Link to="/properties">{capitalize(count(behind.length))} more</Link>
+                <Link to="/properties">{tx`${capitalize(count(behind.length))} more`}</Link>
               </h2>
-              <p className="what">Asleep. Nothing needed.</p>
+              <p className="what">{t`Asleep. Nothing needed.`}</p>
               {behind
                 .flatMap((one) => one.outside.map((what) => `${nameOf(one)}: ${outsideWords(what)}`))
                 .slice(0, MOST_HILL_NEWS)
@@ -242,42 +240,36 @@ function NoHousesYet({ canAdd, mailbox: { drafts, invitations } }: NoHousesYetPr
   if (found) {
     return (
       <>
-        <h1>Look what turned up.</h1>
+        <h1>{t`Look what turned up.`}</h1>
         <p>
-          {found.agent ?? 'Your AI'} found {recordWords(found)}. Check them, and your houses go up right here.
+          {tx`${found.agent ?? t`Your AI`} found ${recordWords(found)}. Check them, and your houses go up right here.`}
         </p>
-        <Link to={`/drafts/${found.clusterId}`} className="button">
-          Check them
-        </Link>
+        <Link to={`/drafts/${found.clusterId}`} className="button">{t`Check them`}</Link>
       </>
     );
   }
   if (invitations.length > 0) {
     return (
       <>
-        <h1>You’re invited.</h1>
+        <h1>{t`You’re invited.`}</h1>
         <p>{invitationLine(invitations)}</p>
-        <Link to="/mailbox" className="button">
-          Open the mailbox
-        </Link>
+        <Link to="/mailbox" className="button">{t`Open the mailbox`}</Link>
       </>
     );
   }
   return (
     <>
-      <h1>Quiet street.</h1>
+      <h1>{t`Quiet street.`}</h1>
       {canAdd ? (
         <>
-          <p>Add your first rental, and its house goes up right here.</p>
-          <Link to="/properties/new" className="button">
-            Add a property
-          </Link>
+          <p>{t`Add your first rental, and its house goes up right here.`}</p>
+          <Link to="/properties/new" className="button">{t`Add a property`}</Link>
           <p>
-            Got it all in a spreadsheet? <Link to="/bring-in">Your AI can bring it in</Link>
+            {tx`Got it all in a spreadsheet? ${<Link to="/bring-in">{t`Your AI can bring it in`}</Link>}`}
           </p>
         </>
       ) : (
-        <p>Nothing is shared with you yet.</p>
+        <p>{t`Nothing is shared with you yet.`}</p>
       )}
     </>
   );
@@ -302,8 +294,7 @@ function FreezeNews() {
   const waiting = cold.flatMap(({ tenants }) => tenants).filter(({ toldAt }) => toldAt === null).length;
   return (
     <p>
-      A hard freeze is coming {freezeNight(freeze)}, down to {freeze.low}°.{' '}
-      <Link to="/freeze">{waiting > 0 ? 'Tell your tenants' : 'Everyone knows'}</Link>
+      {tx`A hard freeze is coming ${freezeNight(freeze)}, down to ${freeze.low}°. ${<Link to="/freeze">{waiting > 0 ? t`Tell your tenants` : t`Everyone knows`}</Link>}`}
     </p>
   );
 }
@@ -314,9 +305,9 @@ function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMa
   const { sun } = useSky();
   const resting = isDaylight(sun.height) ? 'napping' : 'asleep';
   const line = isAsleep
-    ? `Nothing needs you. The whole street’s ${resting}.`
+    ? t`Nothing needs you. The whole street’s ${resting}.`
     : needsNothing
-      ? `The houses are ${resting}. Just the mail left.`
+      ? t`The houses are ${resting}. Just the mail left.`
       : needSummary(homes);
   return (
     <>
@@ -324,22 +315,22 @@ function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMa
       <p>{line}</p>
       {isAsleep && lastDone && (
         <p>
-          <UndoButton isBusy={isUndoing} onUndo={() => onUndo(lastDone)}>
-            Undo the last one
-          </UndoButton>
+          <UndoButton isBusy={isUndoing} onUndo={() => onUndo(lastDone)}>{t`Undo the last one`}</UndoButton>
         </p>
       )}
       {isAsleep && !lastDone && (
         <p>
-          {isYearEnd(today) ? <Link to="/year">See your year</Link> : <Link to="/report">See your week</Link>}
+          {isYearEnd(today) ? (
+            <Link to="/year">{t`See your year`}</Link>
+          ) : (
+            <Link to="/report">{t`See your week`}</Link>
+          )}
         </p>
       )}
       {!lastDone && <FreezeNews />}
       {!isAsleep && !isMailEmpty(mailbox) && (
         <p>
-          <button type="button" onClick={onOpenMail}>
-            There’s mail, too
-          </button>
+          <button type="button" onClick={onOpenMail}>{t`There’s mail, too`}</button>
         </p>
       )}
     </>
@@ -365,16 +356,16 @@ function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean
   );
   if (isAsleep) {
     const lines = [
-      ['Taxes', spent.taxes, rowsOf('taxes')],
-      ['Insurance', spent.insurance, rowsOf('insurance')],
-      ['Repairs', spent.repairs, rowsOf('repairs')],
-      ['Everything else', spent.everythingElse, `/properties/${home.id}?year=${year}`],
+      [t`Taxes`, spent.taxes, rowsOf('taxes')],
+      [t`Insurance`, spent.insurance, rowsOf('insurance')],
+      [t`Repairs`, spent.repairs, rowsOf('repairs')],
+      [t`Everything else`, spent.everythingElse, `/properties/${home.id}?year=${year}`],
     ] as const;
     return (
       <>
         {name}
         {news}
-        <p>Spent in {year}</p>
+        <p>{tx`Spent in ${year}`}</p>
         <strong>
           <Link to={rowsOf()}>{dollars(spent.total)}</Link>
         </strong>
@@ -398,10 +389,8 @@ function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean
       {children}
       {home.needs.length === 0 && (
         <>
-          <p className="what">Asleep. Nothing needed.</p>
-          <p className="year">
-            <Link to={rowsOf()}>{dollars(spent.total)}</Link> spent in {year}
-          </p>
+          <p className="what">{t`Asleep. Nothing needed.`}</p>
+          <p className="year">{tx`${<Link to={rowsOf()}>{dollars(spent.total)}</Link>} spent in ${year}`}</p>
         </>
       )}
     </>
@@ -439,9 +428,10 @@ function NextNeed({ home, today, onFinish }: NextNeedProps) {
       </div>
       {others.length > 0 && (
         <p>
-          <Link className="text-button" to={`/properties/${home.id}`}>
-            and {count(others.length)} more
-          </Link>
+          <Link
+            className="text-button"
+            to={`/properties/${home.id}`}
+          >{tx`and ${count(others.length)} more`}</Link>
         </p>
       )}
     </>
@@ -452,15 +442,15 @@ function MailWords({ mailbox }: { mailbox: Home['mailbox'] }) {
   if (isMailEmpty(mailbox)) {
     return (
       <>
-        <h2>Mailbox</h2>
-        <p className="what">Empty.</p>
+        <h2>{t`Mailbox`}</h2>
+        <p className="what">{t`Empty.`}</p>
       </>
     );
   }
   return (
     <>
       <h2>
-        <Link to="/mailbox">Mailbox</Link>
+        <Link to="/mailbox">{t`Mailbox`}</Link>
       </h2>
       <ul className="what">
         {mailLines(mailbox).map((line) => (
@@ -468,9 +458,7 @@ function MailWords({ mailbox }: { mailbox: Home['mailbox'] }) {
         ))}
       </ul>
       <div className="actions">
-        <Link className="do" to="/mailbox">
-          Open it
-        </Link>
+        <Link className="do" to="/mailbox">{t`Open it`}</Link>
       </div>
     </>
   );
@@ -480,13 +468,14 @@ function EmptyLotWords({ contactEmail, left }: { contactEmail: string | null; le
   if (left !== null && left <= 0) {
     return (
       <>
-        <h2>Street’s full</h2>
-        <p className="what">Got more rentals?</p>
+        <h2>{t`Street’s full`}</h2>
+        <p className="what">{t`Got more rentals?`}</p>
         {contactEmail && (
           <p>
-            <a className="text-button" href={`mailto:${contactEmail}?subject=More%20properties`}>
-              Ask for room
-            </a>
+            <a
+              className="text-button"
+              href={`mailto:${contactEmail}?subject=More%20properties`}
+            >{t`Ask for room`}</a>
           </p>
         )}
       </>
@@ -494,12 +483,10 @@ function EmptyLotWords({ contactEmail, left }: { contactEmail: string | null; le
   }
   return (
     <>
-      <h2>Empty lot</h2>
-      <p className="what">{left === null ? 'Room to grow.' : `Room for ${plural(left, 'house')}.`}</p>
+      <h2>{t`Empty lot`}</h2>
+      <p className="what">{left === null ? t`Room to grow.` : t`Room for ${plural(left, 'house')}.`}</p>
       <p>
-        <Link className="text-button" to="/properties/new">
-          Add a property
-        </Link>
+        <Link className="text-button" to="/properties/new">{t`Add a property`}</Link>
       </p>
     </>
   );

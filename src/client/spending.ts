@@ -2,6 +2,7 @@ import { CATEGORIES, CATEGORY_IDS, type CategoryId, DEDUCTIBLE, isDeductible } f
 import { capitalize, listOf } from '../shared/format.ts';
 import { fromCents, toCents } from '../shared/money.ts';
 import type { NameTotal, PropertySummary } from '../shared/records.ts';
+import { t } from '../shared/translate.ts';
 import { NO_NAME } from './links.ts';
 
 /** One line of a year's spending, with an amount for each property. */
@@ -39,8 +40,8 @@ function onForm(summaries: Summary[], category: CategoryId): SpendingRow {
 const isUsed = ({ amounts }: SpendingRow) => amounts.some((amount) => amount !== null);
 
 const APART: Record<string, string> = {
-  improvement: 'Improvements, depreciated over years',
-  principal: 'Loan principal and escrow, not deducted',
+  improvement: t`Improvements, depreciated over years`,
+  principal: t`Loan principal and escrow, not deducted`,
 };
 
 /** The way Schedule E lists it: by line, with improvements and loan principal set apart. */
@@ -52,7 +53,7 @@ export function irsWay(summaries: Summary[]): Spending {
     totals: [
       {
         key: 'deductible',
-        label: 'To deduct',
+        label: t`To deduct`,
         line: null,
         amounts: summaries.map((one) => one?.deductibleTotal ?? null),
         filter: { category: DEDUCTIBLE },
@@ -72,9 +73,9 @@ function whereWords(categories: CategoryId[], isNamed: boolean): string {
   return capitalize(
     [
       ...(lines.length > 0 ? [`${lines.length === 1 ? 'line' : 'lines'} ${listOf(lines)}`] : []),
-      ...(categories.includes('improvement') ? ['depreciated over years'] : []),
-      ...(categories.includes('principal') ? ['not deducted'] : []),
-      ...(isNamed ? [] : ['not named yet']),
+      ...(categories.includes('improvement') ? [t`depreciated over years`] : []),
+      ...(categories.includes('principal') ? [t`not deducted`] : []),
+      ...(isNamed ? [] : [t`not named yet`]),
     ].join(', '),
   );
 }
@@ -106,7 +107,7 @@ export function yourWay(summaries: Summary[]): Spending {
     totals: [
       {
         key: 'all',
-        label: 'All of it',
+        label: t`All of it`,
         line: null,
         amounts: summaries.map((one) =>
           one ? addUp([one.deductibleTotal, one.improvementTotal, one.principalTotal]) : null,

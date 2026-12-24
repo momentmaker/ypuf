@@ -1,8 +1,10 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { type AgentLogin, loginMessage } from '../../shared/agent-login.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { textLink } from '../links.ts';
+import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { CopyText, SayToAi } from './CopyText.tsx';
 import { Field, Problem } from './Field.tsx';
@@ -32,9 +34,9 @@ export function AiLogin() {
       <div className="ai-login">
         <p className="told-in" role="status">
           <Icon name="check" />
-          {login.name} is in.
+          {tx`${login.name} is in.`}
         </p>
-        <SayToAi text="What needs me at my rentals this month?">Try texting it:</SayToAi>
+        <SayToAi text={t`What needs me at my rentals this month?`}>{t`Try texting it:`}</SayToAi>
       </div>
     );
   }
@@ -45,11 +47,8 @@ export function AiLogin() {
   };
   return (
     <form className="ai-login" onSubmit={submit}>
-      <p>
-        Does yours have a phone number instead, like Instinct? Make it a login of its own, and save that in
-        its vault. It can then text your tenants, once you say yes.
-      </p>
-      <Field label="What’s it called?">
+      <p>{t`Does yours have a phone number instead, like Instinct? Make it a login of its own, and save that in its vault. It can then text your tenants, once you say yes.`}</p>
+      <Field label={t`What’s it called?`}>
         {(ids) => (
           <input
             {...ids}
@@ -63,11 +62,11 @@ export function AiLogin() {
       </Field>
       <label className="check">
         <input type="checkbox" checked={onlyLooks} onChange={(event) => setOnlyLooks(event.target.checked)} />
-        Only let it look, not change or send anything
+        {t`Only let it look, not change or send anything`}
       </label>
       <div className="form-actions">
         <button type="submit" className="button quiet" disabled={make.isBusy}>
-          {make.isBusy ? 'One moment…' : 'Make its login'}
+          {make.isBusy ? t`One moment…` : t`Make its login`}
         </button>
       </div>
       <Problem error={make.error} />
@@ -80,38 +79,32 @@ function SaveInVault({ login: { name, key } }: { login: AgentLogin }) {
   const { origin } = window.location;
   const message = loginMessage(origin, site?.isDemo ?? false);
   const fields = [
-    ['Website', `${origin}/agent`],
-    ['Username', name],
-    ['Password', key],
+    [t`Website`, `${origin}/agent`],
+    [t`Username`, name],
+    [t`Password`, key],
   ] as const;
   return (
     <div className="ai-login">
-      <h3>1. Text {name} this</h3>
+      <h3>{tx`1. Text ${name} this`}</h3>
       <p className="letter">{message}</p>
       <div className="form-actions">
-        <a className="button" href={textLink('', message)}>
-          Text it
-        </a>
+        <a className="button" href={textLink('', message)}>{t`Text it`}</a>
         <CopyText text={message} />
       </div>
-      <h3>2. Open the vault link it sends you, and save this login there</h3>
+      <h3>{t`2. Open the vault link it sends you, and save this login there`}</h3>
       <dl className="facts login-fields">
         {fields.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
             <dd>
               <code>{value}</code>
-              <CopyText text={value} label={`Copy ${label.toLowerCase()}`} />
+              <CopyText text={value} label={t`Copy ${label.toLowerCase()}`} />
             </dd>
           </div>
         ))}
       </dl>
-      <p className="soft after">
-        Keep this page open until it’s saved, because we can’t show the password again. Don’t text it.
-      </p>
-      <p className="soft after" role="status">
-        Waiting for {name} to sign in.
-      </p>
+      <p className="soft after">{t`Keep this page open until it’s saved, because we can’t show the password again. Don’t text it.`}</p>
+      <p className="soft after" role="status">{tx`Waiting for ${name} to sign in.`}</p>
     </div>
   );
 }

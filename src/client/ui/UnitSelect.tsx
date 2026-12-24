@@ -1,5 +1,6 @@
 import { unitWords } from '../../shared/buildings.ts';
 import type { Unit } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { Field } from './Field.tsx';
 
 interface UnitSelectProps {
@@ -14,7 +15,7 @@ interface UnitSelectProps {
 export function UnitSelect({ units, value, onChange, whole }: UnitSelectProps) {
   if (units.length === 0) return null;
   return (
-    <Field label="Which unit?">
+    <Field label={t`Which unit?`}>
       {(ids) => (
         <select
           {...ids}
@@ -23,9 +24,7 @@ export function UnitSelect({ units, value, onChange, whole }: UnitSelectProps) {
           onChange={(event) => onChange(event.target.value || null)}
         >
           {whole === undefined ? (
-            <option value="" disabled>
-              Choose one
-            </option>
+            <option value="" disabled>{t`Choose one`}</option>
           ) : (
             <option value="">{whole}</option>
           )}

@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router';
 import type { PropertySummary } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { irsWay, type Spending, yourWay } from '../spending.ts';
 
 const PARAM = 'by';
@@ -22,13 +23,9 @@ export function WaySwitch() {
     return `?${next}`;
   };
   return (
-    <nav className="ways-switch" aria-label="How to add it up">
-      <Link to={linkTo(YOURS)} replace aria-current={isYours || undefined}>
-        Your way
-      </Link>
-      <Link to={linkTo(null)} replace aria-current={isYours ? undefined : true}>
-        The IRS way
-      </Link>
+    <nav className="ways-switch" aria-label={t`How to add it up`}>
+      <Link to={linkTo(YOURS)} replace aria-current={isYours || undefined}>{t`Your way`}</Link>
+      <Link to={linkTo(null)} replace aria-current={isYours ? undefined : true}>{t`The IRS way`}</Link>
     </nav>
   );
 }

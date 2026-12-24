@@ -1,13 +1,15 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
-import { localDate, plural } from '../../shared/format.ts';
+import { localDate } from '../../shared/format.ts';
 import { MOST_REPORT_PHOTOS, type ScannedSticker } from '../../shared/repairs.ts';
 import { alsoKnows, trashNote, wifiCode } from '../../shared/sticker-words.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { ApiError, sticker as scanned } from '../api.ts';
 import { useAction } from '../data.ts';
 import { shrinkPhoto } from '../photos.ts';
 import { phoneLink } from '../repairs.ts';
+import { tx } from '../rich.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { CopyText } from '../ui/CopyText.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
@@ -33,7 +35,7 @@ export function UnitPage() {
       },
       (thrown: unknown) => {
         if (!isCurrent) return;
-        setProblem(thrown instanceof ApiError ? thrown.message : 'Something went wrong. Reload the page.');
+        setProblem(thrown instanceof ApiError ? thrown.message : t`Something went wrong. Reload the page.`);
       },
     );
     return () => {
@@ -43,13 +45,13 @@ export function UnitPage() {
 
   if (problem !== null) {
     return (
-      <PublicPage title="Need to stop the water?">
+      <PublicPage title={t`Need to stop the water?`}>
         <FindTheWater />
         <p className="after soft">{problem}</p>
       </PublicPage>
     );
   }
-  if (!sticker) return <PublicPage title="One moment">{null}</PublicPage>;
+  if (!sticker) return <PublicPage title={t`One moment`}>{null}</PublicPage>;
   const { street, city, state, zip, unit } = sticker;
   return (
     <PublicPage
@@ -71,11 +73,8 @@ export function UnitPage() {
 function FindTheWater() {
   return (
     <>
-      <p className="first-thing">
-        Find where the pipe comes in: under the kitchen sink, by the water heater, in the garage, or in a box
-        near the street.
-      </p>
-      <p>Turn a round handle to the right until it stops. Turn a lever until it sits across the pipe.</p>
+      <p className="first-thing">{t`Find where the pipe comes in: under the kitchen sink, by the water heater, in the garage, or in a box near the street.`}</p>
+      <p>{t`Turn a round handle to the right until it stops. Turn a lever until it sits across the pipe.`}</p>
     </>
   );
 }
@@ -83,20 +82,18 @@ function FindTheWater() {
 function Emergency({ sticker }: { sticker: ScannedSticker }) {
   const { waterShutoff, breaker, gasShutoff, emergencyPhone, emergencyNotes } = sticker;
   const facts: [string, string | null][] = [
-    ['Power', breaker],
-    ['Gas', gasShutoff],
-    ['Good to know', emergencyNotes],
+    [t`Power`, breaker],
+    [t`Gas`, gasShutoff],
+    [t`Good to know`, emergencyNotes],
   ];
   const known = facts.filter(([, value]) => value !== null);
   return (
-    <Section title="Stop the water">
+    <Section title={t`Stop the water`}>
       {waterShutoff === null ? <FindTheWater /> : <p className="first-thing">{waterShutoff}</p>}
-      <p className="soft">Just a toilet or a sink? There’s a small valve right behind it or under it.</p>
+      <p className="soft">{t`Just a toilet or a sink? There’s a small valve right behind it or under it.`}</p>
       <div className="first-actions">
         {emergencyPhone && <CallButton phone={emergencyPhone} />}
-        <a href="#report" className="button quiet to-report">
-          Tell them what broke
-        </a>
+        <a href="#report" className="button quiet to-report">{t`Tell them what broke`}</a>
       </div>
       <dl className="facts after">
         {known.map(([label, value]) => (
@@ -106,8 +103,8 @@ function Emergency({ sticker }: { sticker: ScannedSticker }) {
           </div>
         ))}
         <div>
-          <dt>Smell gas?</dt>
-          <dd>Get everyone out first and leave the lights alone. Then call 911 from outside.</dd>
+          <dt>{t`Smell gas?`}</dt>
+          <dd>{t`Get everyone out first and leave the lights alone. Then call 911 from outside.`}</dd>
         </div>
       </dl>
     </Section>
@@ -119,11 +116,11 @@ function LivingHere({ sticker }: { sticker: ScannedSticker }) {
   const { trashDay, trashNotes, wifiName, wifiPassword, parking, howToPay } = sticker;
   const soon = trashDay && trashNote(trashDay, localDate(new Date()));
   return (
-    <Section title="Living here">
+    <Section title={t`Living here`}>
       <dl className="facts">
         {trashDay && (
           <div>
-            <dt>Trash day</dt>
+            <dt>{t`Trash day`}</dt>
             <dd>
               <p>
                 {trashDay}
@@ -135,7 +132,7 @@ function LivingHere({ sticker }: { sticker: ScannedSticker }) {
         )}
         {wifiName && (
           <div>
-            <dt>Wi-Fi</dt>
+            <dt>{t`Wi-Fi`}</dt>
             <dd>
               <Wifi name={wifiName} password={wifiPassword} />
             </dd>
@@ -143,13 +140,13 @@ function LivingHere({ sticker }: { sticker: ScannedSticker }) {
         )}
         {parking && (
           <div>
-            <dt>Parking</dt>
+            <dt>{t`Parking`}</dt>
             <dd>{parking}</dd>
           </div>
         )}
         {howToPay && (
           <div>
-            <dt>Paying rent</dt>
+            <dt>{t`Paying rent`}</dt>
             <dd>{howToPay}</dd>
           </div>
         )}
@@ -165,12 +162,12 @@ function Wifi({ name, password }: { name: string; password: string | null }) {
       {password && (
         <span className="wifi-password">
           <code>{password}</code>
-          <CopyText text={password} label="Copy password" />
+          <CopyText text={password} label={t`Copy password`} />
         </span>
       )}
       <details className="more wifi-guest">
-        <summary>Let a guest scan it</summary>
-        <QrCode text={wifiCode(name, password)} label={`Code that joins ${name}`} />
+        <summary>{t`Let a guest scan it`}</summary>
+        <QrCode text={wifiCode(name, password)} label={t`Code that joins ${name}`} />
       </details>
     </>
   );
@@ -179,7 +176,7 @@ function Wifi({ name, password }: { name: string; password: string | null }) {
 function CallButton({ phone }: { phone: string }) {
   return (
     <a className="button" href={phoneLink(phone)}>
-      Call {phone}
+      {tx`Call ${phone}`}
     </a>
   );
 }
@@ -199,16 +196,14 @@ function Report({ token, phone }: { token: string; phone: string | null }) {
   const [sent, setSent] = useState<Sent | null>(null);
   if (!sent) return <ReportForm token={token} onSent={setSent} />;
   return (
-    <Section title="It’s on their list">
+    <Section title={t`It’s on their list`}>
       <div role="status">
         <p>
-          Whoever looks after this place can see your report now.
-          {sent.isUrgent && ' If it can’t wait, call them too.'}
+          {tx`Whoever looks after this place can see your report now.${sent.isUrgent && t` If it can’t wait, call them too.`}`}
         </p>
         {sent.lostPhotos > 0 && (
           <p className="after">
-            {plural(sent.lostPhotos, 'photo')} didn’t go through, but the report did. Keep the photos to show
-            them.
+            {tx`${plural(sent.lostPhotos, 'photo')} didn’t go through, but the report did. Keep the photos to show them.`}
           </p>
         )}
       </div>
@@ -218,9 +213,11 @@ function Report({ token, phone }: { token: string; phone: string | null }) {
         </p>
       )}
       <p className="after">
-        <button type="button" className="text-button" onClick={() => setSent(null)}>
-          Report something else
-        </button>
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => setSent(null)}
+        >{t`Report something else`}</button>
       </p>
     </Section>
   );
@@ -253,23 +250,23 @@ function ReportForm({ token, onSent }: { token: string; onSent: (sent: Sent) => 
     void send.run();
   };
   return (
-    <Section title="Tell them what broke" id="report">
+    <Section title={t`Tell them what broke`} id="report">
       <form className="form" onSubmit={submit}>
-        <Field label="What’s wrong?">
+        <Field label={t`What’s wrong?`}>
           {(ids) => (
             <input
               {...ids}
               required
               maxLength={120}
               autoComplete="off"
-              placeholder="Water under the kitchen sink"
+              placeholder={t`Water under the kitchen sink`}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
           )}
         </Field>
         <fieldset className="options">
-          <legend>Can it wait?</legend>
+          <legend>{t`Can it wait?`}</legend>
           <label>
             <input
               type="radio"
@@ -278,7 +275,7 @@ function ReportForm({ token, onSent }: { token: string; onSent: (sent: Sent) => 
               checked={isUrgent === true}
               onChange={() => setUrgent(true)}
             />
-            No. It’s water, heat, power, or not safe
+            {t`No. It’s water, heat, power, or not safe`}
           </label>
           <label>
             <input
@@ -288,23 +285,23 @@ function ReportForm({ token, onSent }: { token: string; onSent: (sent: Sent) => 
               checked={isUrgent === false}
               onChange={() => setUrgent(false)}
             />
-            Yes, a few days is fine
+            {t`Yes, a few days is fine`}
           </label>
         </fieldset>
         <PhotoPicker photos={photos} onChange={setPhotos} />
-        <Field label="Anything else?">
+        <Field label={t`Anything else?`}>
           {(ids) => (
             <textarea
               {...ids}
               maxLength={2000}
-              placeholder="When it started, and when someone can come by"
+              placeholder={t`When it started, and when someone can come by`}
               value={details}
               onChange={(event) => setDetails(event.target.value)}
             />
           )}
         </Field>
         <div className="form-row">
-          <Field label="Your name">
+          <Field label={t`Your name`}>
             {(ids) => (
               <input
                 {...ids}
@@ -315,7 +312,7 @@ function ReportForm({ token, onSent }: { token: string; onSent: (sent: Sent) => 
               />
             )}
           </Field>
-          <Field label="Your phone or email">
+          <Field label={t`Your phone or email`}>
             {(ids) => (
               <input
                 {...ids}
@@ -328,7 +325,7 @@ function ReportForm({ token, onSent }: { token: string; onSent: (sent: Sent) => 
         </div>
         <div className="form-actions">
           <button type="submit" className="button" disabled={send.isBusy}>
-            {send.isBusy ? 'Sending…' : 'Send it'}
+            {send.isBusy ? t`Sending…` : t`Send it`}
           </button>
         </div>
         <Problem error={send.error} />
@@ -368,22 +365,20 @@ function PhotoPicker({ photos, onChange }: PhotoPickerProps) {
         <ul className="picked">
           {photos.map((photo, i) => (
             <li key={photo.id}>
-              <img className="thumb" src={photo.preview} alt={`${i + 1} of ${photos.length} to send`} />
+              <img className="thumb" src={photo.preview} alt={t`${i + 1} of ${photos.length} to send`} />
               <button
                 type="button"
                 className="text-button quiet"
-                aria-label={`Remove photo ${i + 1}`}
+                aria-label={t`Remove photo ${i + 1}`}
                 onClick={() => remove(photo)}
-              >
-                Remove
-              </button>
+              >{t`Remove`}</button>
             </li>
           ))}
         </ul>
       )}
       {room > 0 && (
         <label className="button quiet pick">
-          {isBusy ? 'One moment…' : photos.length === 0 ? 'Add photos' : 'Add another photo'}
+          {isBusy ? t`One moment…` : photos.length === 0 ? t`Add photos` : t`Add another photo`}
           <input
             type="file"
             className="unseen"
@@ -398,10 +393,12 @@ function PhotoPicker({ photos, onChange }: PhotoPickerProps) {
           />
         </label>
       )}
-      {photos.length === 0 && <p className="hint">Up to {MOST_REPORT_PHOTOS}. They help more than words.</p>}
+      {photos.length === 0 && (
+        <p className="hint">{tx`Up to ${MOST_REPORT_PHOTOS}. They help more than words.`}</p>
+      )}
       {unreadable > 0 && (
         <p className="problem" role="alert">
-          {plural(unreadable, 'photo')} couldn’t be opened. Try a screenshot of it.
+          {tx`${plural(unreadable, 'photo')} couldn’t be opened. Try a screenshot of it.`}
         </p>
       )}
     </div>
