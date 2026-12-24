@@ -134,6 +134,6 @@ Your `hosting.json` and `secrets.env` stay as they are.
 - **"This ypuf is private."** That email address isn't in `people`, and nobody invited it. Add it to `hosting.json` and run `pnpm ship` again.
 - **You're signed out right away, or an AI can't connect.** `address` has to be exactly what's in the browser's address bar. Fix it and run `pnpm ship` again.
 - **"Worker exceeded resource limits."** That's the free plan's 10 milliseconds. See [What it costs](#what-it-costs).
-- **An emailed receipt never shows up.** In Settings, open your group and look under **What changed**. If the email isn't there either, check that subaddressing is on, and that `receipts@` has a rule in Email Routing.
+- **An emailed receipt never shows up.** In **Settings**, open your cluster under **Sharing**, and look under **What changed**. If the email isn't there either, check that subaddressing is on, and that `receipts@` has a rule in Email Routing.
 - **Anything else.** Watch what the server says while you try it again: `pnpm exec cf observability tail --worker ypuf`
 - **You deleted something you need.** Cloudflare keeps every minute of the database for 7 days, or 30 on the paid plan. Run `pnpm exec cf d1 time-travel --help`. It brings back the records for everyone, but not the files.
