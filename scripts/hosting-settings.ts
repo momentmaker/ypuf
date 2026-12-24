@@ -41,6 +41,15 @@ const HostingSettings = z.strictObject({
   sourceUrl: z
     .union([z.literal(''), z.url({ protocol: /^https$/ })], 'Use an https:// address, or leave it empty')
     .default(''),
+  /** The cloud region closest to the database. Without it, ypuf runs near each visitor and every query travels. */
+  runNear: z
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .regex(/^(aws|gcp|azure):[a-z0-9-]+$/, 'Use a region such as aws:us-east-1, or leave it empty'),
+    ])
+    .default(''),
   /** For showing ypuf to people. Anyone gets made-up rentals for a day, and nobody can keep an account. */
   isDemo: z
     .boolean()

@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
       compatibilityFlags: ['nodejs_compat'],
       entrypoint: 'src/server/index.ts',
       observability: { enabled: true },
+      ...(hosting.runNear && { placement: { region: hosting.runNear } }),
       domains: isOnOwnDomain ? [hostname] : [],
       // Only these addresses reach the server. Everything else is the website.
       assets: {

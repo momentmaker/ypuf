@@ -67,6 +67,7 @@ cp hosting.example.json hosting.json
 | `contactEmail`          | Shown to people who reach a limit. Leave it empty if there are no limits                                                                          |
 | `inboxDomain`           | Where people can email receipts, such as `example.com`. Leave it empty until you've [set that up](#take-receipts-by-email)                        |
 | `sourceUrl`             | Where people can read your copy's code, if you share it. The landing page then says it's open source, with a link. Leave it empty otherwise       |
+| `runNear`               | A cloud region close to your database, such as `aws:us-east-1`, which makes every page faster. Not in the example file                            |
 | `propertyLimit`         | Properties for each account, or `"unlimited"`                                                                                                     |
 | `storageLimitMb`        | Megabytes of files for each account, or `"unlimited"`                                                                                             |
 | `backupRequestsPerHour` | Keep 40 on the free plan. On the paid plan, 1000 is fine                                                                                          |

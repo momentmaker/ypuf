@@ -23,6 +23,7 @@ describe('the settings of an install', () => {
       contactEmail: '',
       inboxDomain: '',
       sourceUrl: '',
+      runNear: '',
       propertyLimit: 'unlimited',
       storageLimitMb: 'unlimited',
       backupRequestsPerHour: '40',
@@ -51,6 +52,7 @@ describe('the settings of an install', () => {
     ['a limit that is not a number', { propertyLimit: 'lots' }, 'propertyLimit'],
     ['an inbox that is an address, not a domain', { inboxDomain: 'receipts@example.com' }, 'inboxDomain'],
     ['source code that is not at a web address', { sourceUrl: 'my-code' }, 'sourceUrl'],
+    ['a region without its provider', { runNear: 'us-east-1' }, 'runNear'],
     ['a misspelled setting', { propertyLimits: 5 }, 'propertyLimits'],
   ])('refuses %s, and names the setting', (_what, changes, name) => {
     expect(() => parse(changes)).toThrow(name);
@@ -58,6 +60,10 @@ describe('the settings of an install', () => {
 
   it('can be open to anyone', () => {
     expect(parse({ people: 'anyone' }).people).toBe('anyone');
+  });
+
+  it('can run near its database', () => {
+    expect(parse({ runNear: 'aws:us-east-1' }).runNear).toBe('aws:us-east-1');
   });
 
   it('says so when the file is not JSON', () => {
