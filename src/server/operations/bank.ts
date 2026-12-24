@@ -7,7 +7,14 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { type NamedExpense, tieNames } from './expense-names.ts';
-import { expenseColumns, expenseFields, expenseLabel, paymentPart, withCategories } from './expenses.ts';
+import {
+  expenseColumns,
+  expenseFields,
+  expenseLabel,
+  improvementFields,
+  paymentPart,
+  withCategories,
+} from './expenses.ts';
 import { amount, date, id, line } from './fields.ts';
 import { dayFor, type LeaseRow, SELECT_LEASE, standing, tenantNames, tenantsOf } from './leases.ts';
 import { checkParts, columnsOf, MOST_PARTS, namesIn, part } from './payments.ts';
@@ -33,6 +40,7 @@ const decision = z.discriminatedUnion('as', [
       name: paymentPart.name,
       vendor: expenseFields.vendor,
       description: expenseFields.description,
+      ...improvementFields,
     })
     .describe('A new expense'),
   z
@@ -232,11 +240,18 @@ async function planFor(ctx: ClusterContext, decisions: Decision[], found: Found)
         plan.links.push({ ...link, expenseId: one.expenseId });
         break;
       case 'expense': {
-        const { propertyId, name, vendor, description: what } = one;
+        const { propertyId, name, description: what, vendor, inServiceOn, depreciatesAs } = one;
         const category = categories.get(one.lineId);
         if (!category) throw new Error('withCategories returns every decision');
         if (propertyId && !found.properties.has(propertyId)) throw notFound('property');
-        const details = { propertyId, category, vendor, description: what ?? description };
+        const details = {
+          propertyId,
+          category,
+          vendor,
+          description: what ?? description,
+          inServiceOn,
+          depreciatesAs,
+        };
         const expenseId = spend(expenseColumns({ ...spent, ...details }));
         if (name) plan.names.push({ expenseId, name, category });
         plan.links.push({ ...link, expenseId });

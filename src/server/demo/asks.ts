@@ -68,8 +68,18 @@ const week: Script = async (use, { day }) => {
   );
 };
 
+const SATURDAY = 6;
+const SUNDAY = 0;
+
+/** In two days, or on Monday when that's a weekend. */
+function nextVisit(day: Stage['day']): string {
+  const isWeekend = (date: string) => [SATURDAY, SUNDAY].includes(new Date(date).getUTCDay());
+  return [2, 3, 4].map(day).find((date) => !isWeekend(date)) ?? day(2);
+}
+
 const sink: Script = async (use, stage) => {
   const { clusterId, day } = stage;
+  const visit = nextVisit(day);
   const repairs = await use<Repair[]>('Read Priya’s report and photo', 'list_repairs', { clusterId });
   const leak = repairs.find(({ title, status }) => title.includes('sink') && status === 'new');
   if (!leak) return done(ALREADY, '/repairs', 'See your repairs');
@@ -78,7 +88,7 @@ const sink: Script = async (use, stage) => {
   await use('Wrote down the visit', 'schedule_repair', {
     repairId: leak.id,
     vendorId: plumber?.id ?? null,
-    scheduledOn: day(2),
+    scheduledOn: visit,
     arrival: 'between 1 and 4',
   });
   const lease = await leaseOf(use, stage, 'Priya');
@@ -88,9 +98,9 @@ const sink: Script = async (use, stage) => {
     {
       leaseId: lease.id,
       subject: 'Your kitchen sink',
-      body: `Hi Priya,\n\nThank you for telling me about the sink, and for the photo.\n\n${plumber?.name ?? 'A plumber'} comes on ${spokenDay(day(2))}, between 1 and 4. You don’t have to be there. If that doesn’t work, tell me a day that does.\n\nUntil then, please keep the bucket under it and use the faucet as little as you can.\n\nThank you,\nSam`,
+      body: `Hi Priya,\n\nThank you for telling me about the sink, and for the photo.\n\n${plumber?.name ?? 'A plumber'} comes on ${spokenDay(visit)}, between 1 and 4. You don’t have to be there. If that doesn’t work, tell me a day that does.\n\nUntil then, please keep the bucket under it and use the faucet as little as you can.\n\nThank you,\nSam`,
     },
-    `I put ${plumber?.name ?? 'the plumber'} down for ${spokenDay(day(2))}, and wrote to Priya. Call them to confirm: I can’t phone anyone. Is the message to Priya all right?`,
+    `I put ${plumber?.name ?? 'the plumber'} down for ${spokenDay(visit)}, and wrote to Priya. Call them to confirm: I can’t phone anyone. Is the message to Priya all right?`,
   );
 };
 
