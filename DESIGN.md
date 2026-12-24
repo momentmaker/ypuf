@@ -170,6 +170,10 @@ Marcellus is for place names and headings, in its one weight (400). Hanken Grote
 - **Body:** all text and controls. Paragraphs stop at 66ch. Names use 500; buttons and totals use 600.
 - **Label:** field labels, hints, and table headings; hints use 400. Only the phone tabs go smaller (0.8125rem).
 
+### Chinese
+
+Headings are in Songti or Noto Serif, which have the same contrast of thick and thin as Marcellus, and text is in PingFang or Noto Sans. Both come with the device, because a Chinese web font is several megabytes. Latin letters and numbers keep our own fonts. Headings get more line height and no tight spacing, and the headline on a phone is small enough that no word breaks in the middle.
+
 ## Layout
 
 Content is up to 1320px wide, with `--side` margins of at least 60px (32px from 761 to 920px, 20px on phones). The top bar is 92px high, 64px on phones. The strip is 216px, or 300px with a house; on phones, 184px and 340px. It grows when a title needs two lines.

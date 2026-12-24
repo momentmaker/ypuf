@@ -44,7 +44,7 @@ import type {
 import type { WeekReport } from '../shared/report.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, PublicHome, TaxOverview } from '../shared/taxes.ts';
-import { plural, say, t } from '../shared/translate.ts';
+import { pageLocale, plural, say, t } from '../shared/translate.ts';
 import type { LocalWeather } from '../shared/weather.ts';
 import type { YearInReview } from '../shared/year.ts';
 import type { YearEndCheck } from '../shared/year-end.ts';
@@ -116,6 +116,9 @@ interface ProblemReport {
   message?: string;
 }
 
+/** What is wrong with a form comes as a list with marks and the names of its fields. The first line says it. */
+const withoutMarks = (message: string): string => /^✖ (.+)/.exec(message)?.[1] ?? message;
+
 /** Our own answers wrap the problem in `error`. The sign-in library's don't. */
 function readProblem(body: unknown): ProblemReport {
   const report = (body ?? {}) as ProblemReport & { error?: ProblemReport };
@@ -128,7 +131,8 @@ function tooManyTries(seconds: string | null): ApiError {
 }
 
 async function send<Result>(url: string, init: RequestInit): Promise<Result> {
-  const response = await fetch(url, init).catch(() => {
+  const headers = { ...init.headers, 'accept-language': pageLocale() };
+  const response = await fetch(url, { ...init, headers }).catch(() => {
     throw UNREACHABLE;
   });
   const body: unknown = await response.json().catch(() => null);
@@ -137,7 +141,7 @@ async function send<Result>(url: string, init: RequestInit): Promise<Result> {
   const { code, message } = readProblem(body);
   throw new ApiError(
     code ?? 'internal',
-    message ? say(message) : t`Something went wrong on our side. Try again in a minute.`,
+    message ? say(withoutMarks(message)) : t`Something went wrong on our side. Try again in a minute.`,
   );
 }
 

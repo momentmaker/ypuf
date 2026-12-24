@@ -3,7 +3,7 @@ import { zh } from '../../src/shared/zh.ts';
 import { errorsIn, keysIn } from './translatable.ts';
 
 const files = import.meta.glob<string>(
-  ['../../src/{client,shared}/**/*.{ts,tsx}', '!**/zh.ts', '!**/translate.ts', '!**/rich.tsx'],
+  ['../../src/**/*.{ts,tsx}', '!**/zh.ts', '!**/translate.ts', '!**/rich.tsx'],
   { query: '?raw', import: 'default', eager: true },
 );
 const server = import.meta.glob<string>('../../src/server/**/*.ts', {
@@ -17,12 +17,12 @@ const used = new Set(Object.values(files).flatMap(keysIn));
 const placesIn = (text: string): Set<string> => new Set(text.match(/\{\d+\}/g));
 
 describe('the Chinese dictionary', () => {
-  it('has everything the pages say', () => {
+  it('has everything the pages and the emails say', () => {
     const missing = [...used].filter((key) => LETTERS.test(key) && zh.words[key] === undefined);
     expect(missing).toEqual([]);
   });
 
-  it('has nothing that the pages no longer say', () => {
+  it('has nothing that they no longer say', () => {
     expect(Object.keys(zh.words).filter((key) => !used.has(key))).toEqual([]);
   });
 

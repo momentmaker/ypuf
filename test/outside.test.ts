@@ -89,7 +89,7 @@ describe('the words for what’s outside', () => {
     [{ kind: 'sign' }, 'For rent'],
     [{ kind: 'moving', isIn: true }, 'Moving in today'],
     [{ kind: 'moving', isIn: false }, 'Moving out today'],
-    [{ kind: 'bins', isToday: true }, 'Trash day'],
+    [{ kind: 'bins', isToday: true }, 'Trash day today'],
     [{ kind: 'bins', isToday: false }, 'Trash goes out tonight'],
   ])('%o', (outside, words) => {
     expect(outsideWords(outside)).toBe(words);

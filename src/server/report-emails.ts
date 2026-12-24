@@ -10,9 +10,10 @@ import {
   reportSections,
   type WeekReport,
 } from '../shared/report.ts';
-import { plural } from '../shared/translate.ts';
+import { plural, say, t } from '../shared/translate.ts';
 import type { AccountContext, EmailMessage } from './context.ts';
 import { emailButton, emailPage, escapeHtml } from './email.ts';
+import { inLanguage, languageOfAccount } from './language.ts';
 import { readReport } from './operations/reports.ts';
 import { nextMonday } from './time-zones.ts';
 
@@ -79,22 +80,25 @@ async function sendReport(
   const lastSunday = daysAfter(localDate(new Date(nextAt), timeZone), -1);
   const ctx = { ...base, actor: { userId, agentName: null, canWrite: false } };
   const report = await readReport(ctx, lastSunday, timeZone);
-  const sections = reportSections(report, localDate(base.now, timeZone), timeZone);
-  if (sections.length === 0) return;
-  await base.sendEmail(reportEmail(report, sections, { to: email, appUrl: base.settings.appUrl }));
+  const message = inLanguage(await languageOfAccount(base.db, userId), () => {
+    const sections = reportSections(report, localDate(base.now, timeZone), timeZone);
+    if (sections.length === 0) return null;
+    return reportEmail(report, sections, { to: email, appUrl: base.settings.appUrl });
+  });
+  if (message !== null) await base.sendEmail(message);
 }
 
 function subjectOf({ rent, spent }: WeekReport, sections: ReportSection[]): string {
   const open = openCount(sections);
   const parts = [
-    rent.count > 0 && `${dollars(rent.total)} in`,
-    spent.count > 0 && `${dollars(spent.total)} out`,
-    open > 0 && `${plural(open, 'thing')} open`,
+    rent.count > 0 && t`${dollars(rent.total)} in`,
+    spent.count > 0 && t`${dollars(spent.total)} out`,
+    open > 0 && t`${plural(open, 'thing')} open`,
   ].filter((part) => part !== false);
-  return parts.length > 0 ? `Your week: ${parts.join(', ')}` : 'Your week';
+  return parts.length > 0 ? t`Your week: ${parts.join(t`, `)}` : t`Your week`;
 }
 
-const moreWords = (more: number) => `And ${more} more`;
+const moreWords = (more: number) => t`And ${more} more`;
 
 function reportEmail(
   report: WeekReport,
@@ -103,7 +107,8 @@ function reportEmail(
 ): EmailMessage {
   const { from, through } = report;
   const linkTo = (path: string) => new URL(path, appUrl).toString();
-  const days = `${weekday(from)}, ${longDay(from, through)} to ${weekday(through)}, ${longDay(through, through)}`;
+  const dayWords = (date: string) => t`${say(weekday(date))}, ${longDay(date, through)}`;
+  const days = t`${dayWords(from)} to ${dayWords(through)}`;
   const summary = [moneyWords(report), managerWords(report)].filter((words) => words !== null);
   const stop = linkTo('/report#email');
   return {
@@ -115,8 +120,8 @@ function reportEmail(
       ...sections.map(({ title, rows, more }) =>
         [title.toUpperCase(), ...rows.map(textRow), ...(more > 0 ? [moreWords(more)] : [])].join('\n'),
       ),
-      `See it on ypuf: ${linkTo(`/report?through=${through}`)}`,
-      `You asked for this on Mondays. Stop it here: ${stop}`,
+      `${t`See it on ypuf`}: ${linkTo(`/report?through=${through}`)}`,
+      `${t`You asked for this on Mondays.`} ${t`Stop it here`}: ${stop}`,
     ].join('\n\n'),
     html: emailPage(
       [
@@ -124,8 +129,8 @@ function reportEmail(
         `<p style="margin:0 0 4px;font-size:20px;font-weight:600">${escapeHtml(summary[0] ?? '')}</p>`,
         ...(summary[1] ? [`<p style="margin:0;color:#4c5875">${escapeHtml(summary[1])}</p>`] : []),
         ...sections.map((section) => htmlSection(section, linkTo)),
-        `<p style="margin:32px 0 24px">${emailButton(linkTo('/'), 'Open ypuf')}</p>`,
-        `<p style="margin:0;color:#4c5875;font-size:14px">You asked for this on Mondays. <a href="${escapeHtml(stop)}" style="color:#4c5875">Stop it here</a>.</p>`,
+        `<p style="margin:32px 0 24px">${emailButton(linkTo('/'), t`Open ypuf`)}</p>`,
+        `<p style="margin:0;color:#4c5875;font-size:14px">${t`You asked for this on Mondays.`} <a href="${escapeHtml(stop)}" style="color:#4c5875">${t`Stop it here`}</a></p>`,
       ],
       560,
     ),

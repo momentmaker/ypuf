@@ -78,7 +78,25 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Now: property tax that keeps itself up
+## Now: ypuf in Chinese
+
+Owner (2026-12-24): "we want the whole site to be available in chinese too. like it show detect the browser setting for language and auto set to that and as well as a setting that let's the user set the language too"
+
+| Slice          | What                                                                                                                | Migration                    | Status                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------- | --------------------- |
+| Every page     | Simplified Chinese for every page, error, and log line, and for the demo's AI. A test fails when something has none |                              | Complete, not shipped |
+| Which language | The browser's at first. Settings changes it on every device, and pages without an account have a switch             | `0024_languages.sql`         | Complete, not shipped |
+| Emails         | Sign-in codes, the Monday report, invitations, and the reminders that strangers ask for                             | `0025_reminder_language.sql` | Complete, not shipped |
+
+**How it works**
+
+- The English in the code is the key, so nothing about the English changed, and a missing translation shows English instead of nothing.
+- What the server writes is English in the database and is translated where it's shown. So the log of last month reads in Chinese, too, and an AI always gets English.
+- What people typed is never translated. Neither is what goes to a tenant, the county, or a tax preparer.
+- A browser set to Traditional Chinese gets Simplified for now.
+- The terms and the privacy page say that the English counts. A lawyer hasn't looked at either language yet.
+
+## Done: property tax that keeps itself up
 
 Owner (2026-12-24), on whether to collect bills from each county: "is it better to just have the owner input the property tax cost themselves?" So the owner types one number, and ypuf does the rest.
 

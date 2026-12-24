@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import type { MemberList, Member as MemberRecord } from '../../shared/records.ts';
 import { ROLES, type Role } from '../../shared/roles.ts';
+import { type Language, say, t } from '../../shared/translate.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { inLanguage } from '../language.ts';
 import { accountChange, type Change, clusterChange, clusterRead } from '../operation.ts';
 import { clusterName } from './clusters.ts';
 import { id, userId } from './fields.ts';
@@ -75,6 +77,18 @@ export const INVITATIONS_FOR_PERSON = `
   JOIN clusters c ON c.id = i.cluster_id
   LEFT JOIN "user" s ON s.id = i.invited_by
   WHERE u.id = ?1 AND i.status = 'pending' ORDER BY i.created_at`;
+
+/** Theirs when they have an account. Otherwise it's a fair guess that they read what the person inviting them reads. */
+async function languageToInvite({ db, actor }: ClusterContext, email: string): Promise<Language> {
+  const language = await db
+    .prepare(
+      `SELECT l.language FROM account_languages l JOIN "user" u ON u.id = l.user_id
+       WHERE u.email = ?1 OR u.id = ?2 ORDER BY u.email = ?1 DESC LIMIT 1`,
+    )
+    .bind(email, actor.userId)
+    .first<Language>('language');
+  return language ?? 'en';
+}
 
 export const memberOperations = [
   clusterRead({
@@ -153,18 +167,20 @@ export const memberOperations = [
         ),
         summary: `Invite ${input.email} to ${name} as ${input.role}`,
         targetId: invitationId,
-        afterwards: () =>
-          ctx.sendEmail({
-            to: input.email,
-            subject: `${inviter.name} invited you to ${name} on ypuf`,
-            text: [
-              `${inviter.name} invited you to help with "${name}" on ypuf, as ${input.role}.`,
-              '',
-              `Sign in with this email address to accept: ${ctx.settings.appUrl}`,
-              '',
-              "If you don't know them, ignore this email and nothing will happen.",
-            ].join('\n'),
-          }),
+        afterwards: async () => {
+          const language = await languageToInvite(ctx, input.email);
+          await ctx.sendEmail(
+            inLanguage(language, () => ({
+              to: input.email,
+              subject: t`${inviter.name} invited you to ${name} on ypuf`,
+              text: [
+                t`${inviter.name} invited you to help with "${name}" on ypuf, as ${say(input.role)}.`,
+                t`Sign in with this email address to accept: ${ctx.settings.appUrl}`,
+                t`If you don’t know them, ignore this email and nothing will happen.`,
+              ].join('\n\n'),
+            })),
+          );
+        },
         result: { id: invitationId, email: input.email, role: input.role },
       };
     },

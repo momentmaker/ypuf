@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EmailMessage } from '../src/server/context.ts';
 import { forgetUnconfirmed, sendDueReminders } from '../src/server/reminders.ts';
-import { browser, sentEmails, UNDELIVERABLE } from './browser.ts';
+import { browser, ORIGIN, sentEmails, UNDELIVERABLE } from './browser.ts';
 import { contextFor } from './support.ts';
 import { CREEK_HOUSE, neighborsAt, seedCounty } from './taxes/homes.ts';
 
@@ -58,6 +58,33 @@ async function runHourly(vars = SOON, now = APRIL): Promise<EmailMessage[]> {
 
 const countReminders = async () =>
   (await env.DB.prepare('SELECT count(*) AS count FROM reminders').first<{ count: number }>())?.count;
+
+describe('someone who reads the page in Chinese', () => {
+  const askInChinese = (email: string) =>
+    browser(SOON).fetch('/api/reminders', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN, 'accept-language': 'zh' },
+      body: JSON.stringify({ email, home: HOME }),
+    });
+
+  it('gets the first email in Chinese', async () => {
+    // #when
+    await askInChinese('li@example.com');
+    // #then
+    expect(emailsTo('li@example.com')[0]?.subject).toBe('点一下，我们就会写信给你');
+  });
+
+  it('gets the new values in Chinese, too', async () => {
+    // #given
+    await askInChinese('li@example.com');
+    await browser(SOON).postJson(linkIn(emailsTo('li@example.com')[0]), {});
+    await newValuesComeOut();
+    // #when
+    const [email] = await runHourly();
+    // #then
+    expect(email?.text).toContain('Williamson 县对 100 Test Creek Dr 的 2027 年估值是');
+  });
+});
 
 describe('asking to be told in April', () => {
   it('first sends a link that proves the address is theirs', async () => {

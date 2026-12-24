@@ -26,11 +26,10 @@ export interface Dictionary {
 
 /** Null means English, which needs none. A page that changes language loads again, so this never changes on one. */
 let dictionary: Dictionary | null = null;
-let patterns: Pattern[] | null = null;
+const patternsOf = new WeakMap<Dictionary, Pattern[]>();
 
 export function speak(words: Dictionary | null): void {
   dictionary = words;
-  patterns = null;
 }
 
 export const pageLocale = (): string => dictionary?.locale ?? 'en-US';
@@ -77,13 +76,27 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Such as "3 bills paid, 2 repairs done, and 1 lease signed". */
-function sayList(english: string): string {
-  const [last = '', ...before] = english.split(/, and | and |, /).toReversed();
-  if (before.length === 0) return english;
-  const said = before.toReversed().map(say);
-  const isKnown = [...said, say(last)].every((words) => !english.includes(words));
-  return isKnown ? `${said.join('、')}${say('and')}${say(last)}` : english;
+function patternsIn(words: Dictionary): Pattern[] {
+  const known = patternsOf.get(words);
+  if (known) return known;
+  const patterns = [...toPatterns(words, 'fromServer'), ...toPatterns(words, 'words')].sort(
+    (a, b) => b.certainty - a.certainty,
+  );
+  patternsOf.set(words, patterns);
+  return patterns;
+}
+
+/** Such as "3 bills paid, 2 repairs done, and 1 lease signed". Null unless every part of it is known. */
+function sayList(english: string): string | null {
+  for (const between of [/ and /, /, and |, /]) {
+    const items = english.split(between);
+    if (items.length === 1) continue;
+    const said = items.map(say);
+    const isKnown = items.every((item, i) => said[i] !== item || !/\p{L}/u.test(item));
+    const last = said.pop();
+    if (isKnown) return `${said.join('、')}${say('and')}${last}`;
+  }
+  return null;
 }
 
 const ENGLISH_DAY = /^([A-Z][a-z]{2,8}) (\d{1,2})(?:, (\d{4}))?$/;
@@ -106,19 +119,33 @@ interface Pattern {
   translated: string;
   /** More fixed letters make a surer match. */
   certainty: number;
+  /** For each value: somebody's own words, which stay as they are. */
+  isQuote: boolean[];
 }
 
-/** Fewer fixed letters than this would match almost anything. */
-const FEWEST_LETTERS = 3;
+/** Such as "{0} houses". Without a number it's a name, such as "Oakline house". */
+const COUNTED = /^\{0\} [a-z ]+$/;
 
-function toPattern([key, translated]: [string, string]): Pattern[] {
-  const fixed = key.split(/\{\d+\}/);
-  if (fixed.length === 1 || fixed.join('').replace(/\W/g, '').length < FEWEST_LETTERS) return [];
-  const escaped = fixed.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return [
-    { rule: new RegExp(`^${escaped.join('(.+?)')}$`, 's'), translated, certainty: fixed.join('').length },
-  ];
-}
+/** Fewer fixed letters than this would match almost anything. A page has more short phrases than the server. */
+const FEWEST_LETTERS = { words: 12, fromServer: 3 };
+
+const toPatterns = (words: Dictionary, from: keyof typeof FEWEST_LETTERS): Pattern[] =>
+  Object.entries(words[from]).flatMap(([key, translated]) => {
+    const fixed = key.split(/\{\d+\}/);
+    if (fixed.length === 1 || fixed.join('').replace(/\W/g, '').length < FEWEST_LETTERS[from]) return [];
+    const rule = fixed
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .reduce((sofar, part) => {
+        if (COUNTED.test(key)) return `${sofar}([\\d,.]+)${part}`;
+        return `${sofar}${sofar.endsWith('Unit ') ? '([\\w-]{1,12})' : '(.+?)'}${part}`;
+      });
+    return {
+      rule: new RegExp(`^${rule}$`, 's'),
+      translated,
+      certainty: fixed.join('').length,
+      isQuote: fixed.slice(0, -1).map((part) => part.endsWith('“')),
+    };
+  });
 
 /** For a name that the owner may have typed, such as "Property tax". Only a whole match counts. */
 export const known = (english: string): string =>
@@ -131,28 +158,35 @@ export function say(english: string): string {
   if (known !== undefined) return known;
   const day = sayDay(english);
   if (day !== null) return day;
-  patterns ??= Object.entries({ ...dictionary.words, ...dictionary.fromServer })
-    .flatMap(toPattern)
-    .sort((a, b) => b.certainty - a.certainty);
-  for (const { rule, translated } of patterns) {
+  for (const { rule, translated, isQuote } of patternsIn(dictionary)) {
     const [, ...values] = rule.exec(english) ?? [];
-    if (values.length > 0) return fill(translated, values.map(say));
+    if (values.length === 0) continue;
+    return fill(
+      translated,
+      values.map((value, i) => (isQuote[i] ? value : say(value))),
+    );
   }
-  return sayList(english);
+  return sayList(english) ?? english;
 }
 
 /** Like `say`, for a few lines with a few sentences each. */
 export function sayLines(english: string): string {
   if (dictionary === null) return english;
-  const sayLine = (line: string): string => {
-    const whole = say(line);
-    return whole === line
-      ? line
-          .split(/(?<=[.?!:]) (?=\S)/)
-          .map(say)
-          .join('')
-      : whole;
+  const sayEach = (text: string, end: RegExp, sayOne: (part: string) => string): string =>
+    text
+      .split(end)
+      .map((part) => {
+        const said = sayOne(part);
+        return said === part ? `${part} ` : said;
+      })
+      .join('')
+      .trimEnd();
+  const saySentence = (sentence: string): string => {
+    const said = say(sentence);
+    return said === sentence ? sayEach(sentence, /(?<=:) (?=\S)/, say) : said;
   };
+  const sayLine = (line: string): string =>
+    line.endsWith('”') ? say(line) : sayEach(line, /(?<=[.?!]) (?=\S)/, saySentence);
   return english
     .split('\n')
     .map((line) => (line.startsWith('• ') ? `• ${sayLine(line.slice(2))}` : sayLine(line)))

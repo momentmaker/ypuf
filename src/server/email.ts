@@ -1,3 +1,4 @@
+import { t } from '../shared/translate.ts';
 import type { EmailMessage } from './context.ts';
 
 const RESEND_URL = 'https://api.resend.com/emails';
@@ -73,16 +74,17 @@ export function emailButton(url: string, label: string): string {
 export function signInEmail(appUrl: string, email: string, code: string): EmailMessage {
   const link = new URL('/sign-in', appUrl);
   link.hash = new URLSearchParams({ email, code }).toString();
-  const ignore = "If you didn't ask for this, ignore it and nothing will happen.";
+  const ignore = t`If you didn’t ask for this, ignore it and nothing will happen.`;
+  const lasts = t`Both work for 10 minutes.`;
   return {
     to: email,
-    subject: `Your ypuf code is ${code}`,
-    text: `Sign in to ypuf:\n${link}\n\nOr type this code: ${code}\n\nBoth work for 10 minutes. ${ignore}`,
+    subject: t`Your ypuf code is ${code}`,
+    text: `${t`Sign in to ypuf`}:\n${link}\n\n${t`Or type this code:`} ${code}\n\n${lasts} ${ignore}`,
     html: emailPage([
-      `<p style="margin:0 0 24px">${emailButton(link.toString(), 'Sign in to ypuf')}</p>`,
-      '<p style="margin:0 0 8px">Or type this code:</p>',
+      `<p style="margin:0 0 24px">${emailButton(link.toString(), t`Sign in to ypuf`)}</p>`,
+      `<p style="margin:0 0 8px">${t`Or type this code:`}</p>`,
       `<p style="margin:0 0 24px;font-size:32px;font-weight:600;letter-spacing:4px">${code}</p>`,
-      `<p style="margin:0;color:#4c5875;font-size:14px">Both work for 10 minutes. ${ignore}</p>`,
+      `<p style="margin:0;color:#4c5875;font-size:14px">${lasts} ${ignore}</p>`,
     ]),
   };
 }

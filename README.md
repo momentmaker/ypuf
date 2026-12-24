@@ -38,6 +38,7 @@
 - **House rules for your AI.** "Repairs up to $200 with my plumber, go ahead." Write them once, and ypuf holds every AI to them. It keeps a list of what went ahead without asking.
 - **Your AI can text for you.** ypuf has no phone, so it hands an AI that does the numbers and the exact words, once you or your house rules say yes. It keeps a record of what went out.
 - **An AI you text works, too.** Instinct and others like it have a phone number and a vault, but no place to add a connector. Make yours a login of its own in Settings, save it in its vault, and it signs in on a page made for AIs. It never sees the password, and you can cut it off at any time.
+- **In English or Chinese.** ypuf goes by your browser's language, and Settings changes it on every device. A tenant who scans a sticker gets it, too. What goes to a tenant, the county, or your tax preparer stays in English.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 - **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
 - **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. It's at [demo.ypuf.com](https://demo.ypuf.com), and `pnpm demo` runs it on your computer.
@@ -84,6 +85,8 @@ Everything ypuf can do is one list of operations in `src/server/operations`. The
 What counties say about homes lives in a database of its own (`counties/migrations`). [docs/self-hosting.md](docs/self-hosting.md#property-taxes) says how to fill it. To try the tax pages with homes that don't exist, run `pnpm counties made-up scripts/counties/made-up.example.json --local`, and add a property at one of the addresses in that file.
 
 Instructions for posting on a rental site are plain Markdown files in `playbooks`. To add a site, see [docs/playbooks.md](docs/playbooks.md).
+
+**Every word has two languages.** The English is in the code, marked like `` t`Save` `` or, with a link in it, `` tx`Read ${link}` ``. The Chinese is in `src/shared/zh.ts`, under that English. What the server writes, such as an error or a line of the log, stays English and is translated where it's shown, with `say`. A test fails when something has no Chinese yet. Letters to tenants, the protest packet, ads, and spreadsheets aren't marked, because their readers get English.
 
 ## License
 

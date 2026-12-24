@@ -4,6 +4,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { DEMO_ASK_IDS, type Site } from '../shared/demo.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
+import type { Language } from '../shared/translate.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
 import { agentGuide } from './agent-guide.ts';
 import { agentWithCookie, agentWithKey, SIGNED_OUT_COOKIE, signInAgent } from './agent-keys.ts';
@@ -20,6 +21,7 @@ import { AppError, type ErrorCode } from './errors.ts';
 import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
+import { inLanguage, languageOf } from './language.ts';
 import { downloadListingPhotos } from './listing-photos.ts';
 import { handleAgentRequest, inputForAgents, isOffered } from './mcp.ts';
 import type { Operation } from './operation.ts';
@@ -47,7 +49,7 @@ const CHECK_PERIOD_SECONDS = 60;
 export function createApp(dependencies: AppDependencies) {
   const app = new Hono<{ Bindings: Env }>();
   const auths = new WeakMap<Env, Auth>();
-  const signInEmails = new AsyncLocalStorage<{ problem: AppError | null }>();
+  const signInEmails = new AsyncLocalStorage<{ problem: AppError | null; language: Language }>();
 
   function authFor(env: Env): Auth {
     const existing = auths.get(env);
@@ -59,7 +61,7 @@ export function createApp(dependencies: AppDependencies) {
       onUserCreated: (userId) => onUserCreated(env.DB, userId, new Date()),
       isDemo: readSettings(env).isDemo,
       sendSignInCode: async (email, code) => {
-        const outcome = signInEmails.getStore() ?? { problem: null };
+        const outcome = signInEmails.getStore() ?? { problem: null, language: 'en' as const };
         if (readSettings(env).isDemo) {
           outcome.problem = new AppError('forbidden', 'Nobody signs in to the demo. Just open it.');
           return;
@@ -72,7 +74,8 @@ export function createApp(dependencies: AppDependencies) {
           return;
         }
         try {
-          await dependencies.sendEmail(env, signInEmail(env.APP_URL, email, code));
+          const message = inLanguage(outcome.language, () => signInEmail(env.APP_URL, email, code));
+          await dependencies.sendEmail(env, message);
         } catch (error) {
           outcome.problem = new AppError(
             'unavailable',
@@ -102,7 +105,7 @@ export function createApp(dependencies: AppDependencies) {
 
   /** Better Auth keeps it to itself when no email went out. The person would wait for a code that never comes. */
   app.post('/api/auth/email-otp/send-verification-otp', async (c) => {
-    const outcome: { problem: AppError | null } = { problem: null };
+    const outcome = { problem: null as AppError | null, language: languageOf(c.req.raw.headers) };
     const response = await signInEmails.run(outcome, () => authFor(c.env).handler(c.req.raw));
     if (outcome.problem) throw outcome.problem;
     return response;
@@ -260,7 +263,8 @@ export function createApp(dependencies: AppDependencies) {
   /** Never says what the link is, or whether the address was already on the list. That's for its owner's mailbox. */
   app.post('/api/reminders', async (c) => {
     await slowDown(c);
-    await askForReminder(baseContext(c.env, dependencies), await readJson(c.req.raw));
+    const language = languageOf(c.req.raw.headers);
+    await askForReminder(baseContext(c.env, dependencies), await readJson(c.req.raw), language);
     return c.json({ ok: true });
   });
 

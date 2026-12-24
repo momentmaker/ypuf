@@ -42,6 +42,13 @@
   letter-spacing: -0.02em;
 }
 
+/* Small enough that "有 3 处房子等着你" stays on one line of a phone. */
+:root:lang(zh) .say h1 {
+  margin-left: 0;
+  max-width: none;
+  font-size: min(clamp(2rem, 9.2vw, 4.25rem), 8.4svh);
+}
+
 .say p {
   margin-top: 14px;
   max-width: 34em;

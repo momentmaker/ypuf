@@ -4,7 +4,7 @@ import type { Site } from '../../shared/demo.ts';
 import { useSite } from '../site.tsx';
 import { PublicPage } from '../ui/PublicPage.tsx';
 import './policy.css';
-import { t } from '../../shared/translate.ts';
+import { isEnglish, t } from '../../shared/translate.ts';
 
 const SINCE = t`December 24, 2026`;
 
@@ -35,6 +35,9 @@ export function PolicyPage({ title, next, children }: PolicyPageProps) {
   }
   return (
     <PublicPage title={title} subtitle={t`In effect since ${SINCE}`}>
+      {!isEnglish() && (
+        <p className="soft">{t`This is a translation. If it says something else than the English, the English counts.`}</p>
+      )}
       <div className="policy">{children(site)}</div>
       <p className="policy-next">
         <Link to={next.to}>{next.label}</Link>

@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { readable } from '../shared/street.ts';
 import { COUNTIES, COUNTY_IDS, type CountyId } from '../shared/taxes.ts';
+import type { Language } from '../shared/translate.ts';
 import type { AccountContext, EmailMessage } from './context.ts';
 import { AppError } from './errors.ts';
+import { inLanguage } from './language.ts';
 import { firstEmail, type HomeNews, openingEmail, valuesEmail } from './reminder-letters.ts';
 import type { Settings } from './settings.ts';
 import { findByAccount } from './taxes/parcels.ts';
@@ -56,7 +58,7 @@ async function findAskedHome(
 }
 
 /** Puts someone on the list. Nothing else goes out until they click the link in the first email. */
-export async function askForReminder(base: Base, input: unknown): Promise<void> {
+export async function askForReminder(base: Base, input: unknown, language: Language): Promise<void> {
   if (!takesReminders(base.settings)) {
     throw new AppError('forbidden', 'This ypuf doesn’t send reminders.');
   }
@@ -71,10 +73,11 @@ export async function askForReminder(base: Base, input: unknown): Promise<void> 
   const statements = [
     base.db
       .prepare(
-        `INSERT INTO reminders (id, email, wants_opening, created_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (email) DO UPDATE SET wants_opening = max(wants_opening, excluded.wants_opening)`,
+        `INSERT INTO reminders (id, email, wants_opening, created_at, language) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (email) DO UPDATE SET
+           wants_opening = max(wants_opening, excluded.wants_opening), language = excluded.language`,
       )
-      .bind(crypto.randomUUID(), email, wantsOpening ? 1 : 0, now),
+      .bind(crypto.randomUUID(), email, wantsOpening ? 1 : 0, now, language),
   ];
   if (home) {
     statements.push(
@@ -108,15 +111,16 @@ async function sendFirstEmail(base: Base, email: string): Promise<void> {
   const taken = await db
     .prepare(
       `UPDATE reminders SET emailed_at = ?1 WHERE email = ?2 AND (emailed_at IS NULL OR emailed_at <= ?3)
-       RETURNING id, confirmed_at AS confirmedAt`,
+       RETURNING id, confirmed_at AS confirmedAt, language`,
     )
     .bind(now.toISOString(), email, new Date(now.getTime() - REST_BETWEEN_EMAILS_MS).toISOString())
-    .first<{ id: string; confirmedAt: string | null }>();
+    .first<{ id: string; confirmedAt: string | null; language: Language }>();
   if (!taken) return;
   const list = await readList(db, taken.id);
   const isConfirmed = taken.confirmedAt !== null;
   try {
-    await base.sendEmail(firstEmail(list, { id: taken.id, to: email, isConfirmed, appUrl: settings.appUrl }));
+    const letter = { id: taken.id, to: email, isConfirmed, appUrl: settings.appUrl };
+    await base.sendEmail(inLanguage(taken.language, () => firstEmail(list, letter)));
   } catch (error) {
     console.error(error);
     await db.prepare('UPDATE reminders SET emailed_at = NULL WHERE id = ?').bind(taken.id).run();
@@ -163,6 +167,7 @@ export async function forgetUnconfirmed(db: D1Database, now: Date): Promise<void
 interface DueReminder {
   id: string;
   email: string;
+  language: Language;
   wantsOpening: number;
   /** Homes whose county has new values. */
   homes: string;
@@ -176,7 +181,7 @@ export async function sendDueReminders(base: Base): Promise<void> {
   const { results } = await base.db
     .prepare(
       `SELECT * FROM (
-         SELECT r.id, r.email, r.wants_opening AS wantsOpening, r.emailed_at,
+         SELECT r.id, r.email, r.language, r.wants_opening AS wantsOpening, r.emailed_at,
                 (SELECT json_group_array(json_object('county', h.county, 'account', h.account, 'address', h.address))
                  FROM reminder_homes h JOIN json_each(?1) roll
                    ON roll.value ->> 'county' = h.county AND roll.value ->> 'taxYear' > h.tax_year
@@ -199,14 +204,15 @@ export async function sendDueReminders(base: Base): Promise<void> {
 }
 
 /** Goes to the back of the line first, so that an address that always fails doesn't hold up the others. */
-async function remind(base: Base, { id, email, homes, wantsOpening }: DueReminder, isOpen: boolean) {
+async function remind(base: Base, reminder: DueReminder, isOpen: boolean) {
+  const { id, email, language, homes, wantsOpening } = reminder;
   await base.db
     .prepare('UPDATE reminders SET emailed_at = ? WHERE id = ?')
     .bind(base.now.toISOString(), id)
     .run();
   const due = JSON.parse(homes) as Omit<AskedHome, 'taxYear'>[];
   const willHearMore = wantsOpening === 1 && !isOpen;
-  await base.sendEmail(await letterFor(base, due, { id, to: email, isOpen, willHearMore }));
+  await base.sendEmail(await letterFor(base, due, { id, to: email, isOpen, willHearMore }, language));
   await base.db.batch([
     ...due.map(({ county, account }) =>
       base.db
@@ -227,8 +233,9 @@ async function letterFor(
   { counties, now, settings: { appUrl } }: Base,
   homes: Omit<AskedHome, 'taxYear'>[],
   to: { id: string; to: string; isOpen: boolean; willHearMore: boolean },
+  language: Language,
 ): Promise<EmailMessage> {
-  if (homes.length === 0) return openingEmail({ ...to, appUrl });
+  if (homes.length === 0) return inLanguage(language, () => openingEmail({ ...to, appUrl }));
   const news = await Promise.all(
     homes.map(async ({ county, account, address }): Promise<HomeNews> => {
       const checked = await checkAddress(counties, { county, account }, now);
@@ -239,5 +246,6 @@ async function letterFor(
       };
     }),
   );
-  return valuesEmail(news, { ...to, appUrl, today: now.toISOString().slice(0, 10) });
+  const today = now.toISOString().slice(0, 10);
+  return inLanguage(language, () => valuesEmail(news, { ...to, appUrl, today }));
 }

@@ -41,7 +41,7 @@ export function PrivacyPage() {
                 {tx`${<strong>{t`Technical logs:`}</strong>} which pages were asked for, from which network address, and what went wrong. They’re gone after 7 days.`}
               </li>
             </ul>
-            <p>{t`The only cookies are the ones that keep you signed in. Your browser also remembers small things for itself, such as day or night colors.`}</p>
+            <p>{t`The only cookies are the ones that keep you signed in. Your browser also remembers small things for itself, such as your language and day or night colors.`}</p>
           </Part>
           <Part title={t`If you rent your home`}>
             <p>{t`Your landlord may use ypuf to keep your name, how to reach you, your lease, what you’ve paid, and photos of your home. They decide what goes in, so ask them first if you want to see it, fix it, or have it deleted. If that goes nowhere, write to us.`}</p>
@@ -75,7 +75,7 @@ export function PrivacyPage() {
           <Part title={t`Looking up a property tax value`}>
             <p>{t`Anyone can check an address without an account. We hold it up against the county’s public records, which we load without the owners’ names. We don’t save the address you typed.`}</p>
             {writesToStrangers && (
-              <p>{t`If you ask us to write when the new values are out, or when ypuf opens, we keep your email address and the homes you asked about until we’ve written. Then we delete them. Before that, the link in our first email takes you off the list, and if you never open it, your address is gone after 3 days. We don’t use it for anything else.`}</p>
+              <p>{t`If you ask us to write when the new values are out, or when ypuf opens, we keep your email address, your language, and the homes you asked about until we’ve written. Then we delete them. Before that, the link in our first email takes you off the list, and if you never open it, your address is gone after 3 days. We don’t use it for anything else.`}</p>
             )}
           </Part>
           <Part title={t`How long we keep it`}>

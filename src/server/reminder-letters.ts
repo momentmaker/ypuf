@@ -2,7 +2,7 @@ import { FILING } from '../shared/filing.ts';
 import { listOf } from '../shared/format.ts';
 import { headlineOf, signUpPath, standingOf, whatItMeans } from '../shared/public-answer.ts';
 import type { PublicAnswer } from '../shared/taxes.ts';
-import { plural } from '../shared/translate.ts';
+import { plural, say, t } from '../shared/translate.ts';
 import type { EmailMessage } from './context.ts';
 import { emailButton, emailPage, escapeHtml } from './email.ts';
 
@@ -17,10 +17,9 @@ interface FirstEmail {
 
 /** Such as "when the new county values for 1204 Alder St are out, and the day ypuf opens". */
 function whenWords({ homes, wantsOpening }: { homes: string[]; wantsOpening: boolean }): string {
-  return [
-    ...(homes.length > 0 ? [`when the new county values for ${listOf(homes)} are out`] : []),
-    ...(wantsOpening ? ['the day ypuf opens'] : []),
-  ].join(', and ');
+  if (homes.length === 0) return t`the day ypuf opens`;
+  const values = t`when the new county values for ${listOf(homes)} are out`;
+  return wantsOpening ? t`${values}, and the day ypuf opens` : values;
 }
 
 export function firstEmail(
@@ -29,15 +28,15 @@ export function firstEmail(
 ): EmailMessage {
   const link = new URL(`/reminders/${id}`, appUrl).toString();
   const when = isConfirmed
-    ? `We’ll write ${whenWords(list)}.`
-    : `You asked us to write ${whenWords(list)}. Is that right?`;
-  const label = isConfirmed ? 'See my list' : 'Yes, write to me';
+    ? t`We’ll write ${whenWords(list)}.`
+    : t`You asked us to write ${whenWords(list)}. Is that right?`;
+  const label = isConfirmed ? t`See my list` : t`Yes, write to me`;
   const small = isConfirmed
-    ? 'Changed your mind? The same link takes you off the list.'
-    : 'If this wasn’t you, do nothing. We’ll forget this address in 3 days.';
+    ? t`Changed your mind? The same link takes you off the list.`
+    : t`If this wasn’t you, do nothing. We’ll forget this address in 3 days.`;
   return {
     to,
-    subject: isConfirmed ? 'It’s on your list' : 'One click, and we’ll write to you',
+    subject: isConfirmed ? t`It’s on your list` : t`One click, and we’ll write to you`,
     text: `${when}\n\n${label}: ${link}\n\n${small}`,
     html: emailPage([
       `<p style="margin:0 0 24px">${escapeHtml(when)}</p>`,
@@ -65,9 +64,9 @@ interface Recipient {
 
 function subjectOf(news: HomeNews[]): string {
   const [first] = news;
-  if (news.length !== 1 || !first) return `New county values for your ${plural(news.length, 'home')}`;
-  if (first.answer?.verdict !== 'protest') return `New county value for ${first.address}`;
-  return `${first.address}: ${headlineOf(first.answer).replace(/\.$/, '')}`;
+  if (news.length !== 1 || !first) return t`New county values for your ${plural(news.length, 'home')}`;
+  if (first.answer?.verdict !== 'protest') return t`New county value for ${first.address}`;
+  return `${first.address}: ${headlineOf(first.answer).replace(/[.。]$/, '')}`;
 }
 
 /** Where to go from here. Until ypuf is open, that's the county's own site. */
@@ -78,11 +77,12 @@ function nextStep(
   if (answer.verdict !== 'protest' || !answer.season.isOpen) return null;
   if (isOpen) {
     return {
-      label: 'Get the case and the letter',
+      label: t`Get the case and the letter`,
       url: new URL(signUpPath(answer.home), appUrl).toString(),
     };
   }
-  return FILING[answer.home.county].steps[0]?.link ?? null;
+  const link = FILING[answer.home.county].steps[0]?.link;
+  return link ? { ...link, label: say(link.label) } : null;
 }
 
 export function valuesEmail(news: HomeNews[], recipient: Recipient & { today: string }): EmailMessage {
@@ -91,15 +91,15 @@ export function valuesEmail(news: HomeNews[], recipient: Recipient & { today: st
     title: answer ? `${address}: ${headlineOf(answer)}` : address,
     lines: answer
       ? [standingOf(answer), whatItMeans(answer, today)]
-      : [`${county} County lists this home differently now. Look it up again to see its new value.`],
+      : [t`${county} County lists this home differently now. Look it up again to see its new value.`],
     next: answer
       ? nextStep(answer, recipient)
-      : { label: 'Look it up', url: new URL('/check', appUrl).toString() },
+      : { label: t`Look it up`, url: new URL('/check', appUrl).toString() },
   }));
   const list = new URL(`/reminders/${id}`, appUrl).toString();
   const goodbye = willHearMore
-    ? 'You’ll hear from us once more, the day ypuf opens.'
-    : 'That’s the email you asked for, and we’ve now forgotten your address.';
+    ? t`You’ll hear from us once more, the day ypuf opens.`
+    : t`That’s the email you asked for, and we’ve now forgotten your address.`;
   return {
     to,
     subject: subjectOf(news),
@@ -107,7 +107,7 @@ export function valuesEmail(news: HomeNews[], recipient: Recipient & { today: st
       ...parts.map(({ title, lines, next }) =>
         [title, ...lines, ...(next ? [`${next.label}: ${next.url}`] : [])].join('\n'),
       ),
-      willHearMore ? `${goodbye} Rather not? ${list}` : goodbye,
+      willHearMore ? `${goodbye} ${t`Rather not?`} ${list}` : goodbye,
     ].join('\n\n'),
     html: emailPage(
       [
@@ -116,7 +116,7 @@ export function valuesEmail(news: HomeNews[], recipient: Recipient & { today: st
 ${lines.map((line) => `<p style="margin:0 0 8px">${escapeHtml(line)}</p>`).join('\n')}
 <p style="margin:16px 0 32px">${next ? emailButton(next.url, next.label) : ''}</p>`,
         ),
-        `<p style="${SMALL}">${goodbye}${willHearMore ? ` <a href="${escapeHtml(list)}" style="color:#4c5875">Rather not?</a>` : ''}</p>`,
+        `<p style="${SMALL}">${goodbye}${willHearMore ? ` <a href="${escapeHtml(list)}" style="color:#4c5875">${t`Rather not?`}</a>` : ''}</p>`,
       ],
       560,
     ),
@@ -124,16 +124,17 @@ ${lines.map((line) => `<p style="margin:0 0 8px">${escapeHtml(line)}</p>`).join(
 }
 
 export function openingEmail({ to, appUrl }: { to: string; appUrl: string }): EmailMessage {
-  const says = 'You asked us to tell you when ypuf opens. It’s open. Come on in and add your first rental.';
+  const says = t`You asked us to tell you when ypuf opens. It’s open. Come on in and add your first rental.`;
+  const goodbye = t`We won’t write to you about this again.`;
   const url = new URL('/sign-in', appUrl).toString();
   return {
     to,
-    subject: 'ypuf is open',
-    text: `${says}\n\n${url}\n\nWe won’t write to you about this again.`,
+    subject: t`ypuf is open`,
+    text: `${says}\n\n${url}\n\n${goodbye}`,
     html: emailPage([
       `<p style="margin:0 0 24px">${says}</p>`,
-      `<p style="margin:0">${emailButton(url, 'Come on in')}</p>`,
-      `<p style="${SMALL}">We won’t write to you about this again.</p>`,
+      `<p style="margin:0">${emailButton(url, t`Come on in`)}</p>`,
+      `<p style="${SMALL}">${goodbye}</p>`,
     ]),
   };
 }

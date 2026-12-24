@@ -18,6 +18,6 @@ export function outsideWords(outside: Outside): string {
     case 'moving':
       return outside.isIn ? t`Moving in today` : t`Moving out today`;
     case 'bins':
-      return outside.isToday ? t`Trash day` : t`Trash goes out tonight`;
+      return outside.isToday ? t`Trash day today` : t`Trash goes out tonight`;
   }
 }

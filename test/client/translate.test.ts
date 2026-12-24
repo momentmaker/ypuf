@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { chooseLanguage, plural, say, speak, t } from '../../src/shared/translate.ts';
+import { chooseLanguage, plural, say, sayLines, speak, t } from '../../src/shared/translate.ts';
 
 afterEach(() => speak(null));
 
@@ -46,6 +46,12 @@ describe('words that the server wrote in English', () => {
     'Add bill {0}, due {1}': '添加账单“{0}”，{1} 到期',
     'Mark as {0}': '标记为{0}',
     paid: '已付',
+    'Email “{0}” to {1}': '把“{0}”发邮件给 {1}',
+    '{0}, Unit {1}': '{0} {1} 单元',
+    'Unit {0}:': '{0} 单元：',
+    'Rent from {0}': '{0} 的房租',
+    '{0} house': '{0} 处房子',
+    '{0} houses': '{0} 处房子',
     'This bill is already paid.': '这张账单已经付过了。',
   };
 
@@ -54,8 +60,59 @@ describe('words that the server wrote in English', () => {
     ['Add bill HOA dues, due 2027-01-05', '添加账单“HOA dues”，2027-01-05 到期'],
     ['Mark as paid', '标记为已付'],
     ['Something nobody translated', 'Something nobody translated'],
+    ['12 houses', '12 处房子'],
+    ['Oakline house', 'Oakline house'],
+    ['Fourth Street, Unit A', 'Fourth Street A 单元'],
+    ['Email “Rent for Oak St, Unit A” to dana', '把“Rent for Oak St, Unit A”发邮件给 dana'],
   ])('turn “%s” into “%s”', (english, chinese) => {
     speak({ locale: 'zh-CN', words: {}, fromServer });
+    expect(say(english)).toBe(chinese);
+  });
+
+  it('are not taken for a short phrase from a page', () => {
+    // #given
+    const words = { '{0} from {1}': '{1} 的 {0}' };
+    speak({ locale: 'zh-CN', words, fromServer: {} });
+    // #then
+    expect(say('A note from Dana')).toBe('A note from Dana');
+  });
+
+  it('can be a few lines, each with a few parts', () => {
+    speak({ locale: 'zh-CN', words: {}, fromServer });
+    expect(sayLines('This bill is already paid.\n• Oak St: Unit B: Rent from Priya')).toBe(
+      '这张账单已经付过了。\n• Oak St: B 单元：Priya 的房租',
+    );
+  });
+
+  it('never let one sentence run into the next', () => {
+    // #given
+    const lines = {
+      '{0} of that is depreciation.': '其中折旧 {0}。',
+      'Your sheet is filled in: {0} in rent.': '表格填好了：房租 {0}。',
+    };
+    speak({ locale: 'zh-CN', words: {}, fromServer: lines });
+    // #then
+    expect(sayLines('Your sheet is filled in: $5 in rent. $2 of that is depreciation.')).toBe(
+      '表格填好了：房租 $5。其中折旧 $2。',
+    );
+  });
+
+  it.each([
+    ['freeze warnings and visits', '寒潮提醒和上门通知'],
+    ['rent reminders, 3 days late and visits', '逾期 3 天的提醒和上门通知'],
+    ['visits, freeze warnings, and visits', '上门通知、寒潮提醒和上门通知'],
+    ['53° and 54°', '53°和54°'],
+    ['Smith and Sons', 'Smith and Sons'],
+  ])('make “%s” a list: “%s”', (english, chinese) => {
+    // #given
+    const items = {
+      and: '和',
+      visits: '上门通知',
+      'freeze warnings': '寒潮提醒',
+      'rent reminders, {0} days late': '逾期 {0} 天的提醒',
+    };
+    speak({ locale: 'zh-CN', words: {}, fromServer: items });
+    // #then
     expect(say(english)).toBe(chinese);
   });
 

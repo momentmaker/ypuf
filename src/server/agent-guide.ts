@@ -31,7 +31,7 @@ If Python's own \`urllib\` gets a 403, use \`curl\`, or set a \`User-Agent\` hea
 
 **As an MCP server, if you can add one:** \`${site}/mcp\`, over streamable HTTP. Your person can sign in there with OAuth, so it needs no password at all.
 
-Whichever way you came in, first use \`get_account\`, then \`get_home\`. Tell your person you're in, and name one thing that needs them.
+Whichever way you came in, first use \`get_account\`, then \`get_home\`. When \`language\` is zh, talk to your person in Chinese, but write to tenants in English. Tell your person you're in, and name one thing that needs them.
 
 ## 3. Work
 
