@@ -38,4 +38,6 @@ export interface Site {
   /** Anyone may make an account here. */
   isOpen: boolean;
   contactEmail: string | null;
+  /** Where anyone can read the code. */
+  sourceUrl: string | null;
 }

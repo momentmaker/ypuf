@@ -66,6 +66,7 @@ cp hosting.example.json hosting.json
 | `people`                | Who can make an account, such as `["you@example.com"]`. Others get in when someone inside invites them. `"anyone"` opens it to the whole internet |
 | `contactEmail`          | Shown to people who reach a limit. Leave it empty if there are no limits                                                                          |
 | `inboxDomain`           | Where people can email receipts, such as `example.com`. Leave it empty until you've [set that up](#take-receipts-by-email)                        |
+| `sourceUrl`             | Where people can read your copy's code, if you share it. The landing page then says it's open source, with a link. Leave it empty otherwise       |
 | `propertyLimit`         | Properties for each account, or `"unlimited"`                                                                                                     |
 | `storageLimitMb`        | Megabytes of files for each account, or `"unlimited"`                                                                                             |
 | `backupRequestsPerHour` | Keep 40 on the free plan. On the paid plan, 1000 is fine                                                                                          |

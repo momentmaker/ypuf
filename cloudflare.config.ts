@@ -31,6 +31,7 @@ export default defineConfig(({ mode }) => {
         PEOPLE: bindings.text(hosting.people),
         CONTACT_EMAIL: bindings.text(hosting.contactEmail),
         INBOX_DOMAIN: bindings.text(hosting.inboxDomain),
+        SOURCE_URL: bindings.text(hosting.sourceUrl),
         DEMO: bindings.text(hosting.isDemo),
         PROPERTY_LIMIT: bindings.text(hosting.propertyLimit),
         STORAGE_LIMIT_MB: bindings.text(hosting.storageLimitMb),

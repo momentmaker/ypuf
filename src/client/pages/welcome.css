@@ -248,6 +248,12 @@
   margin-top: 32px;
 }
 
+/* Without a place to read the code, there are three. */
+.yours-to-keep dl:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 40px 56px;
+}
+
 .yours-to-keep dt {
   font: 400 1.625rem / 1.2 var(--display);
 }

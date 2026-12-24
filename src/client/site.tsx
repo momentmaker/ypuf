@@ -2,7 +2,7 @@ import { createContext, type ReactNode, use, useEffect, useState } from 'react';
 import type { Site } from '../shared/demo.ts';
 import { readSite } from './api.ts';
 
-const PRIVATE: Site = { isDemo: false, isOpen: false, contactEmail: null };
+const PRIVATE: Site = { isDemo: false, isOpen: false, contactEmail: null, sourceUrl: null };
 
 const SiteContext = createContext<Site | null>(null);
 

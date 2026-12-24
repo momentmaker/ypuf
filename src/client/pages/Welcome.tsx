@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { DEMO_ASKS, type DemoAskId } from '../../shared/demo.ts';
+import { DEMO_ASKS, type DemoAskId, type Site } from '../../shared/demo.ts';
 import type { ApiError } from '../api.ts';
 import { useAction } from '../data.ts';
 import { openDemo } from '../demo/open.ts';
@@ -52,7 +52,7 @@ export function WelcomePage() {
       <main className="work">
         <OneAsk door={door} />
         <Everything door={door} />
-        <Yours contactEmail={site.contactEmail} />
+        <Yours site={site} />
       </main>
       <Goodnight door={door} />
     </div>
@@ -270,7 +270,7 @@ function Everything({ door }: { door: Door }) {
   );
 }
 
-function Yours({ contactEmail }: { contactEmail: string | null }) {
+function Yours({ site: { contactEmail, sourceUrl } }: { site: Site }) {
   return (
     <section className="yours-to-keep">
       <h2>Yours to keep.</h2>
@@ -290,10 +290,14 @@ function Yours({ contactEmail }: { contactEmail: string | null }) {
           <dt>Leave whenever you like</dt>
           <dd>One button gives you every record as spreadsheets, and every receipt and photo as it was.</dd>
         </div>
-        <div>
-          <dt>Free and open source</dt>
-          <dd>Anyone may read the code, change it, or run a copy that’s theirs alone.</dd>
-        </div>
+        {sourceUrl && (
+          <div>
+            <dt>Free and open source</dt>
+            <dd>
+              Anyone may <a href={sourceUrl}>read the code</a>, change it, or run a copy that’s theirs alone.
+            </dd>
+          </div>
+        )}
       </dl>
       {contactEmail && (
         <p className="ask-us">

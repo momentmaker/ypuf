@@ -69,7 +69,13 @@ describe('a regular install', () => {
 
   it('says so to strangers', async () => {
     const site = await (await browser().fetch('/api/site')).json();
-    expect(site).toEqual({ isDemo: false, isOpen: true, contactEmail: 'more@example.com' });
+    expect(site).toEqual({ isDemo: false, isOpen: true, contactEmail: 'more@example.com', sourceUrl: null });
+  });
+
+  it('says where its code is, once its owner has put it somewhere', async () => {
+    const sourceUrl = 'https://code.example.com/ypuf';
+    const site = await (await browser({ SOURCE_URL: sourceUrl as never }).fetch('/api/site')).json();
+    expect(site).toMatchObject({ sourceUrl });
   });
 
   it('lets nobody in without an email address', async () => {

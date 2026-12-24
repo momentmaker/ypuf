@@ -37,6 +37,10 @@ const HostingSettings = z.strictObject({
       z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Use a domain such as example.com, or leave it empty'),
     ])
     .default(''),
+  /** Where anyone can read this install's code. The landing page only calls ypuf open source when this is set. */
+  sourceUrl: z
+    .union([z.literal(''), z.url({ protocol: /^https$/ })], 'Use an https:// address, or leave it empty')
+    .default(''),
   /** For showing ypuf to people. Anyone gets made-up rentals for a day, and nobody can keep an account. */
   isDemo: z
     .boolean()

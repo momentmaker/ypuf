@@ -18,6 +18,7 @@ export const ON_THIS_COMPUTER: Hosting = {
   people: 'anyone',
   contactEmail: 'upgrade@ypuf.com',
   inboxDomain: '',
+  sourceUrl: '',
   isDemo: process.env.DEMO === 'on' ? 'on' : '',
   propertyLimit: '3',
   storageLimitMb: '1024',

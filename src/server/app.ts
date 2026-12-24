@@ -168,8 +168,8 @@ export function createApp(dependencies: AppDependencies) {
   );
 
   app.get('/api/site', (c) => {
-    const { isDemo, people, contactEmail } = readSettings(c.env);
-    return c.json({ isDemo, isOpen: people === null, contactEmail } satisfies Site);
+    const { isDemo, people, contactEmail, sourceUrl } = readSettings(c.env);
+    return c.json({ isDemo, isOpen: people === null, contactEmail, sourceUrl } satisfies Site);
   });
 
   app.post('/api/demo', async (c) =>
