@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { TaxWorksheet } from '../shared/tax-time.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
 import { type Auth, createAuth } from './auth.ts';
 import type { AccountContext, Actor, EmailMessage } from './context.ts';
@@ -12,6 +13,7 @@ import { FileContent, receiveUpload } from './files.ts';
 import { handleAgentRequest } from './mcp.ts';
 import { readSettings } from './settings.ts';
 import { createVault } from './vault.ts';
+import { worksheetCsv } from './worksheet-csv.ts';
 
 export type Env = Cloudflare.Env;
 
@@ -131,6 +133,18 @@ export function createApp({ sendEmail }: AppDependencies) {
   });
 
   app.get('/api/export', async (c) => exportEverything(await signedInContext(c.env, c.req.raw.headers)));
+
+  app.get('/api/tax-time/:clusterId/:year', async (c) => {
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const { clusterId, year } = c.req.param();
+    const worksheet = await execute(ctx, 'get_tax_worksheet', { clusterId, year: Number(year) });
+    return new Response(worksheetCsv(worksheet as TaxWorksheet), {
+      headers: {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="Tax worksheet ${Number(year)}.csv"`,
+      },
+    });
+  });
 
   app.put('/api/uploads/:token', async (c) =>
     c.json(await receiveUpload(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),

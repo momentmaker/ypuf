@@ -1,5 +1,6 @@
 import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
+import type { AssetKind } from './depreciation.ts';
 import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
 import type { Role } from './roles.ts';
@@ -77,6 +78,10 @@ export interface Property {
   yearBuilt: number | null;
   purchasedOn: string | null;
   purchasePrice: string | null;
+  /** The land's part of the price. Land is never depreciated. */
+  landSharePercent: number | null;
+  /** The day it was first ready to rent. Null means the day it was bought. */
+  inServiceOn: string | null;
   notes: string | null;
   house: House | null;
   /** Empty when the whole place is one rental. */
@@ -93,11 +98,23 @@ export interface Expense {
   propertyId: string | null;
   spentOn: string;
   amount: string;
+  /** Decides the tax line. */
   category: CategoryId;
+  nameId: string | null;
+  /** The owner's own word for it, such as "Pool guy". */
+  name: string | null;
   vendor: string | null;
   description: string | null;
   noReceipt: boolean;
+  /** Files on the whole payment, when this is one part of it. */
   fileCount: number;
+  /** Shared by the parts of one payment. */
+  paymentId: string | null;
+  paymentTotal: string | null;
+  /** Only for an improvement. Null means the day it was paid for. */
+  inServiceOn: string | null;
+  /** Only for an improvement. Null means part of the building. */
+  depreciatesAs: AssetKind | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -116,12 +133,40 @@ export interface SummaryLine {
   total: string;
 }
 
+/** What was spent under one of the owner's own names, or on one tax line without a name. */
+export interface NameTotal {
+  nameId: string | null;
+  /** Set when these have no name. */
+  category: CategoryId | null;
+  label: string;
+  /** The tax lines they are on. One name can be on several. */
+  categories: CategoryId[];
+  total: string;
+}
+
 export interface PropertySummary {
   propertyId: string | null;
   property: string;
+  /** The IRS's way of adding it up. */
   lines: SummaryLine[];
+  /** The owner's way of adding up the same expenses, largest first. */
+  names: NameTotal[];
   deductibleTotal: string;
   improvementTotal: string;
+  principalTotal: string;
+}
+
+/** One of the owner's own words for what they spend on. */
+export interface ExpenseName {
+  id: string;
+  name: string;
+  /** Its usual tax line. */
+  category: CategoryId;
+  count: number;
+  total: string;
+  lastUsedOn: string | null;
+  /** How many of its expenses are on another tax line. */
+  elsewhere: number;
 }
 
 export interface YearSummary {
@@ -244,6 +289,7 @@ export interface DraftExpense extends Pick<Expense, 'spentOn' | 'amount' | 'cate
   /** Where it came from, such as a row in a spreadsheet. */
   source: string;
   agent: string | null;
+  name?: string | null;
   vendor?: string | null;
   description?: string | null;
   noReceipt?: boolean;

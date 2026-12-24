@@ -6,12 +6,15 @@ import { backupOperations } from './backups.ts';
 import { billOperations } from './bills.ts';
 import { clusterOperations } from './clusters.ts';
 import { draftOperations } from './drafts.ts';
+import { expenseNameOperations } from './expense-names.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
 import { homeOperation } from './home.ts';
 import { memberOperations } from './members.ts';
 import { ownerOperations } from './owners.ts';
+import { paymentOperations } from './payments.ts';
 import { propertyOperations } from './properties.ts';
+import { taxTimeOperations } from './tax-time.ts';
 import { unitOperations } from './units.ts';
 
 const all: Operation[] = [
@@ -24,6 +27,9 @@ const all: Operation[] = [
   ...propertyOperations,
   ...unitOperations,
   ...expenseOperations,
+  ...paymentOperations,
+  ...expenseNameOperations,
+  ...taxTimeOperations,
   ...billOperations,
   ...fileOperations,
   ...draftOperations,

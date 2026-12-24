@@ -118,7 +118,10 @@ export interface DepreciationYear {
   cents: number;
 }
 
-export function buildingCents({ priceCents, landShareBasisPoints }: Building): number | null {
+export function buildingCents({
+  priceCents,
+  landShareBasisPoints,
+}: Pick<Building, 'priceCents' | 'landShareBasisPoints'>): number | null {
   if (priceCents === null || landShareBasisPoints === null) return null;
   return priceCents - Math.round((priceCents * landShareBasisPoints) / 10_000);
 }
