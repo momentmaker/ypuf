@@ -10,7 +10,14 @@ import {
   needSummary,
   needWords,
 } from '../../src/client/street/words.ts';
-import type { BillNeed, HomeProperty, Need, ReceiptNeed, RequestNeed } from '../../src/shared/home.ts';
+import type {
+  BillNeed,
+  HomeProperty,
+  Need,
+  PageNeed,
+  ReceiptNeed,
+  RequestNeed,
+} from '../../src/shared/home.ts';
 import { dollars } from '../../src/shared/money.ts';
 
 const TODAY = '2026-12-23';
@@ -39,6 +46,15 @@ const request: RequestNeed = {
   amount: null,
   due: '2026-12-30T18:00:00.000Z',
   agent: 'Claude',
+};
+const repair: PageNeed = {
+  kind: 'repair',
+  id: 'w',
+  recordId: 'w',
+  title: 'Kitchen sink leaks',
+  amount: null,
+  due: null,
+  since: '2026-12-20',
 };
 const home = (id: string, needs: Need[], kind = 'single_family') => ({ id, needs, kind }) as HomeProperty;
 const EMPTY_MAIL = { drafts: [], unfiledReceipts: 0, requests: [], invitations: [], backupProblem: null };
@@ -109,8 +125,16 @@ describe('what a house needs', () => {
     });
   });
 
+  it('says how long something without a deadline has waited', () => {
+    expect(needWords(repair, TODAY)).toEqual({
+      what: 'Kitchen sink leaks',
+      amount: null,
+      when: 'since Dec 20',
+    });
+  });
+
   it('says what finishing did', () => {
-    expect([bill(), receipt].map((need) => finishedWords(need))).toEqual(['Paid', 'Receipt added']);
+    expect([bill(), receipt].map(finishedWords)).toEqual(['Paid', 'Receipt added']);
   });
 });
 
@@ -141,6 +165,7 @@ describe('the headline', () => {
       'Two tax bills, an insurance bill, another bill, a missing receipt, and a question from Claude.',
     );
     expect(needSummary([home('1', [bill({ category: 'other' })])])).toBe('A bill.');
+    expect(needSummary([home('1', [repair, repair])])).toBe('Two repairs.');
   });
 });
 

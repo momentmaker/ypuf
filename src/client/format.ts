@@ -1,3 +1,5 @@
+import { daysBetween } from '../shared/dates.ts';
+
 const MONTHS = [
   'January',
   'February',
@@ -12,7 +14,6 @@ const MONTHS = [
   'November',
   'December',
 ];
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const TYPED_AMOUNT = /^(-?)(\d{1,3}(?:,\d{3})+|\d*)(\.\d{1,2})?$/;
 
@@ -54,10 +55,6 @@ function longDay(date: string, today: string): string {
   const { year, month, day } = parts(date);
   const isFar = Math.abs(daysBetween(today, date)) > 330;
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;
-}
-
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY);
 }
 
 export function deadline(due: string, today: string): string {

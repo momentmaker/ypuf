@@ -1,4 +1,4 @@
-import type { Home, HomeProperty, Need } from '../../shared/home.ts';
+import type { BillNeed, Home, HomeProperty, Need, PageNeed, ReceiptNeed } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { capitalize, dayName, dayOf, deadline, listOf, plural } from '../format.ts';
 
@@ -36,11 +36,37 @@ export function needWords(need: Need, today: string): NeedWords {
         amount: null,
         when: `answer ${deadline(dayOf(need.due), today)}`,
       };
+    default:
+      return {
+        what: need.title,
+        amount: need.amount === null ? null : dollars(need.amount),
+        when: pageNeedTime(need, today),
+      };
   }
 }
 
-export function finishedWords(need: Need): string {
-  return { bill: 'Paid', receipt: 'Receipt added', request: 'Answered' }[need.kind];
+function pageNeedTime({ due, since }: PageNeed, today: string): string {
+  if (due !== null) return deadline(due, today);
+  return since === null ? '' : `since ${dayName(since, today)}`;
+}
+
+interface NeedPage {
+  /** What the need is called in a sentence that sums up the street. */
+  noun: string;
+  action: string;
+  path: (recordId: string) => string;
+}
+
+/** Where the owner handles each need that has a page of its own. */
+export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
+  rent: { noun: 'late payment', action: 'See the rent', path: (id) => `/leases/${id}` },
+  deadline: { noun: 'deadline', action: 'Handle it', path: (id) => `/leases/${id}` },
+  repair: { noun: 'repair', action: 'Look at it', path: (id) => `/repairs/${id}` },
+  protest: { noun: 'tax protest', action: 'See the case', path: (id) => `/taxes/${id}` },
+};
+
+export function finishedWords(need: BillNeed | ReceiptNeed): string {
+  return { bill: 'Paid', receipt: 'Receipt added' }[need.kind];
 }
 
 const isHouse = (home: HomeProperty) => home.kind !== 'land' && home.kind !== 'commercial';
@@ -83,6 +109,10 @@ export function needSummary(homes: HomeProperty[]): string {
     else groups.push(otherBills === 1 ? 'another bill' : `${count(otherBills)} other bills`);
   }
   if (receipts > 0) groups.push(some(receipts, 'missing receipt'));
+  for (const [kind, { noun }] of Object.entries(NEED_PAGES)) {
+    const total = needs.filter((need) => need.kind === kind).length;
+    if (total > 0) groups.push(some(total, noun));
+  }
   if (requests.length > 0) groups.push(`${some(requests.length, 'question')} from ${listOf(agents)}`);
   return `${capitalize(listOf(groups))}.`;
 }

@@ -6,15 +6,11 @@ import { HouseOnLot } from '../street/Lot.tsx';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { AddReceipt } from './AddReceipt.tsx';
-import { Icon, type IconName } from './Icon.tsx';
+import { Icon } from './Icon.tsx';
+import { MORE, PLACES } from './places.ts';
 
-const PLACES: { to: string; label: string; icon: IconName }[] = [
-  { to: '/', label: 'Home', icon: 'home' },
-  { to: '/properties', label: 'Properties', icon: 'properties' },
-  { to: '/expenses', label: 'Expenses', icon: 'expenses' },
-  { to: '/files', label: 'Files', icon: 'files' },
-  { to: '/settings', label: 'Settings', icon: 'settings' },
-];
+const IN_BAR = [...PLACES.filter(({ shownIn }) => shownIn !== 'more'), MORE];
+const IN_TABS = [...PLACES.filter(({ shownIn }) => shownIn === 'tabs'), MORE];
 
 export function TopBar({ name }: { name: string }) {
   const canWrite = useWritableClusters().length > 0;
@@ -24,7 +20,7 @@ export function TopBar({ name }: { name: string }) {
         {name}
       </Link>
       <nav className="places" aria-label="Main">
-        {PLACES.map(({ to, label }) => (
+        {IN_BAR.map(({ to, label }) => (
           <NavLink key={to} to={to} end={to === '/'}>
             {label}
           </NavLink>
@@ -45,7 +41,7 @@ export function TopBar({ name }: { name: string }) {
 export function Tabs() {
   return (
     <nav className="tabs" aria-label="Main">
-      {PLACES.map(({ to, label, icon }) => (
+      {IN_TABS.map(({ to, label, icon }) => (
         <NavLink key={to} to={to} end={to === '/'}>
           <Icon name={icon} />
           {label}

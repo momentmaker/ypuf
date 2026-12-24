@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CategoryId } from '../../shared/categories.ts';
+import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
 import type {
   BillNeed,
   Home,
@@ -18,20 +19,13 @@ import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
 import { date } from './fields.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
+import { type AtProperty, MINE, type NeedSource } from './needs.ts';
 
 /** Texas tax bills arrive by December and are due January 31. This leaves time to plan for one. */
 const DAYS_AHEAD = 45;
 /** Storage companies have bad days. One failed backup fixes itself the next day. */
 const FAILURES_BEFORE_TELLING = 2;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/** ?1 is the person. Every query starts here, so nobody sees a cluster they are not in. */
-const MINE = 'SELECT cluster_id FROM memberships WHERE user_id = ?1';
-
-type AtProperty<T> = T & { propertyId: string };
 type PropertyRow = Omit<HomeProperty, 'house' | 'needs' | 'spent'> & { houseJson: string | null };
-type BillRow = AtProperty<Omit<BillNeed, 'kind' | 'amount'> & { cents: number | null }>;
-type ReceiptRow = AtProperty<Omit<ReceiptNeed, 'kind' | 'due' | 'amount'> & { cents: number }>;
 type RequestRow = Omit<RequestNeed, 'kind' | 'amount'> & { propertyId: string | null };
 type BackupHealth = Pick<BackupRow, 'problem' | 'failures' | 'nextAt' | 'busyUntil'>;
 type SpendingRow = AtProperty<{ category: CategoryId; cents: number }>;
@@ -40,10 +34,50 @@ function query(ctx: AccountContext, sql: string, ...values: string[]): D1Prepare
   return ctx.db.prepare(sql).bind(ctx.actor.userId, ...values);
 }
 
+type BillRow = Omit<AtProperty<BillNeed>, 'kind' | 'amount'> & { cents: number | null };
+const billNeeds: NeedSource = {
+  statement: (ctx, today) =>
+    query(
+      ctx,
+      `SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
+       WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND due_on <= ?2`,
+      daysAfter(today, DAYS_AHEAD),
+    ),
+  read: (rows) =>
+    (rows as BillRow[]).map(({ cents, ...bill }) => ({
+      kind: 'bill',
+      ...bill,
+      amount: cents === null ? null : fromCents(cents),
+    })),
+};
+
+type ReceiptRow = Omit<AtProperty<ReceiptNeed>, 'kind' | 'due' | 'amount'> & { cents: number };
+const receiptNeeds: NeedSource = {
+  statement: (ctx) =>
+    query(
+      ctx,
+      `SELECT id, property_id AS propertyId, COALESCE(description, vendor, 'An improvement') AS title,
+              amount_cents AS cents, spent_on AS spentOn
+       FROM expenses e
+       WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND category = 'improvement'
+         AND amount_cents > 0 AND no_receipt = 0
+         AND NOT EXISTS (SELECT 1 FROM files WHERE files.expense_id = e.id)`,
+    ),
+  read: (rows) =>
+    (rows as ReceiptRow[]).map(({ cents, ...expense }) => ({
+      kind: 'receipt',
+      ...expense,
+      amount: fromCents(cents),
+      due: null,
+    })),
+};
+
+/** Everything that can light a window, except what agents ask for. */
+const NEED_SOURCES = [billNeeds, receiptNeeds];
+
 async function loadRows(ctx: AccountContext, today: string) {
-  const lastDueDate = new Date(Date.parse(today) + DAYS_AHEAD * MS_PER_DAY).toISOString().slice(0, 10);
-  const [properties, spending, bills, receipts, requests, unfiled, invitations, drafts, backup] =
-    await ctx.db.batch([
+  const [properties, spending, requests, unfiled, invitations, drafts, backup, ...needs] = await ctx.db.batch(
+    [
       query(
         ctx,
         `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.nickname,
@@ -57,21 +91,6 @@ async function loadRows(ctx: AccountContext, today: string) {
        WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND substr(spent_on, 1, 4) = ?2
        GROUP BY property_id, category`,
         today.slice(0, 4),
-      ),
-      query(
-        ctx,
-        `SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
-       WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND due_on <= ?2`,
-        lastDueDate,
-      ),
-      query(
-        ctx,
-        `SELECT id, property_id AS propertyId, COALESCE(description, vendor, 'An improvement') AS title,
-              amount_cents AS cents, spent_on AS spentOn
-       FROM expenses e
-       WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND category = 'improvement'
-         AND amount_cents > 0 AND no_receipt = 0
-         AND NOT EXISTS (SELECT 1 FROM files WHERE files.expense_id = e.id)`,
       ),
       query(
         ctx,
@@ -104,12 +123,13 @@ async function loadRows(ctx: AccountContext, today: string) {
         ctx,
         `SELECT problem, failures, next_run_at AS nextAt, busy_until AS busyUntil FROM backups WHERE user_id = ?1`,
       ),
-    ]);
+      ...NEED_SOURCES.map((source) => source.statement(ctx, today)),
+    ],
+  );
   return {
     properties: (properties?.results ?? []) as PropertyRow[],
     spending: (spending?.results ?? []) as SpendingRow[],
-    bills: (bills?.results ?? []) as BillRow[],
-    receipts: (receipts?.results ?? []) as ReceiptRow[],
+    needs: NEED_SOURCES.flatMap((source, i) => source.read(needs[i]?.results ?? [], today)),
     requests: (requests?.results ?? []) as RequestRow[],
     unfiledReceipts: (unfiled?.results[0] as { count: number } | undefined)?.count ?? 0,
     invitations: (invitations?.results ?? []) as Invitation[],
@@ -168,26 +188,12 @@ export const homeOperation = accountRead({
 
     const homes = rows.properties.map(({ houseJson, ...property }): HomeProperty => {
       const here = isAt(property.id);
-      const bills = rows.bills.filter(here).map(
-        ({ propertyId: _, cents, ...bill }): BillNeed => ({
-          kind: 'bill',
-          ...bill,
-          amount: cents === null ? null : fromCents(cents),
-        }),
-      );
-      const receipts = rows.receipts.filter(here).map(
-        ({ propertyId: _, cents, ...expense }): ReceiptNeed => ({
-          kind: 'receipt',
-          ...expense,
-          amount: fromCents(cents),
-          due: null,
-        }),
-      );
+      const needs = rows.needs.filter(here).map(({ propertyId: _, ...need }): Need => need);
       const requests = rows.requests.filter(here).map(toRequest);
       return {
         ...property,
         house: houseJson === null ? null : JSON.parse(houseJson),
-        needs: [...bills, ...receipts, ...requests].sort(byUrgency),
+        needs: [...needs, ...requests].sort(byUrgency),
         spent: yearSoFar(rows.spending.filter(here)),
       };
     });

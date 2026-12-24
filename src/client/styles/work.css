@@ -1303,3 +1303,15 @@ form + .section,
     height: 46vh;
   }
 }
+
+/* Everything */
+
+.everything .row {
+  position: relative;
+}
+
+.everything .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}

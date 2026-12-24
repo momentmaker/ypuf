@@ -1,0 +1,10 @@
+export const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Dates are YYYY-MM-DD text everywhere, so that time zones can't shift them. */
+export function daysAfter(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY);
+}

@@ -13,6 +13,7 @@ import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
 import { MailboxPage } from './pages/Mailbox.tsx';
+import { MorePage } from './pages/More.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
@@ -43,6 +44,7 @@ export function App() {
             <Route path="approvals/:approvalId" element={<ApprovalPage />} />
             <Route path="connect" element={<ConnectPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="more" element={<MorePage />} />
             <Route path="backup" element={<BackupPage />} />
             <Route path="clusters/:clusterId" element={<ClusterPage />} />
             <Route path="*" element={<NotFoundPage />} />

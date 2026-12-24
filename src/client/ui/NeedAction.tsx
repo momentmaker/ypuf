@@ -3,7 +3,7 @@ import type { Need } from '../../shared/home.ts';
 import type { FileRecord } from '../../shared/records.ts';
 import { op, upload } from '../api.ts';
 import { useAction } from '../data.ts';
-import { finishedWords } from '../street/words.ts';
+import { finishedWords, NEED_PAGES } from '../street/words.ts';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 
@@ -28,6 +28,15 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
     return (
       <Link className="do" to={`/approvals/${need.id}`}>
         Review
+      </Link>
+    );
+  }
+
+  if (need.kind !== 'bill' && need.kind !== 'receipt') {
+    const { path, action } = NEED_PAGES[need.kind];
+    return (
+      <Link className="do" to={path(need.recordId)}>
+        {action}
       </Link>
     );
   }

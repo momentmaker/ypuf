@@ -39,7 +39,7 @@ Hosted at ypuf.com, or deployed by anyone to their own Cloudflare account.
 `users`, `account_limits`, `clusters`, `memberships` (admin, manager, viewer), `invitations`, `owners` (a person or an LLC), `properties` (one cluster), `property_owners` (shares),
 `expenses`, `files`, `approvals`, `activity_log`. An agent has no membership of its own: it acts for the person who connected it and can never do more than that person. Later: `units`, `tenants`, `leases`, `rent_charges`, `payments`, `work_orders`, `protests`, `listings`.
 
-County data lives in its own database per county, kept under 500 MB so it fits Cloudflare's free plan for people who self-host.
+County data lives in one database of its own, kept under 500 MB so it fits Cloudflare's free plan for people who self-host.
 
 ## Code we reuse
 
@@ -73,6 +73,37 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 - Williamson: daily open data API at `data.wcad.org`. Values and addresses `ij43-xknu`, building details `cvyp-ab5t`, exemptions `nbn7-h4pp`, protest results `yfdh-r8zz`.
 - Travis: bulk downloads at `traviscad.org/publicinformation` (557 MB fixed-width export plus layout file). Last year's preliminary values were posted March 25. Use the downloads only: the search site says it is not for bulk transfer.
 - Neither publishes sale prices, because Texas doesn't require disclosure. Our automatic case is unequal appraisal (Tax Code 41.43(b)(3)). Sales evidence comes from the owner or their agent.
+
+---
+
+## Now: the demo at demo.ypuf.com
+
+Owner's goal (2026-12-24): a demo that shows the complete app with everything we discussed. Whatever is missing goes into the app first. A landlord who tries it should want it for themselves, above all because an AI agent can help with every part.
+
+**How the demo works**
+
+- It is the real app, not a copy. One click makes a throwaway account full of made-up rentals. Nobody signs in, no email goes out, and the account is deleted after a day.
+- Visitors can connect their own AI to it, or watch a scripted one work. The scripted one says that it is scripted, and what it does is real: it runs the same operations, marked as an agent, and waits for the same approvals.
+- It runs apart from ypuf.com: its own Worker, database, and file storage.
+
+**Build order**
+
+| Slice         | What                                                                                                    | Migration          | Status      |
+| ------------- | ------------------------------------------------------------------------------------------------------- | ------------------ | ----------- |
+| Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                       |                    | Complete    |
+| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out | `0007_rent.sql`    | In Progress |
+| Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account      | `0008_taxes.sql`   | In Progress |
+| Repairs       | Repairs, vendors, unit stickers, price book                                                             | `0009_repairs.sql` | In Progress |
+| Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                    | `0010_listings.sql` | In Progress |
+| Monday report | A weekly email and page with what happened and what needs a yes                                         | `0011_reports.sql` | Not Started |
+| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                  | `0012_demo.sql`    | Not Started |
+| Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                      |                    | Not Started |
+
+**Agreed between slices**
+
+- A rental with several units names them with text (`unit`, such as "A"), null for a whole house. There is no units table.
+- Each feature adds its `NeedSource` to `home.ts`, its place to `places.ts`, its tables to the export, and its rules to `test/permissions.test.ts`.
+- Pages: `/rent`, `/leases/:id`, `/taxes`, `/taxes/:propertyId`, `/repairs`, `/repairs/:id`, `/listings`, `/listings/:id`. Without signing in: `/check` (address check) and `/unit/:token` (sticker).
 
 ---
 

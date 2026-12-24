@@ -32,7 +32,20 @@ export interface RequestNeed {
   agent: string;
 }
 
-export type Need = BillNeed | ReceiptNeed | RequestNeed;
+/** Something handled on its own page. */
+export interface PageNeed {
+  kind: 'rent' | 'deadline' | 'repair' | 'protest';
+  id: string;
+  /** The lease, repair, or property whose page it is on. */
+  recordId: string;
+  title: string;
+  amount: string | null;
+  due: string | null;
+  /** When it was reported or started. Shown when nothing is due. */
+  since: string | null;
+}
+
+export type Need = BillNeed | ReceiptNeed | RequestNeed | PageNeed;
 
 export interface YearSoFar {
   total: string;
