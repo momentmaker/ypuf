@@ -30,6 +30,7 @@ import { taxTimeOperations } from './tax-time.ts';
 import { taxOperations } from './taxes.ts';
 import { unitOperations } from './units.ts';
 import { vendorOperations } from './vendors.ts';
+import { weatherOperation } from './weather.ts';
 import { yearOperation } from './year.ts';
 
 const all: Operation[] = [
@@ -37,6 +38,7 @@ const all: Operation[] = [
   homeOperation,
   ...reportOperations,
   yearOperation,
+  weatherOperation,
   ...backupOperations,
   ...clusterOperations,
   ...memberOperations,

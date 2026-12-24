@@ -53,6 +53,7 @@ describe('approvals', () => {
       'revoke_invitation',
       'send_message',
       'set_how_to_pay',
+      'text_message',
       'transfer_property',
       'turn_off_inbox',
     ]);

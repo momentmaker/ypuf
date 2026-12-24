@@ -28,7 +28,7 @@ import {
   reasonableLateFeeCents,
   STATE_RULES,
 } from '../../shared/state-rules.ts';
-import type { ClusterContext } from '../context.ts';
+import type { AccountContext, ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { date, id, line, paragraph, positivePrice, price } from './fields.ts';
@@ -132,26 +132,45 @@ export const SELECT_LEASE = `
           FROM rent_entries WHERE lease_id = l.id) AS entriesJson
   FROM leases l JOIN properties p ON p.id = l.property_id LEFT JOIN units u ON u.id = l.unit_id`;
 
-export type MessageRow = Omit<Message, 'to'> & { toJson: string };
+export type MessageRow = Omit<Message, 'to' | 'phones' | 'isText'> & {
+  toJson: string;
+  phonesJson: string;
+  isText: number;
+};
 
 export const SELECT_MESSAGE = `
-  SELECT id, cluster_id AS clusterId, lease_id AS leaseId, subject, body, to_json AS toJson, agent_name AS agent,
-         created_at AS createdAt, sent_at AS sentAt, sent_by AS sentBy
+  SELECT id, cluster_id AS clusterId, lease_id AS leaseId, subject, body, to_json AS toJson, phones_json AS phonesJson, agent_name AS agent,
+         created_at AS createdAt, sent_at AS sentAt, sent_by AS sentBy, is_text AS isText
   FROM messages`;
 
-export const presentMessage = ({ toJson, ...row }: MessageRow): Message => ({
+export const presentMessage = ({ toJson, phonesJson, isText, ...row }: MessageRow): Message => ({
   ...row,
   to: JSON.parse(toJson),
+  phones: JSON.parse(phonesJson),
+  isText: isText === 1,
 });
 
 /** True for a message that an agent asked to send, until a person answers. Bind the current time last. */
 export const IS_WAITING_FOR_YES = `EXISTS (
-  SELECT 1 FROM approvals a WHERE a.cluster_id = messages.cluster_id AND a.operation = 'send_message'
+  SELECT 1 FROM approvals a WHERE a.cluster_id = messages.cluster_id AND a.operation IN ('send_message', 'text_message')
     AND a.status = 'pending' AND a.expires_at > ? AND a.input_json ->> 'messageId' = messages.id)`;
+
+/** Who signs the messages of the person asking. */
+export async function senderOf({ db, actor }: AccountContext): Promise<string> {
+  const sender = await db
+    .prepare(`SELECT COALESCE(NULLIF(name, ''), email) AS sender FROM "user" WHERE id = ?`)
+    .bind(actor.userId)
+    .first<string>('sender');
+  if (sender === null) throw notFound('account');
+  return sender;
+}
 
 export const addressesOf = (tenants: Tenant[]): string[] => [
   ...new Set(tenants.flatMap(({ email }) => email ?? [])),
 ];
+
+export const phonesOf = (tenants: Tenant[]): Message['phones'] =>
+  tenants.flatMap(({ name, phone }) => (phone ? [{ name, phone }] : []));
 
 export const tenantsOf = (row: { tenantsJson: string }): Tenant[] => JSON.parse(row.tenantsJson);
 
@@ -294,9 +313,14 @@ function usualCountFrom(startsOn: string, day: string): string {
 function readdress(ctx: ClusterContext, leaseId: string, tenants: Tenant[]): D1PreparedStatement {
   return ctx.db
     .prepare(
-      `UPDATE messages SET to_json = ? WHERE lease_id = ? AND sent_at IS NULL AND NOT ${IS_WAITING_FOR_YES}`,
+      `UPDATE messages SET to_json = ?, phones_json = ? WHERE lease_id = ? AND sent_at IS NULL AND NOT ${IS_WAITING_FOR_YES}`,
     )
-    .bind(JSON.stringify(addressesOf(tenants)), leaseId, ctx.now.toISOString());
+    .bind(
+      JSON.stringify(addressesOf(tenants)),
+      JSON.stringify(phonesOf(tenants)),
+      leaseId,
+      ctx.now.toISOString(),
+    );
 }
 
 const deadlineTitles: Record<Deadline['kind'], (row: LeaseRow) => string> = {

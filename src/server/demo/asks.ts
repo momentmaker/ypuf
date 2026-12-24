@@ -23,6 +23,7 @@ import {
   type WeekReport,
 } from '../../shared/report.ts';
 import { STATE_RULES } from '../../shared/state-rules.ts';
+import { freezeNight, type LocalWeather } from '../../shared/weather.ts';
 import { handledWords, wholeDollars, type YearInReview } from '../../shared/year.ts';
 import { type Answer, done, inLines, type Script, type Use } from './script.ts';
 import { spokenDay } from './spoken.ts';
@@ -309,6 +310,25 @@ const year: Script = async (use, { day }) => {
   );
 };
 
+const freeze: Script = async (use) => {
+  const weather = await use<LocalWeather[]>('Checked the forecast for every rental', 'get_weather');
+  const cold = weather.flatMap((area) => area.freeze ?? []).toSorted((a, b) => a.low - b.low)[0];
+  const waiting = weather.flatMap(({ tenants }) => tenants).filter(({ toldAt }) => toldAt === null);
+  const degrees = listOf([...new Set(weather.map(({ temperature }) => `${temperature}°`))]);
+  const news = cold
+    ? `Yes, ${freezeNight(cold)}, down to ${cold.low}°. ${plural(waiting.length, 'home')} still ${waiting.length === 1 ? 'has' : 'have'} to know.`
+    : `Not in the next three days.${degrees && ` It’s ${degrees} out there now.`}`;
+  return done(
+    inLines(
+      news,
+      `${cold ? 'A message is ready for each of them' : 'When one comes, every tenant gets a message'}: how to keep the pipes from bursting, and where their own water shuts off.`,
+      'You can email it or text it from your phone. An AI with a phone of its own can text it for you, once you say yes.',
+    ),
+    '/freeze',
+    cold ? 'Tell everyone' : 'See how it works',
+  );
+};
+
 const rules: Script = async (use, { clusterId }) => {
   const { reminderDays, repairs, notes } = await use<HouseRules>('Read your house rules', 'get_house_rules', {
     clusterId,
@@ -341,6 +361,7 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   taxes,
   monday,
   year,
+  freeze,
   rules,
 };
 

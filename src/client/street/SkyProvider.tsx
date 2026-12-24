@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import type { SkyKind } from '../../shared/weather.ts';
 import { eveningSky } from './evening.ts';
 import { LightPaints } from './Lot.tsx';
 import {
@@ -21,6 +22,7 @@ import {
   type Season,
   seasonAt,
   sunAt,
+  underWeather,
 } from './sky.ts';
 
 const PLACE_KEY = 'ypuf.place';
@@ -41,6 +43,10 @@ interface Sky {
   standAt: (state: string, zip: string) => void;
   theme: Theme;
   setTheme: (theme: Theme) => void;
+  weather: SkyKind;
+  /** A hard freeze is on its way, or here. */
+  isFreezing: boolean;
+  showWeather: (weather: SkyKind, isFreezing: boolean) => void;
   /** Shows an evening instead of the real sky, with the sun this high. Null goes back. */
   showEvening: (height: number | null) => void;
 }
@@ -77,11 +83,14 @@ function useNow(): Date {
   return now;
 }
 
+const CLEAR = { weather: 'clear', isFreezing: false } as const;
+
 export function SkyProvider({ children }: { children: ReactNode }) {
   const now = useNow();
   const [place, setPlace] = useState(rememberedPlace);
   const [theme, saveTheme] = useState(rememberedTheme);
   const [evening, showEvening] = useState<number | null>(null);
+  const [{ weather, isFreezing }, setWeather] = useState<{ weather: SkyKind; isFreezing: boolean }>(CLEAR);
 
   const standAt = useCallback((state: string, zip: string) => {
     localStorage.setItem(PLACE_KEY, `${state} ${zip}`);
@@ -92,11 +101,21 @@ export function SkyProvider({ children }: { children: ReactNode }) {
     saveTheme(next);
   }, []);
 
+  const showWeather = useCallback((next: SkyKind, freezes: boolean) => {
+    setWeather({ weather: next, isFreezing: freezes });
+  }, []);
+
   const sky = useMemo((): Sky => {
     const sun = sunAt(now, place);
-    const real = { light: lightAt(sun.height), sun, moon: moonAt(now, place) };
+    const real = {
+      light: underWeather(lightAt(sun.height), weather),
+      sun,
+      moon: moonAt(now, place),
+      weather,
+      isFreezing,
+    };
     return {
-      ...(evening === null ? real : eveningSky(evening)),
+      ...(evening === null ? real : { ...eveningSky(evening), ...CLEAR }),
       season: seasonAt(now, place.state),
       place,
       isKnownPlace: localStorage.getItem(PLACE_KEY) !== null,
@@ -104,8 +123,9 @@ export function SkyProvider({ children }: { children: ReactNode }) {
       theme,
       setTheme,
       showEvening,
+      showWeather,
     };
-  }, [now, place, standAt, theme, setTheme, evening]);
+  }, [now, place, standAt, theme, setTheme, evening, weather, isFreezing, showWeather]);
 
   const bySun = isDaylight(sky.sun.height) ? 'day' : 'night';
   const worksIn = evening !== null ? 'night' : theme === 'sun' ? bySun : theme;

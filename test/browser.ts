@@ -16,6 +16,9 @@ const app = createApp({
     sentEmails.push(message);
   },
   readPicture: async () => new Response(JPEG).body,
+  askWeather: async () => {
+    throw new Error('There is no weather in the tests');
+  },
 });
 
 let visitorCount = 0;

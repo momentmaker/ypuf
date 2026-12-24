@@ -91,7 +91,7 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
                 )}
               </Field>
               <p className="hint">
-                A short, kind email that ypuf writes. At most one every {REMINDER_GAP_DAYS} days.
+                A short, kind message that ypuf writes. At most one every {REMINDER_GAP_DAYS} days.
               </p>
             </div>
           )}
@@ -125,6 +125,23 @@ function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
                 onChange={(vendorIds) => change({ vendorIds })}
               />
               <p className="hint">After {BOOKINGS_A_WEEK} in a week, it asks you again.</p>
+            </div>
+          )}
+        </div>
+        <div className="rule">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={typed.warnsOfFreeze}
+              onChange={(event) => change({ warnsOfFreeze: event.target.checked })}
+            />
+            <span className="name">Tell tenants when a hard freeze is coming</span>
+          </label>
+          {typed.warnsOfFreeze && (
+            <div className="rule-more">
+              <p className="hint">
+                How to keep the pipes from bursting, and where their water shuts off. Once for each freeze.
+              </p>
             </div>
           )}
         </div>

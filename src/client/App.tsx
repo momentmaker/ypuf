@@ -19,6 +19,7 @@ import { ExpenseNamesPage } from './pages/ExpenseNames.tsx';
 import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
+import { FreezePage } from './pages/Freeze.tsx';
 import { HouseRulesPage } from './pages/HouseRules.tsx';
 import { LeasePage } from './pages/Lease.tsx';
 import { ListingPage } from './pages/Listing.tsx';
@@ -52,6 +53,7 @@ import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
 import { useSunsetForStrangers } from './street/useEvening.ts';
+import { WeatherWatch } from './WeatherWatch.tsx';
 
 export function App() {
   return (
@@ -100,6 +102,7 @@ export function App() {
               <Route path="approvals/:approvalId" element={<ApprovalPage />} />
               <Route path="connect" element={<ConnectPage />} />
               <Route path="rules" element={<HouseRulesPage />} />
+              <Route path="freeze" element={<FreezePage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="report" element={<ReportPage />} />
               <Route path="year" element={<YearPage />} />
@@ -130,6 +133,7 @@ function SignedIn() {
   if (account) {
     return (
       <AccountProvider value={account}>
+        <WeatherWatch />
         <Outlet />
         {site?.isDemo && <DemoAi />}
       </AccountProvider>

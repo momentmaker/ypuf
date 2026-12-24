@@ -259,6 +259,7 @@ const CLUSTER_RULES: Record<string, Rule> = {
     input: (f) => ({ leaseId: f.leaseId, about: { kind: 'late_rent' } }),
   },
   update_message: { role: 'manager', input: (f) => ({ messageId: f.messageId, subject: 'Hello' }) },
+  text_message: { role: 'manager', input: (f) => ({ messageId: f.messageId }) },
   send_message: { role: 'manager', input: (f) => ({ messageId: f.messageId }) },
   mark_message_sent: { role: 'manager', input: (f) => ({ messageId: f.messageId }) },
   delete_message: { role: 'manager', input: (f) => ({ messageId: f.messageId }) },
@@ -308,6 +309,7 @@ const ACCOUNT_OPERATIONS = [
   'get_home',
   'get_report',
   'get_year',
+  'get_weather',
   'set_report_email',
   'create_cluster',
   'accept_invitation',
@@ -382,7 +384,8 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
   });
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
-  const lease = await call('create_lease', leaseInput(property.id));
+  const tenants = [{ name: 'Dana Ruiz', email: 'dana@example.com', phone: '(512) 555-0147' }];
+  const lease = await call('create_lease', leaseInput(property.id, { tenants }));
   const pastLease = await call('create_lease', leaseInput(property.id));
   await call('end_lease', { leaseId: pastLease.id, movedOutOn: '2026-12-01' });
   const entry = await call('record_payment', { leaseId: lease.id, paidOn: '2026-10-01', amount: '1850.00' });

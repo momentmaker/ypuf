@@ -3,6 +3,7 @@ import { type Size, useSize } from '../ui/useSize.ts';
 import { useSky } from './SkyProvider.tsx';
 import { scatter } from './scatter.ts';
 import { inkOn, type Light, mix, readableSky, skyGradient } from './sky.ts';
+import { Weather } from './Weather.tsx';
 
 const PHONE_WIDTH = 760;
 const HIGHEST_SUN = 0.87;
@@ -16,18 +17,19 @@ interface SkyProps {
 
 /** Fills its parent, from the top down to the horizon. */
 export function Sky({ isStrip = false }: SkyProps) {
-  const { light, sun, moon, place } = useSky();
+  const { light, sun, moon, place, weather } = useSky();
   const [ref, size] = useSize<HTMLDivElement>();
   const reach = useWordsReach(ref);
   const sunSpot = spotFor(sun, size, isStrip);
   const moonSpot = spotFor(moon, size, isStrip);
-  const moonlight = Math.min(1, (SUN_IS_GONE - sun.height) / 4);
+  const shine = { clear: 1, clouds: 0.75, fog: 0.4, snow: 0, rain: 0, storm: 0 }[weather];
+  const moonlight = Math.min(1, (SUN_IS_GONE - sun.height) / 4) * shine;
   return (
     <div className="sky" ref={ref} style={{ background: skyGradient(readableSky(light, reach)) }}>
       <svg className="heaven" aria-hidden="true">
         {light.stars > 0 && <Stars size={size} strength={light.stars} moon={moonSpot} />}
-        {sunSpot && (
-          <g className="orb">
+        {sunSpot && shine > 0 && (
+          <g className="orb" opacity={shine}>
             <circle cx={sunSpot.x} cy={sunSpot.y} r={sunSpot.radius * 5} fill="url(#sun-glow)" />
             <circle cx={sunSpot.x} cy={sunSpot.y} r={sunSpot.radius} fill="#fff3cf" />
           </g>
@@ -38,6 +40,7 @@ export function Sky({ isStrip = false }: SkyProps) {
           </g>
         )}
       </svg>
+      <Weather kind={weather} light={light} isStrip={isStrip} />
       <svg className="hills" aria-hidden="true" viewBox="0 0 1440 230" preserveAspectRatio="none">
         <path
           d="M0 230V120c110-26 220-46 330-30s190 40 320 16 240-52 380-24 280 30 410 6v142z"

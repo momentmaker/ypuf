@@ -65,6 +65,9 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
     sendToBucket: async () => {
       throw new Error('This test did not set up a bucket');
     },
+    askWeather: async () => {
+      throw new Error('This test did not set up a weather service');
+    },
   };
 }
 

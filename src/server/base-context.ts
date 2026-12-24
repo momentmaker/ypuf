@@ -11,10 +11,14 @@ export interface AppDependencies {
   sendEmail: (env: Env, message: EmailMessage) => Promise<void>;
   /** One of the pictures in public/demo. */
   readPicture: (env: Env, name: string) => Promise<ReadableStream<Uint8Array> | null>;
+  askWeather: AccountContext['askWeather'];
 }
 
 /** Everything an operation needs, except who is asking. */
-export function baseContext(env: Env, { sendEmail }: AppDependencies): Omit<AccountContext, 'actor'> {
+export function baseContext(
+  env: Env,
+  { sendEmail, askWeather }: AppDependencies,
+): Omit<AccountContext, 'actor'> {
   const settings = readSettings(env);
   return {
     db: env.DB,
@@ -25,6 +29,7 @@ export function baseContext(env: Env, { sendEmail }: AppDependencies): Omit<Acco
     sendEmail: settings.isDemo ? async () => {} : (message) => sendEmail(env, message),
     vault: createVault(env.BETTER_AUTH_SECRET),
     sendToBucket: (request) => fetch(request),
+    askWeather,
   };
 }
 

@@ -22,8 +22,10 @@
 - **Bills that come back on their own.** Mortgage, insurance, HOA dues, lawn care. Pay one and the next is already there. A mortgage payment splits itself into interest, principal, and escrow. What the bank pays by itself just shows up in your books.
 - **Repairs**, from "the sink leaks" to who's coming to what it cost. Marking one as done records the expense.
 - **A sticker for each home.** Print it and put it inside a cabinet door. It says where the water shuts off, and whoever lives there can scan it to report what broke, with photos and no account. It also answers what they'd text you about: trash day, the Wi-Fi, parking, and how to pay rent.
+- **Hard freezes.** When one is coming, there's a message ready for every tenant: how to keep the pipes from bursting, and where their own water shuts off. Email it, text it from your phone, or have your AI text it. The street gets icicles. It gets your real weather all year, too.
 - **A price book.** Ask whether a quote is fair. It answers with what at least five other landlords in the area paid, never with who they are, and only counts people who chose to share.
 - **Your actual house on your street.** Type an address, and the county's records fill in the type, size, and year built. Tap a photo of it, and the drawing takes its colors. The photo stays on your device.
+- **A street that knows what day it is.** A van on the day of a repair, a sign while your ad is up, a truck on moving day, and bins before trash day. With many rentals, the ones that need you are up front, and the rest sleep on the hill.
 - **Property tax cases** for Travis and Williamson counties, Texas. ypuf holds each rental up against homes just like it in the county's own records, and says whether it's worth protesting. If it is, you get the packet to sign and send, with every home and the math, and it keeps track until it's settled. If it isn't, it says so. You file it, not ypuf.
 - **An address check for anyone.** `/check` says whether a home in those counties is valued higher than its neighbors, without an account. It never says who owns it. Anyone can leave an email address there and hear once, when the next values come out.
 - **Properties and owners**, grouped into clusters you can share. Houses, condos, duplexes, up to apartment buildings with every unit on its own. Owners can be people or LLCs, with shares.
@@ -32,6 +34,7 @@
 - **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Booking a repair, writing to a tenant, deleting, inviting, and changing access wait for you to approve them.
 - **House rules for it.** "Repairs up to $200 with my plumber, go ahead. Rent reminders after 3 days, go ahead." Write them once, and ypuf holds every AI to them. It keeps a list of what went ahead without asking.
+- **Your AI can text for you.** ypuf has no phone, so it hands an AI that does the numbers and the exact words, once you or your house rules say yes. It keeps a record of what went out.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 - **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
 - **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. It's at [demo.ypuf.com](https://demo.ypuf.com), and `pnpm demo` runs it on your computer.

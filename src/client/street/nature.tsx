@@ -1,4 +1,5 @@
 import type { Trees } from '../../shared/house.ts';
+import { scatter } from './scatter.ts';
 import { Box, type Drawing } from './shapes.tsx';
 import type { Season } from './sky.ts';
 
@@ -146,6 +147,26 @@ function DecemberLights({ eaves }: Pick<Drawing, 'eaves'>) {
           <circle cx={x} cy={y} r={5.5} opacity={0.2} />
           <circle cx={x} cy={y} r={2} />
         </g>
+      ))}
+    </g>
+  );
+}
+
+/** Hang from the same edges as December lights. */
+export function Icicles({ eaves }: Pick<Drawing, 'eaves'>) {
+  const icicles = eaves.slice(1).flatMap(([toX, toY], i) => {
+    const [fromX, fromY] = eaves[i] ?? [toX, toY];
+    const count = Math.round(Math.hypot(toX - fromX, toY - fromY) / 8);
+    return Array.from({ length: count }, (_, step) => {
+      const share = (step + 0.5) / count;
+      const [x, y] = [fromX + (toX - fromX) * share, fromY + (toY - fromY) * share];
+      return { x, y: y + 2, length: 6 + 11 * scatter(i * 31 + step) };
+    });
+  });
+  return (
+    <g fill="#e6f4ff" opacity={0.92}>
+      {icicles.map(({ x, y, length }) => (
+        <path key={`${x},${y}`} d={`M${x - 2.2} ${y}h4.400L${x} ${y + length}z`} />
       ))}
     </g>
   );

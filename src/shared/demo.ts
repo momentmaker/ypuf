@@ -13,6 +13,7 @@ export const DEMO_ASKS = {
   listing: 'Get the ad for Unit C ready to post.',
   quote: 'Is the water heater quote fair?',
   renewal: 'Dana and Lee’s lease ends soon. Offer them another year.',
+  freeze: 'Is a hard freeze coming? Who has to know?',
   county: 'Is the county charging me too much?',
   taxes: 'Get me ready for tax time.',
   monday: 'How did my week go? Email me that on Mondays.',

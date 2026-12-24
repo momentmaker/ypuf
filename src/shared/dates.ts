@@ -1,4 +1,5 @@
-export const MS_PER_DAY = 24 * 60 * 60 * 1000;
+export const MS_PER_HOUR = 60 * 60 * 1000;
+export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 /** Dates are YYYY-MM-DD text everywhere, so that time zones can't shift them. */
 export function daysAfter(date: string, days: number): string {

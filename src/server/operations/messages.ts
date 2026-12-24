@@ -15,6 +15,7 @@ import {
   type LeaseRow,
   leaseClusterOf,
   type MessageRow,
+  phonesOf,
   presentMessage,
   SELECT_MESSAGE,
   tenantNames,
@@ -105,15 +106,21 @@ export const messageNeeds: NeedSource = {
     ).map((row) => ({ kind: 'message', amount: null, due: null, ...row })),
 };
 
-function draft(ctx: ClusterContext, lease: LeaseRow, { subject, body }: Letter): Change<{ id: string }> {
+function draft(
+  ctx: ClusterContext,
+  lease: LeaseRow,
+  { subject, body }: Letter,
+  aboutFreeze: string | null = null,
+): Change<{ id: string }> {
   const tenants = tenantsOf(lease);
   const messageId = crypto.randomUUID();
   return {
     statements: [
       ctx.db
         .prepare(
-          `INSERT INTO messages (id, cluster_id, lease_id, subject, body, to_json, agent_name, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO messages (id, cluster_id, lease_id, subject, body, to_json, phones_json, about_freeze, agent_name,
+                                 created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           messageId,
@@ -122,6 +129,8 @@ function draft(ctx: ClusterContext, lease: LeaseRow, { subject, body }: Letter):
           subject,
           body,
           JSON.stringify(addressesOf(tenants)),
+          JSON.stringify(phonesOf(tenants)),
+          aboutFreeze,
           ctx.actor.agentName,
           ctx.now.toISOString(),
         ),
@@ -148,14 +157,14 @@ export const messageOperations = [
   clusterChange({
     name: 'draft_usual_message',
     description:
-      'Let ypuf write one of its own messages to the tenants, from what the books say now: a reminder that rent is open, or who comes to do a repair and when. send_message can send these without asking when the house rules say so, as long as nobody changed a word. If the books change first, write a new one.',
+      'Let ypuf write one of its own messages to the tenants, from what the books say now: a reminder that rent is open, who comes to do a repair and when, or how to get ready for a hard freeze. send_message and text_message can send these without asking when the house rules say so, as long as nobody changed a word. If the books change first, write a new one.',
     input: z.strictObject(usualInput),
     role: 'manager',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     access: 'write',
     async change(ctx, { leaseId, about }) {
-      const { lease, letter } = await writeUsual(ctx, leaseId, about);
-      return draft(ctx, lease, letter);
+      const { lease, letter, aboutFreeze } = await writeUsual(ctx, leaseId, about);
+      return draft(ctx, lease, letter, aboutFreeze);
     },
   }),
 
@@ -233,6 +242,37 @@ export const messageOperations = [
         targetId: messageId,
         afterwards: () => deliver(ctx, message),
         result: { id: messageId, sentTo: message.to },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'text_message',
+    description:
+      'Get the names, phone numbers, and exact words to text a message to the tenants yourself. ypuf has no phone, so only use this when you can send texts, and call it right before you do. Send each person exactly these words. ypuf notes it as sent. The owner has to approve it, unless their house rules cover it. Once they said yes, get_approval has the words in message.body and the numbers in message.phones.',
+    input: z.strictObject({ messageId: id }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'messages', input.messageId),
+    access: 'approval',
+    houseRule: async (ctx, { messageId }) => ruleForMessage(ctx, await findMessage(ctx, messageId)),
+    async change(ctx, { messageId }) {
+      const { subject, body, phones } = await findMessage(ctx, messageId);
+      if (phones.length === 0) {
+        throw new AppError('invalid_input', 'No tenant on this lease has a phone number yet.');
+      }
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `UPDATE messages SET sent_at = ?, sent_by = 'self', is_text = 1
+               WHERE id = ? AND cluster_id = ? AND sent_at IS NULL`,
+            )
+            .bind(ctx.now.toISOString(), messageId, ctx.clusterId),
+        ],
+        refused: alreadySent(),
+        summary: `Text “${subject}” to ${phones.map(({ name, phone }) => `${name} at ${phone}`).join(' and ')}`,
+        targetId: messageId,
+        result: { id: messageId, texts: phones.map((one) => ({ ...one, body })) },
       };
     },
   }),

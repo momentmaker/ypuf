@@ -12,7 +12,9 @@ import {
   seasonAt,
   skyColorAt,
   sunAt,
+  underWeather,
 } from '../../src/client/street/sky.ts';
+import { SKIES } from '../../src/shared/weather.ts';
 
 const ATLANTA = placeOf('GA', '30303');
 
@@ -117,5 +119,20 @@ describe('the season', () => {
 
   it('keeps bluebonnets in Texas', () => {
     expect(seasonAt(new Date(2026, 3, 15), 'GA')).toBeNull();
+  });
+});
+
+describe('a sky with weather in it', () => {
+  it('stays as it is when it’s clear', () => {
+    expect(underWeather(lightAt(30), 'clear')).toEqual(lightAt(30));
+  });
+
+  it.each(SKIES)('leaves words readable at any hour with %s', (kind) => {
+    const worst = Array.from({ length: 61 }, (_, i) => {
+      const light = underWeather(lightAt(i - 20), kind);
+      const sky = readableSky(light, 0.6);
+      return Math.min(...[0, 0.2, 0.4, 0.6].map((at) => contrast(inkOn(light), skyColorAt(sky, at))));
+    });
+    expect(Math.min(...worst)).toBeGreaterThanOrEqual(4.5);
   });
 });

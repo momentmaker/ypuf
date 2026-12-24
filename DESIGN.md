@@ -230,6 +230,9 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Your week
 `/report` and the Monday email say the same things in the same order, from one list of sections (`shared/report.ts`). Money comes first as a sentence, not as a row of big numbers. Only what's still open gets a lit window. The email uses the light colors with everything written inline, because mail apps drop stylesheets.
 
+### Weather
+The sky has the real weather over the first rental (`WeatherWatch`, `Weather`). It dulls the colors (`underWeather`) before the ink is picked, so words stay readable. Clouds, rain, and snow stay behind the words and the houses. Icicles hang from the eaves only when a hard freeze is coming. The front page always has a clear evening.
+
 ### Outside a house
 `OutsideHouse` puts what happens today at the curb: a van on the day of a repair visit, a moving truck, a yard sign while an ad is up, and bins from the evening before trash day. It follows the records, so nobody turns it on. The same thing is always said in words under the house, too.
 

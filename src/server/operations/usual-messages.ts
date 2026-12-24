@@ -2,20 +2,23 @@ import { z } from 'zod';
 import { daysBetween, MS_PER_DAY } from '../../shared/dates.ts';
 import { localDate } from '../../shared/format.ts';
 import {
+  FREEZE_RULE_WORDS,
   isOnlyATime,
   REMINDER_GAP_DAYS,
   reminderRuleWords,
   repairRuleWords,
 } from '../../shared/house-rules.ts';
-import { type Letter, rentReminder, visitNotice } from '../../shared/letters.ts';
+import { freezeWarning, type Letter, rentReminder, visitNotice } from '../../shared/letters.ts';
 import { fromCents } from '../../shared/money.ts';
 import type { Message } from '../../shared/records.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
+import type { Freeze } from '../../shared/weather.ts';
 import type { ClusterContext } from '../context.ts';
-import { AppError, notFound } from '../errors.ts';
+import { AppError } from '../errors.ts';
 import { id } from './fields.ts';
 import { readHouseRules } from './house-rules.ts';
-import { findLease, type LeaseRow, placeOf, standing, tenantsOf } from './leases.ts';
+import { findLease, type LeaseRow, placeOf, senderOf, standing, tenantsOf } from './leases.ts';
+import { freezeAt, STICKER_FOR, wasWarned } from './weather.ts';
 
 export const usualInput = {
   leaseId: id,
@@ -23,8 +26,11 @@ export const usualInput = {
     .discriminatedUnion('kind', [
       z.strictObject({ kind: z.literal('late_rent') }),
       z.strictObject({ kind: z.literal('repair_visit'), repairId: id }),
+      z.strictObject({ kind: z.literal('freeze') }),
     ])
-    .describe('repair_visit says who comes and when, so the repair needs both first'),
+    .describe(
+      'repair_visit says who comes and when, so the repair needs both first. freeze says how to get ready for the hard freeze that get_weather found',
+    ),
 };
 
 type About = z.infer<typeof usualInput.about>;
@@ -47,11 +53,7 @@ interface Writing {
 
 async function startWriting(ctx: ClusterContext, leaseId: string): Promise<Writing> {
   const lease = await findLease(ctx, leaseId);
-  const sender = await ctx.db
-    .prepare(`SELECT COALESCE(NULLIF(name, ''), email) AS sender FROM "user" WHERE id = ?`)
-    .bind(ctx.actor.userId)
-    .first<string>('sender');
-  if (sender === null) throw notFound('account');
+  const sender = await senderOf(ctx);
   return { lease, sender, today: localDate(ctx.now, HOME_TIME_ZONE) };
 }
 
@@ -73,6 +75,25 @@ const writeNotice = ({ lease, sender, today }: Writing, { isTheirs, ...visit }: 
     { lease: { tenants: tenantsOf(lease), place: placeOf(lease) }, sender, today },
     { ...visit, isTheirs: isTheirs === 1 },
   );
+
+/** The freeze coming to the tenants' home, and what to tell them. Null when none is, or they moved out. */
+async function writeWarning(
+  ctx: ClusterContext,
+  { lease, sender }: Writing,
+): Promise<{ letter: Letter; freeze: Freeze } | null> {
+  const freeze = lease.movedOutOn === null ? await freezeAt(ctx, lease.propertyId) : null;
+  if (!freeze) return null;
+  const sticker = await ctx.db
+    .prepare(
+      `SELECT water_shutoff AS waterShutoff, emergency_phone AS emergencyPhone FROM stickers
+       WHERE id = (SELECT (${STICKER_FOR('l')}) FROM leases l WHERE l.id = ?)`,
+    )
+    .bind(lease.id)
+    .first<{ waterShutoff: string | null; emergencyPhone: string | null }>();
+  const about = { lease: { tenants: tenantsOf(lease), place: placeOf(lease) }, sender };
+  const home = { freeze, waterShutoff: null, emergencyPhone: null, ...sticker };
+  return { letter: freezeWarning(about, home), freeze };
+}
 
 /** Repairs still to come at the tenants' home, with who comes and when. */
 async function visitsTo({ db }: ClusterContext, { lease, today }: Writing): Promise<VisitRow[]> {
@@ -97,13 +118,18 @@ export async function writeUsual(
   ctx: ClusterContext,
   leaseId: string,
   about: About,
-): Promise<{ lease: LeaseRow; letter: Letter }> {
+): Promise<{ lease: LeaseRow; letter: Letter; aboutFreeze?: string }> {
   const writing = await startWriting(ctx, leaseId);
   const { lease } = writing;
   if (about.kind === 'late_rent') {
     const reminder = writeReminder(writing);
     if (!reminder) throw new AppError('conflict', 'No rent is open on this lease.');
     return { lease, letter: reminder.letter };
+  }
+  if (about.kind === 'freeze') {
+    const warning = await writeWarning(ctx, writing);
+    if (!warning) throw new AppError('conflict', 'No hard freeze is coming there in the next three days.');
+    return { lease, letter: warning.letter, aboutFreeze: warning.freeze.from };
   }
   const visit = (await visitsTo(ctx, writing)).find(({ repairId }) => repairId === about.repairId);
   if (!visit) {
@@ -112,7 +138,10 @@ export async function writeUsual(
   return { lease, letter: writeNotice(writing, visit) };
 }
 
-type Usual = { kind: 'late_rent'; openSince: string } | { kind: 'repair_visit'; visit: VisitRow };
+type Usual =
+  | { kind: 'late_rent'; openSince: string }
+  | { kind: 'freeze'; freeze: Freeze }
+  | { kind: 'repair_visit'; visit: VisitRow };
 
 const isSame = (message: Letter, letter: Letter): boolean =>
   message.subject === letter.subject && message.body === letter.body;
@@ -124,6 +153,8 @@ async function usualIn(ctx: ClusterContext, message: Message): Promise<Usual | n
   if (reminder && isSame(message, reminder.letter)) {
     return { kind: 'late_rent', openSince: reminder.openSince };
   }
+  const warning = await writeWarning(ctx, writing);
+  if (warning && isSame(message, warning.letter)) return { kind: 'freeze', freeze: warning.freeze };
   const visit = (await visitsTo(ctx, writing)).find((one) => isSame(message, writeNotice(writing, one)));
   return visit ? { kind: 'repair_visit', visit } : null;
 }
@@ -154,13 +185,17 @@ const wasToldThis = (ctx: ClusterContext, message: Message): Promise<boolean> =>
 
 /** The house rule that lets this message go out without asking. Null when there is none. */
 export async function ruleForMessage(ctx: ClusterContext, message: Message): Promise<string | null> {
-  const { reminderDays, repairs } = await readHouseRules(ctx);
-  if (reminderDays === null && repairs === null) return null;
+  const { reminderDays, repairs, warnsOfFreeze } = await readHouseRules(ctx);
+  if (reminderDays === null && repairs === null && !warnsOfFreeze) return null;
   const usual = await usualIn(ctx, message);
   if (usual?.kind === 'late_rent') {
     const today = localDate(ctx.now, HOME_TIME_ZONE);
     const isDue = reminderDays !== null && daysBetween(usual.openSince, today) >= reminderDays;
     return isDue && !(await wasRemindedLately(ctx, message)) ? reminderRuleWords(reminderDays) : null;
+  }
+  if (usual?.kind === 'freeze') {
+    const isNews = !(await wasWarned(ctx, message.leaseId, usual.freeze));
+    return warnsOfFreeze && isNews ? FREEZE_RULE_WORDS : null;
   }
   if (!usual || repairs === null) return null;
   const { vendorId, arrival, isBooked } = usual.visit;

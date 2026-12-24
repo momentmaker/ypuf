@@ -15,12 +15,14 @@ const IN_ORDER: DemoAskId[] = [
   'renewal',
   'listing',
   'taxes',
+  'freeze',
 ];
 
 const ABOUT: Record<string, DemoAskId[]> = {
   report: ['monday', 'year', 'week'],
   year: ['year', 'monday'],
   rules: ['rules', 'sink'],
+  freeze: ['freeze', 'rules'],
   rent: ['bank', 'renewal', 'deposit'],
   leases: ['renewal', 'deposit'],
   repairs: ['sink', 'quote'],

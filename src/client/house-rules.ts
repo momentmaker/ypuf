@@ -10,19 +10,21 @@ export interface TypedRules {
   books: boolean;
   limit: string;
   vendorIds: string[];
+  warnsOfFreeze: boolean;
   notes: string;
 }
 
 const USUAL_DAYS = '3';
 const USUAL_LIMIT = '200.00';
 
-export function startRules({ reminderDays, repairs, notes }: HouseRules): TypedRules {
+export function startRules({ reminderDays, repairs, warnsOfFreeze, notes }: HouseRules): TypedRules {
   return {
     reminds: reminderDays !== null,
     days: reminderDays === null ? USUAL_DAYS : String(reminderDays),
     books: repairs !== null && repairs.vendors.length > 0,
     limit: repairs?.limit ?? USUAL_LIMIT,
     vendorIds: repairs?.vendors.map(({ id }) => id) ?? [],
+    warnsOfFreeze,
     notes: notes ?? '',
   };
 }
@@ -40,6 +42,7 @@ export function toRules(typed: TypedRules) {
   return {
     reminderDays: typed.reminds ? Number(typed.days) : null,
     repairs: typed.books ? toRepairRule(typed) : null,
+    warnsOfFreeze: typed.warnsOfFreeze,
     notes: typed.notes.trim() || null,
   };
 }

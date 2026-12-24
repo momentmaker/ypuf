@@ -2,11 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { startRules, toRules } from '../../src/client/house-rules.ts';
 import type { HouseRules } from '../../src/shared/house-rules.ts';
 
-const NONE: HouseRules = { clusterId: 'c', reminderDays: null, repairs: null, notes: null, updatedAt: null };
+const NONE: HouseRules = {
+  clusterId: 'c',
+  reminderDays: null,
+  repairs: null,
+  warnsOfFreeze: false,
+  notes: null,
+  updatedAt: null,
+};
 const SOME: HouseRules = {
   clusterId: 'c',
   reminderDays: 5,
   repairs: { limit: '250.00', vendors: [{ id: 'v', name: 'Bluebonnet Plumbing' }] },
+  warnsOfFreeze: true,
   notes: 'Nobody comes before 9.',
   updatedAt: '2026-12-24T12:00:00.000Z',
 };
@@ -16,12 +24,18 @@ describe('house rules as they are typed', () => {
     expect(toRules(startRules(SOME))).toEqual({
       reminderDays: 5,
       repairs: { limit: '250.00', vendorIds: ['v'] },
+      warnsOfFreeze: true,
       notes: 'Nobody comes before 9.',
     });
   });
 
   it('allow nothing until something is ticked', () => {
-    expect(toRules(startRules(NONE))).toEqual({ reminderDays: null, repairs: null, notes: null });
+    expect(toRules(startRules(NONE))).toEqual({
+      reminderDays: null,
+      repairs: null,
+      warnsOfFreeze: false,
+      notes: null,
+    });
   });
 
   it('start with usual numbers once something is ticked', () => {

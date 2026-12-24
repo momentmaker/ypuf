@@ -7,6 +7,7 @@ import { dollars } from '../../shared/money.ts';
 import { mailLines, needWords } from '../../shared/need-words.ts';
 import { outsideWords } from '../../shared/outside.ts';
 import { roleAllows } from '../../shared/roles.ts';
+import { freezeNight } from '../../shared/weather.ts';
 import { isYearEnd } from '../../shared/year.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
@@ -79,7 +80,7 @@ const MOST_HILL_NEWS = 3;
 function Street({ home, today }: { home: Home; today: string }) {
   const account = useAccount();
   const canAdd = useWritableClusters().length > 0;
-  const { season } = useSky();
+  const { season, isFreezing } = useSky();
   const [order, setOrder] = useState<string[]>([]);
   const [done, setDone] = useState<Done[]>([]);
   const [ref, size] = useSize<HTMLUListElement>();
@@ -145,7 +146,12 @@ function Street({ home, today }: { home: Home; today: string }) {
               style={{ zIndex: front.length + 1 - i }}
             >
               <Link to={`/properties/${one.id}`} tabIndex={-1} aria-hidden="true">
-                <HouseOnLot house={houseOf(one)} season={season} outside={one.outside} />
+                <HouseOnLot
+                  house={houseOf(one)}
+                  season={season}
+                  outside={one.outside}
+                  hasIcicles={isFreezing}
+                />
               </Link>
               <div className="info">
                 <HouseWords home={one} year={home.year} isAsleep={isAsleep}>
@@ -286,6 +292,21 @@ interface GreetingProps {
   onOpenMail: () => void;
 }
 
+/** Pipes can't wait, so this comes before the mail. */
+function FreezeNews() {
+  const { data } = useRead('get_weather');
+  const cold = data?.filter(({ freeze }) => freeze !== null) ?? [];
+  const freeze = cold.toSorted((a, b) => (a.freeze?.low ?? 0) - (b.freeze?.low ?? 0))[0]?.freeze;
+  if (!freeze) return null;
+  const waiting = cold.flatMap(({ tenants }) => tenants).filter(({ toldAt }) => toldAt === null).length;
+  return (
+    <p>
+      A hard freeze is coming {freezeNight(freeze)}, down to {freeze.low}°.{' '}
+      <Link to="/freeze">{waiting > 0 ? 'Tell your tenants' : 'Everyone knows'}</Link>
+    </p>
+  );
+}
+
 function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMail }: GreetingProps) {
   const { homes, mailbox } = home;
   const needsNothing = homes.every(({ needs }) => needs.length === 0);
@@ -312,6 +333,7 @@ function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMa
           {isYearEnd(today) ? <Link to="/year">See your year</Link> : <Link to="/report">See your week</Link>}
         </p>
       )}
+      {!lastDone && <FreezeNews />}
       {!isAsleep && !isMailEmpty(mailbox) && (
         <p>
           <button type="button" onClick={onOpenMail}>

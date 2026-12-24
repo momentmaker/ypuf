@@ -143,10 +143,18 @@ const STOPS: Stop[] = [
     handled: 'Each on its own page',
   },
   {
-    name: 'Your week and your year',
+    name: 'Hard freezes',
     about:
-      'An email on Monday with what came in, what went out, and what’s open. In December, a picture to show around.',
-    to: '/year',
+      'Before one, every tenant gets a message: how to keep the pipes from bursting, and where their own water shuts off.',
+    to: '/freeze',
+    house: { style: 'cottage', walls: '#e8e4da', roof: '#4a5868', door: '#c5533c', trees: 'pine' },
+    needs: '19° on Friday night',
+    handled: 'Everyone knows',
+  },
+  {
+    name: 'Your week',
+    about: 'What came in, what went out, what’s open, and what your AI did. In your email on Monday morning.',
+    to: '/report',
     house: {
       style: 'apartments',
       walls: '#c4b5a5',
@@ -156,6 +164,14 @@ const STOPS: Stop[] = [
       siding: 'smooth',
     },
     needs: 'How did it go?',
+    handled: 'In your email',
+  },
+  {
+    name: 'Your year',
+    about: 'Everything you got done, on a picture of your street with every light out. Show it around.',
+    to: '/year',
+    house: { style: 'farmhouse', walls: '#9fba9a', roof: '#4b423d', door: '#e0a63a', trees: 'crape_myrtle' },
+    needs: 'Was it worth it?',
     handled: '166 things handled',
   },
   {

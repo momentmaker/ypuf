@@ -1,4 +1,4 @@
-import { daysAfter } from '../shared/dates.ts';
+import { daysAfter, MS_PER_HOUR } from '../shared/dates.ts';
 import { localDate, longDay, plural, weekday } from '../shared/format.ts';
 import { dollars } from '../shared/money.ts';
 import {
@@ -17,7 +17,6 @@ import { nextMonday } from './time-zones.ts';
 
 /** Leaves room in the hourly run for everything else. Whoever is left gets it an hour later. */
 const MOST_PER_RUN = 100;
-const MS_PER_HOUR = 60 * 60 * 1000;
 
 interface DueReport {
   userId: string;

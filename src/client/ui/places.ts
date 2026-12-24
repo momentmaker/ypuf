@@ -85,6 +85,13 @@ export const PLACES: Place[] = [
     shownIn: 'more',
   },
   {
+    to: '/freeze',
+    label: 'Hard freezes',
+    icon: 'freeze',
+    about: 'Whether one is coming, and a message ready for every tenant',
+    shownIn: 'more',
+  },
+  {
     to: '/rules',
     label: 'House rules',
     icon: 'rules',

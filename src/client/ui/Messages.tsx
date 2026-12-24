@@ -10,6 +10,7 @@ import { CopyText } from './CopyText.tsx';
 import { Field, Problem } from './Field.tsx';
 import { LitWindow } from './Icon.tsx';
 import { Section } from './Section.tsx';
+import { TextThem } from './TextThem.tsx';
 
 interface MessagesProps {
   lease: LeaseDetail;
@@ -53,15 +54,14 @@ export function Messages({ lease, today, canWrite }: MessagesProps) {
             )}
           </li>
         ))}
-        {sent.map(({ id, subject, body, sentAt, sentBy, to }) => (
+        {sent.map(({ id, subject, body, sentAt, ...how }) => (
           <li key={id}>
             <details className="more">
               <summary>
                 {subject}
                 <span className="soft">
                   {' '}
-                  {sentBy === 'email' ? `Emailed to ${listOf(to)}` : 'Sent by you'}{' '}
-                  {dayName(dayOf(sentAt ?? ''), today)}
+                  {sentWords(how)} {dayName(dayOf(sentAt ?? ''), today)}
                 </span>
               </summary>
               <p className="letter">{body}</p>
@@ -73,6 +73,11 @@ export function Messages({ lease, today, canWrite }: MessagesProps) {
   );
 }
 
+function sentWords({ sentBy, isText, to, phones }: Pick<Message, 'sentBy' | 'isText' | 'to' | 'phones'>) {
+  if (isText) return `Texted to ${listOf(phones.map(({ name }) => name))}`;
+  return sentBy === 'email' ? `Emailed to ${listOf(to)}` : 'Sent by you';
+}
+
 interface UnsentProps {
   message: Message;
   canWrite: boolean;
@@ -81,8 +86,9 @@ interface UnsentProps {
 
 function Unsent({ message, canWrite, onEdit }: UnsentProps) {
   const { user } = useAccount();
-  const { id: messageId, subject, body, to, agent } = message;
+  const { id: messageId, subject, body, to, phones, agent } = message;
   const send = useAction(() => op('send_message', { messageId }));
+  const text = useAction(() => op('text_message', { messageId }));
   const mark = useAction(() => op('mark_message_sent', { messageId }));
   return (
     <article className="unsent">
@@ -104,6 +110,7 @@ function Unsent({ message, canWrite, onEdit }: UnsentProps) {
               {send.isBusy ? 'Sending…' : 'Email it'}
             </button>
           )}
+          <TextThem phones={phones} body={body} isBusy={text.isBusy} onSent={() => void text.run()} />
           <button type="button" className="text-button" onClick={onEdit}>
             Edit
           </button>
@@ -122,7 +129,7 @@ function Unsent({ message, canWrite, onEdit }: UnsentProps) {
           </Confirm>
         </div>
       )}
-      <Problem error={send.error ?? mark.error} />
+      <Problem error={send.error ?? text.error ?? mark.error} />
     </article>
   );
 }

@@ -44,6 +44,7 @@ import type {
 import type { WeekReport } from '../shared/report.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, PublicHome, TaxOverview } from '../shared/taxes.ts';
+import type { LocalWeather } from '../shared/weather.ts';
 import type { YearInReview } from '../shared/year.ts';
 import type { YearEndCheck } from '../shared/year-end.ts';
 
@@ -53,6 +54,7 @@ export interface Reads {
   get_home: Home;
   get_report: WeekReport;
   get_year: YearInReview;
+  get_weather: LocalWeather[];
   get_property: PropertyWithOwners;
   list_properties: Property[];
   list_expenses: ExpenseList;

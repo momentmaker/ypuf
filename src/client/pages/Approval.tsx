@@ -33,12 +33,14 @@ const ACTS: Record<string, string> = {
   revoke_invitation: 'Take it back',
   send_message: 'Email it',
   set_how_to_pay: 'Change it',
+  text_message: 'Let it text them',
   transfer_property: 'Transfer it',
 };
 
 /** What the summary doesn't say, and can't be undone. */
 const WARNINGS: Record<string, string> = {
   replace_sticker: 'The one you printed stops working for good. You print the new one and put it up.',
+  text_message: 'It gets their numbers and these exact words, and sends them from its own phone.',
   set_how_to_pay: 'Tenants send their rent where this says. Check every letter and number first.',
 };
 
@@ -174,7 +176,9 @@ function About({ approval, propertyName, today }: AboutProps) {
     );
   }
   if (message) {
-    facts.push(['To', listOf(message.to)], ['Subject', message.subject], ['Message', message.body]);
+    const isText = approval.operation === 'text_message';
+    const to = isText ? message.phones.map(({ name, phone }) => `${name}, ${phone}`) : message.to;
+    facts.push(['To', listOf(to)], ['Subject', message.subject], ['Message', message.body]);
   }
   if (bill) {
     facts.push(

@@ -3,6 +3,7 @@ import { listOf, longDay, weekday } from './format.ts';
 import { dollars, fromCents, toCents } from './money.ts';
 import type { Deduction, LeaseDetail, Tenant } from './records.ts';
 import type { Repair } from './repairs.ts';
+import { type Freeze, freezeNight, freezeSpan } from './weather.ts';
 
 export interface Letter {
   subject: string;
@@ -99,6 +100,35 @@ export function depositLetter(about: About, deductions: Deduction[]): Letter {
     kept > 0 &&
       ['I kept:', ...deductions.map(({ what, amount }) => `- ${what}: ${dollars(amount)}`)].join('\n'),
     'All the best in your new home.',
+  );
+}
+
+export interface HomeInAFreeze {
+  freeze: Freeze;
+  /** From this home's sticker. */
+  waterShutoff: string | null;
+  emergencyPhone: string | null;
+}
+
+/** Follows what the City of Austin and Austin Water tell people to do. */
+export function freezeWarning(
+  about: Addressed,
+  { freeze, waterShutoff, emergencyPhone }: HomeInAFreeze,
+): Letter {
+  const call = emergencyPhone === null ? 'tell me right away' : `call ${emergencyPhone}`;
+  return letter(
+    about,
+    `A hard freeze is coming ${freezeNight(freeze)}`,
+    `It will get down to ${freeze.low}° at ${about.lease.place}, ${freezeSpan(freeze)}. Here’s how to keep the pipes from bursting:`,
+    [
+      '- Take the hoses off outdoor faucets, and cover the faucets with a towel or a foam cover.',
+      '- Open the cabinet doors under sinks, so warm air gets to the pipes.',
+      '- Let one cold tap trickle while it’s freezing.',
+      '- Keep the heat on, even if you go away.',
+    ].join('\n'),
+    waterShutoff === null
+      ? `If a pipe bursts, turn off the water where it comes into your home, then ${call}.`
+      : `If a pipe bursts, turn off the water first. Here’s where: ${waterShutoff.replace(/\.$/, '')}. Then ${call}.`,
   );
 }
 

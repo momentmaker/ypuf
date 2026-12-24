@@ -82,13 +82,24 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 Owner's yes (2026-12-24): "yeah fix it and then do those", to these five, in this order, live on ypuf.com and the demo.
 
-| Slice              | What                                                                                                                                                                                                                                                                     | Status      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| One evening        | The front page starts at sunset and ends at midnight. Every feature is a house whose light goes out                                                                                                                                                                      | Complete    |
-| Street life        | A van on the day of a visit, a sign while a listing is up, a truck on move-in day, bins the night before trash day. Many rentals fit as a neighborhood                                                                                                                   | Complete    |
-| A scene for a page | Rent, Repairs, Expenses, Property tax, Listings, and the mailbox each get a drawing of their own. On Rent, it's a front door for every lease, with the porch light on where rent is late                                                                                 | Complete    |
-| Your actual house  | Type an address, and the county's records fill in the type, size, and year, and pick a house that fits. Tap a photo to take its colors, without sending it anywhere. Brick, stone, stucco, a fence, and Texas plants. Zillow and Google don't allow using their pictures | Complete    |
-| Real weather       | Rain on the street when it rains there. Before a hard freeze, a message ready for every tenant, to send by email or as a text                                                                                                                                            | Not started |
+| Slice              | What                                                                                                                                                                                                                                                                     | Status   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| One evening        | The front page starts at sunset and ends at midnight. Every feature is a house whose light goes out                                                                                                                                                                      | Complete |
+| Street life        | A van on the day of a visit, a sign while a listing is up, a truck on move-in day, bins the night before trash day. Many rentals fit as a neighborhood                                                                                                                   | Complete |
+| A scene for a page | Rent, Repairs, Expenses, Property tax, Listings, and the mailbox each get a drawing of their own. On Rent, it's a front door for every lease, with the porch light on where rent is late                                                                                 | Complete |
+| Your actual house  | Type an address, and the county's records fill in the type, size, and year, and pick a house that fits. Tap a photo to take its colors, without sending it anywhere. Brick, stone, stucco, a fence, and Texas plants. Zillow and Google don't allow using their pictures | Complete |
+| Real weather       | The real sky over the first rental. Before a hard freeze, a message ready for every tenant, by email, by text from the owner's phone, or by the owner's own AI (`text_message`)                                                                                          | Complete |
+
+**How the weather works**
+
+- The forecast is from the National Weather Service: free for any use, no key. It only gets the middle of a three-digit ZIP area (`src/server/weather/areas.ts`), never an address.
+- A hard freeze is four hours or more at 28 °F or less, the line Austin Water has used. What to do follows the city's current advice: cover outdoor faucets, open cabinets, and let one cold tap trickle.
+- Each area is looked up at most every 90 minutes, by the hourly job or when someone looks. A forecast older than 12 hours isn't shown.
+
+**How an AI texts for the owner**
+
+- ypuf has no phone, and sending texts from a server needs registration with the phone companies. The owner's own phone, or an AI with a phone, needs neither.
+- `text_message` is the way: it waits for a yes or a house rule, hands over the numbers and the exact words, and notes them as sent. An AI can read phone numbers anyway, so ypuf can't stop one that ignores the rules. It can only make the right way the easy one, and keep a record.
 
 ## Done: five more reasons to come and stay
 

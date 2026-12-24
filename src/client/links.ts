@@ -55,3 +55,7 @@ export function expensesPath({ cluster, year, ...filters }: ExpenseFilter): stri
   for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
   return `/expenses?${params}`;
 }
+
+/** Opens a new text with the words in it. The odd "?&" is what both iPhones and Android phones take. */
+export const textLink = (phone: string, body: string): string =>
+  `sms:${phone.replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(body)}`;

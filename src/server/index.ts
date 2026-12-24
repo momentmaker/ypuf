@@ -13,6 +13,7 @@ import { readSettings } from './settings.ts';
 import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
 import { forgetOldVisits } from './visits.ts';
+import { askNationalWeatherService, checkWeather } from './weather/service.ts';
 
 const dependencies: AppDependencies = {
   sendEmail: (env, message) => {
@@ -29,6 +30,7 @@ const dependencies: AppDependencies = {
     const response = await env.ASSETS.fetch(new URL(`/demo/${name}`, env.APP_URL));
     return response.ok ? response.body : null;
   },
+  askWeather: askNationalWeatherService,
 };
 
 const app = createApp(dependencies);
@@ -55,6 +57,7 @@ export default {
       forgetOldVisits(env.DB, now),
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
       payDueBills(baseContext(env, dependencies)),
+      checkWeather(baseContext(env, dependencies)),
       sendDueReports(baseContext(env, dependencies)),
       forgetUnconfirmed(env.DB, now),
       sendDueReminders(baseContext(env, dependencies)),

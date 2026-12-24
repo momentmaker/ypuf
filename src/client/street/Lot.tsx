@@ -2,7 +2,7 @@ import { memo } from 'react';
 import type { House } from '../../shared/house.ts';
 import type { Outside } from '../../shared/outside.ts';
 import { BUILDINGS } from './buildings.tsx';
-import { Bush, PicketFence, SeasonGlow, SeasonOnGround, Tree } from './nature.tsx';
+import { Bush, Icicles, PicketFence, SeasonGlow, SeasonOnGround, Tree } from './nature.tsx';
 import { OutsideHouse } from './outside.tsx';
 import { Box, PaneByDay, PaneLit, WallsOf } from './shapes.tsx';
 import type { Season } from './sky.ts';
@@ -12,6 +12,7 @@ interface HouseOnLotProps {
   season?: Season;
   className?: string;
   outside?: Outside[];
+  hasIcicles?: boolean;
 }
 
 /** Drawn in daylight colors. The filter then follows the real light. */
@@ -54,6 +55,7 @@ export const HouseOnLot = memo(function HouseOnLot({
   season = null,
   className,
   outside = NOTHING,
+  hasIcicles = false,
 }: HouseOnLotProps) {
   const { panes, pools, eaves } = BUILDINGS[house.style](house);
   return (
@@ -70,6 +72,7 @@ export const HouseOnLot = memo(function HouseOnLot({
       {panes.map((pane, i) => (
         <PaneLit key={`${pane.x},${pane.y}`} pane={pane} order={i} />
       ))}
+      {hasIcicles && <Icicles eaves={eaves} />}
       <SeasonGlow season={season} eaves={eaves} />
       {outside.length > 0 && (
         <g filter="url(#daylight)">

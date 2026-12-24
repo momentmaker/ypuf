@@ -66,6 +66,7 @@ export const NOT_EXPORTED = [
   'oauthClientAssertion',
   'upload_links',
   'deleted_files',
+  'weather',
   'backups',
   'backed_up_files',
   'inboxes',

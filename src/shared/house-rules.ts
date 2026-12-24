@@ -8,6 +8,8 @@ export interface HouseRules {
   reminderDays: number | null;
   /** Null asks every time. */
   repairs: RepairRule | null;
+  /** Tenants may be told that a hard freeze is coming, once for each freeze. */
+  warnsOfFreeze: boolean;
   /** The owner's own words, for the AI to read. ypuf can't check them. */
   notes: string | null;
   /** Null until someone writes the first rule. */
@@ -28,6 +30,8 @@ export const BOOKINGS_A_WEEK = 3;
 
 export const reminderRuleWords = (days: number): string =>
   `Rent reminders, ${days} ${days === 1 ? 'day' : 'days'} after it was due`;
+
+export const FREEZE_RULE_WORDS = 'Freeze warnings';
 
 export const repairRuleWords = ({ limit, vendors }: RepairRule): string =>
   `Repairs up to ${dollars(limit)} with ${listOf(vendors.map(({ name }) => name))}`;

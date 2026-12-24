@@ -290,11 +290,15 @@ export interface Message {
   body: string;
   /** Email addresses. Empty when no tenant has one. */
   to: string[];
+  /** Who a text would go to. Empty when no tenant has a phone number. */
+  phones: { name: string; phone: string }[];
   /** Who drafted it, when it wasn't a person. */
   agent: string | null;
   createdAt: string;
   sentAt: string | null;
   sentBy: 'email' | 'self' | null;
+  /** It went out as a text, from the owner's phone or their AI's. */
+  isText: boolean;
 }
 
 /** Move-in and move-out. */

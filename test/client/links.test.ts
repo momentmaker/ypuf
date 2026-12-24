@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeName, safePath, safeReturn } from '../../src/client/links.ts';
+import { placeName, safePath, safeReturn, textLink } from '../../src/client/links.ts';
 
 describe('safePath', () => {
   it.each(['/', '/expenses?add', '/properties/abc#bills'])('keeps %s, which is on this site', (path) => {
@@ -68,5 +68,13 @@ describe('placeName', () => {
 
   it.each([null, 'nonsense'])('says nothing about %j', (url) => {
     expect(placeName(url)).toBeNull();
+  });
+});
+
+describe('a link that starts a text', () => {
+  it('has the number without its punctuation, and the words', () => {
+    expect(textLink('(512) 555-0147', 'Hi Dana,\n\nIt’s 22° & falling?')).toBe(
+      'sms:5125550147?&body=Hi%20Dana%2C%0A%0AIt%E2%80%99s%2022%C2%B0%20%26%20falling%3F',
+    );
   });
 });

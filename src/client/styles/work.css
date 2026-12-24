@@ -1786,6 +1786,43 @@ form + .section,
   color: var(--soft);
 }
 
+/* A freeze is coming */
+
+.freeze-home {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.freeze-home:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.freeze-home .grow {
+  flex: 1 1 260px;
+}
+
+.freeze-home .soft {
+  display: block;
+}
+
+.freeze-home .row-actions {
+  gap: 8px 12px;
+}
+
+.freeze-steps {
+  display: grid;
+  gap: 8px;
+  max-width: 62ch;
+  margin-bottom: 26px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
 /* What the sticker opens */
 
 .public h2 {

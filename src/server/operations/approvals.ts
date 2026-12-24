@@ -108,7 +108,9 @@ export const getApproval = clusterRead({
     const records = await recordsIn(ctx, JSON.parse(input));
     const { message } = records;
     const isUsualMessage =
-      approval.operation === 'send_message' && message !== null && (await isUsual(ctx, message));
+      ['send_message', 'text_message'].includes(approval.operation) &&
+      message !== null &&
+      (await isUsual(ctx, message));
     return { ...approval, ...records, couldBeRule: approval.operation === 'book_repair' || isUsualMessage };
   },
 });

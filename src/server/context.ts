@@ -39,6 +39,8 @@ export interface AccountContext {
   sendEmail: (message: EmailMessage) => Promise<void>;
   vault: Vault;
   sendToBucket: SendToBucket;
+  /** Asks the National Weather Service for something, by its path. */
+  askWeather: (path: string) => Promise<unknown>;
 }
 
 export interface ClusterContext extends AccountContext {

@@ -1,3 +1,5 @@
+import type { SkyKind } from '../../shared/weather.ts';
+
 export interface Place {
   latitude: number;
   longitude: number;
@@ -218,6 +220,35 @@ export function lightAt(sunHeight: number): Light {
     ambient: low.ambient.map((value, i) => mixNumber(value, high.ambient[i] ?? value, share)),
     night: limit((3 - sunHeight) / 7),
     stars: limit((-4 - sunHeight) / 8),
+  };
+}
+
+const GRAY_DAY = '#b3bcc6';
+const GRAY_NIGHT = '#222b40';
+/** How much of the sky's own color each kind of weather takes away. */
+const GRAYNESS: Record<SkyKind, number> = {
+  clear: 0,
+  clouds: 0.4,
+  fog: 0.55,
+  snow: 0.55,
+  rain: 0.68,
+  storm: 0.8,
+};
+
+/** The same hour with weather in it. */
+export function underWeather(light: Light, kind: SkyKind): Light {
+  const share = GRAYNESS[kind];
+  if (share === 0) return light;
+  const gray = mix(GRAY_DAY, GRAY_NIGHT, light.night);
+  const dull = (color: string, much = share) => mix(color, gray, much);
+  return {
+    ...light,
+    sky: light.sky.map((color) => dull(color)),
+    far: dull(light.far, share * 0.6),
+    near: dull(light.near, share * 0.4),
+    ground: light.ground.map((color) => dull(color, share * 0.18)),
+    ambient: light.ambient.map((value) => value * (1 - share * 0.16)),
+    stars: light.stars * Math.max(0, 1 - share * 1.8),
   };
 }
 

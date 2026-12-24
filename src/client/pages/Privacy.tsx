@@ -81,6 +81,10 @@ export function PrivacyPage() {
                 the reminders people ask for, and what you send to tenants. If it can’t, Cloudflare does.
               </li>
               <li>
+                <strong>The National Weather Service</strong> gives us the forecast. We ask about the area
+                around your rentals, by the first three digits of the ZIP code. Never an address or a name.
+              </li>
+              <li>
                 <strong>People you invite.</strong> You choose what they can do, and you can take it back.
               </li>
               <li>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MS_PER_HOUR } from '../shared/dates.ts';
 import { MOST_REPORT_PHOTOS, type ReportReceived, type ScannedSticker } from '../shared/repairs.ts';
 import { type AccountContext, STICKER_NAME } from './context.ts';
 import { AppError } from './errors.ts';
@@ -7,7 +8,6 @@ import { line } from './operations/fields.ts';
 import { insertMany } from './operations/sql.ts';
 import { applyChange } from './run.ts';
 
-const MS_PER_HOUR = 60 * 60 * 1000;
 const PHOTO_LINK_LIFETIME_MS = MS_PER_HOUR;
 const MOST_REPORTS_AN_HOUR = 5;
 const MOST_REPORTS_A_DAY = 10;
