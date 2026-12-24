@@ -66,6 +66,7 @@ export const NOT_EXPORTED = [
   'backups',
   'backed_up_files',
   'inboxes',
+  'report_emails',
   'tax_checks',
   'demo_accounts',
 ];

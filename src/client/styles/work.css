@@ -2239,3 +2239,39 @@ mark {
     max-width: none;
   }
 }
+
+/* The week */
+
+.week-sum {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 40px;
+}
+
+.week-sum p:first-child {
+  max-width: 28ch;
+  font-size: clamp(1.375rem, 1.1rem + 1.2vw, 1.75rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.week-rows .grow {
+  flex-basis: 150px;
+}
+
+.other-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin: 28px 0 44px;
+}
+
+.other-weeks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--link);
+}

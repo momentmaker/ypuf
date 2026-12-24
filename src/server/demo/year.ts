@@ -3,7 +3,7 @@ import { daysAfter } from '../../shared/dates.ts';
 import type { AssetKind } from '../../shared/depreciation.ts';
 import { fromCents } from '../../shared/money.ts';
 import type { BankLineList } from '../../shared/records.ts';
-import { type Homes, LATE_DAYS, type Leases, TOM_LEFT_DAYS_AGO } from './homes.ts';
+import { dueDayAgo, type Homes, LATE_DAYS, type Leases, PAID_DAYS, TOM_LEFT_DAYS_AGO } from './homes.ts';
 import type { Do, Stage } from './stage.ts';
 
 type Home = keyof Homes['properties'];
@@ -98,7 +98,7 @@ const MONTHLY: Monthly[] = [
     category: 'utilities',
     name: 'Water and trash',
     vendor: 'City utilities',
-    what: 'For the whole building',
+    what: 'Water and trash, all units',
   },
 ];
 
@@ -325,14 +325,19 @@ const dateIn = (month: string, dayOfMonth: number) => `${month}-${String(dayOfMo
 function rentLines(leases: Leases, months: string[], day: (days: number) => string): AnsweredLine[] {
   const payers: { lease: keyof Leases; name: string; amount: string; dueDay: number; until: string }[] = [
     { lease: 'dana', name: 'DANA RUIZ', amount: '2350.00', dueDay: 1, until: day(0) },
-    { lease: 'grace', name: 'GRACE LINDGREN', amount: '2195.00', dueDay: 1, until: day(0) },
-    { lease: 'elena', name: 'ELENA CRUZ', amount: '1475.00', dueDay: 1, until: day(0) },
     { lease: 'tom', name: 'TOM OKAFOR', amount: '1450.00', dueDay: 1, until: day(-TOM_LEFT_DAYS_AGO) },
+    ...(['elena', 'grace'] as const).map((lease) => ({
+      lease,
+      name: { elena: 'ELENA CRUZ', grace: 'GRACE LINDGREN' }[lease],
+      amount: { elena: '1475.00', grace: '2195.00' }[lease],
+      dueDay: dueDayAgo(day, PAID_DAYS[lease]),
+      until: day(0),
+    })),
     ...(['marcus', 'priya'] as const).map((lease) => ({
       lease,
       name: { marcus: 'MARCUS BELL', priya: 'PRIYA SHAH' }[lease],
       amount: { marcus: '1450.00', priya: '1495.00' }[lease],
-      dueDay: Math.min(28, Number(day(-LATE_DAYS[lease]).slice(8))),
+      dueDay: dueDayAgo(day, LATE_DAYS[lease]),
       until: day(-LATE_DAYS[lease] - 5),
     })),
   ];

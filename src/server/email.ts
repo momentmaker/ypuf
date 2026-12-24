@@ -52,7 +52,7 @@ export function senderName(name: string | undefined): string {
   return name?.replace(/[^\p{L}\p{N}\p{M} .'-]/gu, '').trim() || 'ypuf';
 }
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 }
 

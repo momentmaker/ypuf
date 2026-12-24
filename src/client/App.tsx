@@ -30,6 +30,7 @@ import { PropertyPage } from './pages/Property.tsx';
 import { RentPage } from './pages/Rent.tsx';
 import { RepairPage } from './pages/Repair.tsx';
 import { RepairsPage } from './pages/Repairs.tsx';
+import { ReportPage } from './pages/Report.tsx';
 import { RoomsPage } from './pages/Rooms.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
@@ -87,6 +88,7 @@ export function App() {
               <Route path="approvals/:approvalId" element={<ApprovalPage />} />
               <Route path="connect" element={<ConnectPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="report" element={<ReportPage />} />
               <Route path="more" element={<MorePage />} />
               <Route path="backup" element={<BackupPage />} />
               <Route path="clusters/:clusterId" element={<ClusterPage />} />

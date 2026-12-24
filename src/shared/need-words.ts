@@ -1,5 +1,5 @@
-import { dayName, dayOf, deadline, wholeAmount } from './format.ts';
-import type { Need, PageNeed } from './home.ts';
+import { dayName, dayOf, deadline, listOf, plural, wholeAmount } from './format.ts';
+import type { Home, Need, PageNeed } from './home.ts';
 import { dollars } from './money.ts';
 
 export interface NeedWords {
@@ -8,7 +8,8 @@ export interface NeedWords {
   when: string;
 }
 
-export function needWords(need: Need, today: string): NeedWords {
+/** On the server, `timeZone` says where the person is. A browser already knows. */
+export function needWords(need: Need, today: string, timeZone?: string): NeedWords {
   switch (need.kind) {
     case 'bill':
       return {
@@ -26,8 +27,10 @@ export function needWords(need: Need, today: string): NeedWords {
       return {
         what: `${need.agent} asks: ${need.title.charAt(0).toLowerCase()}${need.title.slice(1)}`,
         amount: null,
-        when: `answer ${deadline(dayOf(need.due), today)}`,
+        when: `answer ${deadline(dayOf(need.due, timeZone), today)}`,
       };
+    case 'message':
+      return { what: `Message: “${need.title}”`, amount: null, when: pageNeedTime(need, today) };
     case 'protest':
       return {
         what: need.title,
@@ -66,3 +69,24 @@ export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
   protest: { noun: 'tax protest', action: 'See the case', path: (id) => `/taxes/${id}` },
   hearing: { noun: 'tax hearing', action: 'See the case', path: (id) => `/taxes/${id}` },
 };
+
+/** Where the owner handles it. A bill or a receipt is handled at its property. */
+export function needPath(need: Need, propertyId: string): string {
+  if (need.kind === 'request') return `/approvals/${need.id}`;
+  if (need.kind === 'bill' || need.kind === 'receipt') return `/properties/${propertyId}`;
+  return NEED_PAGES[need.kind].path(need.recordId);
+}
+
+/** What belongs to no property. */
+export function mailLines(mailbox: Home['mailbox']): string[] {
+  const { drafts, unfiledReceipts, requests, invitations, backupProblem } = mailbox;
+  const agents = [...new Set(requests.map((request) => request.agent))];
+  const drafted = drafts.reduce((sum, { properties, expenses }) => sum + properties + expenses, 0);
+  return [
+    backupProblem !== null && 'Your backup needs a look',
+    drafted > 0 && `${plural(drafted, 'record')} to check`,
+    unfiledReceipts > 0 && `${plural(unfiledReceipts, 'receipt')} to file`,
+    requests.length > 0 && `${plural(requests.length, 'question')} from ${listOf(agents)}`,
+    invitations.length > 0 && plural(invitations.length, 'invitation'),
+  ].filter((line) => line !== false);
+}

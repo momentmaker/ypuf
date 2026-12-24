@@ -40,6 +40,7 @@ import type {
   Sticker,
   Vendor,
 } from '../shared/repairs.ts';
+import type { WeekReport } from '../shared/report.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, TaxOverview } from '../shared/taxes.ts';
 import type { YearEndCheck } from '../shared/year-end.ts';
@@ -48,6 +49,7 @@ import type { YearEndCheck } from '../shared/year-end.ts';
 export interface Reads {
   get_account: Account;
   get_home: Home;
+  get_report: WeekReport;
   get_property: PropertyWithOwners;
   list_properties: Property[];
   list_expenses: ExpenseList;

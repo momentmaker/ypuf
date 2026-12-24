@@ -198,6 +198,11 @@ function OneAsk({ door }: { door: Door }) {
 
 const PARTS: { name: string; about: string; to: string }[] = [
   {
+    name: 'Your week',
+    about: 'What came in, what went out, what’s open, and what your AI did. In your email on Monday morning.',
+    to: '/report',
+  },
+  {
     name: 'Rent',
     about:
       'Who paid, who’s late, and a kind reminder ready to send. Drop in a bank file and it finds the payments.',

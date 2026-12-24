@@ -4,7 +4,7 @@ import type { CategoryId } from '../../shared/categories.ts';
 import { localDate, plural, recordWords } from '../../shared/format.ts';
 import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
-import { needWords } from '../../shared/need-words.ts';
+import { mailLines, needWords } from '../../shared/need-words.ts';
 import { roleAllows } from '../../shared/roles.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
@@ -19,7 +19,7 @@ import { EmptyLot, HouseOnLot, MailboxOnLot } from './Lot.tsx';
 import { layOut } from './layout.ts';
 import { useSky } from './SkyProvider.tsx';
 import { isDaylight } from './sky.ts';
-import { count, headline, invitationLine, isMailEmpty, keepOrder, mailLines, needSummary } from './words.ts';
+import { count, headline, invitationLine, isMailEmpty, keepOrder, needSummary } from './words.ts';
 
 const NAME = 'your property, unf*ed';
 const LONG_NAME = 26;
@@ -273,6 +273,11 @@ function Greeting({ home, isAsleep, lastDone, onUndo, isUndoing, onOpenMail }: G
           <UndoButton isBusy={isUndoing} onUndo={() => onUndo(lastDone)}>
             Undo the last one
           </UndoButton>
+        </p>
+      )}
+      {isAsleep && !lastDone && (
+        <p>
+          <Link to="/report">See your week</Link>
         </p>
       )}
       {!isAsleep && !isMailEmpty(mailbox) && (

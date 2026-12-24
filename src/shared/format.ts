@@ -36,15 +36,16 @@ function parts(date: string): { year: string; month: string; day: number } {
   return { year, month: MONTHS[Number(month) - 1] ?? '', day: Number(day) };
 }
 
-/** The person's own date, not the date in UTC. */
-export function localDate(at: Date): string {
+/** The date in a time zone. In a browser, leave the zone out for the person's own date. */
+export function localDate(at: Date, timeZone?: string): string {
+  if (timeZone) return at.toLocaleDateString('sv-SE', { timeZone });
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
 /** The day something happened where the person is, from a time in UTC. */
-export function dayOf(timestamp: string): string {
-  return localDate(new Date(timestamp));
+export function dayOf(timestamp: string, timeZone?: string): string {
+  return localDate(new Date(timestamp), timeZone);
 }
 
 export function dayName(date: string, today: string): string {

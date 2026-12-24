@@ -1,11 +1,12 @@
 import { createApp } from './app.ts';
 import { backUpWhoeverIsDue } from './backup.ts';
-import { type AppDependencies, demoContext, type Env } from './base-context.ts';
+import { type AppDependencies, baseContext, demoContext, type Env } from './base-context.ts';
 import { removeOldGuests } from './demo/guests.ts';
 import { refreshSample } from './demo/sample.ts';
 import { emailSender, senderName } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
 import { receiveEmail } from './inbox.ts';
+import { sendDueReports } from './report-emails.ts';
 import { readSettings } from './settings.ts';
 import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
@@ -49,6 +50,7 @@ export default {
       sweepDeletedFiles(env.DB, env.FILES),
       removeExpiredUploadLinks(env.DB, now),
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
+      sendDueReports(baseContext(env, dependencies)),
       backUpWhoeverIsDue(
         {
           db: env.DB,

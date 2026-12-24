@@ -193,42 +193,42 @@ function toRequest({ propertyId: _, ...row }: RequestRow): RequestNeed {
   return { kind: 'request', amount: null, ...row };
 }
 
+export async function readHome(ctx: AccountContext, today: string): Promise<Home> {
+  const [rows, { limit, used }] = await Promise.all([loadRows(ctx, today), propertyUsage(ctx)]);
+  const isAt = (propertyId: string) => (row: { propertyId: string | null }) => row.propertyId === propertyId;
+
+  const homes = rows.properties.map(({ houseJson, ...property }): HomeProperty => {
+    const here = isAt(property.id);
+    const needs = rows.needs.filter(here).map(({ propertyId: _, ...need }): Need => need);
+    const requests = rows.requests.filter(here).map(toRequest);
+    return {
+      ...property,
+      house: houseJson === null ? null : JSON.parse(houseJson),
+      needs: [...needs, ...requests].sort(byUrgency),
+      spent: yearSoFar(rows.spending.filter(here)),
+    };
+  });
+
+  const drawn = new Set(homes.map((home) => home.id));
+  return {
+    year: Number(today.slice(0, 4)),
+    homes: homes.toSorted((a, b) => byUrgency(a.needs[0], b.needs[0])),
+    mailbox: {
+      drafts: rows.drafts,
+      unfiledReceipts: rows.unfiledReceipts,
+      requests: rows.requests.filter((row) => !drawn.has(row.propertyId ?? '')).map(toRequest),
+      invitations: rows.invitations,
+      backupProblem: rows.backup ? backupProblem(rows.backup, ctx.now) : null,
+    },
+    propertyLimit: limit,
+    propertiesUsed: used,
+  };
+}
+
 export const homeOperation = accountRead({
   name: 'get_home',
   description:
     "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. The mailbox holds what belongs to no property, such as drafted records to check, or why the automatic backup keeps failing. Also what each property has cost this year. This is what the owner's home screen shows.",
   input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
-  async read(ctx, input): Promise<Home> {
-    const today = input.today ?? ctx.now.toISOString().slice(0, 10);
-    const [rows, { limit, used }] = await Promise.all([loadRows(ctx, today), propertyUsage(ctx)]);
-    const isAt = (propertyId: string) => (row: { propertyId: string | null }) =>
-      row.propertyId === propertyId;
-
-    const homes = rows.properties.map(({ houseJson, ...property }): HomeProperty => {
-      const here = isAt(property.id);
-      const needs = rows.needs.filter(here).map(({ propertyId: _, ...need }): Need => need);
-      const requests = rows.requests.filter(here).map(toRequest);
-      return {
-        ...property,
-        house: houseJson === null ? null : JSON.parse(houseJson),
-        needs: [...needs, ...requests].sort(byUrgency),
-        spent: yearSoFar(rows.spending.filter(here)),
-      };
-    });
-
-    const drawn = new Set(homes.map((home) => home.id));
-    return {
-      year: Number(today.slice(0, 4)),
-      homes: homes.toSorted((a, b) => byUrgency(a.needs[0], b.needs[0])),
-      mailbox: {
-        drafts: rows.drafts,
-        unfiledReceipts: rows.unfiledReceipts,
-        requests: rows.requests.filter((row) => !drawn.has(row.propertyId ?? '')).map(toRequest),
-        invitations: rows.invitations,
-        backupProblem: rows.backup ? backupProblem(rows.backup, ctx.now) : null,
-      },
-      propertyLimit: limit,
-      propertiesUsed: used,
-    };
-  },
+  read: (ctx, input): Promise<Home> => readHome(ctx, input.today ?? ctx.now.toISOString().slice(0, 10)),
 });

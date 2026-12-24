@@ -1,14 +1,11 @@
 import { z } from 'zod';
 import { MOST_REPORT_PHOTOS, type ReportReceived, type ScannedSticker } from '../shared/repairs.ts';
-import type { AccountContext } from './context.ts';
+import { type AccountContext, STICKER_NAME } from './context.ts';
 import { AppError } from './errors.ts';
 import { hashToken, readUpTo } from './files.ts';
 import { line } from './operations/fields.ts';
 import { insertMany } from './operations/sql.ts';
 import { applyChange } from './run.ts';
-
-/** Shown as who did it in the activity log. */
-export const STICKER_NAME = 'Unit sticker';
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const PHOTO_LINK_LIFETIME_MS = MS_PER_HOUR;

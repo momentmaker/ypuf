@@ -6,6 +6,7 @@ const IN_ORDER: DemoAskId[] = [
   'sink',
   'county',
   'bank',
+  'monday',
   'receipt',
   'deposit',
   'quote',
@@ -15,6 +16,7 @@ const IN_ORDER: DemoAskId[] = [
 ];
 
 const ABOUT: Record<string, DemoAskId[]> = {
+  report: ['monday', 'week'],
   rent: ['bank', 'renewal', 'deposit'],
   leases: ['renewal', 'deposit'],
   repairs: ['sink', 'quote'],

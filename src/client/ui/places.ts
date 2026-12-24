@@ -14,6 +14,13 @@ interface Place {
 export const PLACES: Place[] = [
   { to: '/', label: 'Home', icon: 'home', about: 'Your street, and what needs you', shownIn: 'tabs' },
   {
+    to: '/report',
+    label: 'Your week',
+    icon: 'week',
+    about: 'What came in, what went out, and what your AI did. By email on Mondays, if you like',
+    shownIn: 'more',
+  },
+  {
     to: '/properties',
     label: 'Properties',
     icon: 'properties',

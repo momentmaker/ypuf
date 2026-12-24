@@ -287,6 +287,8 @@ const CLUSTER_RULES: Record<string, Rule> = {
 const ACCOUNT_OPERATIONS = [
   'get_account',
   'get_home',
+  'get_report',
+  'set_report_email',
   'create_cluster',
   'accept_invitation',
   'export_everything',

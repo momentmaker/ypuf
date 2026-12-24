@@ -1,6 +1,6 @@
-import { capitalize, listOf, plural } from '../../shared/format.ts';
+import { capitalize, listOf } from '../../shared/format.ts';
 import type { BillNeed, Home, HomeProperty, ReceiptNeed } from '../../shared/home.ts';
-import { NEED_PAGES } from '../../shared/need-words.ts';
+import { mailLines, NEED_PAGES } from '../../shared/need-words.ts';
 
 type Mailbox = Home['mailbox'];
 
@@ -60,19 +60,6 @@ export function needSummary(homes: HomeProperty[]): string {
   }
   if (requests.length > 0) groups.push(`${some(requests.length, 'question')} from ${listOf(agents)}`);
   return `${capitalize(listOf(groups))}.`;
-}
-
-export function mailLines(mailbox: Mailbox): string[] {
-  const { drafts, unfiledReceipts, requests, invitations, backupProblem } = mailbox;
-  const agents = [...new Set(requests.map((request) => request.agent))];
-  const drafted = drafts.reduce((sum, { properties, expenses }) => sum + properties + expenses, 0);
-  return [
-    backupProblem !== null && 'Your backup needs a look',
-    drafted > 0 && `${plural(drafted, 'record')} to check`,
-    unfiledReceipts > 0 && `${plural(unfiledReceipts, 'receipt')} to file`,
-    requests.length > 0 && `${plural(requests.length, 'question')} from ${listOf(agents)}`,
-    invitations.length > 0 && plural(invitations.length, 'invitation'),
-  ].filter((line) => line !== false);
 }
 
 export function invitationLine(invitations: Mailbox['invitations']): string {

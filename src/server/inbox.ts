@@ -1,6 +1,6 @@
 import PostalMime, { type Attachment, type Email } from 'postal-mime';
 import { MS_PER_DAY } from '../shared/dates.ts';
-import type { AccountContext, Actor } from './context.ts';
+import { type AccountContext, type Actor, EMAIL_NAME } from './context.ts';
 import { AppError } from './errors.ts';
 import { detectType, keepFile, MAX_FILE_BYTES, type StoredFile, storageUsed } from './files.ts';
 import type { Change } from './operation.ts';
@@ -110,7 +110,7 @@ function senderOf(email: Email | null, envelopeFrom: string): string {
 
 const actorFor = (inbox: OpenInbox): Actor => ({
   userId: inbox.accountId,
-  agentName: 'Email',
+  agentName: EMAIL_NAME,
   canWrite: true,
 });
 

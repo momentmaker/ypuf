@@ -256,7 +256,7 @@ describe('the demo’s AI', () => {
     },
   );
 
-  it.each(['sink', 'bank', 'receipt', 'deposit', 'listing', 'renewal'] as const)(
+  it.each(['sink', 'bank', 'receipt', 'deposit', 'listing', 'renewal', 'monday'] as const)(
     'doesn’t do “%s” twice',
     async (id) => {
       const { visitor } = await visit();
@@ -294,6 +294,13 @@ describe('the demo’s AI', () => {
     const cedar = body.find(({ nickname }: { nickname: string }) => nickname === 'Cedar townhouse');
     expect(cedar.landSharePercent).toBe(21.1);
     expect(answer.says).toContain('repair or improvement?');
+  });
+
+  it('has a week worth reading about', async () => {
+    const { visitor } = await visit();
+    const { rent, spent, repairs, agents, open } = (await visitor.op('get_report')).body;
+    const counts = [rent.count, spent.count, repairs.count, agents.count, open.length];
+    expect(Math.min(...counts)).toBeGreaterThan(0);
   });
 
   it('rounds the year to whole dollars', async () => {

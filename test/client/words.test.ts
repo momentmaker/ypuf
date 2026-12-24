@@ -5,7 +5,6 @@ import {
   headline,
   invitationLine,
   keepOrder,
-  mailLines,
   needSummary,
 } from '../../src/client/street/words.ts';
 import { asDone, dayName, deadline, fileSize, listOf, recordWords } from '../../src/shared/format.ts';
@@ -18,7 +17,7 @@ import type {
   RequestNeed,
 } from '../../src/shared/home.ts';
 import { dollars } from '../../src/shared/money.ts';
-import { needWords } from '../../src/shared/need-words.ts';
+import { mailLines, needWords } from '../../src/shared/need-words.ts';
 
 const TODAY = '2026-12-23';
 
@@ -131,6 +130,11 @@ describe('what a house needs', () => {
       amount: null,
       when: 'since Dec 20',
     });
+  });
+
+  it('tells a message by more than its subject', () => {
+    const message: Need = { ...repair, kind: 'message', title: 'Your rent' };
+    expect(needWords(message, TODAY).what).toBe('Message: “Your rent”');
   });
 
   it('says what a tax protest could save, and by when', () => {

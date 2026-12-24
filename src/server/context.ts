@@ -3,9 +3,13 @@ import type { SendToBucket } from './bucket.ts';
 import type { Settings } from './settings.ts';
 import type { Vault } from './vault.ts';
 
+/** What the log calls records that came in on their own. They aren't an AI's work. */
+export const STICKER_NAME = 'Unit sticker';
+export const EMAIL_NAME = 'Email';
+
 export interface Actor {
   userId: string;
-  /** Set when an AI agent is acting for this person. */
+  /** Set when an AI agent is acting for this person, or when a record came in on its own. */
   agentName: string | null;
   canWrite: boolean;
 }

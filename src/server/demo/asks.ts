@@ -1,5 +1,6 @@
 import { CATEGORIES, type CategoryId } from '../../shared/categories.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
+import { plural } from '../../shared/format.ts';
 import type { Home } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import type {
@@ -11,6 +12,7 @@ import type {
   PropertyWithOwners,
 } from '../../shared/records.ts';
 import type { PriceAnswer, Repair, Vendor } from '../../shared/repairs.ts';
+import { managerWords, moneyWords, openCount, reportSections, type WeekReport } from '../../shared/report.ts';
 import { STATE_RULES } from '../../shared/state-rules.ts';
 import { type Answer, done, inLines, type Script, type Use } from './script.ts';
 import { spokenDay } from './spoken.ts';
@@ -249,6 +251,26 @@ const renewal: Script = async (use, stage) => {
   );
 };
 
+const monday: Script = async (use, { day }) => {
+  const report = await use<WeekReport>('Added up your week', 'get_report', { through: day(0) });
+  if (report.email) return done(ALREADY, '/report', 'See your week');
+  await use('Turned on the Monday email', 'set_report_email', { isOn: true });
+  const { repairs, agents } = report;
+  const open = openCount(reportSections(report, day(0)));
+  const fixed = repairs.lines.filter(({ doneOn }) => doneOn !== null).length;
+  return done(
+    inLines(
+      [moneyWords(report), managerWords(report)].filter(Boolean).join(' '),
+      fixed > 0 && `• ${plural(fixed, 'repair')} done`,
+      agents.count > 0 && `• ${plural(agents.count, 'thing')} I did for you`,
+      open > 0 && `• ${plural(open, 'thing')} still open`,
+      'I’ll email you this every Monday at 7. Outside the demo, that is: nothing leaves here.',
+    ),
+    '/report',
+    'See your week',
+  );
+};
+
 const SCRIPTS: Record<DemoAskId, Script> = {
   week,
   sink,
@@ -260,6 +282,7 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   renewal,
   county,
   taxes,
+  monday,
 };
 
 /** Plays the part of an AI. What it says is written here. What it does is real, and it can do no more than any AI. */

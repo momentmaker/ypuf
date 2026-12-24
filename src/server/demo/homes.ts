@@ -147,10 +147,13 @@ export interface Leases {
   grace: string;
 }
 
-/** The day of the month that was this many days ago, so that rent is late by the same amount every day of the demo. */
-const dueDayAgo = (day: Stage['day'], days: number) => Math.min(28, Number(day(-days).slice(8)));
+/** The day of the month that was this many days ago, so that every day of the demo has the same rent late and paid. */
+export const dueDayAgo = (day: Stage['day'], days: number): number =>
+  Math.min(28, Number(day(-days).slice(8)));
 
 export const LATE_DAYS = { marcus: 9, priya: 12 };
+/** Their rent came in this week. */
+export const PAID_DAYS = { elena: 4, grace: 3 };
 export const TOM_LEFT_DAYS_AGO = 12;
 
 /** `countFrom` is the first month the demo has bank lines for. */
@@ -206,6 +209,7 @@ export async function moveTenantsIn(
       endsOn: day(329),
       rent: '1475.00',
       deposit: '1475.00',
+      dueDay: dueDayAgo(day, PAID_DAYS.elena),
     }),
     lease({
       propertyId: properties.cedar,
@@ -214,6 +218,7 @@ export async function moveTenantsIn(
       endsOn: day(150),
       rent: '2195.00',
       deposit: '2195.00',
+      dueDay: dueDayAgo(day, PAID_DAYS.grace),
     }),
   ]);
   await landlord(TOM_LEFT_DAYS_AGO)('end_lease', { leaseId: tom, movedOutOn: day(-TOM_LEFT_DAYS_AGO) });
