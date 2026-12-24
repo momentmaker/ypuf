@@ -2,6 +2,7 @@ import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
+import type { Repair } from './repairs.ts';
 import type { Role } from './roles.ts';
 
 export const PROPERTY_KINDS = [
@@ -37,6 +38,8 @@ export interface Account {
   propertiesUsed: number;
   storageLimitBytes: number | null;
   storageUsedBytes: number;
+  /** Other landlords can compare with what repairs cost here, without names. */
+  isSharingPrices: boolean;
   /** Who to write to for more room. Null when nobody runs a help address. */
   contactEmail: string | null;
 }
@@ -148,6 +151,8 @@ export interface FileRecord {
   clusterId: string;
   propertyId: string | null;
   expenseId: string | null;
+  /** Set on a photo of something that needs fixing. */
+  repairId: string | null;
   kind: FileKind;
   name: string;
   contentType: string;
@@ -179,6 +184,7 @@ export interface ApprovalDetail extends Approval {
   expense: Expense | null;
   bill: Bill | null;
   file: FileRecord | null;
+  repair: Repair | null;
 }
 
 export interface Member {

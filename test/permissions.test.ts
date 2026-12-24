@@ -26,6 +26,11 @@ interface Fixture {
   billId: string;
   draftId: string;
   unitId: string;
+  otherUnitId: string;
+  repairId: string;
+  doneRepairId: string;
+  vendorId: string;
+  stickerId: string;
   bystander: TestUser;
 }
 
@@ -73,7 +78,11 @@ const CLUSTER_RULES: Record<string, Rule> = {
     role: 'manager',
     input: (f) => ({
       propertyId: f.propertyId,
-      units: [{ unitId: f.unitId, name: 'Front' }, { name: 'Back' }],
+      units: [
+        { unitId: f.unitId, name: 'Front' },
+        { unitId: f.otherUnitId, name: 'Back' },
+        { name: 'Attic' },
+      ],
     }),
   },
   delete_unit: { role: 'admin', input: (f) => ({ unitId: f.unitId }) },
@@ -93,6 +102,25 @@ const CLUSTER_RULES: Record<string, Rule> = {
   update_bill: { role: 'manager', input: (f) => ({ billId: f.billId, amount: '11.00' }) },
   pay_bill: { role: 'manager', input: (f) => ({ billId: f.billId, paidOn: '2026-12-23' }) },
   delete_bill: { role: 'manager', input: (f) => ({ billId: f.billId }) },
+  list_repairs: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  get_repair: { role: 'viewer', input: (f) => ({ repairId: f.repairId }) },
+  create_repair: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, title: 'Door sticks' }) },
+  update_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId, urgency: 'low' }) },
+  schedule_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId, scheduledOn: '2026-12-28' }) },
+  finish_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId, doneOn: '2026-12-23' }) },
+  reopen_repair: { role: 'manager', input: (f) => ({ repairId: f.doneRepairId }) },
+  delete_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId }) },
+  list_vendors: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  create_vendor: { role: 'manager', input: (f) => ({ clusterId: f.clusterId, name: 'Fixture Electric' }) },
+  update_vendor: { role: 'manager', input: (f) => ({ vendorId: f.vendorId, trade: 'Plumber' }) },
+  delete_vendor: { role: 'manager', input: (f) => ({ vendorId: f.vendorId }) },
+  list_stickers: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  create_sticker: {
+    role: 'manager',
+    input: (f) => ({ propertyId: f.propertyId, unitId: f.otherUnitId }),
+  },
+  update_sticker: { role: 'manager', input: (f) => ({ stickerId: f.stickerId, isOn: false }) },
+  replace_sticker: { role: 'manager', input: (f) => ({ stickerId: f.stickerId }) },
   create_upload: {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, kind: 'receipt', name: 'r.jpg', expenseId: f.expenseId }),
@@ -129,6 +157,8 @@ const ACCOUNT_OPERATIONS = [
   'connect_backup',
   'run_backup',
   'disconnect_backup',
+  'look_up_price',
+  'set_price_sharing',
 ];
 const PERSON_ONLY = [
   'accept_invitation',
@@ -138,6 +168,7 @@ const PERSON_ONLY = [
   'delete_account',
   'disconnect_agent',
   'disconnect_backup',
+  'set_price_sharing',
 ];
 
 async function buildFixture(member: { user: TestUser; role: Role } | null): Promise<Fixture> {
@@ -150,7 +181,7 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
   const property = await call('create_property', propertyInput(clusterId));
   const { units } = await call('set_units', {
     propertyId: property.id,
-    units: [{ name: 'A' }],
+    units: [{ name: 'A' }, { name: 'B' }],
   });
   const owner = await call('create_owner', { clusterId, name: 'Fixture LLC', kind: 'llc' });
   const expense = await call('create_expense', {
@@ -168,6 +199,11 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     amount: '1910.00',
     dueOn: '2027-01-10',
   });
+  const vendor = await call('create_vendor', { clusterId, name: 'Fixture Plumbing' });
+  const repair = await call('create_repair', { propertyId: property.id, title: 'Sink leaks' });
+  const doneRepair = await call('create_repair', { propertyId: property.id, title: 'Loose knob' });
+  await call('finish_repair', { repairId: doneRepair.id, doneOn: '2026-12-20' });
+  const sticker = await call('create_sticker', { propertyId: property.id, unitId: units[0].id });
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
@@ -187,6 +223,11 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     billId: bill.id,
     draftId: drafts.expenses[0].id,
     unitId: units[0].id,
+    otherUnitId: units[1].id,
+    repairId: repair.id,
+    doneRepairId: doneRepair.id,
+    vendorId: vendor.id,
+    stickerId: sticker.id,
     bystander,
   };
 }

@@ -99,9 +99,15 @@ export async function receiveUpload(
   if (!contentType) {
     throw new AppError('invalid_input', 'Send a photo (JPEG, PNG, WebP, or HEIC) or a PDF.');
   }
+  if (link.kind === 'photo' && contentType === 'application/pdf') {
+    throw new AppError('invalid_input', 'That is a PDF. Send a photo (JPEG, PNG, WebP, or HEIC).');
+  }
   const { storageLimitBytes } = base.settings;
   if ((await storageUsed(base.db, link.userId)) + bytes.length > storageLimitBytes) {
-    throw new AppError('limit_reached', 'This account is out of storage. Delete some files to make room.');
+    throw new AppError(
+      'limit_reached',
+      'There is no room left for this file. Delete some files to make room.',
+    );
   }
 
   const file: StoredFile = { id: crypto.randomUUID(), name: link.name, contentType, sizeBytes: bytes.length };
@@ -116,8 +122,10 @@ export async function receiveUpload(
           base.db
             .prepare(
               `INSERT INTO files
-                 (id, cluster_id, account_id, property_id, expense_id, kind, name, content_type, size_bytes, created_at)
-               SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.kind, l.name, ?, ?, ? ${LIVE_LINK}
+                 (id, cluster_id, account_id, property_id, expense_id, repair_id, kind, name, content_type, size_bytes,
+                  created_at)
+               SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.repair_id, l.kind, l.name, ?, ?, ?
+                 ${LIVE_LINK}
                  AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = l.user_id) + ? <= ?`,
             )
             .bind(file.id, contentType, bytes.length, now, tokenHash, now, bytes.length, storageLimitBytes),
@@ -141,7 +149,9 @@ export async function receiveUpload(
   return file;
 }
 
-async function readUpTo(
+const sizeWords = (bytes: number) => (bytes < 1024 ** 2 ? `${bytes / 1024} KB` : `${bytes / 1024 ** 2} MB`);
+
+export async function readUpTo(
   body: ReadableStream<Uint8Array> | null,
   maxBytes: number,
 ): Promise<Uint8Array<ArrayBuffer>> {
@@ -150,7 +160,7 @@ async function readUpTo(
   for await (const chunk of body ?? []) {
     size += chunk.length;
     if (size > maxBytes) {
-      throw new AppError('invalid_input', `Files can be up to ${maxBytes / 1024 / 1024} MB.`);
+      throw new AppError('invalid_input', `That is too big. It can be up to ${sizeWords(maxBytes)}.`);
     }
     chunks.push(chunk);
   }

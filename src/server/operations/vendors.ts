@@ -116,9 +116,7 @@ export const vendorOperations = [
       const before = await findVendor(ctx, vendorId);
       return {
         statements: [
-          ctx.db
-            .prepare('DELETE FROM vendors WHERE id = ? AND cluster_id = ?')
-            .bind(vendorId, ctx.clusterId),
+          ctx.db.prepare('DELETE FROM vendors WHERE id = ? AND cluster_id = ?').bind(vendorId, ctx.clusterId),
         ],
         refused: notFound('vendor'),
         summary: `Delete ${before.name} from the people you call`,

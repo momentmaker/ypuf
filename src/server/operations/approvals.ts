@@ -8,7 +8,9 @@ import { billIfAny } from './bills.ts';
 import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
 import { fileIfAny } from './files.ts';
+import { repairIfAny } from './repairs.ts';
 import { clusterOf } from './sql.ts';
+import { stickerPlace } from './stickers.ts';
 
 const PAGE_SIZE = 200;
 
@@ -26,6 +28,8 @@ interface Named {
   expenseId?: string;
   billId?: string;
   fileId?: string;
+  repairId?: string;
+  stickerId?: string;
 }
 
 /** Records that are already gone come back as null. */
@@ -34,8 +38,15 @@ async function recordsIn(ctx: ClusterContext, named: Named) {
   const expenseId = named.expenseId ?? file?.expenseId;
   const expense = expenseId ? await expenseIfAny(ctx, expenseId) : null;
   const bill = named.billId ? await billIfAny(ctx, named.billId) : null;
-  const propertyId = named.propertyId ?? expense?.propertyId ?? bill?.propertyId ?? file?.propertyId ?? null;
-  return { clusterId: ctx.clusterId, propertyId, expense, bill, file };
+  const repair = named.repairId ? await repairIfAny(ctx, named.repairId) : null;
+  const propertyId =
+    named.propertyId ??
+    expense?.propertyId ??
+    bill?.propertyId ??
+    file?.propertyId ??
+    repair?.propertyId ??
+    (named.stickerId ? await stickerPlace(ctx, named.stickerId) : null);
+  return { clusterId: ctx.clusterId, propertyId, expense, bill, file, repair };
 }
 
 /** ?1 is the current time. */

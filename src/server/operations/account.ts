@@ -17,7 +17,7 @@ export const accountOperations = [
     input: z.strictObject({}),
     async read(ctx): Promise<Account> {
       const { userId } = ctx.actor;
-      const [user, clusters, invitations] = await ctx.db.batch([
+      const [user, clusters, invitations, sharing] = await ctx.db.batch([
         ctx.db.prepare('SELECT id, name, email FROM "user" WHERE id = ?').bind(userId),
         ctx.db
           .prepare(
@@ -26,6 +26,7 @@ export const accountOperations = [
           )
           .bind(userId),
         ctx.db.prepare(INVITATIONS_FOR_PERSON).bind(userId),
+        ctx.db.prepare('SELECT 1 FROM price_sharers WHERE user_id = ?').bind(userId),
       ]);
       const { limit, used } = await propertyUsage(ctx);
       const { storageLimitBytes, contactEmail } = ctx.settings;
@@ -37,6 +38,7 @@ export const accountOperations = [
         propertiesUsed: used,
         storageLimitBytes: storageLimitBytes === UNLIMITED ? null : storageLimitBytes,
         storageUsedBytes: await storageUsed(ctx.db, userId),
+        isSharingPrices: (sharing?.results.length ?? 0) > 0,
         contactEmail,
       };
     },

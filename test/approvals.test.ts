@@ -36,10 +36,13 @@ describe('approvals', () => {
       'delete_file',
       'delete_owner',
       'delete_property',
+      'delete_repair',
       'delete_unit',
+      'delete_vendor',
       'invite_member',
       'leave_cluster',
       'remove_member',
+      'replace_sticker',
       'revoke_invitation',
       'transfer_property',
     ]);

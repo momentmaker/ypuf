@@ -10,7 +10,9 @@ const MONTHS_BACK = 24;
 const MOST_PRICES = 5000;
 
 function firstOfMonth(now: Date, monthsAgo: number): string {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1))
+    .toISOString()
+    .slice(0, 10);
 }
 
 /** Between two of the sorted values when the position falls between them. */
@@ -96,7 +98,9 @@ export const priceOperations = [
         statements: [
           isSharing
             ? ctx.db
-                .prepare('INSERT INTO price_sharers (user_id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING')
+                .prepare(
+                  'INSERT INTO price_sharers (user_id, created_at) VALUES (?, ?) ON CONFLICT DO NOTHING',
+                )
                 .bind(userId, ctx.now.toISOString())
             : ctx.db.prepare('DELETE FROM price_sharers WHERE user_id = ?').bind(userId),
         ],

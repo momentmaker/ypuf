@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { unitWords } from '../../shared/buildings.ts';
 import type { Sticker } from '../../shared/repairs.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -47,7 +48,7 @@ function present(ctx: ClusterContext, { token, isOn, street: _, city: __, ...row
 }
 
 const placeOf = ({ unit, ...property }: Pick<StickerRow, 'unit' | 'street' | 'city'>) =>
-  unit === null ? propertyLabel(property) : `${unit}, ${propertyLabel(property)}`;
+  unit === null ? propertyLabel(property) : `${unitWords(unit)}, ${propertyLabel(property)}`;
 
 async function findSticker(ctx: ClusterContext, stickerId: string): Promise<StickerRow> {
   const row = await ctx.db
@@ -56,6 +57,14 @@ async function findSticker(ctx: ClusterContext, stickerId: string): Promise<Stic
     .first<StickerRow>();
   if (!row) throw notFound('sticker');
   return row;
+}
+
+/** The property a sticker is at. */
+export function stickerPlace(ctx: ClusterContext, stickerId: string): Promise<string | null> {
+  return ctx.db
+    .prepare('SELECT property_id FROM stickers WHERE id = ? AND cluster_id = ?')
+    .bind(stickerId, ctx.clusterId)
+    .first<string>('property_id');
 }
 
 function toColumns(fields: ShutoffFields): Row {
@@ -114,10 +123,7 @@ export const stickerOperations = [
       'Make the sticker for a rental: one for each unit, or one for a home without units. Everything written here can be read by anyone who scans it, so leave out names, codes, and alarm numbers.',
     input: z.strictObject({
       propertyId: id,
-      unitId: id
-        .nullable()
-        .optional()
-        .describe('Which unit. Leave out for a home without units.'),
+      unitId: id.nullable().optional().describe('Which unit. Leave out for a home without units.'),
       ...shutoffFields,
     }),
     role: 'manager',
@@ -159,7 +165,10 @@ export const stickerOperations = [
     input: z.strictObject({
       stickerId: id,
       ...shutoffFields,
-      isOn: z.boolean().optional().describe('False: scanning it shows nothing, and nobody can report with it'),
+      isOn: z
+        .boolean()
+        .optional()
+        .describe('False: scanning it shows nothing, and nobody can report with it'),
     }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'stickers', input.stickerId),

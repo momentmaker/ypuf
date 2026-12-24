@@ -15,6 +15,8 @@ const PHOTO_LINK_LIFETIME_MS = MS_PER_HOUR;
 const MOST_REPORTS_AN_HOUR = 5;
 const MOST_REPORTS_A_DAY = 10;
 const MAX_REPORT_BYTES = 16 * 1024;
+/** Too many reports leave no repair, and then there is nothing to add photos to. */
+const WAS_REPORTED = "EXISTS (SELECT 1 FROM repairs WHERE id = value ->> '$.repair_id')";
 
 type Base = Omit<AccountContext, 'actor'>;
 
@@ -144,9 +146,7 @@ export async function receiveReport(
             ago(1),
             ago(24),
           ),
-        ...(links.length === 0
-          ? []
-          : [insertMany(db, 'upload_links', links, `EXISTS (SELECT 1 FROM repairs WHERE id = '${repairId}')`)]),
+        ...(links.length === 0 ? [] : [insertMany(db, 'upload_links', links, WAS_REPORTED)]),
       ],
       refused: new AppError(
         'limit_reached',
