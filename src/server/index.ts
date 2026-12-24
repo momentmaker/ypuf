@@ -1,9 +1,17 @@
 import { createApp, type Env } from './app.ts';
+import { emailSender } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
 
 const app = createApp({
-  sendEmail: async (env, { to, subject, text }) => {
-    await env.EMAIL.send({ from: { email: env.EMAIL_FROM, name: 'ypuf' }, to, subject, text });
+  sendEmail: (env, message) => {
+    const send = emailSender({
+      resendKey: env.RESEND_API_KEY,
+      from: env.EMAIL_FROM,
+      backup: async (email) => {
+        await env.EMAIL.send({ from: { email: env.EMAIL_FROM, name: 'ypuf' }, ...email });
+      },
+    });
+    return send(message);
   },
 });
 

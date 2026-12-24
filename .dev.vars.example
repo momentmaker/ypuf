@@ -1,2 +1,6 @@
 # Copy to .dev.vars. Generate a value with: openssl rand -base64 32
 BETTER_AUTH_SECRET=
+
+# Optional: sends email through https://resend.com (100 a day are free), with Cloudflare as the backup.
+# Leave it out while developing, and sign-in emails show in the terminal instead.
+# RESEND_API_KEY=

@@ -1,0 +1,66 @@
+import type { EmailMessage } from './context.ts';
+
+const RESEND_URL = 'https://api.resend.com/emails';
+const RESEND_TIMEOUT_MS = 5000;
+
+type SendEmail = (message: EmailMessage) => Promise<void>;
+
+interface EmailSenderOptions {
+  /** Empty when this install does not use Resend. */
+  resendKey: string | undefined;
+  from: string;
+  backup: SendEmail;
+  request?: (url: string, init: RequestInit) => Promise<Response>;
+}
+
+/** Resend sends a limited number of emails a day for free. When it refuses or fails, the backup sends. */
+export function emailSender({
+  resendKey,
+  from,
+  backup,
+  request = (url, init) => fetch(url, init),
+}: EmailSenderOptions): SendEmail {
+  if (!resendKey) return backup;
+  return async (message) => {
+    const failure = await sendWithResend(message).catch((error: unknown) =>
+      error instanceof Error ? error.name : 'unknown',
+    );
+    if (failure === null) return;
+    console.warn(`Resend did not send an email (${failure}). Using the backup.`);
+    await backup(message);
+  };
+
+  async function sendWithResend(message: EmailMessage): Promise<string | null> {
+    const response = await request(RESEND_URL, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: `ypuf <${from}>`, ...message }),
+      signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
+    });
+    if (response.ok) return null;
+    const reason = await response.json<{ name?: string }>().catch(() => null);
+    return `${response.status} ${reason?.name ?? 'no reason given'}`;
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
+}
+
+/** The part after # never leaves the browser, so the code stays out of server logs. */
+export function signInEmail(appUrl: string, email: string, code: string): EmailMessage {
+  const link = new URL('/sign-in', appUrl);
+  link.hash = new URLSearchParams({ email, code }).toString();
+  const ignore = "If you didn't ask for this, ignore it and nothing will happen.";
+  return {
+    to: email,
+    subject: `Your ypuf code is ${code}`,
+    text: `Sign in to ypuf:\n${link}\n\nOr type this code: ${code}\n\nBoth work for 10 minutes. ${ignore}`,
+    html: `<div style="font:16px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16203a;max-width:440px;margin:0 auto;padding:32px 16px">
+<p style="margin:0 0 24px"><a href="${escapeHtml(link.toString())}" style="display:inline-block;background:#ffd27a;color:#16203a;font-weight:600;text-decoration:none;border-radius:99px;padding:14px 28px">Sign in to ypuf</a></p>
+<p style="margin:0 0 8px">Or type this code:</p>
+<p style="margin:0 0 24px;font-size:32px;font-weight:600;letter-spacing:4px">${code}</p>
+<p style="margin:0;color:#4c5875;font-size:14px">Both work for 10 minutes. ${ignore}</p>
+</div>`,
+  };
+}

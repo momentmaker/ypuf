@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { onUserCreated } from './accounts.ts';
 import { type Auth, createAuth } from './auth.ts';
 import type { AccountContext, Actor, EmailMessage } from './context.ts';
+import { signInEmail } from './email.ts';
 import { AppError, type ErrorCode } from './errors.ts';
 import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
@@ -37,12 +38,7 @@ export function createApp({ sendEmail }: AppDependencies) {
       appUrl: env.APP_URL,
       secret: env.BETTER_AUTH_SECRET,
       onUserCreated: (userId) => onUserCreated(env.DB, userId, new Date()),
-      sendSignInCode: (email, code) =>
-        sendEmail(env, {
-          to: email,
-          subject: `Your ypuf code is ${code}`,
-          text: `Your ypuf sign-in code is ${code}. It works for 10 minutes.\n\nIf you didn't ask for it, ignore this email.`,
-        }),
+      sendSignInCode: (email, code) => sendEmail(env, signInEmail(env.APP_URL, email, code)),
     });
     auths.set(env, auth);
     return auth;
