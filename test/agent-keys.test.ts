@@ -112,6 +112,15 @@ describe('an AI with a key', () => {
     expect(JSON.stringify(tools).length).toBeLessThan(20_000);
   });
 
+  it('sees what each one needs, so it doesn’t have to find out from an error', async () => {
+    const { key } = await connected();
+    const { tools } = await (await browser().fetch('/api/agent/tools', withKey(key))).json<{
+      tools: { name: string; needs: string[] }[];
+    }>();
+    const needsOf = (tool: string) => tools.find(({ name }) => name === tool)?.needs;
+    expect([needsOf('get_account'), needsOf('list_leases')]).toEqual([[], ['clusterId']]);
+  });
+
   it('can look up how one of them works', async () => {
     const { key } = await connected();
     const tool = await (await browser().fetch('/api/agent/tools/get_property', withKey(key))).json();

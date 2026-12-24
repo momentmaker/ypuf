@@ -147,9 +147,10 @@ export function createApp(dependencies: AppDependencies) {
     const { actor } = await agentContext(c.env, c.req.raw.headers);
     const offered = [...operations.values()].filter((one) => isOffered(one, actor.canWrite));
     return c.json({
-      tools: offered.map(({ name, description, access }) => ({
+      tools: offered.map(({ name, description, access, input }) => ({
         name,
         does: firstSentence(description),
+        needs: inputForAgents(input).required ?? [],
         ...(access === 'approval' && { asksFirst: true }),
       })),
     });

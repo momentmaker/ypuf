@@ -31,7 +31,7 @@ Then tell your person you're in, and name one thing that needs them, from \`get_
 
 ## 3. Work
 
-- \`GET ${site}/api/agent/tools\` lists what you can do.
+- \`GET ${site}/api/agent/tools\` lists what you can do, and what each one needs. Most need a \`clusterId\`, a group of properties. \`get_account\` lists yours.
 - \`GET ${site}/api/agent/tools/NAME\` says exactly what one of them does and takes. Read it before you use one for the first time.
 - \`POST ${site}/api/agent/tools/NAME\` does it. Send its input as JSON.
 
