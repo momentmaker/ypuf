@@ -13,6 +13,8 @@ Hosted at ypuf.com, or deployed by anyone to their own Cloudflare account.
 | License          | MIT                                                                                                                  | Owner's choice, and matches their other projects. We take code only from MIT and Apache-2.0 projects           |
 | Price            | Free for up to 3 properties. More on request by email, raised by hand. Paid plans later. Users bring their own agent | Keeps early costs and support small. Storage is the main cost, so each account also gets a storage limit       |
 | Limit applies to | The person who created the property. Self-hosters set their own limit, or none                                       | Being invited to someone's cluster never uses up your 3                                                        |
+| Kinds of rental | House, townhouse, condo, manufactured home, duplex, triplex, fourplex, apartments, plus shops, land, and by the night | Owner's request (2026-12-24). Listings and tax comparisons need the real type; Schedule E only asks for a broad one |
+| Expense names | The owner files expenses under their own names. Each name is tied to one Schedule E line | Owner's request (2026-12-24). They think in "pool guy", the IRS thinks in line 7 |
 | Leaving          | One button exports everything: spreadsheets, a complete data file, and every receipt and photo                       | Owner's request. Never blocked by a limit, a bill, or an approval                                              |
 | Backup           | Weekly, to a storage bucket the owner has (R2, B2, S3). We only add to it. Only a person can connect one             | Survives ypuf itself. The owner's choice over Google Drive, which needs Google's approval (2026-12-24)         |
 | Name             | "your property, unf*ed" on the landing page and home screen; plain "ypuf" everywhere else                            | Nothing sent to a county, tenant, or accountant swears                                                         |
@@ -91,17 +93,19 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 | Slice         | What                                                                                                   | Migration           | Status      |
 | ------------- | ------------------------------------------------------------------------------------------------------ | ------------------- | ----------- |
 | Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                      |                     | Complete    |
-| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out | `0007_rent.sql`     | In Progress |
+| Units | What kind of place it is, and the units inside it | `0007_units.sql` | Complete |
+| Rent | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out | `0011_rent.sql`     | In Progress |
 | Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account     | `0008_taxes.sql`    | In Progress |
 | Repairs       | Repairs, vendors, unit stickers, price book                                                            | `0009_repairs.sql`  | In Progress |
 | Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                   | `0010_listings.sql` | In Progress |
-| Monday report | A weekly email and page with what happened and what needs a yes                                        | `0011_reports.sql`  | Not Started |
-| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                 | `0012_demo.sql`     | Not Started |
+| Tax time | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | In Progress |
+| Monday report | A weekly email and page with what happened and what needs a yes                                        | `0013_reports.sql`  | Not Started |
+| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                 | `0014_demo.sql`     | Not Started |
 | Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                     |                     | Not Started |
 
 **Agreed between slices**
 
-- A rental with several units names them with text (`unit`, such as "A"), null for a whole house. There is no units table.
+- Units are records (`units`), such as the two sides of a duplex or a garage apartment. A single home has none. Other records point to one with `unit_id`, null for the whole place. A building counts as one property, however many units it has.
 - Each feature adds its `NeedSource` to `home.ts`, its place to `places.ts`, its tables to the export, and its rules to `test/permissions.test.ts`.
 - Pages: `/rent`, `/leases/:id`, `/taxes`, `/taxes/:propertyId`, `/repairs`, `/repairs/:id`, `/listings`, `/listings/:id`. Without signing in: `/check` (address check) and `/unit/:token` (sticker).
 
