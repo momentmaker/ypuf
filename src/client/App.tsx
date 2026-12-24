@@ -12,6 +12,8 @@ import { EditPropertyPage } from './pages/EditProperty.tsx';
 import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
+import { ListingPage } from './pages/Listing.tsx';
+import { ListingsPage } from './pages/Listings.tsx';
 import { MailboxPage } from './pages/Mailbox.tsx';
 import { MorePage } from './pages/More.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
@@ -37,6 +39,8 @@ export function App() {
             <Route path="properties/:propertyId" element={<PropertyPage />} />
             <Route path="properties/:propertyId/edit" element={<EditPropertyPage />} />
             <Route path="expenses" element={<ExpensesPage />} />
+            <Route path="listings" element={<ListingsPage />} />
+            <Route path="listings/:listingId" element={<ListingPage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />
             <Route path="bring-in" element={<BringInPage />} />

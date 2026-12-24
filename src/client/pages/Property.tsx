@@ -17,6 +17,7 @@ import { ExpenseTable } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { ForRent } from '../ui/ForRent.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { NeedAction } from '../ui/NeedAction.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -75,6 +76,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
         </div>
       </div>
       <Latest property={property} today={today} canWrite={canWrite} />
+      <ForRent property={property} canWrite={canWrite} />
       <Files property={property} canWrite={canWrite} />
     </Page>
   );

@@ -3,7 +3,13 @@ import { Icon } from './Icon.tsx';
 
 const SHOWN_FOR_MS = 2000;
 
-export function CopyText({ text, label = 'Copy' }: { text: string; label?: string }) {
+interface CopyTextProps {
+  text: string;
+  label?: string;
+  className?: string;
+}
+
+export function CopyText({ text, label = 'Copy', className = 'text-button' }: CopyTextProps) {
   const [state, setState] = useState<'ready' | 'copied' | 'failed'>('ready');
   useEffect(() => {
     if (state !== 'copied') return;
@@ -16,7 +22,7 @@ export function CopyText({ text, label = 'Copy' }: { text: string; label?: strin
       () => setState('failed'),
     );
   return (
-    <button type="button" className="text-button copy" onClick={copy} aria-live="polite">
+    <button type="button" className={`${className} copy`} onClick={copy} aria-live="polite">
       <Icon name={state === 'copied' ? 'check' : 'copy'} size={18} />
       {state === 'copied' ? 'Copied' : state === 'failed' ? 'Select it and copy' : label}
     </button>

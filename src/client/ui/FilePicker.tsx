@@ -1,13 +1,15 @@
 import { type ReactNode, useRef } from 'react';
 
 /** Leaves HEIC out so that iPhones send a JPEG, which every browser and spreadsheet can show. */
-export const ACCEPTED_FILES = 'image/jpeg,image/png,image/webp,application/pdf';
+export const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
+export const ACCEPTED_FILES = `${ACCEPTED_PHOTOS},application/pdf`;
 
 interface FilePickerProps {
   children: ReactNode;
   className?: string;
   isBusy?: boolean;
   isMultiple?: boolean;
+  accept?: string;
   onPick: (files: File[]) => void;
 }
 
@@ -16,6 +18,7 @@ export function FilePicker({
   className,
   isBusy = false,
   isMultiple = false,
+  accept = ACCEPTED_FILES,
   onPick,
 }: FilePickerProps) {
   const input = useRef<HTMLInputElement>(null);
@@ -28,7 +31,7 @@ export function FilePicker({
         ref={input}
         type="file"
         hidden
-        accept={ACCEPTED_FILES}
+        accept={accept}
         multiple={isMultiple}
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];

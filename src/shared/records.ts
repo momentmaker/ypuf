@@ -357,6 +357,8 @@ export interface PostingPackage {
   facts: { label: string; value: string }[];
   /** `url` opens in the browser where the owner is signed in to ypuf. */
   photos: (ListingPhoto & { url: string })[];
+  /** All of them in one ZIP, numbered in order. */
+  allPhotosUrl: string;
   posts: ListingPost[];
   gaps: ListingGap[];
   wording: ListingWording[];

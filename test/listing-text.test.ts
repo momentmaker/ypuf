@@ -195,6 +195,7 @@ describe('the prompt for the owner’s AI', () => {
         ...p,
         url: 'https://x',
       })),
+      allPhotosUrl: 'https://x',
       posts: [],
       gaps: [],
       wording: [],

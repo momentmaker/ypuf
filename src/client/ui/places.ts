@@ -29,6 +29,13 @@ export const PLACES: Place[] = [
   },
   { to: '/files', label: 'Files', icon: 'files', about: 'Receipts, photos, and papers', shownIn: 'tabs' },
   {
+    to: '/listings',
+    label: 'Listings',
+    icon: 'listings',
+    about: 'Write the ad, check it, and get it posted',
+    shownIn: 'more',
+  },
+  {
     to: '/settings',
     label: 'Settings',
     icon: 'settings',

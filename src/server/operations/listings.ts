@@ -241,6 +241,7 @@ function packageFor(ctx: ClusterContext, listing: Listing, playbook: Playbook): 
       ...photo,
       url: new URL(`/api/files/${photo.id}`, ctx.settings.appUrl).toString(),
     })),
+    allPhotosUrl: new URL(`/api/listings/${listing.id}/photos`, ctx.settings.appUrl).toString(),
     posts: listing.posts,
     gaps: listingGaps(listing),
     wording: listingWording(listing),
