@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { inboxAddress } from '../../shared/inbox.ts';
 import type { Inbox } from '../../shared/records.ts';
 import { AppError } from '../errors.ts';
-import { LIVE_INBOX, newInboxToken } from '../inbox.ts';
+import { inboxAddress, LIVE_INBOX, newInboxToken } from '../inbox.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { id } from './fields.ts';
 

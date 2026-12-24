@@ -1,6 +1,5 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 import { ON_THIS_COMPUTER, readHosting } from './scripts/hosting.ts';
-import { INBOX_NAME } from './src/shared/inbox.ts';
 
 /** An install's own settings are in hosting.json, which git ignores. docs/self-hosting.md explains them. */
 export default defineConfig(({ mode }) => {
@@ -23,9 +22,8 @@ export default defineConfig(({ mode }) => {
       // Hourly: backs up whoever is due, and removes the bytes of deleted files and expired upload links.
       triggers: [
         triggers.scheduled({ schedule: '17 * * * *' }),
-        ...(hosting.inboxDomain
-          ? [triggers.email({ addresses: [`${INBOX_NAME}@${hosting.inboxDomain}`] })]
-          : []),
+        // The name is INBOX_NAME in src/server/inbox.ts. The dev server won't serve a file that is imported here.
+        ...(hosting.inboxDomain ? [triggers.email({ addresses: [`receipts@${hosting.inboxDomain}`] })] : []),
       ],
       env: {
         APP_URL: bindings.text(hosting.address),

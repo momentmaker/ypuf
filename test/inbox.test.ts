@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { newInboxToken, receiveEmail } from '../src/server/inbox.ts';
+import config from '../cloudflare.config.ts?raw';
+import { INBOX_NAME, newInboxToken, receiveEmail } from '../src/server/inbox.ts';
 import worker from '../src/server/index.ts';
 import { HTML, JPEG, PDF } from './samples.ts';
 import { asAgent, asPerson, contextFor, createUser, errorCode, NOW, propertyInput } from './support.ts';
@@ -93,6 +94,10 @@ describe('the address for receipts', () => {
     const { address } = await setUp();
     expect(address).toMatch(/^receipts\+[a-hjkmnp-z2-9]{16}@in\.example\.com$/);
     expect(new Set(Array.from({ length: 500 }, newInboxToken)).size).toBe(500);
+  });
+
+  it('starts with the name that Cloudflare has a rule for', () => {
+    expect(config).toContain(`\`${INBOX_NAME}@\${hosting.inboxDomain}\``);
   });
 
   it('stops working once it is replaced', async () => {

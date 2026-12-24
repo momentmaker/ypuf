@@ -19,6 +19,13 @@ const LOGO_BYTES = 30 * 1024;
 
 const OPERATION = 'receive_email';
 
+/** The part before the plus sign. The email rule in cloudflare.config.ts is for this name. */
+export const INBOX_NAME = 'receipts';
+
+export function inboxAddress(token: string, domain: string): string {
+  return `${INBOX_NAME}+${token}@${domain}`;
+}
+
 export function newInboxToken(): string {
   return [...crypto.getRandomValues(new Uint32Array(TOKEN_LENGTH))]
     .map((value) => ALPHABET[value % ALPHABET.length])
