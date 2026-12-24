@@ -10,6 +10,7 @@ const CLUSTER_TABLES = [
   'invitations',
   'owners',
   'properties',
+  'units',
   'property_owners',
   'expenses',
   'bills',
@@ -200,8 +201,10 @@ class ClusterExport {
         'ZIP',
         'County',
         'Kind',
+        'Building',
         'Nickname',
         'Owners',
+        'Units',
         'Bedrooms',
         'Bathrooms',
         'Square feet',
@@ -217,8 +220,13 @@ class ClusterExport {
         p.zip,
         p.county,
         p.kind,
+        p.building,
         p.nickname,
         this.#ownersOf(p.id),
+        this.#data.units
+          .filter((unit) => unit.property_id === p.id)
+          .map((unit) => unit.name)
+          .join('; '),
         p.bedrooms,
         p.bathrooms,
         p.square_feet,

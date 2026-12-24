@@ -11,6 +11,9 @@ import { Field, Problem } from '../ui/Field.tsx';
 import { HousePicker } from '../ui/HousePicker.tsx';
 import { MoreRoom } from '../ui/MoreRoom.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { type PlaceType, TypeFields } from '../ui/TypeFields.tsx';
+import { UnitsEditor } from '../ui/UnitsEditor.tsx';
+import { type TypedUnit, unitFields, unitsFor } from '../units.ts';
 
 export function NewPropertyPage() {
   const account = useAccount();
@@ -38,14 +41,15 @@ function NewProperty() {
     city: '',
     state: place.state,
     zip: '',
-    kind: 'single_family',
   });
+  const [type, setType] = useState<PlaceType>({ kind: 'single_family', building: 'house' });
+  const [units, setUnits] = useState<TypedUnit[]>([]);
   const [seed] = useState(() => crypto.randomUUID());
   const [ownChoice, setOwnChoice] = useState<House | null>(null);
-  const house = ownChoice ?? guessHouse(address.kind, seed);
+  const house = ownChoice ?? guessHouse(type.building ?? type.kind, seed);
 
   const add = useAction(async () => {
-    await op('create_property', { clusterId, ...address, house });
+    await op('create_property', { clusterId, ...address, ...type, units: units.map(unitFields), house });
     standAt(address.state, address.zip);
     navigate('/');
   });
@@ -65,6 +69,14 @@ function NewProperty() {
         <div className="form split">
           <div className="form">
             <AddressFields value={address} onChange={setAddress} />
+            <TypeFields
+              value={type}
+              onChange={(chosen) => {
+                setType(chosen);
+                if (chosen.building !== type.building) setUnits(unitsFor(chosen.building, units));
+              }}
+            />
+            {units.length > 0 && <UnitsEditor units={units} onChange={setUnits} />}
             {clusters.length > 1 && (
               <Field label="Cluster" hint="Everyone in the cluster will see it.">
                 {(ids) => (

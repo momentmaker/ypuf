@@ -6,6 +6,8 @@ export const HOUSE_STYLES = [
   'cottage',
   'modern',
   'duplex',
+  'triplex',
+  'fourplex',
   'townhouse',
   'apartments',
   'shop',
