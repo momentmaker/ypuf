@@ -19,6 +19,8 @@ export interface EmailMessage {
 
 export interface AccountContext {
   db: D1Database;
+  /** What appraisal districts say about homes. Null when this install has none. */
+  counties: D1Database | null;
   files: R2Bucket;
   settings: Settings;
   actor: Actor;

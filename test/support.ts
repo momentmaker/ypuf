@@ -53,6 +53,7 @@ interface CallOptions {
 export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountContext {
   return {
     db: env.DB,
+    counties: env.COUNTIES ?? null,
     files: env.FILES,
     settings: readSettings({ ...env, ...vars }),
     actor,

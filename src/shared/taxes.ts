@@ -176,3 +176,38 @@ export interface TaxOverview {
   nextSeason: Season;
   properties: PropertyTaxes<TaxCaseSummary>[];
 }
+
+/** What anyone may see about a home without an account. */
+export interface PublicHome {
+  county: CountyId;
+  account: string;
+  address: string;
+  city: string | null;
+  zip: string | null;
+  building: ParcelBuilding;
+  livingArea: number;
+  yearBuilt: number | null;
+  marketValue: number;
+}
+
+export interface PublicAnswer {
+  home: PublicHome;
+  taxYear: number;
+  asOf: string;
+  verdict: Verdict;
+  opinion: number | null;
+  /** The lowest and highest of what similar homes say. */
+  range: [lowest: number, highest: number] | null;
+  comparedWith: number;
+  gapPercent: number | null;
+  savings: TaxCase['savings'];
+  odds: Odds | null;
+  season: Season;
+  nextSeason: Season;
+}
+
+export type PublicCheck =
+  | { kind: 'answer'; answer: PublicAnswer }
+  | { kind: 'choose'; homes: PublicHome[] }
+  | { kind: 'not_found' }
+  | { kind: 'no_data' };

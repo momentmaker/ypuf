@@ -24,8 +24,8 @@ export class Browser {
   readonly #address: string;
   readonly #env: Cloudflare.Env;
 
-  constructor(vars: Partial<Record<keyof Cloudflare.Env, string>> = {}) {
-    this.#env = { ...env, ...vars } as Cloudflare.Env;
+  constructor(vars: Partial<Cloudflare.Env> = {}) {
+    this.#env = { ...env, ...vars };
     visitorCount += 1;
     this.#address = `10.0.${Math.floor(visitorCount / 250)}.${(visitorCount % 250) + 1}`;
   }

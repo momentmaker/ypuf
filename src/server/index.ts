@@ -3,6 +3,7 @@ import { backUpWhoeverIsDue } from './backup.ts';
 import { emailSender } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
 import { readSettings } from './settings.ts';
+import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
 
 const app = createApp({
@@ -25,6 +26,7 @@ export default {
     const chores = await Promise.allSettled([
       sweepDeletedFiles(env.DB, env.FILES),
       removeExpiredUploadLinks(env.DB, now),
+      checkTaxes(env.DB, env.COUNTIES ?? null, now),
       backUpWhoeverIsDue(
         {
           db: env.DB,

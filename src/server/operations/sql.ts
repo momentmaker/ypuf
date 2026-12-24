@@ -47,7 +47,8 @@ export function alongWith(...contents: [count: number, one: string, many?: strin
   return some.length === 0 ? '' : `, with ${some.join(' and ')}`;
 }
 
-type ScopedTable = 'properties' | 'expenses' | 'bills' | 'owners' | 'invitations' | 'approvals' | 'files';
+type ScopedTable =
+  'properties' | 'expenses' | 'bills' | 'owners' | 'invitations' | 'approvals' | 'files' | 'protests';
 
 export async function clusterOf(db: D1Database, table: ScopedTable, id: string): Promise<string | null> {
   const row = await db

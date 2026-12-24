@@ -9,8 +9,10 @@ export interface Packet {
   /** Empty when the owner hasn't said, so there is a line to write on. */
   owners: string[];
   home: CountyHome;
+  /** The median of the adjusted values. */
   opinion: number;
-  gapPercent: number;
+  /** What the owner asks for. The same, unless they chose another value. */
+  asking: number;
   reasons: string[];
   method: string[];
   comparables: Comparable[];
@@ -28,14 +30,14 @@ interface PacketFacts {
   home: CountyHome;
   owners: string[];
   opinion: number;
-  gapPercent: number;
+  asking: number;
   closeness: Closeness;
   found: number;
   comparables: Comparable[];
 }
 
 export function buildPacket(facts: PacketFacts): Packet {
-  const { home, opinion, closeness, found, comparables } = facts;
+  const { home, opinion, asking, closeness, found, comparables } = facts;
   const { district } = COUNTIES[home.county];
   const kind = PARCEL_BUILDINGS[home.building].toLowerCase();
   const chosen =
@@ -49,10 +51,10 @@ export function buildPacket(facts: PacketFacts): Packet {
     owners: facts.owners,
     home,
     opinion,
-    gapPercent: facts.gapPercent,
+    asking,
     reasons: [
       `I protest the ${home.taxYear} value of this property. It is unequal compared with other properties, under Texas Tax Code sections 41.41(a)(2) and 41.43(b)(3).`,
-      `The district's market value is ${wholeDollars(home.marketValue)}. The median value of ${comparables.length} comparable properties, adjusted for land and size with the district's own numbers, is ${wholeDollars(opinion)}. I ask for that value.`,
+      `The district's market value is ${wholeDollars(home.marketValue)}. The median value of ${comparables.length} comparable properties, adjusted for land and size with the district's own numbers, is ${wholeDollars(opinion)}. I ask for ${asking === opinion ? 'that value' : wholeDollars(asking)}.`,
       'Please send me the evidence the district plans to use at least 14 days before the hearing, under section 41.461.',
     ],
     method: [
@@ -83,7 +85,7 @@ export function packetText(packet: Packet): string {
       `Account: ${home.account}`,
       `Owner: ${owners.join(', ') || '____________________'}`,
       `District's market value: ${wholeDollars(home.marketValue)}`,
-      `Owner's opinion of value: ${wholeDollars(packet.opinion)}`,
+      `Owner's opinion of value: ${wholeDollars(packet.asking)}`,
     ].join('\n'),
     ...packet.reasons,
     'Signature: ____________________   Date: __________\nPhone: ____________________   Mailing address: ____________________',
@@ -93,4 +95,10 @@ export function packetText(packet: Packet): string {
     `COMPARABLE PROPERTIES\n${packet.comparables.map(describe).join('\n')}`,
     `Median adjusted value: ${wholeDollars(packet.opinion)}`,
   ].join('\n\n');
+}
+
+export interface PreparedPacket extends Packet {
+  text: string;
+  /** That year's deadline has passed, so it can only show what one looks like. */
+  isPractice: boolean;
 }

@@ -3,14 +3,10 @@ import { buildCase } from '../../src/server/taxes/case.ts';
 import { buildPacket, type Packet, packetText } from '../../src/shared/packet.ts';
 import { HOME, neighborsAt } from './homes.ts';
 
-function packetFor(owners: string[] = ['Made Up Homes LLC']): Packet {
-  const { closeness, opinion, gapPercent, ...rest } = buildCase(
-    HOME,
-    neighborsAt([120, 125, 130, 135, 140]),
-    2,
-  );
-  if (!closeness || opinion === null || gapPercent === null) throw new Error('The example needs a case');
-  return buildPacket({ ...rest, closeness, opinion, gapPercent, owners });
+function packetFor(owners = ['Made Up Homes LLC'], asking = 360_000): Packet {
+  const { closeness, opinion, ...rest } = buildCase(HOME, neighborsAt([120, 125, 130, 135, 140]), 2);
+  if (!closeness || opinion === null) throw new Error('The example needs a case');
+  return buildPacket({ ...rest, closeness, opinion, asking, owners });
 }
 
 describe('the packet', () => {
@@ -40,7 +36,7 @@ describe('the packet', () => {
     const text = packetText(packetFor());
     // #then
     expect(text).toContain(
-      '1. 4300 MADEUP LN (account 900001)\n   2,000 sq ft, built 1998. Building $240,000, land $100,000, market value $340,000.\n   $120.00 a square foot. Adjusted value $340,000.',
+      '1. 4252 MADEUP LN (account 900001)\n   2,000 sq ft, built 1998. Building $240,000, land $100,000, market value $340,000.\n   $120.00 a square foot. Adjusted value $340,000.',
     );
   });
 

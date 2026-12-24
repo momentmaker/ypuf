@@ -11,6 +11,7 @@ import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
 import { handleAgentRequest } from './mcp.ts';
 import { readSettings } from './settings.ts';
+import { checkAddress } from './taxes/public-check.ts';
 import { createVault } from './vault.ts';
 
 export type Env = Cloudflare.Env;
@@ -28,6 +29,9 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   limit_reached: 403,
   unavailable: 503,
 };
+
+/** The period of the CHECKS limit in cloudflare.config.ts. */
+const CHECK_PERIOD_SECONDS = 60;
 
 export function createApp({ sendEmail }: AppDependencies) {
   const app = new Hono<{ Bindings: Env }>();
@@ -69,6 +73,7 @@ export function createApp({ sendEmail }: AppDependencies) {
   function baseContext(env: Env): Omit<AccountContext, 'actor'> {
     return {
       db: env.DB,
+      counties: env.COUNTIES ?? null,
       files: env.FILES,
       settings: readSettings(env),
       now: new Date(),
@@ -135,6 +140,16 @@ export function createApp({ sendEmail }: AppDependencies) {
   app.put('/api/uploads/:token', async (c) =>
     c.json(await receiveUpload(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),
   );
+
+  /** Anyone may ask, so each network address gets a few a minute. It is a POST to keep addresses out of the logs. */
+  app.post('/api/check', async (c) => {
+    const { success } = await c.env.CHECKS.limit({ key: c.req.header('cf-connecting-ip') ?? 'unknown' });
+    if (!success) {
+      const error = { code: 'too_many_tries', message: 'Too many tries. Wait a minute, then try again.' };
+      return c.json({ error }, 429, { 'X-Retry-After': String(CHECK_PERIOD_SECONDS) });
+    }
+    return c.json(await checkAddress(c.env.COUNTIES ?? null, await readJson(c.req.raw), new Date()));
+  });
 
   app.all('/mcp', (c) => handleAgentRequest(authFor(c.env), baseContext(c.env), c.req.raw));
 

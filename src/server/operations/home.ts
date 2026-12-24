@@ -17,6 +17,7 @@ import { propertyUsage } from '../accounts.ts';
 import { type BackupRow, isRunning } from '../backup.ts';
 import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
+import { taxNeeds } from '../taxes/checks.ts';
 import { date } from './fields.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
 import { type AtProperty, MINE, type NeedSource } from './needs.ts';
@@ -73,7 +74,7 @@ const receiptNeeds: NeedSource = {
 };
 
 /** Everything that can light a window, except what agents ask for. */
-const NEED_SOURCES = [billNeeds, receiptNeeds];
+const NEED_SOURCES = [billNeeds, receiptNeeds, taxNeeds];
 
 async function loadRows(ctx: AccountContext, today: string) {
   const [properties, spending, requests, unfiled, invitations, drafts, backup, ...needs] = await ctx.db.batch(

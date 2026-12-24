@@ -12,6 +12,7 @@ import {
   sendFile,
   type TestUser,
 } from './support.ts';
+import { CREEK_HOUSE, seedCounty } from './taxes/homes.ts';
 
 const RANK: Record<Role, number> = { viewer: 1, manager: 2, admin: 3 };
 
@@ -26,6 +27,7 @@ interface Fixture {
   billId: string;
   draftId: string;
   unitId: string;
+  protestId: string;
   bystander: TestUser;
 }
 
@@ -93,6 +95,20 @@ const CLUSTER_RULES: Record<string, Rule> = {
   update_bill: { role: 'manager', input: (f) => ({ billId: f.billId, amount: '11.00' }) },
   pay_bill: { role: 'manager', input: (f) => ({ billId: f.billId, paidOn: '2026-12-23' }) },
   delete_bill: { role: 'manager', input: (f) => ({ billId: f.billId }) },
+  list_tax_cases: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  get_tax_case: { role: 'viewer', input: (f) => ({ propertyId: f.propertyId }) },
+  get_protest_packet: { role: 'viewer', input: (f) => ({ propertyId: f.propertyId }) },
+  find_county_record: { role: 'viewer', input: (f) => ({ propertyId: f.propertyId }) },
+  link_county_record: {
+    role: 'manager',
+    input: (f) => ({
+      propertyId: f.propertyId,
+      record: { county: 'williamson', account: CREEK_HOUSE.account },
+    }),
+  },
+  set_tax_rate: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, taxRate: 1.98 }) },
+  start_protest: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, taxYear: 2030 }) },
+  update_protest: { role: 'manager', input: (f) => ({ protestId: f.protestId, status: 'filed' }) },
   create_upload: {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, kind: 'receipt', name: 'r.jpg', expenseId: f.expenseId }),
@@ -168,6 +184,7 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     amount: '1910.00',
     dueOn: '2027-01-10',
   });
+  const protest = await call('start_protest', { propertyId: property.id });
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
@@ -187,11 +204,14 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     billId: bill.id,
     draftId: drafts.expenses[0].id,
     unitId: units[0].id,
+    protestId: protest.id,
     bystander,
   };
 }
 
 describe('permissions', () => {
+  beforeAll(() => seedCounty());
+
   it('has a rule for every operation', () => {
     const listed = [...Object.keys(CLUSTER_RULES), ...ACCOUNT_OPERATIONS].sort();
     expect([...operations.keys()].sort()).toEqual(listed);

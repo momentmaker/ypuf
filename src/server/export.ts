@@ -14,6 +14,8 @@ const CLUSTER_TABLES = [
   'property_owners',
   'expenses',
   'bills',
+  'tax_settings',
+  'protests',
   'files',
   'approvals',
   'drafts',
@@ -40,6 +42,7 @@ export const NOT_EXPORTED = [
   'deleted_files',
   'backups',
   'backed_up_files',
+  'tax_checks',
 ];
 
 type Row = Record<string, string | number | null>;
