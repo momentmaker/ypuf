@@ -3,9 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import type { CountyId } from '../src/shared/taxes.ts';
 import { type MadeUpHome, madeUpSql } from './counties/made-up.ts';
 import { type Offer, worthLoading } from './counties/newest.ts';
 import { MADE_UP, type Parcel, type Roll, toSqlFiles } from './counties/parcel.ts';
+import {
+  type LoadedCounty,
+  type LoadedHome,
+  whyNotTheSameHomes,
+  withLastYear,
+} from './counties/same-homes.ts';
 import { downloadTravis, offersOfTravis, readTravis } from './counties/travis.ts';
 import { downloadWilliamson, offersOfWilliamson, readWilliamson } from './counties/williamson.ts';
 import { d1, type Where } from './database.ts';
@@ -26,6 +33,7 @@ Or homes that don't exist, for showing ypuf to people.
 
 /** Fewer than this means the district changed its format, and loading would throw good data away. */
 const FEWEST_HOMES = 150_000;
+const HOMES_PER_READ = 50_000;
 const MOST_TRIES = 4;
 const SECONDS_BETWEEN_TRIES = 60;
 
@@ -71,8 +79,13 @@ function writeCounty(name: string, { roll, parcels }: CountyValues): void {
   if (parcels.length < FEWEST_HOMES) {
     throw new Error(`That is too few. Check whether the district changed its format. Nothing was loaded.`);
   }
+  const before = readCounty(roll.county);
+  const problem = whyNotTheSameHomes(before?.homes ?? [], parcels);
+  if (problem !== null) {
+    throw new Error(`${problem} Check whether the district moved a column. Nothing was loaded.`);
+  }
   const now = new Date();
-  writeSql(name, toSqlFiles(roll, parcels, now), now);
+  writeSql(name, toSqlFiles(roll, before ? withLastYear(parcels, roll, before) : parcels, now), now);
 }
 
 function writeMadeUp(): void {
@@ -110,15 +123,42 @@ async function load(name: string): Promise<void> {
   }
 }
 
+type Cell = string | number | null;
+
+function query<Cells extends Cell[]>(sql: string): Cells[] {
+  if (!where) return [];
+  const [{ results }] = JSON.parse(d1(['raw'], ['--sql', sql], where, 'counties')) as [
+    { results: { rows: Cells[] } },
+  ];
+  return results.rows;
+}
+
+/** What is loaded for a county, without homes that don't exist. Null when that's nothing. */
+function readCounty(county: CountyId): LoadedCounty | null {
+  const roll = readLoaded().get(county);
+  if (!roll) return null;
+  const homes: LoadedHome[] = [];
+  // The plus keeps the database from using its index on counties, which would read the whole county for every part.
+  for (let last = 0; ; ) {
+    const rows = query<[number, string, string, number, number, number | null]>(
+      `SELECT id, account, address, living_area, market_value, last_year_value FROM parcels
+       WHERE id > ${last} AND +county = '${county}' AND account NOT LIKE '${MADE_UP}%'
+       ORDER BY id LIMIT ${HOMES_PER_READ}`,
+    );
+    for (const [id, account, address, livingArea, marketValue, lastYearValue] of rows) {
+      homes.push({ account, address, livingArea, marketValue, lastYearValue });
+      last = id;
+    }
+    if (rows.length < HOMES_PER_READ) return { roll, homes };
+  }
+}
+
 function readLoaded(): Map<string, Offer> {
-  if (!where) return new Map();
   // Made-up homes have a roll as well, but no county ever loaded that one.
   const sql = `SELECT county, tax_year, stage FROM rolls WHERE EXISTS
     (SELECT 1 FROM parcels WHERE parcels.county = rolls.county AND account NOT LIKE '${MADE_UP}%')`;
-  const [{ results }] = JSON.parse(d1(['raw'], ['--sql', sql], where, 'counties')) as [
-    { results: { rows: [county: string, taxYear: number, stage: Roll['stage']][] } },
-  ];
-  return new Map(results.rows.map(([county, taxYear, stage]) => [county, { taxYear, stage }]));
+  const rows = query<[county: string, taxYear: number, stage: Roll['stage']]>(sql);
+  return new Map(rows.map(([county, taxYear, stage]) => [county, { taxYear, stage }]));
 }
 
 async function loadNew(): Promise<void> {

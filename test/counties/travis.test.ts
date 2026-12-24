@@ -45,9 +45,16 @@ describe("Travis County's list of homes", () => {
     expect(roll).toEqual({ county: 'travis', taxYear: 2026, stage: 'certified', asOf: '2026-07-18' });
   });
 
-  it('is refused when the district changes its layout', () => {
+  it('is read whichever 8.0 layout it uses, because those only ever add to the end', () => {
     // #given
-    const header = line({ 1: '07/18/2027', 57: '2027', 175: '8.0.0.40' });
+    const header = line({ 1: '04/12/2027', 57: '2027', 175: '8.0.0.34' });
+    // #then
+    expect(readHeader(header, 'preliminary')).toMatchObject({ taxYear: 2027, asOf: '2027-04-12' });
+  });
+
+  it('is refused when the district changes to a whole new layout', () => {
+    // #given
+    const header = line({ 1: '07/18/2027', 57: '2027', 175: '9.0.0.1' });
     // #then
     expect(() => readHeader(header, 'certified')).toThrow('Check the new layout first');
   });

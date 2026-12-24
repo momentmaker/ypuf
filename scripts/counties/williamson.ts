@@ -143,21 +143,20 @@ export async function downloadRows(dataset: string, columns: string[], where: st
   }
 }
 
-async function yearOf(dataset: string): Promise<number> {
-  const response = await fetch(
-    `https://data.wcad.org/resource/${dataset}.json?$select=max(tax_year) AS year`,
-  );
-  if (!response.ok) throw new Error(`data.wcad.org answered ${response.status} for ${dataset}`);
+async function readOffer(stage: Roll['stage']): Promise<Offer> {
+  const columns = 'max(tax_year) AS year, max(datadate) AS changed';
+  const response = await fetch(`https://data.wcad.org/resource/${PROPERTIES[stage]}.json?$select=${columns}`);
+  if (!response.ok) throw new Error(`data.wcad.org answered ${response.status} for ${PROPERTIES[stage]}`);
   const [row] = (await response.json()) as SourceRow[];
-  const year = Number(row?.year);
-  if (!Number.isInteger(year)) throw new Error(`data.wcad.org names no tax year for ${dataset}`);
-  return year;
+  const taxYear = Number(row?.year);
+  if (!Number.isInteger(taxYear) || !row?.changed) {
+    throw new Error(`data.wcad.org names no tax year or day for ${PROPERTIES[stage]}`);
+  }
+  return { stage, taxYear, asOf: row.changed.slice(0, 10) };
 }
 
-export async function offersOfWilliamson(): Promise<Offer[]> {
-  const stages = ['preliminary', 'certified'] as const;
-  return Promise.all(stages.map(async (stage) => ({ stage, taxYear: await yearOf(PROPERTIES[stage]) })));
-}
+export const offersOfWilliamson = (): Promise<Offer[]> =>
+  Promise.all((['preliminary', 'certified'] as const).map(readOffer));
 
 export async function downloadWilliamson(stage: Roll['stage']): Promise<WilliamsonTables> {
   const [properties, buildings, homesteads, finalValues] = await Promise.all([

@@ -6,14 +6,17 @@ import type { ParcelBuilding } from '../../src/shared/taxes.ts';
 import type { Offer } from './newest.ts';
 import { isUsable, onePerAccount, type Parcel, type Roll } from './parcel.ts';
 
-/** Where each field sits in a line, from the district's own layout file (Legacy 8.0.33). Counted from 1. */
+/**
+ * Where each field sits in a line, from the district's own layout file (Legacy 8.0.33). Counted from 1. Every one of
+ * them is where it was in 8.0.25, from 2021. The versions between them only added fields at the end.
+ */
 type Field = readonly [start: number, end: number];
 
 const DOWNLOADS = 'https://traviscad.org/publicinformation';
 /** Such as "2026 Preliminary Appraisal Roll Export" and "2025 Certified Export (July)", but not "Special Export". */
 const EXPORT_NAME = /^(\d{4}) (Preliminary|Certified)(?: Appraisal)?(?: Roll)? Export\b/;
 
-const LAYOUT = '8.0.0.33';
+const LAYOUT = /^8\.0\.0\.\d+$/;
 const HEADER = { runDate: [1, 10], year: [57, 60], layout: [175, 184] } satisfies Record<string, Field>;
 const PROPERTY = {
   account: [1, 12],
@@ -77,10 +80,8 @@ export interface Floors {
 
 export function readHeader(line: string, stage: Roll['stage']): Roll {
   const layout = read(line, HEADER.layout);
-  if (layout !== LAYOUT) {
-    throw new Error(
-      `This export uses layout ${layout}, but ypuf reads ${LAYOUT}. Check the new layout first.`,
-    );
+  if (!LAYOUT.test(layout)) {
+    throw new Error(`This export uses layout ${layout}, but ypuf reads 8.0. Check the new layout first.`);
   }
   const [month, day, year] = read(line, HEADER.runDate).split('/');
   return { county: 'travis', taxYear: readNumber(line, HEADER.year), stage, asOf: `${year}-${month}-${day}` };

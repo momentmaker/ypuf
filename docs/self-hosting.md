@@ -171,7 +171,7 @@ If a load stops partway, run the same command again with `--resume`. Until it's 
 pnpm counties new --remote
 ```
 
-It loads the spring values from April 15 on, once most notices are out, and the final ones as soon as a county has them. Any other time it says `nothing new`. Loading spring values is also what sends the emails that strangers asked for on `/check`.
+It loads the spring values from April 15 on, once most notices are out, and the final ones as soon as a county has them. Any other time it says `nothing new`. Before it replaces a county, it checks that the homes it has still have the same addresses and sizes in the new file, so a moved column can't fill your database with nonsense. Loading spring values is also what sends the emails that strangers asked for on `/check`.
 
 **Let GitHub do it.** If your copy of ypuf is on GitHub, `.github/workflows/county-values.yml` runs that command for you every Monday and Thursday from April to October. It does nothing until you set it up:
 

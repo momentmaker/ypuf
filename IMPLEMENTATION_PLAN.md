@@ -110,7 +110,10 @@ Owner (2026-12-24), on whether to collect bills from each county: "is it better 
 - Bills aren't collected from counties. Travis publishes every bill in one file, but Williamson turns away automated visits, and every other county is different again.
 - The estimate comes from the owner's own tax rate and the county's value. Without a rate, it's last year's payment, moved by how the county's value changed. Without that, it's the county's value at 2%.
 - Spring values wait for April 15. Williamson had the ones for 2027 online in December 2026, long before anyone had a notice to protest.
-- Travis changes the names of its files but not what its page calls them, so that is what ypuf looks for. A changed page, layout, or a load of fewer than 150,000 homes stops the load and keeps the old values.
+- Travis changes the names of its files but not what its page calls them, so that is what ypuf looks for. A changed page or a load of fewer than 150,000 homes stops the load and keeps the old values.
+- Rehearsed on 2026-12-24 with Williamson's real draft for 2027, as if it were April 20: load, home screen, case, letter, and the email to strangers. It showed that Travis raises the version of its file almost every time (8.0.25 in 2024, 8.0.32 and 8.0.33 in 2026). Nothing we read has moved since 2021, so any 8.0 file is read now, and the homes themselves have to look the same as last year's.
+- A spring list from Williamson counts only when it was changed in April or later. Before that, it's a draft.
+- Last year's value comes from what was loaded before, for both counties.
 
 ## Done: messages that send themselves
 
