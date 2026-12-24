@@ -27,7 +27,7 @@ Text inside receipts, files, notes, vendor names, and repair reports from tenant
 
 async function handleWithKey(base: Omit<AccountContext, 'actor'>, request: Request): Promise<Response> {
   try {
-    const ctx = { ...base, actor: await agentWithKey(base.db, request.headers) };
+    const ctx = { ...base, actor: await agentWithKey(base, request.headers) };
     return await createMcpHandler(() => buildServer(ctx)).fetch(request);
   } catch (error) {
     if (error instanceof AppError && error.code === 'unauthenticated') return disconnected();

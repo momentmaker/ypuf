@@ -7,6 +7,7 @@ import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { useSite } from '../site.tsx';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
+import { AiLogin } from '../ui/AiLogin.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
@@ -14,7 +15,6 @@ import { Field, Problem } from '../ui/Field.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
-import { TextYourAi } from '../ui/TextYourAi.tsx';
 
 export function SettingsPage() {
   const clusters = useWritableClusters();
@@ -102,16 +102,16 @@ function YourAi() {
         anyone in. <Link to="/rules">Your house rules</Link> say what it can go ahead with.
       </p>
       <AgentAddress />
-      <TextYourAi />
+      <AiLogin />
       {agents && agents.length > 0 ? (
         <ul className="rows">
-          {agents.map(({ id, name, canWrite, connectedAt }) => (
+          {agents.map(({ id, name, canWrite, connectedAt, isExpected }) => (
             <li key={id} className="row">
               <span className="grow">
                 <span className="name">{name ?? 'An app with no name'}</span>
                 <span className="soft">
-                  {canWrite ? 'Sees and changes things' : 'Only sees things'}, since{' '}
-                  {dayName(dayOf(connectedAt), today)}
+                  {canWrite ? 'Sees and changes things' : 'Only sees things'},{' '}
+                  {isExpected ? 'and hasn’t signed in yet' : `since ${dayName(dayOf(connectedAt), today)}`}
                 </span>
               </span>
               <Confirm

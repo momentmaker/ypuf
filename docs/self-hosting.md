@@ -114,7 +114,7 @@ Open your address and ask for a sign-in link. Then add a property and a receipt,
 
 Give it this address: your own, with `/mcp` at the end. You sign in and approve it in the browser. Settings shows the same address, and everything you've connected.
 
-An AI that you text, such as Instinct, may have no place for an address. For that one, Settings writes a message to send it. It then reads `/agents.md` on your ypuf and connects by itself. If your ypuf is behind a firewall, or your computer's own address (`localhost`), an AI on the internet can't reach it.
+An AI that you text, such as Instinct, may have no place for an address. For that one, make a login in Settings and save it in its vault. It signs in at `/agent` on your ypuf, and `/agents.md` tells it how. If your ypuf is behind a firewall, or at your computer's own address (`localhost`), an AI on the internet can't reach it.
 
 ## Take receipts by email
 

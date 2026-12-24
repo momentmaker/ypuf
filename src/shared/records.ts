@@ -425,6 +425,8 @@ export interface Agent {
   name: string | null;
   canWrite: boolean;
   connectedAt: string;
+  /** Has a login, but hasn't signed in yet. */
+  isExpected: boolean;
 }
 
 export interface ActivityEntry {

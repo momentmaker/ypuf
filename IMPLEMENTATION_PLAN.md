@@ -82,17 +82,22 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 Owner (2026-12-24): "let's find a way to make instinct work since it has a number with it."
 
-| Slice             | What                                                                                                           | Migration             | Status      |
-| ----------------- | -------------------------------------------------------------------------------------------------------------- | --------------------- | ----------- |
-| Connect by text   | Settings writes a message with a one-time code. The AI trades it for a key of its own, over plain web requests | `0020_agent_keys.sql` | Complete    |
-| A stranger's try  | An AI that knows nothing but the message connects, and texts every tenant about a freeze, on a local demo      |                       | Complete    |
-| The real Instinct | The owner sends the message to their own Instinct, on the live site                                            |                       | Not started |
+| Slice              | What                                                                                                                 | Migration               | Status      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------- | ----------- |
+| A one-time code    | Settings writes a text with a code, and the AI trades it for a key. The real Instinct refused, so this is gone again | `0020_agent_keys.sql`   | Replaced    |
+| A login of its own | The owner makes the AI a login and saves it in its vault. It signs in at `/agent`, where a page has every tool       | `0021_agent_logins.sql` | Complete    |
+| The real Instinct  | The owner tries it on the live demo, with their own number on a pretend tenant                                       |                         | In progress |
+
+**What we learned from Instinct itself**
+
+- 2026-12-24: it read `/agents.md` and understood it, but wouldn't take a key: "I don't have a secure way to capture and hold a key issued like that ... anything like that belongs in my vault, never in a text." It also stopped to say that the demo's rentals are made up, so the text now says that the demo is meant.
+- Its vault fills in forms without showing it the password. So the way in is an ordinary sign-in form, and nothing after it ever shows the password.
 
 **Why this way**
 
-- Instinct publishes no way to add a connector (checked 2026-12-24). One vendor says it added theirs with streamable HTTP and OAuth, which `/mcp` speaks too, so that may work as it is.
-- What it does have is a computer of its own that can make web requests. So `/agents.md` explains ypuf to an AI that has never heard of it, and `/api/agent/tools` has the same operations as the connector, with the same approvals, house rules, and log.
-- A password in a chat is there for good. A code that works once, for 15 minutes, is worthless by the time anyone finds it. Only fingerprints of codes and keys are stored.
+- Instinct publishes no way to add a connector. Vendors disagree on whether one works, so `/agents.md` also names `/mcp` for an AI that can.
+- The page at `/agent` is plain HTML without scripts, so any browser an AI drives can use it. It runs the same operations as the connector, with the same approvals, house rules, and log.
+- Its cookie only opens `/agent`. An AI can't end up in its person's own pages, where nothing would ask for a yes.
 - Cloudflare turns away Python's own `urllib` by its name. The guide says so, instead of us lowering that protection.
 
 ## Done: the street does more

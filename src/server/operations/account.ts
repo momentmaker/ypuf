@@ -1,14 +1,14 @@
 import { z } from 'zod';
-import type { AgentCode } from '../../shared/agent-codes.ts';
 import type { Invitation } from '../../shared/home.ts';
 import type { Account, Agent, Cluster } from '../../shared/records.ts';
 import { propertyUsage } from '../accounts.ts';
-import { newAgentCode } from '../agent-keys.ts';
+import { newAgentLogin } from '../agent-keys.ts';
 import { WRITE_SCOPE } from '../auth.ts';
 import { AppError, notFound } from '../errors.ts';
 import { storageUsed, sweepDeletedFiles } from '../files.ts';
 import { accountChange, accountRead } from '../operation.ts';
 import { UNLIMITED } from '../settings.ts';
+import { line } from './fields.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
 
 export const accountOperations = [
@@ -61,34 +61,41 @@ export const accountOperations = [
     async read(ctx): Promise<Agent[]> {
       const { results } = await ctx.db
         .prepare(
-          `SELECT consent.id, c.name, instr(consent.scopes, ?2) > 0 AS canWrite, consent.createdAt AS connectedAt
+          `SELECT consent.id, c.name, instr(consent.scopes, ?2) > 0 AS canWrite, consent.createdAt AS connectedAt,
+                  0 AS isExpected
            FROM oauthConsent consent JOIN oauthClient c ON c.clientId = consent.clientId
            WHERE consent.userId = ?1
            UNION ALL
-           SELECT id, name, can_write, created_at FROM agent_keys WHERE user_id = ?1
+           SELECT id, name, can_write, created_at, first_used_at IS NULL FROM agent_keys WHERE user_id = ?1
            ORDER BY connectedAt`,
         )
         .bind(ctx.actor.userId, WRITE_SCOPE)
-        .all<Omit<Agent, 'canWrite'> & { canWrite: number }>();
-      return results.map(({ canWrite, ...agent }) => ({ ...agent, canWrite: canWrite === 1 }));
+        .all<Omit<Agent, 'canWrite' | 'isExpected'> & { canWrite: number; isExpected: number }>();
+      return results.map(({ canWrite, isExpected, ...agent }) => ({
+        ...agent,
+        canWrite: canWrite === 1,
+        isExpected: isExpected === 1,
+      }));
     },
   }),
 
   accountChange({
-    name: 'create_agent_code',
+    name: 'create_agent_login',
     description:
-      'Make a code that lets an AI in without a connector. It works once, for 15 minutes, and replaces the last one.',
-    input: z.strictObject({ canWrite: z.boolean().describe('False: it can only look') }),
+      'Make a login for an AI that has no place to add a connector. Its password is only shown once, for the person to save in the AI’s vault.',
+    input: z.strictObject({
+      name: line(60).describe('What the AI is called, such as "Instinct"'),
+      canWrite: z.boolean().describe('False: it can only look'),
+    }),
     access: 'person',
-    async change(ctx, { canWrite }) {
-      const { code, expiresAt, statement } = await newAgentCode(ctx, { userId: ctx.actor.userId, canWrite });
-      const result: AgentCode = { code, expiresAt };
+    async change(ctx, given) {
+      const { login, statement } = await newAgentLogin(ctx, { userId: ctx.actor.userId, ...given });
       return {
         statements: [statement],
         refused: notFound('account'),
-        summary: null,
-        targetId: ctx.actor.userId,
-        result,
+        summary: `Make a login for ${login.name}`,
+        targetId: login.id,
+        result: login,
       };
     },
   }),

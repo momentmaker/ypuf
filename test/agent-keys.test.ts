@@ -1,24 +1,21 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { operations } from '../src/server/operations/index.ts';
-import { forgetOldVisits } from '../src/server/visits.ts';
-import { type Browser, browser } from './browser.ts';
+import { type Browser, browser, ORIGIN } from './browser.ts';
 import { JPEG } from './samples.ts';
-import { asAgent, createUser, errorCode, leaseInput, NOW, propertyInput } from './support.ts';
+import { asAgent, createUser, errorCode, leaseInput, propertyInput } from './support.ts';
 
 let people = 0;
 
-/** A person with a fresh code, and what an AI with nothing but a computer does with it. */
-async function setUp({ canWrite = true } = {}) {
+/** A person who made a login for their AI. The password in it is the key. */
+async function withLogin({ canWrite = true, name = 'Instinct' } = {}) {
   people += 1;
   const person = await browser().signIn(`keys-${people}@example.com`);
-  const newCode = async (): Promise<string> => (await person.op('create_agent_code', { canWrite })).body.code;
-  const pair = async (code: string, name = 'Instinct') => {
-    const response = await browser().postJson('/api/agent/pair', { code, name });
-    // biome-ignore lint/suspicious/noExplicitAny: tests read both answers and problems
-    return { status: response.status, body: (await response.json()) as any };
+  const login = (await person.op('create_agent_login', { name, canWrite })).body as {
+    id: string;
+    key: string;
   };
-  return { person, newCode, pair };
+  return { person, ...login };
 }
 
 const withKey = (key: string, init: RequestInit = {}): RequestInit => ({
@@ -27,8 +24,7 @@ const withKey = (key: string, init: RequestInit = {}): RequestInit => ({
 });
 
 async function connected(options: { canWrite?: boolean } = {}) {
-  const { person, newCode, pair } = await setUp(options);
-  const { key } = (await pair(await newCode())).body as { key: string };
+  const { person, key } = await withLogin(options);
   const use = async (tool: string, input: unknown = {}) => {
     const init = withKey(key, { method: 'POST', body: JSON.stringify(input) });
     const response = await browser().fetch(`/api/agent/tools/${tool}`, init);
@@ -40,64 +36,124 @@ async function connected(options: { canWrite?: boolean } = {}) {
 
 const agentsOf = async (person: Browser) => (await person.op('list_agents')).body;
 
-describe('letting an AI in with a code', () => {
-  it('trades the code for a key, under the name the AI gives', async () => {
-    const { person, newCode, pair } = await setUp();
-    const { status, body } = await pair(await newCode());
-    expect([status, body.key]).toEqual([201, expect.stringMatching(/^ypuf_[\w-]{43}$/)]);
-    expect(await agentsOf(person)).toMatchObject([{ name: 'Instinct', canWrite: true }]);
+const form = (fields: Record<string, string>): RequestInit => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/x-www-form-urlencoded', origin: ORIGIN },
+  body: new URLSearchParams(fields).toString(),
+});
+
+describe('a login for an AI', () => {
+  it('has a password, and shows up as waiting until the AI comes by', async () => {
+    const { person, key } = await withLogin();
+    expect(key).toMatch(/^ypuf_[\w-]{43}$/);
+    expect(await agentsOf(person)).toMatchObject([{ name: 'Instinct', canWrite: true, isExpected: true }]);
   });
 
-  it('takes a code the way people and AIs copy it', async () => {
-    const { newCode, pair } = await setUp();
-    expect((await pair(` ${(await newCode()).toLowerCase().replace('-', ' ')} `)).status).toBe(201);
+  it('stops waiting once the AI used it', async () => {
+    const { person, use } = await connected();
+    await use('get_account');
+    expect(await agentsOf(person)).toMatchObject([{ name: 'Instinct', isExpected: false }]);
   });
 
-  it('works once', async () => {
-    const { newCode, pair } = await setUp();
-    const code = await newCode();
-    await pair(code);
-    expect((await pair(code)).status).toBe(404);
-  });
-
-  it('works for 15 minutes', async () => {
-    const { newCode, pair } = await setUp();
-    const code = await newCode();
-    await env.DB.prepare(`UPDATE agent_codes SET expires_at = '2020-01-01T00:00:00.000Z'`).run();
-    expect((await pair(code)).status).toBe(404);
-  });
-
-  it('forgets the last code when someone asks for a new one', async () => {
-    const { newCode, pair } = await setUp();
-    const first = await newCode();
-    await newCode();
-    expect((await pair(first)).status).toBe(404);
-  });
-
-  it('keeps neither the code nor the key where someone could read it', async () => {
-    const { newCode, pair } = await setUp();
-    const code = await newCode();
-    const stored = async () =>
-      JSON.stringify(
-        await env.DB.batch([
-          env.DB.prepare('SELECT * FROM agent_codes'),
-          env.DB.prepare('SELECT * FROM agent_keys'),
-        ]),
-      );
-    const before = await stored();
-    const { key } = (await pair(code)).body;
-    expect([before.includes(code), (await stored()).includes(key)]).toEqual([false, false]);
+  it('isn’t kept where someone could read it', async () => {
+    const { key } = await withLogin();
+    const { results } = await env.DB.prepare('SELECT * FROM agent_keys').all();
+    expect(JSON.stringify(results)).not.toContain(key);
   });
 
   it('is up to a person', async () => {
     const sam = await createUser();
-    expect(await errorCode(asAgent(sam)('create_agent_code', { canWrite: true }))).toBe('forbidden');
+    const attempt = asAgent(sam)('create_agent_login', { name: 'Friend', canWrite: true });
+    expect(await errorCode(attempt)).toBe('forbidden');
   });
 
-  it.each(['Email', 'Autopay', ' ', '\n'])('doesn’t let an AI pass for ypuf itself: %j', async (name) => {
-    const { person, newCode, pair } = await setUp();
-    await pair(await newCode(), name);
+  it.each(['Email', 'autopay'])('can’t be named like ypuf itself: %s', async (name) => {
+    const { person } = await withLogin({ name });
     expect(await agentsOf(person)).toMatchObject([{ name: 'An agent' }]);
+  });
+});
+
+describe('the page where an AI signs in with its vault', () => {
+  async function signedIn(key: string) {
+    const agent = browser();
+    const answer = await agent.fetch('/agent/sign-in', form({ username: 'Instinct', password: key }));
+    return { agent, answer };
+  }
+
+  it('is an ordinary sign-in form that a vault can fill in', async () => {
+    const page = await (await browser().fetch('/agent')).text();
+    expect(page).toContain('type="password"');
+    expect(page).toContain('autocomplete="current-password"');
+  });
+
+  it('never shows the password again, not even to the AI', async () => {
+    const { key } = await withLogin();
+    const { agent, answer } = await signedIn(key);
+    const page = await (await agent.fetch('/agent')).text();
+    expect([answer.status, answer.headers.get('location')]).toEqual([303, '/agent']);
+    expect(answer.headers.get('set-cookie')).toMatch(/HttpOnly; Secure; SameSite=Strict/);
+    expect([page.includes('Instinct'), page.includes(key)]).toEqual([true, false]);
+  });
+
+  it('says so when the password is wrong', async () => {
+    const { answer } = await signedIn('ypuf_wrong');
+    expect([answer.status, await answer.text()]).toEqual([401, expect.stringContaining('doesn’t work')]);
+  });
+
+  it('does what the AI types in, under its own name', async () => {
+    // #given
+    const { person, key } = await withLogin();
+    const { agent } = await signedIn(key);
+    const clusterId = (await person.op('get_account')).body.clusters[0].id;
+    // #when
+    const input = JSON.stringify(propertyInput(clusterId));
+    const page = await (await agent.fetch('/agent', form({ tool: 'create_property', input }))).text();
+    // #then
+    const { body: activity } = await person.op('list_activity', { clusterId });
+    expect(page).toContain('&quot;id&quot;');
+    expect(activity[0]).toMatchObject({ agent: 'Instinct', summary: 'Add 100 Test Creek Dr, Round Rock' });
+  });
+
+  it('explains a mistake, and keeps what was typed', async () => {
+    const { key } = await withLogin();
+    const { agent } = await signedIn(key);
+    const page = await (
+      await agent.fetch('/agent', form({ tool: 'list_leases', input: '{"wrong": 1' }))
+    ).text();
+    expect(page).toContain('not valid JSON');
+    expect(page).toContain('{&quot;wrong&quot;: 1');
+  });
+
+  it('shows names from the records as words, never as part of the page', async () => {
+    // #given
+    const { person, key } = await withLogin();
+    const { agent } = await signedIn(key);
+    await person.op('create_cluster', { name: '<script>alert(1)</script>' });
+    // #when
+    const page = await (await agent.fetch('/agent', form({ tool: 'get_account', input: '{}' }))).text();
+    // #then
+    expect([page.includes('<script>'), page.includes('&lt;script&gt;')]).toEqual([false, true]);
+  });
+
+  it('is closed to forms on other sites', async () => {
+    const { key } = await withLogin();
+    const { agent } = await signedIn(key);
+    const init = form({ tool: 'get_account', input: '{}' });
+    const headers = { ...(init.headers as Record<string, string>), origin: 'https://evil.example' };
+    expect((await agent.fetch('/agent', { ...init, headers })).status).toBe(403);
+  });
+
+  it('is closed the moment the person disconnects the AI', async () => {
+    const { person, key, id: agentId } = await withLogin();
+    const { agent } = await signedIn(key);
+    await person.op('disconnect_agent', { agentId });
+    expect(await (await agent.fetch('/agent')).text()).toContain('type="password"');
+  });
+
+  it('doesn’t let the AI’s cookie into the person’s own pages', async () => {
+    const { key } = await withLogin();
+    const { agent } = await signedIn(key);
+    expect((await agent.op('get_account')).status).toBe(401);
   });
 });
 
@@ -167,7 +223,7 @@ describe('an AI with a key', () => {
 
   it('can’t do what only people may', async () => {
     const { use } = await connected();
-    expect((await use('create_agent_code', { canWrite: true })).status).toBe(403);
+    expect((await use('create_agent_login', { name: 'Friend', canWrite: true })).status).toBe(403);
   });
 
   it('can look at a photo', async () => {
@@ -217,6 +273,12 @@ describe('an AI with a key', () => {
     expect((await stranger.op('disconnect_agent', { agentId })).status).toBe(404);
   });
 
+  it('can send the login the way curl does', async () => {
+    const { key } = await connected();
+    const authorization = `Basic ${Buffer.from(`Instinct:${key}`).toString('base64')}`;
+    expect((await browser().fetch('/api/agent/tools', { headers: { authorization } })).status).toBe(200);
+  });
+
   it.each(['', 'ypuf_nonsense', 'something-else'])('gets nowhere with a wrong key: %j', async (key) => {
     const response = await browser().fetch('/api/agent/tools', withKey(key));
     expect(response.status).toBe(401);
@@ -229,7 +291,8 @@ describe('the page an AI reads first', () => {
     const text = await response.text();
     expect(response.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
     for (const words of [
-      'http://localhost:8787/api/agent/pair',
+      'http://localhost:8787/agent',
+      'http://localhost:8787/api/agent/tools',
       'http://localhost:8787/mcp',
       'approveAt',
       'couldBeRule',
@@ -237,14 +300,5 @@ describe('the page an AI reads first', () => {
     ]) {
       expect(text).toContain(words);
     }
-  });
-});
-
-describe('old codes', () => {
-  it('are gone after the hourly cleanup', async () => {
-    const { newCode } = await setUp();
-    await newCode();
-    await forgetOldVisits(env.DB, new Date(NOW.getTime() + 365 * 24 * 60 * 60 * 1000));
-    expect(await env.DB.prepare('SELECT count(*) AS n FROM agent_codes').first('n')).toBe(0);
   });
 });

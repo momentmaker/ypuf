@@ -64,7 +64,6 @@ export const NOT_EXPORTED = [
   'oauthAccessToken',
   'oauthConsent',
   'oauthClientAssertion',
-  'agent_codes',
   'agent_keys',
   'upload_links',
   'deleted_files',

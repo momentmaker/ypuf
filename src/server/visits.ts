@@ -5,7 +5,6 @@ export async function forgetOldVisits(db: D1Database, now: Date): Promise<void> 
   await db.batch([
     db.prepare('DELETE FROM session WHERE expiresAt <= ?').bind(now.toISOString()),
     db.prepare('DELETE FROM verification WHERE expiresAt <= ?').bind(now.toISOString()),
-    db.prepare('DELETE FROM agent_codes WHERE expires_at <= ?').bind(now.toISOString()),
     db.prepare('DELETE FROM rateLimit WHERE lastRequest <= ?').bind(now.getTime() - DAY_MS),
   ]);
 }

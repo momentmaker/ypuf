@@ -1,18 +1,16 @@
-import { z } from 'zod';
-import { AGENT_CODE_MINUTES } from '../shared/agent-codes.ts';
+import type { AgentLogin } from '../shared/agent-login.ts';
 import { type AccountContext, type Actor, NOT_AGENTS } from './context.ts';
 import { AppError } from './errors.ts';
 import { hashToken } from './files.ts';
 
-type Base = Omit<AccountContext, 'actor'>;
+type Base = Pick<AccountContext, 'db' | 'now'>;
 
 const MAX_AGENT_NAME_LENGTH = 60;
-const KEY_PREFIX = 'ypuf_';
-/** Without the letters and numbers that people mix up. */
-const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
-const HALF = 5;
+const KEY = /^ypuf_[\w-]+$/;
+const COOKIE = 'ypuf_agent';
+const COOKIE_SECONDS = 30 * 24 * 60 * 60;
 
-/** What an AI calls itself, made safe to show. It can't pass for one of ypuf's own names in the log. */
+/** What an AI is called, made safe to show. It can't pass for one of ypuf's own names in the log. */
 export function agentNameFrom(given: string | null | undefined): string {
   const name = (given ?? '')
     .replace(/\p{Cc}/gu, ' ')
@@ -22,96 +20,79 @@ export function agentNameFrom(given: string | null | undefined): string {
   return name === '' || isTaken ? 'An agent' : name;
 }
 
-/** Bytes that don't divide evenly are drawn again, so every letter is as likely as the others. */
-function randomLetters(count: number): string {
-  const fair = 256 - (256 % CODE_LETTERS.length);
-  let letters = '';
-  while (letters.length < count) {
-    const [byte = 255] = crypto.getRandomValues(new Uint8Array(1));
-    if (byte < fair) letters += CODE_LETTERS[byte % CODE_LETTERS.length];
-  }
-  return letters;
-}
-
-const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-/** Such as "K7QXM-4M2PD". There is one at a time, and the last one stops working. */
-export async function newAgentCode(
-  { db, now }: Pick<Base, 'db' | 'now'>,
-  { userId, canWrite }: { userId: string; canWrite: boolean },
-): Promise<{ code: string; expiresAt: string; statement: D1PreparedStatement }> {
-  const code = `${randomLetters(HALF)}-${randomLetters(HALF)}`;
-  const expiresAt = new Date(now.getTime() + AGENT_CODE_MINUTES * 60_000).toISOString();
+/** Only a fingerprint of the key is kept, so this is the one time anyone can see it. */
+export async function newAgentLogin(
+  { db, now }: Base,
+  given: { userId: string; name: string; canWrite: boolean },
+): Promise<{ login: AgentLogin; statement: D1PreparedStatement }> {
+  const key = `ypuf_${Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')}`;
+  const login = { id: crypto.randomUUID(), name: agentNameFrom(given.name), key };
   const statement = db
     .prepare(
-      `INSERT INTO agent_codes (code_hash, user_id, can_write, expires_at) VALUES (?1, ?2, ?3, ?4)
-       ON CONFLICT (user_id) DO UPDATE SET code_hash = ?1, can_write = ?3, expires_at = ?4`,
+      `INSERT INTO agent_keys (id, key_hash, user_id, name, can_write, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .bind(await hashToken(plain(code)), userId, Number(canWrite), expiresAt);
-  return { code, expiresAt, statement };
+    .bind(
+      login.id,
+      await hashToken(key),
+      given.userId,
+      login.name,
+      Number(given.canWrite),
+      now.toISOString(),
+    );
+  return { login, statement };
 }
 
-const Pairing = z.object({ code: z.string().max(40), name: z.string().max(500).optional() });
-
-export interface Paired {
-  key: string;
-  name: string;
-  canWrite: boolean;
+/** Programs send a key as a bearer token, or as the password of a login. The name in a login doesn't matter. */
+function keyIn(headers: Headers): string | null {
+  const [scheme = '', value = ''] = (headers.get('authorization') ?? '').split(/\s+/);
+  const key =
+    scheme.toLowerCase() === 'basic'
+      ? Buffer.from(value, 'base64').toString().split(':').slice(1).join(':')
+      : value;
+  return KEY.test(key) ? key : null;
 }
-
-/** Trades a code for a key. The code is gone in the same step, so two AIs can't both get in with it. */
-export async function pairAgent({ db, now }: Base, input: unknown): Promise<Paired> {
-  const parsed = Pairing.safeParse(input);
-  if (!parsed.success) throw new AppError('invalid_input', 'Send {"code": "…", "name": "…"}.');
-  const codeHash = await hashToken(plain(parsed.data.code));
-  const name = agentNameFrom(parsed.data.name);
-  const key = KEY_PREFIX + Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
-  const [id, keyHash, at] = [crypto.randomUUID(), await hashToken(key), now.toISOString()];
-  const [added] = await db.batch<{ canWrite: number }>([
-    db
-      .prepare(
-        `INSERT INTO agent_keys (id, key_hash, user_id, name, can_write, created_at)
-         SELECT ?1, ?2, user_id, ?3, can_write, ?4 FROM agent_codes WHERE code_hash = ?5 AND expires_at > ?4
-         RETURNING can_write AS canWrite`,
-      )
-      .bind(id, keyHash, name, at, codeHash),
-    db
-      .prepare(
-        `INSERT INTO activity_log (id, user_id, agent_name, operation, summary, target_id, created_at)
-         SELECT ?1, user_id, name, 'connect_agent', 'Connect ' || name, id, ?2 FROM agent_keys WHERE id = ?3`,
-      )
-      .bind(crypto.randomUUID(), at, id),
-    db.prepare('DELETE FROM agent_codes WHERE code_hash = ?').bind(codeHash),
-  ]);
-  const [row] = added?.results ?? [];
-  if (!row) {
-    throw new AppError('not_found', 'This code was used, or it ran out. Ask your person for a new one.');
-  }
-  return { key, name, canWrite: row.canWrite === 1 };
-}
-
-const keyIn = (headers: Headers): string | null =>
-  /^Bearer\s+(ypuf_[\w-]+)$/i.exec(headers.get('authorization') ?? '')?.[1] ?? null;
 
 export const hasAgentKey = (headers: Headers): boolean => keyIn(headers) !== null;
 
 /** Who the key acts for. A key that was disconnected is nobody's. */
-export async function agentWithKey(db: D1Database, headers: Headers): Promise<Actor> {
-  const key = keyIn(headers);
+async function agentOf({ db, now }: Base, key: string | null): Promise<Actor> {
   const row =
     key === null
       ? null
       : await db
           .prepare(
-            'SELECT user_id AS userId, name AS agentName, can_write AS canWrite FROM agent_keys WHERE key_hash = ?',
+            `UPDATE agent_keys SET first_used_at = COALESCE(first_used_at, ?) WHERE key_hash = ?
+             RETURNING user_id AS userId, name AS agentName, can_write AS canWrite`,
           )
-          .bind(await hashToken(key))
+          .bind(now.toISOString(), await hashToken(key))
           .first<{ userId: string; agentName: string; canWrite: number }>();
   if (!row) {
     throw new AppError(
       'unauthenticated',
-      'This key doesn’t work here. Your person may have disconnected you.',
+      'This login doesn’t work here. Your person may have disconnected you.',
     );
   }
   return { ...row, canWrite: row.canWrite === 1 };
+}
+
+export const agentWithKey = (base: Base, headers: Headers): Promise<Actor> => agentOf(base, keyIn(headers));
+
+/** For an AI in a browser. The cookie only opens the page for AIs, and scripts can't read it. */
+export async function signInAgent(base: Base, password: string): Promise<string> {
+  const key = password.trim();
+  await agentOf(base, KEY.test(key) ? key : null);
+  return `${COOKIE}=${key}; Path=/agent; Max-Age=${COOKIE_SECONDS}; HttpOnly; Secure; SameSite=Strict`;
+}
+
+export const SIGNED_OUT_COOKIE = `${COOKIE}=; Path=/agent; Max-Age=0; HttpOnly; Secure; SameSite=Strict`;
+
+export async function agentWithCookie(base: Base, headers: Headers): Promise<Actor | null> {
+  const key = new RegExp(`(?:^|;\\s*)${COOKIE}=(ypuf_[\\w-]+)`).exec(headers.get('cookie') ?? '')?.[1];
+  if (!key) return null;
+  try {
+    return await agentOf(base, key);
+  } catch (error) {
+    if (error instanceof AppError) return null;
+    throw error;
+  }
 }

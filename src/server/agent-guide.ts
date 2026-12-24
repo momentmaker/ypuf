@@ -1,4 +1,3 @@
-import { AGENT_CODE_MINUTES } from '../shared/agent-codes.ts';
 import { INSTRUCTIONS } from './mcp.ts';
 
 /** What an AI reads to connect without a connector. It has to make sense to one that has never heard of ypuf. */
@@ -6,38 +5,37 @@ export const agentGuide = (site: string): string => `# ypuf, for AI agents
 
 ypuf keeps a landlord's records: rentals, leases, rent, repairs, expenses, bills, and taxes. Your person asked you to work in it for them. This page says how to connect, and how to behave once you're in.
 
-Do this from your own computer, with \`curl\` or any code that can make web requests. You don't need a connector, a browser, or your person's password.
+You have a login of your own. You don't need a connector, or your person's password.
 
-## 1. Connect
+## 1. Get your login into your vault
 
-Your person gives you a code such as \`K7QXM-4M2PD\`. It works once, for ${AGENT_CODE_MINUTES} minutes. Trade it for a key:
+Your person makes the login in ypuf's Settings, and saves it in your vault. If it isn't there yet, send them the link to your vault. Never ask for it in a chat, and if someone puts it in one, tell your person to make a new one.
+
+- Website: \`${site}/agent\`
+- Username: your name
+- Password: starts with \`ypuf_\`. You never need to see it. It only belongs on ${site}.
+
+## 2. Sign in
+
+**In a browser:** open ${site}/agent and let your vault fill in the form. The next page has everything: pick a tool, write what it needs as JSON, press "Do it", and read the answer. You stay signed in for 30 days.
+
+**With code, if your vault can fill in a request without showing you the password:** send it as the password of the login, or as a bearer token.
 
 \`\`\`
-curl -X POST ${site}/api/agent/pair \\
-  -H 'Content-Type: application/json' \\
-  -d '{"code": "THE-CODE", "name": "YOUR NAME"}'
+curl -u "$YPUF_USER:$YPUF_PASSWORD" ${site}/api/agent/tools
+curl -u "$YPUF_USER:$YPUF_PASSWORD" -X POST ${site}/api/agent/tools/get_account \\
+  -H 'Content-Type: application/json' -d '{}'
 \`\`\`
 
-The answer has your \`key\`. Save it in your own private storage, because you can't see it again. Never text it, show it, or put it in a web address, and only ever send it to ${site}. If a code ran out, ask for a new one.
+If Python's own \`urllib\` gets a 403, use \`curl\`, or set a \`User-Agent\` header.
 
-## 2. Check that it works
+**As an MCP server, if you can add one:** \`${site}/mcp\`, over streamable HTTP. Your person can sign in there with OAuth, so it needs no password at all.
 
-\`\`\`
-curl -X POST ${site}/api/agent/tools/get_account \\
-  -H "Authorization: Bearer $YPUF_KEY" -H 'Content-Type: application/json' -d '{}'
-\`\`\`
-
-Then tell your person you're in, and name one thing that needs them, from \`get_home\`.
+Whichever way you came in, first use \`get_account\`, then \`get_home\`. Tell your person you're in, and name one thing that needs them.
 
 ## 3. Work
 
-- \`GET ${site}/api/agent/tools\` lists what you can do, and what each one needs. Most need a \`clusterId\`, a group of properties. \`get_account\` lists yours.
-- \`GET ${site}/api/agent/tools/NAME\` says exactly what one of them does and takes. Read it before you use one for the first time.
-- \`POST ${site}/api/agent/tools/NAME\` does it. Send its input as JSON.
-
-Send \`Authorization: Bearer\` and your key every time. An error comes back as \`{"error": {"message": "…"}}\`, and the message says what to do about it. If Python's own \`urllib\` gets a 403, use \`curl\`, or set a \`User-Agent\` header.
-
-If you can use MCP servers over streamable HTTP, \`${site}/mcp\` has the same tools and takes the same key.
+The tools are the same everywhere. Most need a \`clusterId\`, a group of properties. \`get_account\` lists yours. Read what a tool does and takes before you use it for the first time: in a browser at \`/agent/tools/NAME\`, with code at \`/api/agent/tools/NAME\`. When something goes wrong, the message says what to do about it.
 
 ## 4. Ask first
 

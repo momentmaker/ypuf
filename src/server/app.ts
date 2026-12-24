@@ -6,7 +6,8 @@ import { DEMO_ASK_IDS, type Site } from '../shared/demo.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
 import { agentGuide } from './agent-guide.ts';
-import { agentWithKey, pairAgent } from './agent-keys.ts';
+import { agentWithCookie, agentWithKey, SIGNED_OUT_COOKIE, signInAgent } from './agent-keys.ts';
+import { AGENT_PAGE_HEADERS, signInPage, toolPage, workPage } from './agent-page.ts';
 import { type Auth, createAuth } from './auth.ts';
 import { type AppDependencies, baseContext, demoContext, type Env } from './base-context.ts';
 import type { AccountContext, Actor } from './context.ts';
@@ -21,6 +22,7 @@ import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
 import { downloadListingPhotos } from './listing-photos.ts';
 import { handleAgentRequest, inputForAgents, isOffered } from './mcp.ts';
+import type { Operation } from './operation.ts';
 import { operations } from './operations/index.ts';
 import { askForReminder, confirmReminder, dropReminder } from './reminders.ts';
 import { readSettings } from './settings.ts';
@@ -133,21 +135,80 @@ export function createApp(dependencies: AppDependencies) {
     }),
   );
 
-  /** Anyone may try a code, so each network address gets a few tries a minute. */
-  app.post('/api/agent/pair', async (c) => {
-    await slowDown(c);
-    return c.json(await pairAgent(baseContext(c.env, dependencies), await readJson(c.req.raw)), 201);
+  async function agentContext(env: Env, headers: Headers): Promise<AccountContext> {
+    const base = baseContext(env, dependencies);
+    return { ...base, actor: await agentWithKey(base, headers) };
+  }
+
+  const offeredTo = ({ canWrite }: Actor): Operation[] =>
+    [...operations.values()].filter((one) => isOffered(one, canWrite));
+
+  function toolFor(actor: Actor, name: string): Operation {
+    const tool = operations.get(name);
+    if (!tool || !isOffered(tool, actor.canWrite)) throw new AppError('not_found', 'You have no such tool.');
+    return tool;
+  }
+
+  const showAgent = (
+    c: Context<{ Bindings: Env }>,
+    content: ReturnType<typeof signInPage>,
+    status: ContentfulStatusCode = 200,
+  ) => c.html(content, status, AGENT_PAGE_HEADERS);
+
+  /** For an AI that works in a browser. Its vault types the password, so the AI never sees it. */
+  app.get('/agent', async (c) => {
+    const actor = await agentWithCookie(baseContext(c.env, dependencies), c.req.raw.headers);
+    return showAgent(c, actor ? workPage(actor, offeredTo(actor)) : signInPage());
   });
 
-  async function agentContext(env: Env, headers: Headers): Promise<AccountContext> {
-    return { ...baseContext(env, dependencies), actor: await agentWithKey(env.DB, headers) };
-  }
+  app.post('/agent/sign-in', async (c) => {
+    refuseOtherSites(c.env, c.req.raw);
+    await slowDown(c);
+    const { password } = await c.req.parseBody();
+    try {
+      const cookie = await signInAgent(baseContext(c.env, dependencies), String(password ?? ''));
+      return new Response(null, { status: 303, headers: { location: '/agent', 'set-cookie': cookie } });
+    } catch (error) {
+      if (error instanceof AppError) return showAgent(c, signInPage(error.message), STATUS[error.code]);
+      throw error;
+    }
+  });
+
+  app.post('/agent/sign-out', (c) => {
+    refuseOtherSites(c.env, c.req.raw);
+    const headers = { location: '/agent', 'set-cookie': SIGNED_OUT_COOKIE };
+    return new Response(null, { status: 303, headers });
+  });
+
+  app.post('/agent', async (c) => {
+    refuseOtherSites(c.env, c.req.raw);
+    const base = baseContext(c.env, dependencies);
+    const actor = await agentWithCookie(base, c.req.raw.headers);
+    if (!actor) return showAgent(c, signInPage('Sign in first.'), 401);
+    const body = await c.req.parseBody();
+    const [tool, input] = [String(body.tool ?? ''), String(body.input ?? '')];
+    try {
+      const result = await execute({ ...base, actor }, tool, readTyped(input));
+      if (result instanceof FileContent) return sendFile(result);
+      return showAgent(c, workPage(actor, offeredTo(actor), { tool, input, result: pretty(result) }));
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      const problem = error.message;
+      return showAgent(c, workPage(actor, offeredTo(actor), { tool, input, problem }), STATUS[error.code]);
+    }
+  });
+
+  app.get('/agent/tools/:name', async (c) => {
+    const actor = await agentWithCookie(baseContext(c.env, dependencies), c.req.raw.headers);
+    if (!actor) return showAgent(c, signInPage('Sign in first.'), 401);
+    const { name, description, input } = toolFor(actor, c.req.param('name'));
+    return showAgent(c, toolPage({ name, does: description, input: pretty(inputForAgents(input)) }));
+  });
 
   app.get('/api/agent/tools', async (c) => {
     const { actor } = await agentContext(c.env, c.req.raw.headers);
-    const offered = [...operations.values()].filter((one) => isOffered(one, actor.canWrite));
     return c.json({
-      tools: offered.map(({ name, description, access, input }) => ({
+      tools: offeredTo(actor).map(({ name, description, access, input }) => ({
         name,
         does: firstSentence(description),
         needs: inputForAgents(input).required ?? [],
@@ -158,8 +219,7 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/agent/tools/:name', async (c) => {
     const { actor } = await agentContext(c.env, c.req.raw.headers);
-    const tool = operations.get(c.req.param('name'));
-    if (!tool || !isOffered(tool, actor.canWrite)) throw new AppError('not_found', 'You have no such tool.');
+    const tool = toolFor(actor, c.req.param('name'));
     return c.json({ name: tool.name, does: tool.description, input: inputForAgents(tool.input) });
   });
 
@@ -261,6 +321,16 @@ export function createApp(dependencies: AppDependencies) {
   });
 
   return app;
+}
+
+const pretty = (result: unknown): string => JSON.stringify(result, null, 2);
+
+function readTyped(input: string): unknown {
+  try {
+    return JSON.parse(input.trim() || '{}');
+  } catch {
+    throw new AppError('invalid_input', 'That is not valid JSON.');
+  }
 }
 
 function sendFile({ file, body }: FileContent): Response {

@@ -315,7 +315,7 @@ const ACCOUNT_OPERATIONS = [
   'accept_invitation',
   'export_everything',
   'list_agents',
-  'create_agent_code',
+  'create_agent_login',
   'disconnect_agent',
   'delete_account',
   'get_backup',
@@ -331,7 +331,7 @@ const ACCOUNT_OPERATIONS = [
 const PERSON_ONLY = [
   'accept_invitation',
   'connect_backup',
-  'create_agent_code',
+  'create_agent_login',
   'decide_approval',
   'decide_drafts',
   'delete_account',
