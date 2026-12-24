@@ -60,6 +60,8 @@ Leaving is easy: one export holds every record, receipt, and photo in formats th
 - First, what needs the owner, ranked by dollars and deadline.
 - When nothing does, how the year is going for each property.
 
+Look (owner, 2026-12-23: "i like the vibe of the evening street"): the owner's properties stand on one street. A lit window means that house needs them, and finishing the task turns the light off. Unfiled receipts wait in the mailbox. When everything is done the street is asleep and each house shows its year. The words and amounts are always written under each house, so the picture never carries meaning alone.
+
 What would make it feel wrong (Claude's proposal when the owner asked for it, 2026-12-23; not yet confirmed):
 
 - Slower than Excel for adding a row.
