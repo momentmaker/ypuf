@@ -6,9 +6,10 @@ import type { ApprovalDetail } from '../../shared/records.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, dayOf, deadline, fileSize, localDate, plural } from '../format.ts';
+import { dayName, dayOf, deadline, fileSize, listOf, localDate, plural } from '../format.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
+import { progressOf } from '../repairs.ts';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { Page } from '../ui/Shell.tsx';
@@ -26,8 +27,15 @@ const ACTS: Record<string, string> = {
   invite_member: 'Send the invitation',
   leave_cluster: 'Leave it',
   remove_member: 'Remove them',
+  replace_sticker: 'Replace it',
   revoke_invitation: 'Take it back',
+  send_message: 'Email it',
   transfer_property: 'Transfer it',
+};
+
+/** What the summary doesn't say, and can't be undone. */
+const WARNINGS: Record<string, string> = {
+  replace_sticker: 'The one you printed stops working for good. You print the new one and put it up.',
 };
 
 /** The button says what will happen, and only what is lost for good is red. */
@@ -65,6 +73,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         <About approval={approval} propertyName={home && nameOf(home)} today={today} />
         {isWaiting ? (
           <>
+            {WARNINGS[approval.operation] && <p>{WARNINGS[approval.operation]}</p>}
             <p className="soft">
               {agent} asked this for {personId === user.id ? 'you' : person}. Nothing happens unless you say
               yes. Answer {deadline(dayOf(expiresAt), today)}.
@@ -114,7 +123,7 @@ interface AboutProps {
 
 /** The record itself, so nobody has to say yes to a summary. */
 function About({ approval, propertyName, today }: AboutProps) {
-  const { clusterId, propertyId, expense, bill, file } = approval;
+  const { clusterId, propertyId, expense, bill, file, message, repair } = approval;
   const facts: [string, ReactNode][] = [];
   if (file) {
     facts.push([
@@ -150,11 +159,27 @@ function About({ approval, propertyName, today }: AboutProps) {
       ['Receipts', fileCount === 0 ? 'None' : plural(fileCount, 'receipt')],
     );
   }
+  if (message) {
+    facts.push(['To', listOf(message.to)], ['Subject', message.subject], ['Message', message.body]);
+  }
   if (bill) {
     facts.push(
       ['Due', dayName(bill.dueOn, today)],
       ['Category', CATEGORIES[bill.category].label],
       ['Amount', bill.amount === null ? 'Not in yet' : dollars(bill.amount)],
+    );
+  }
+  if (repair) {
+    facts.push(
+      ['Where it stands', progressOf(repair, today).words],
+      ['More', repair.details],
+      ['Photos', repair.photoCount === 0 ? 'None' : plural(repair.photoCount, 'photo')],
+      [
+        'See it',
+        <Link key="repair" to={`/repairs/${repair.id}`}>
+          {repair.title}
+        </Link>,
+      ],
     );
   }
   if (propertyName) {

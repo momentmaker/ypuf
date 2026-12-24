@@ -6,6 +6,7 @@ import { useAction } from '../data.ts';
 import { finishedWords, NEED_PAGES } from '../street/words.ts';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
+import { PaidButton } from './PaidButton.tsx';
 
 export interface Finished {
   words: string;
@@ -29,6 +30,17 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
       <Link className="do" to={`/approvals/${need.id}`}>
         Review
       </Link>
+    );
+  }
+
+  if (need.kind === 'rent' && need.amount !== null) {
+    return (
+      <>
+        <PaidButton leaseId={need.recordId} amount={need.amount} today={today} onFinish={onFinish} />
+        <Link className="text-button" to={NEED_PAGES.rent.path(need.recordId)}>
+          See the lease
+        </Link>
+      </>
     );
   }
 

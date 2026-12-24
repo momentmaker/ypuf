@@ -268,7 +268,8 @@ select.input {
   resize: vertical;
 }
 
-.field ::placeholder {
+.field ::placeholder,
+.input::placeholder {
   color: var(--soft);
   opacity: 1;
 }

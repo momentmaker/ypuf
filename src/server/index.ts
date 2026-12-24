@@ -1,7 +1,8 @@
 import { createApp, type Env } from './app.ts';
 import { backUpWhoeverIsDue } from './backup.ts';
-import { emailSender } from './email.ts';
+import { emailSender, senderName } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
+import { receiveEmail } from './inbox.ts';
 import { readSettings } from './settings.ts';
 import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
@@ -11,8 +12,8 @@ const app = createApp({
     const send = emailSender({
       resendKey: env.RESEND_API_KEY,
       from: env.EMAIL_FROM,
-      backup: async (email) => {
-        await env.EMAIL.send({ from: { email: env.EMAIL_FROM, name: 'ypuf' }, ...email });
+      backup: async ({ fromName, ...email }) => {
+        await env.EMAIL.send({ from: { email: env.EMAIL_FROM, name: senderName(fromName) }, ...email });
       },
     });
     return send(message);
@@ -21,6 +22,12 @@ const app = createApp({
 
 export default {
   fetch: app.fetch,
+  async email(message, env) {
+    await receiveEmail(
+      { db: env.DB, files: env.FILES, settings: readSettings(env), now: new Date() },
+      message,
+    );
+  },
   async scheduled(_controller, env) {
     const now = new Date();
     const chores = await Promise.allSettled([

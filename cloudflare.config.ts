@@ -20,12 +20,17 @@ export default defineConfig(({ mode }) => {
         runWorkerFirst: ['/api/*', '/mcp', '/.well-known/*'],
       },
       // Hourly: backs up whoever is due, and removes the bytes of deleted files and expired upload links.
-      triggers: [triggers.scheduled({ schedule: '17 * * * *' })],
+      triggers: [
+        triggers.scheduled({ schedule: '17 * * * *' }),
+        // The name is INBOX_NAME in src/server/inbox.ts. The dev server won't serve a file that is imported here.
+        ...(hosting.inboxDomain ? [triggers.email({ addresses: [`receipts@${hosting.inboxDomain}`] })] : []),
+      ],
       env: {
         APP_URL: bindings.text(hosting.address),
         EMAIL_FROM: bindings.text(hosting.emailFrom),
         PEOPLE: bindings.text(hosting.people),
         CONTACT_EMAIL: bindings.text(hosting.contactEmail),
+        INBOX_DOMAIN: bindings.text(hosting.inboxDomain),
         PROPERTY_LIMIT: bindings.text(hosting.propertyLimit),
         STORAGE_LIMIT_MB: bindings.text(hosting.storageLimitMb),
         BACKUP_REQUESTS_PER_HOUR: bindings.text(hosting.backupRequestsPerHour),

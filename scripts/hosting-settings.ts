@@ -25,6 +25,13 @@ const HostingSettings = z.strictObject({
     .transform((people) => (people === ANYONE ? people : people.join(', '))),
   /** Shown to people who reach a limit. Empty when nobody will. */
   contactEmail: z.union([z.literal(''), z.email()], 'Use an email address, or leave it empty').default(''),
+  /** Where receipts can be emailed. Empty when email isn't set up to come in. */
+  inboxDomain: z
+    .union([
+      z.literal(''),
+      z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Use a domain such as example.com, or leave it empty'),
+    ])
+    .default(''),
   propertyLimit: limit.default(UNLIMITED),
   storageLimitMb: limit.default(UNLIMITED),
   /** Shared by everyone's automatic backups. Cloudflare's free plan allows 50 requests to other sites at a time. */

@@ -1,7 +1,9 @@
 import { env } from 'cloudflare:workers';
+import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { browser, ORIGIN, sentEmails, UNDELIVERABLE } from './browser.ts';
 import { HTML, JPEG } from './samples.ts';
+import { propertyInput } from './support.ts';
 
 describe('signing in', () => {
   it('works with an emailed code and starts with one cluster', async () => {
@@ -157,6 +159,32 @@ describe('files over the web', () => {
     const { link } = await withReceipt('html@example.com');
     const response = await browser().fetch(link.uploadUrl, { method: 'PUT', body: HTML });
     expect(response.status).toBe(400);
+  });
+
+  it("downloads a listing's photos in order, and only for people who may see it", async () => {
+    // #given
+    const sam = await browser().signIn('listing@example.com');
+    const { body: account } = await sam.op('get_account');
+    const [{ id: clusterId }] = account.clusters;
+    const { body: property } = await sam.op('create_property', propertyInput(clusterId));
+    const addPhoto = async (name: string) => {
+      const input = { clusterId, kind: 'photo', name, propertyId: property.id };
+      const { body: link } = await sam.op('create_upload', input);
+      const uploaded = await browser().fetch(link.uploadUrl, { method: 'PUT', body: JPEG });
+      return (await uploaded.json<{ id: string }>()).id;
+    };
+    const [kitchen, front] = [await addPhoto('kitchen.png'), await addPhoto('Front: door.jpg')];
+    const listing = { propertyId: property.id, photoIds: [front, kitchen] };
+    const { body: created } = await sam.op('create_listing', listing);
+    const path = `/api/listings/${created.id}/photos`;
+    // #when
+    const response = await sam.fetch(path);
+    // #then
+    const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+    expect(Object.keys(files)).toEqual(['01 Front- door.jpg', '02 kitchen.jpg']);
+    const other = await browser().signIn('stranger@example.com');
+    expect((await other.fetch(path)).status).toBe(404);
+    expect((await browser().fetch(path)).status).toBe(401);
   });
 
   it('downloads an export', async () => {

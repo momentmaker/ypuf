@@ -12,6 +12,7 @@ export const ON_THIS_COMPUTER: Hosting = {
   emailFrom: 'ypuf@localhost',
   people: 'anyone',
   contactEmail: 'upgrade@ypuf.com',
+  inboxDomain: '',
   propertyLimit: '3',
   storageLimitMb: '1024',
   backupRequestsPerHour: '40',

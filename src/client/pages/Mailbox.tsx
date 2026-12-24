@@ -11,6 +11,7 @@ import { dayName, deadline, localDate, plural, recordWords } from '../format.ts'
 import { usePropertyNames } from '../properties.ts';
 import { isMailEmpty } from '../street/words.ts';
 import { Confirm } from '../ui/Confirm.tsx';
+import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { ExpenseInputs, type PropertyChoice } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
@@ -118,6 +119,13 @@ export function MailboxPage() {
           cluster={cluster}
           title={clusters.length > 1 ? `Receipts for ${cluster.name}` : 'Receipts to file'}
           today={today}
+        />
+      ))}
+      {clusters.map((cluster) => (
+        <EmailedReceipts
+          key={cluster.id}
+          clusterId={cluster.id}
+          title={clusters.length > 1 ? `Email receipts for ${cluster.name}` : 'Email your receipts'}
         />
       ))}
     </Page>
@@ -267,6 +275,7 @@ function Preview({ file }: { file: ListedFile }) {
         <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
           {file.name}
         </a>
+        {file.emailedBy && `, emailed by ${file.emailedBy}`}
       </figcaption>
     </figure>
   );

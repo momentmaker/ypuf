@@ -19,8 +19,11 @@ import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
 import { taxNeeds } from '../taxes/checks.ts';
 import { date } from './fields.ts';
+import { leaseNeeds } from './leases.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
+import { messageNeeds } from './messages.ts';
 import { type AtProperty, MINE, type NeedSource } from './needs.ts';
+import { repairNeeds } from './repairs.ts';
 
 /** Texas tax bills arrive by December and are due January 31. This leaves time to plan for one. */
 const DAYS_AHEAD = 45;
@@ -74,7 +77,7 @@ const receiptNeeds: NeedSource = {
 };
 
 /** Everything that can light a window, except what agents ask for. */
-const NEED_SOURCES = [billNeeds, receiptNeeds, taxNeeds];
+const NEED_SOURCES = [billNeeds, receiptNeeds, leaseNeeds, messageNeeds, repairNeeds, taxNeeds];
 
 async function loadRows(ctx: AccountContext, today: string) {
   const [properties, spending, requests, unfiled, invitations, drafts, backup, ...needs] = await ctx.db.batch(
@@ -99,8 +102,16 @@ async function loadRows(ctx: AccountContext, today: string) {
               COALESCE(
                 a.input_json ->> 'propertyId',
                 (SELECT property_id FROM bills WHERE id = a.input_json ->> 'billId'),
+                (SELECT property_id FROM listings WHERE id = a.input_json ->> 'listingId'),
                 (SELECT property_id FROM expenses WHERE id = COALESCE(a.input_json ->> 'expenseId', f.expense_id)),
-                f.property_id
+                (SELECT property_id FROM repairs WHERE id = a.input_json ->> 'repairId'),
+                (SELECT property_id FROM stickers WHERE id = a.input_json ->> 'stickerId'),
+                f.property_id,
+                (SELECT property_id FROM leases WHERE id = COALESCE(
+                  a.input_json ->> 'leaseId',
+                  (SELECT lease_id FROM rent_entries WHERE id = a.input_json ->> 'entryId'),
+                  (SELECT lease_id FROM messages WHERE id = a.input_json ->> 'messageId')
+                ))
               ) AS propertyId
        FROM approvals a LEFT JOIN files f ON f.id = a.input_json ->> 'fileId'
        WHERE a.cluster_id IN (${MINE}) AND a.status = 'pending' AND a.expires_at > ?2
@@ -166,10 +177,15 @@ function yearSoFar(rows: SpendingRow[]): YearSoFar {
 
 const NO_DEADLINE = '9999-12-31';
 
+/** What waits since a day comes before what is due after it. */
+function deadlineOf(need: Need): string {
+  return need.due ?? ('since' in need ? need.since : null) ?? NO_DEADLINE;
+}
+
 function byUrgency(a: Need | undefined, b: Need | undefined): number {
   if (!a || !b) return Number(!a) - Number(!b);
   const cents = (need: Need) => (need.amount === null ? 0 : toCents(need.amount));
-  return (a.due ?? NO_DEADLINE).localeCompare(b.due ?? NO_DEADLINE) || cents(b) - cents(a);
+  return deadlineOf(a).localeCompare(deadlineOf(b)) || cents(b) - cents(a);
 }
 
 function toRequest({ propertyId: _, ...row }: RequestRow): RequestNeed {
@@ -179,7 +195,7 @@ function toRequest({ propertyId: _, ...row }: RequestRow): RequestNeed {
 export const homeOperation = accountRead({
   name: 'get_home',
   description:
-    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, and requests from agents, in the order to handle them. The mailbox holds what belongs to no property, such as drafted records to check, or why the automatic backup keeps failing. Also what each property has cost this year. This is what the owner's home screen shows.",
+    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. The mailbox holds what belongs to no property, such as drafted records to check, or why the automatic backup keeps failing. Also what each property has cost this year. This is what the owner's home screen shows.",
   input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
   async read(ctx, input): Promise<Home> {
     const today = input.today ?? ctx.now.toISOString().slice(0, 10);

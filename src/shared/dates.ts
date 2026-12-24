@@ -8,3 +8,9 @@ export function daysAfter(date: string, days: number): string {
 export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY);
 }
+
+/** Such as "1st" and "22nd". */
+export function ordinal(day: number): string {
+  const isTeen = day % 100 >= 11 && day % 100 <= 13;
+  return `${day}${(!isTeen && { 1: 'st', 2: 'nd', 3: 'rd' }[day % 10]) || 'th'}`;
+}

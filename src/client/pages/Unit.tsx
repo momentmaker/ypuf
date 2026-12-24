@@ -1,0 +1,338 @@
+import { type FormEvent, useEffect, useState } from 'react';
+import { useParams } from 'react-router';
+import { unitWords } from '../../shared/buildings.ts';
+import { MOST_REPORT_PHOTOS, type ScannedSticker } from '../../shared/repairs.ts';
+import { ApiError, sticker as scanned } from '../api.ts';
+import { useAction } from '../data.ts';
+import { plural } from '../format.ts';
+import { shrinkPhoto } from '../photos.ts';
+import { phoneLink } from '../repairs.ts';
+import { useSky } from '../street/SkyProvider.tsx';
+import { Field, Problem } from '../ui/Field.tsx';
+import { PublicPage } from '../ui/PublicPage.tsx';
+import { Section } from '../ui/Section.tsx';
+
+/** What the sticker inside a rental opens. Water first, because someone may be standing in it. */
+export function UnitPage() {
+  const { token = '' } = useParams();
+  const { standAt } = useSky();
+  const [sticker, setSticker] = useState<ScannedSticker | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    scanned.read(token).then(
+      (found) => {
+        if (!isCurrent) return;
+        setSticker(found);
+        standAt(found.state, found.zip);
+      },
+      (thrown: unknown) => {
+        if (!isCurrent) return;
+        setProblem(thrown instanceof ApiError ? thrown.message : 'Something went wrong. Reload the page.');
+      },
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [token, standAt]);
+
+  if (problem !== null) {
+    return (
+      <PublicPage title="Need to stop the water?">
+        <FindTheWater />
+        <p className="after soft">{problem}</p>
+      </PublicPage>
+    );
+  }
+  if (!sticker) return <PublicPage title="One moment">{null}</PublicPage>;
+  const { street, city, state, zip, unit } = sticker;
+  return (
+    <PublicPage
+      title={unit === null ? street : `${unitWords(unit)}, ${street}`}
+      subtitle={`${city}, ${state} ${zip}`}
+    >
+      <div className="columns">
+        <Emergency sticker={sticker} />
+        <Report token={token} phone={sticker.emergencyPhone} />
+      </div>
+    </PublicPage>
+  );
+}
+
+function FindTheWater() {
+  return (
+    <>
+      <p className="first-thing">
+        Find where the pipe comes in: under the kitchen sink, by the water heater, in the garage, or in a box
+        near the street.
+      </p>
+      <p>Turn a round handle to the right until it stops. Turn a lever until it sits across the pipe.</p>
+    </>
+  );
+}
+
+function Emergency({ sticker }: { sticker: ScannedSticker }) {
+  const { waterShutoff, breaker, gasShutoff, emergencyPhone, emergencyNotes } = sticker;
+  const facts: [string, string | null][] = [
+    ['Power', breaker],
+    ['Gas', gasShutoff],
+    ['Good to know', emergencyNotes],
+  ];
+  const known = facts.filter(([, value]) => value !== null);
+  return (
+    <Section title="Stop the water">
+      {waterShutoff === null ? <FindTheWater /> : <p className="first-thing">{waterShutoff}</p>}
+      <p className="soft">Just a toilet or a sink? There’s a small valve right behind it or under it.</p>
+      {emergencyPhone && (
+        <p className="after">
+          <CallButton phone={emergencyPhone} />
+        </p>
+      )}
+      <dl className="facts after">
+        {known.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>Smell gas?</dt>
+          <dd>Get everyone out first and leave the lights alone. Then call 911 from outside.</dd>
+        </div>
+      </dl>
+    </Section>
+  );
+}
+
+function CallButton({ phone }: { phone: string }) {
+  return (
+    <a className="button" href={phoneLink(phone)}>
+      Call {phone}
+    </a>
+  );
+}
+
+interface Photo {
+  id: string;
+  blob: Blob;
+  preview: string;
+}
+
+interface Sent {
+  isUrgent: boolean;
+  lostPhotos: number;
+}
+
+function Report({ token, phone }: { token: string; phone: string | null }) {
+  const [sent, setSent] = useState<Sent | null>(null);
+  if (!sent) return <ReportForm token={token} onSent={setSent} />;
+  return (
+    <Section title="It’s on their list">
+      <div role="status">
+        <p>
+          Whoever looks after this place can see your report now.
+          {sent.isUrgent && ' If it can’t wait, call them too.'}
+        </p>
+        {sent.lostPhotos > 0 && (
+          <p className="after">
+            {plural(sent.lostPhotos, 'photo')} didn’t go through, but the report did. Keep the photos to show
+            them.
+          </p>
+        )}
+      </div>
+      {sent.isUrgent && phone && (
+        <p className="after">
+          <CallButton phone={phone} />
+        </p>
+      )}
+      <p className="after">
+        <button type="button" className="text-button" onClick={() => setSent(null)}>
+          Report something else
+        </button>
+      </p>
+    </Section>
+  );
+}
+
+function ReportForm({ token, onSent }: { token: string; onSent: (sent: Sent) => void }) {
+  const [title, setTitle] = useState('');
+  const [details, setDetails] = useState('');
+  const [isUrgent, setUrgent] = useState<boolean | null>(null);
+  const [name, setName] = useState('');
+  const [contact, setContact] = useState('');
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const send = useAction(async () => {
+    const lostPhotos = await scanned.report(
+      token,
+      {
+        title,
+        isUrgent: isUrgent === true,
+        ...(details.trim() && { details }),
+        ...(name.trim() && { name }),
+        ...(contact.trim() && { contact }),
+      },
+      photos.map(({ blob }) => blob),
+    );
+    for (const { preview } of photos) URL.revokeObjectURL(preview);
+    onSent({ isUrgent: isUrgent === true, lostPhotos });
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void send.run();
+  };
+  return (
+    <Section title="Tell them what broke">
+      <form className="form" onSubmit={submit}>
+        <Field label="What’s wrong?">
+          {(ids) => (
+            <input
+              {...ids}
+              required
+              maxLength={120}
+              autoComplete="off"
+              placeholder="Water under the kitchen sink"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          )}
+        </Field>
+        <fieldset className="options">
+          <legend>Can it wait?</legend>
+          <label>
+            <input
+              type="radio"
+              name="urgent"
+              required
+              checked={isUrgent === true}
+              onChange={() => setUrgent(true)}
+            />
+            No. It’s water, heat, power, or not safe
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="urgent"
+              required
+              checked={isUrgent === false}
+              onChange={() => setUrgent(false)}
+            />
+            Yes, a few days is fine
+          </label>
+        </fieldset>
+        <PhotoPicker photos={photos} onChange={setPhotos} />
+        <Field label="Anything else?">
+          {(ids) => (
+            <textarea
+              {...ids}
+              maxLength={2000}
+              placeholder="When it started, and when someone can come by"
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+            />
+          )}
+        </Field>
+        <div className="form-row">
+          <Field label="Your name">
+            {(ids) => (
+              <input
+                {...ids}
+                maxLength={100}
+                autoComplete="name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Your phone or email">
+            {(ids) => (
+              <input
+                {...ids}
+                maxLength={200}
+                value={contact}
+                onChange={(event) => setContact(event.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={send.isBusy}>
+            {send.isBusy ? 'Sending…' : 'Send it'}
+          </button>
+        </div>
+        <Problem error={send.error} />
+      </form>
+    </Section>
+  );
+}
+
+interface PhotoPickerProps {
+  photos: Photo[];
+  onChange: (photos: Photo[]) => void;
+}
+
+function PhotoPicker({ photos, onChange }: PhotoPickerProps) {
+  const [unreadable, setUnreadable] = useState(0);
+  const [isBusy, setBusy] = useState(false);
+  const room = MOST_REPORT_PHOTOS - photos.length;
+  const add = async (files: File[]) => {
+    setBusy(true);
+    const picked = await Promise.allSettled(files.slice(0, room).map(shrinkPhoto));
+    const added = picked.flatMap((one) =>
+      one.status === 'fulfilled'
+        ? [{ id: crypto.randomUUID(), blob: one.value, preview: URL.createObjectURL(one.value) }]
+        : [],
+    );
+    setUnreadable(picked.length - added.length);
+    onChange([...photos, ...added]);
+    setBusy(false);
+  };
+  const remove = (photo: Photo) => {
+    URL.revokeObjectURL(photo.preview);
+    onChange(photos.filter(({ id }) => id !== photo.id));
+  };
+  return (
+    <div className="field">
+      {photos.length > 0 && (
+        <ul className="picked">
+          {photos.map((photo, i) => (
+            <li key={photo.id}>
+              <img className="thumb" src={photo.preview} alt={`${i + 1} of ${photos.length} to send`} />
+              <button
+                type="button"
+                className="text-button quiet"
+                aria-label={`Remove photo ${i + 1}`}
+                onClick={() => remove(photo)}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {room > 0 && (
+        <label className="button quiet pick">
+          {isBusy ? 'One moment…' : photos.length === 0 ? 'Add photos' : 'Add another photo'}
+          <input
+            type="file"
+            className="unseen"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            disabled={isBusy}
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])];
+              event.target.value = '';
+              if (files.length > 0) void add(files);
+            }}
+          />
+        </label>
+      )}
+      {photos.length === 0 && <p className="hint">Up to {MOST_REPORT_PHOTOS}. They help more than words.</p>}
+      {unreadable > 0 && (
+        <p className="problem" role="alert">
+          {plural(unreadable, 'photo')} couldn’t be opened. Try a screenshot of it.
+        </p>
+      )}
+    </div>
+  );
+}

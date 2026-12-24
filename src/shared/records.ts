@@ -2,7 +2,13 @@ import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
+import type { ListingGap, ListingWording } from './listings.ts';
+import type { Suggestion } from './matching.ts';
+import type { Playbook } from './playbook.ts';
+import type { RentEntryKind } from './rent.ts';
+import type { Repair } from './repairs.ts';
 import type { Role } from './roles.ts';
+import type { Deadline } from './state-rules.ts';
 
 export const PROPERTY_KINDS = [
   'single_family',
@@ -37,6 +43,8 @@ export interface Account {
   propertiesUsed: number;
   storageLimitBytes: number | null;
   storageUsedBytes: number;
+  /** Other landlords can compare with what repairs cost here, without names. */
+  isSharingPrices: boolean;
   /** Who to write to for more room. Null when nobody runs a help address. */
   contactEmail: string | null;
 }
@@ -143,16 +151,154 @@ export interface Bill {
   updatedAt: string;
 }
 
+export interface Tenant {
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+
+export interface Deduction {
+  what: string;
+  amount: string;
+}
+
+export interface Lease {
+  id: string;
+  clusterId: string;
+  propertyId: string;
+  /** Such as "Creek house", with the unit if there is one. */
+  place: string;
+  state: string;
+  unitId: string | null;
+  unit: string | null;
+  tenants: Tenant[];
+  startsOn: string;
+  /** Null when it goes from month to month. */
+  endsOn: string | null;
+  rent: string;
+  dueDay: number;
+  /** The first rent that ypuf expects. */
+  countFrom: string;
+  graceDays: number;
+  deposit: string;
+  /** The lease this one follows, with the same tenants. */
+  renewsId: string | null;
+  renewedById: string | null;
+  rekeyedOn: string | null;
+  movedOutOn: string | null;
+  forwardingAddress: string | null;
+  depositSettledOn: string | null;
+  /** What the owner kept from the deposit. */
+  deductions: Deduction[];
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** What the tenants owe today. Negative when they are ahead. */
+  balance: string;
+  /** The day the oldest unpaid rent or charge came due. */
+  openSince: string | null;
+  isLate: boolean;
+  nextRentOn: string | null;
+  /** The rent that came due this month, and how much of it is paid. */
+  thisMonth: { due: string; paid: string };
+  deadlines: Deadline[];
+}
+
+export interface RentLine {
+  kind: 'rent' | 'late_fee' | 'charge';
+  on: string;
+  amount: string;
+  paid: string;
+  note: string | null;
+}
+
+export interface RentEntry {
+  id: string;
+  kind: RentEntryKind;
+  on: string;
+  amount: string;
+  note: string | null;
+}
+
+export interface Message {
+  id: string;
+  clusterId: string;
+  leaseId: string;
+  subject: string;
+  body: string;
+  /** Email addresses. Empty when no tenant has one. */
+  to: string[];
+  /** Who drafted it, when it wasn't a person. */
+  agent: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  sentBy: 'email' | 'self' | null;
+}
+
+/** Move-in and move-out. */
+export const MOMENTS = ['in', 'out'] as const;
+
+export type Moment = (typeof MOMENTS)[number];
+
+export interface ConditionNote {
+  moment: Moment;
+  room: string;
+  note: string;
+}
+
+export interface LeaseDetail extends Lease {
+  /** Everything that came due, newest first. */
+  ledger: RentLine[];
+  /** Payments, fees, charges, and credits, newest first. */
+  entries: RentEntry[];
+  messages: Message[];
+  condition: { notes: ConditionNote[]; photos: (FileRecord & { moment: Moment; room: string })[] };
+  /** What the law allows for a late fee now. Null when nothing is late, or when the state's rules aren't in ypuf. */
+  lateFee: { allowedFrom: string; most: string; cite: string; url: string } | null;
+}
+
+export interface BankLineList {
+  /** Newest first. */
+  lines: BankLineRecord[];
+  /** How many still need an answer, even when only part is returned. */
+  open: number;
+}
+
+export interface RentReceived {
+  year: number;
+  properties: { propertyId: string; received: string }[];
+  total: string;
+}
+
+export interface BankLineRecord {
+  id: string;
+  postedOn: string;
+  description: string;
+  /** Positive when money came in. */
+  amount: string;
+  status: 'open' | 'booked' | 'ignored';
+  /** What ypuf thinks an open line is. */
+  suggestion: Suggestion | null;
+  /** What a booked line became, such as "Rent from Dana Ruiz". */
+  record: string | null;
+  rentEntryId: string | null;
+  expenseId: string | null;
+}
+
 export interface FileRecord {
   id: string;
   clusterId: string;
   propertyId: string | null;
   expenseId: string | null;
+  /** Set on a photo of something that needs fixing. */
+  repairId: string | null;
   kind: FileKind;
   name: string;
   contentType: string;
   sizeBytes: number;
   createdAt: string;
+  /** Who an emailed receipt says it is from. Anyone can write anything there. Null when it was not emailed. */
+  emailedBy: string | null;
 }
 
 /** Says which expense or property the file is for. Null when it is waiting to be filed. */
@@ -179,6 +325,9 @@ export interface ApprovalDetail extends Approval {
   expense: Expense | null;
   bill: Bill | null;
   file: FileRecord | null;
+  repair: Repair | null;
+  /** Exactly what will be sent, and to whom. */
+  message: Message | null;
 }
 
 export interface Member {
@@ -281,4 +430,93 @@ export interface BackupProgress {
   isDone: boolean;
   filesWaiting: number;
   problem: string | null;
+}
+
+/** draft: not up yet. posted: up somewhere. closed: rented, or not for rent after all. */
+export const LISTING_STATUSES = ['draft', 'posted', 'closed'] as const;
+
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+export type ListingPhoto = Pick<FileRecord, 'id' | 'name' | 'contentType' | 'sizeBytes'>;
+
+/** One place a listing is, or was, up. */
+export interface ListingPost {
+  id: string;
+  site: string;
+  url: string | null;
+  postedOn: string;
+  takenDownOn: string | null;
+}
+
+/** What a listing says that the property already knows. For a unit, these are the unit's own. */
+export interface ListingPlace
+  extends Pick<
+    Property,
+    'street' | 'city' | 'state' | 'zip' | 'kind' | 'bedrooms' | 'bathrooms' | 'squareFeet' | 'yearBuilt'
+  > {
+  /** What people call it, such as "Duplex". */
+  type: string;
+  hasUnits: boolean;
+}
+
+export interface Listing {
+  id: string;
+  clusterId: string;
+  propertyId: string;
+  /** Null when the whole place is for rent. */
+  unitId: string | null;
+  unit: string | null;
+  status: ListingStatus;
+  headline: string | null;
+  description: string | null;
+  rent: string | null;
+  deposit: string | null;
+  availableOn: string | null;
+  leaseMonths: number | null;
+  pets: string | null;
+  parking: string | null;
+  laundry: string | null;
+  utilitiesIncluded: string | null;
+  otherFacts: string | null;
+  contact: string | null;
+  createdAt: string;
+  updatedAt: string;
+  place: ListingPlace;
+  /** In the order to show them. */
+  photos: ListingPhoto[];
+  posts: ListingPost[];
+}
+
+export interface ListingDetail extends Listing {
+  /** What to fix or add before it goes up. */
+  gaps: ListingGap[];
+  wording: ListingWording[];
+}
+
+/** Everything someone needs to post a listing on one site. */
+export interface PostingPackage {
+  listingId: string;
+  address: string;
+  headline: string | null;
+  description: string | null;
+  facts: { label: string; value: string }[];
+  /** `url` opens in the browser where the owner is signed in to ypuf. */
+  photos: (ListingPhoto & { url: string })[];
+  /** All of them in one ZIP, numbered in order. */
+  allPhotosUrl: string;
+  posts: ListingPost[];
+  gaps: ListingGap[];
+  wording: ListingWording[];
+  playbook: Playbook;
+  /** They come before the playbook's own rules. */
+  rules: string[];
+  afterwards: string;
+}
+
+/** Where receipts can be emailed. */
+export interface Inbox {
+  /** False when whoever runs this ypuf hasn't set up email. */
+  isAvailable: boolean;
+  address: string | null;
+  lastEmailAt: string | null;
 }

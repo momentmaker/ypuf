@@ -1,5 +1,6 @@
 import type { Home } from '../shared/home.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
+import type { PlaybookListing } from '../shared/playbook.ts';
 import type {
   Account,
   ActivityEntry,
@@ -7,19 +8,35 @@ import type {
   Approval,
   ApprovalDetail,
   Backup,
+  BankLineList,
   Bill,
   DraftList,
   ExpenseList,
   FileKind,
   FileRecord,
+  Inbox,
+  Lease,
+  LeaseDetail,
   ListedFile,
+  ListingDetail,
   MemberList,
+  Moment,
   Owner,
+  PostingPackage,
   Property,
   PropertyWithOwners,
+  RentReceived,
   UploadLink,
   YearSummary,
 } from '../shared/records.ts';
+import type {
+  PriceAnswer,
+  Repair,
+  ReportReceived,
+  ScannedSticker,
+  Sticker,
+  Vendor,
+} from '../shared/repairs.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, TaxOverview } from '../shared/taxes.ts';
 
 /** What each read returns. Every other operation is a change. */
@@ -31,6 +48,10 @@ export interface Reads {
   list_expenses: ExpenseList;
   summarize_expenses: YearSummary;
   list_bills: Bill[];
+  list_leases: Lease[];
+  get_lease: LeaseDetail;
+  summarize_rent: RentReceived;
+  list_bank_lines: BankLineList;
   list_files: ListedFile[];
   get_approval: ApprovalDetail;
   list_approvals: Approval[];
@@ -44,6 +65,16 @@ export interface Reads {
   get_protest_packet: PreparedPacket;
   find_county_record: CountyHome[];
   get_backup: { backup: Backup | null };
+  list_repairs: Repair[];
+  get_repair: Repair;
+  list_vendors: Vendor[];
+  list_stickers: Sticker[];
+  look_up_price: PriceAnswer;
+  list_listings: ListingDetail[];
+  get_listing: ListingDetail;
+  get_posting_package: PostingPackage;
+  list_playbooks: PlaybookListing[];
+  get_inbox: Inbox;
 }
 
 export type Input = Record<string, unknown>;
@@ -114,6 +145,10 @@ interface UploadOptions {
   kind: FileKind;
   propertyId?: string;
   expenseId?: string;
+  leaseId?: string;
+  moment?: Moment;
+  room?: string;
+  repairId?: string;
 }
 
 export async function upload(file: File, options: UploadOptions): Promise<FileRecord> {
@@ -129,6 +164,33 @@ export async function upload(file: File, options: UploadOptions): Promise<FileRe
   }
   return send(uploadUrl, { method: 'PUT', body: file });
 }
+
+export interface Report {
+  title: string;
+  details?: string;
+  isUrgent: boolean;
+  name?: string;
+  contact?: string;
+}
+
+const scanned = (token: string) => `/api/unit/${encodeURIComponent(token)}`;
+
+/** For whoever scans the sticker inside a rental. They don't sign in. */
+export const sticker = {
+  read: (token: string) => send<ScannedSticker>(scanned(token), {}),
+
+  /** Resolves to how many photos didn't make it. By then the report itself has gone through. */
+  async report(token: string, report: Report, photos: Blob[]): Promise<number> {
+    const { photoUploads } = await postJson<ReportReceived>(`${scanned(token)}/reports`, {
+      ...report,
+      photos: photos.length,
+    });
+    const sent = await Promise.allSettled(
+      photoUploads.map((url, i) => send(url, { method: 'PUT', body: photos[i] ?? null })),
+    );
+    return sent.filter(({ status }) => status === 'rejected').length;
+  },
+};
 
 interface Redirect {
   redirect?: boolean;

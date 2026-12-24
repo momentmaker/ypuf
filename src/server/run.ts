@@ -76,8 +76,11 @@ export function requireRole(actual: Role, operation: ClusterOperation): void {
   }
 }
 
+/** What it takes to change something and log it. */
+type Logging = Pick<AccountContext, 'db' | 'actor' | 'now'>;
+
 export async function applyChange(
-  ctx: AccountContext,
+  ctx: Logging,
   operationName: string,
   change: Change<unknown>,
   clusterId: string | null,
@@ -93,7 +96,7 @@ export async function applyChange(
 
 /** A deleted account leaves no user to point at, so the user id is looked up as it is written. */
 function logEntry(
-  ctx: AccountContext,
+  ctx: Logging,
   operationName: string,
   change: Change<unknown>,
   summary: string,

@@ -18,6 +18,13 @@ export const PLACES: Place[] = [
     label: 'Properties',
     icon: 'properties',
     about: 'Your rentals and who owns them',
+    shownIn: 'bar',
+  },
+  {
+    to: '/rent',
+    label: 'Rent',
+    icon: 'rent',
+    about: 'Who lives where, who paid, and what’s due',
     shownIn: 'tabs',
   },
   {
@@ -28,13 +35,27 @@ export const PLACES: Place[] = [
     shownIn: 'tabs',
   },
   {
+    to: '/repairs',
+    label: 'Repairs',
+    icon: 'repairs',
+    about: 'What’s broken, who fixes it, and what it should cost',
+    shownIn: 'tabs',
+  },
+  {
     to: '/taxes',
     label: 'Taxes',
     icon: 'taxes',
     about: 'Is the county charging you too much? Your case, and the letter to send',
     shownIn: 'bar',
   },
-  { to: '/files', label: 'Files', icon: 'files', about: 'Receipts, photos, and papers', shownIn: 'tabs' },
+  { to: '/files', label: 'Files', icon: 'files', about: 'Receipts, photos, and papers', shownIn: 'more' },
+  {
+    to: '/listings',
+    label: 'Listings',
+    icon: 'listings',
+    about: 'Write the ad, check it, and get it posted',
+    shownIn: 'more',
+  },
   {
     to: '/settings',
     label: 'Settings',

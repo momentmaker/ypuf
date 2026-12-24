@@ -3,17 +3,28 @@ import { accountOperations } from './account.ts';
 import { activityOperations } from './activity.ts';
 import { decideApproval, getApproval, listApprovals } from './approvals.ts';
 import { backupOperations } from './backups.ts';
+import { bankOperations } from './bank.ts';
 import { billOperations } from './bills.ts';
 import { clusterOperations } from './clusters.ts';
+import { conditionOperations } from './condition.ts';
 import { draftOperations } from './drafts.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
 import { homeOperation } from './home.ts';
+import { inboxOperations } from './inboxes.ts';
+import { leaseOperations } from './leases.ts';
+import { listingOperations } from './listings.ts';
 import { memberOperations } from './members.ts';
+import { messageOperations } from './messages.ts';
 import { ownerOperations } from './owners.ts';
+import { priceOperations } from './prices.ts';
 import { propertyOperations } from './properties.ts';
+import { rentOperations } from './rent.ts';
+import { repairOperations } from './repairs.ts';
+import { stickerOperations } from './stickers.ts';
 import { taxOperations } from './taxes.ts';
 import { unitOperations } from './units.ts';
+import { vendorOperations } from './vendors.ts';
 
 const all: Operation[] = [
   ...accountOperations,
@@ -27,7 +38,18 @@ const all: Operation[] = [
   ...expenseOperations,
   ...billOperations,
   ...taxOperations,
+  ...repairOperations,
+  ...vendorOperations,
+  ...stickerOperations,
+  ...priceOperations,
+  ...leaseOperations,
+  ...rentOperations,
+  ...bankOperations,
+  ...messageOperations,
+  ...conditionOperations,
   ...fileOperations,
+  ...inboxOperations,
+  ...listingOperations,
   ...draftOperations,
   ...activityOperations,
   listApprovals,

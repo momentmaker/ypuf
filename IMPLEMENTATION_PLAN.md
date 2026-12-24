@@ -8,21 +8,23 @@ Hosted at ypuf.com, or deployed by anyone to their own Cloudflare account.
 
 ## Decisions
 
-| Topic            | Decision                                                                                                             | Why                                                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| License          | MIT                                                                                                                  | Owner's choice, and matches their other projects. We take code only from MIT and Apache-2.0 projects           |
-| Price            | Free for up to 3 properties. More on request by email, raised by hand. Paid plans later. Users bring their own agent | Keeps early costs and support small. Storage is the main cost, so each account also gets a storage limit       |
-| Limit applies to | The person who created the property. Self-hosters set their own limit, or none                                       | Being invited to someone's cluster never uses up your 3                                                        |
-| Leaving          | One button exports everything: spreadsheets, a complete data file, and every receipt and photo                       | Owner's request. Never blocked by a limit, a bill, or an approval                                              |
-| Backup           | Weekly, to a storage bucket the owner has (R2, B2, S3). We only add to it. Only a person can connect one             | Survives ypuf itself. The owner's choice over Google Drive, which needs Google's approval (2026-12-24)         |
-| Name             | "your property, unf*ed" on the landing page and home screen; plain "ypuf" everywhere else                            | Nothing sent to a county, tenant, or accountant swears                                                         |
-| Stack            | TypeScript, Hono, React, Vite, D1, R2 on Cloudflare Workers                                                          | Matches OpenProperty and the owner's other Cloudflare projects                                                 |
-| Sign-in          | Better Auth, for people and for agents (its MCP plugin)                                                              | One permission system instead of two; it supports D1                                                           |
-| Agent access     | Remote MCP server at `/mcp`, stateless `createMcpHandler`, OAuth with dynamic client registration                    | Works with Claude. Third-party guides report it working with Muse, but Meta doesn't document it, so test early |
-| Built-in AI      | None in v1. The app is fully usable by hand                                                                          | Users bring their own agent, so we pay for no AI                                                               |
-| Money            | We record rent. We never move it                                                                                     | Avoids payment processing and its regulation                                                                   |
-| Protests         | The owner files. We prepare                                                                                          | Texas requires registration for paid property tax consulting                                                   |
-| Design           | Impeccable: `PRODUCT.md` first, then the visual world, then screens                                                  | See "Design" below                                                                                             |
+| Topic            | Decision                                                                                                              | Why                                                                                                                 |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| License          | MIT                                                                                                                   | Owner's choice, and matches their other projects. We take code only from MIT and Apache-2.0 projects                |
+| Price            | Free for up to 3 properties. More on request by email, raised by hand. Paid plans later. Users bring their own agent  | Keeps early costs and support small. Storage is the main cost, so each account also gets a storage limit            |
+| Limit applies to | The person who created the property. Self-hosters set their own limit, or none                                        | Being invited to someone's cluster never uses up your 3                                                             |
+| Kinds of rental  | House, townhouse, condo, manufactured home, duplex, triplex, fourplex, apartments, plus shops, land, and by the night | Owner's request (2026-12-24). Listings and tax comparisons need the real type; Schedule E only asks for a broad one |
+| Expense names    | The owner files expenses under their own names. Each name is tied to one Schedule E line                              | Owner's request (2026-12-24). They think in "pool guy", the IRS thinks in line 7                                    |
+| Leaving          | One button exports everything: spreadsheets, a complete data file, and every receipt and photo                        | Owner's request. Never blocked by a limit, a bill, or an approval                                                   |
+| Backup           | Weekly, to a storage bucket the owner has (R2, B2, S3). We only add to it. Only a person can connect one              | Survives ypuf itself. The owner's choice over Google Drive, which needs Google's approval (2026-12-24)              |
+| Name             | "your property, unf*ed" on the landing page and home screen; plain "ypuf" everywhere else                             | Nothing sent to a county, tenant, or accountant swears                                                              |
+| Stack            | TypeScript, Hono, React, Vite, D1, R2 on Cloudflare Workers                                                           | Matches OpenProperty and the owner's other Cloudflare projects                                                      |
+| Sign-in          | Better Auth, for people and for agents (its MCP plugin)                                                               | One permission system instead of two; it supports D1                                                                |
+| Agent access     | Remote MCP server at `/mcp`, stateless `createMcpHandler`, OAuth with dynamic client registration                     | Works with Claude. Third-party guides report it working with Muse, but Meta doesn't document it, so test early      |
+| Built-in AI      | None in v1. The app is fully usable by hand                                                                           | Users bring their own agent, so we pay for no AI                                                                    |
+| Money            | We record rent. We never move it                                                                                      | Avoids payment processing and its regulation                                                                        |
+| Protests         | The owner files. We prepare                                                                                           | Texas requires registration for paid property tax consulting                                                        |
+| Design           | Impeccable: `PRODUCT.md` first, then the visual world, then screens                                                   | See "Design" below                                                                                                  |
 
 ## Rules that hold in every stage
 
@@ -88,20 +90,22 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 
 **Build order**
 
-| Slice         | What                                                                                                   | Migration           | Status      |
-| ------------- | ------------------------------------------------------------------------------------------------------ | ------------------- | ----------- |
-| Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                      |                     | Complete    |
-| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out | `0007_rent.sql`     | In Progress |
-| Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account     | `0008_taxes.sql`    | In Progress |
-| Repairs       | Repairs, vendors, unit stickers, price book                                                            | `0009_repairs.sql`  | In Progress |
-| Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                   | `0010_listings.sql` | In Progress |
-| Monday report | A weekly email and page with what happened and what needs a yes                                        | `0011_reports.sql`  | Not Started |
-| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                 | `0012_demo.sql`     | Not Started |
-| Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                     |                     | Not Started |
+| Slice         | What                                                                                                                                      | Migration           | Status      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------- |
+| Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                                                         |                     | Complete    |
+| Units         | What kind of place it is, and the units inside it                                                                                         | `0007_units.sql`    | Complete    |
+| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out                                    | `0011_rent.sql`     | In Progress |
+| Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account                                        | `0008_taxes.sql`    | In Progress |
+| Repairs       | Repairs, vendors, unit stickers, price book                                                                                               | `0009_repairs.sql`  | In Progress |
+| Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                                                      | `0010_listings.sql` | Complete    |
+| Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | In Progress |
+| Monday report | A weekly email and page with what happened and what needs a yes                                                                           | `0013_reports.sql`  | Not Started |
+| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                                                    | `0014_demo.sql`     | Not Started |
+| Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                                                        |                     | Not Started |
 
 **Agreed between slices**
 
-- A rental with several units names them with text (`unit`, such as "A"), null for a whole house. There is no units table.
+- Units are records (`units`), such as the two sides of a duplex or a garage apartment. A single home has none. Other records point to one with `unit_id`, null for the whole place. A building counts as one property, however many units it has.
 - Each feature adds its `NeedSource` to `home.ts`, its place to `places.ts`, its tables to the export, and its rules to `test/permissions.test.ts`.
 - Pages: `/rent`, `/leases/:id`, `/taxes`, `/taxes/:propertyId`, `/repairs`, `/repairs/:id`, `/listings`, `/listings/:id`. Without signing in: `/check` (address check) and `/unit/:token` (sticker).
 
@@ -178,10 +182,10 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 
 **Goal**: Turn photos and facts into a listing any personal agent can post.
 **Includes**: listing builder; playbooks for Zillow and HotPads; fair housing wording check; the playbook format documented so others can contribute.
-**Before building**: confirm Zillow's terms allow an owner's agent to post, and apply for its official rental feed (approval plus 4 to 6 weeks of testing).
+**What Zillow's terms say** (read 2026-12-24, links in `docs/playbooks.md`): one listing in Zillow Rental Manager also shows on Trulia and HotPads. The terms forbid automated tools that collect information, getting around a CAPTCHA, and sharing an account. They don't mention an AI filling in the owner's own listing, so the playbook has the agent tell the owner that and wait for their yes. The official rental feed (approval plus 4 to 6 weeks of testing) is still open.
 **Success Criteria**: one property goes from photos to a complete posting package; Muse and Claude can both follow the playbook.
 **Tests**: required fields per site; wording check on known violations; playbook format validation.
-**Status**: Not Started
+**Status**: In Progress. Built and tested, with emailing in receipts. Nobody has posted a real listing with a playbook yet, or sent an email to a hosted ypuf.
 
 ## Stage 5: Open it up
 

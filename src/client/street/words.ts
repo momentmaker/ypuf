@@ -61,6 +61,7 @@ interface NeedPage {
 export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
   rent: { noun: 'late payment', action: 'See the rent', path: (id) => `/leases/${id}` },
   deadline: { noun: 'deadline', action: 'Handle it', path: (id) => `/leases/${id}` },
+  message: { noun: 'message to send', action: 'Read it', path: (id) => `/leases/${id}#messages` },
   repair: { noun: 'repair', action: 'Look at it', path: (id) => `/repairs/${id}` },
   protest: { noun: 'tax protest', action: 'See the case', path: (id) => `/taxes/${id}` },
 };

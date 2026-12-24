@@ -8,6 +8,7 @@ import {
   asPerson,
   contextFor,
   createUser,
+  leaseInput,
   propertyInput,
   sendFile,
   type TestUser,
@@ -120,6 +121,66 @@ describe('export', () => {
       '2027-01-31,"100 Test Creek Dr, Round Rock",County tax,6214.80,Taxes,2026-12-23',
       '2027-02-15,"100 Test Creek Dr, Round Rock",City tax,,Taxes,',
     ]);
+  });
+
+  it('lists what was written to rent a place out, its photos, and where it was up', async () => {
+    // #given
+    const { sam, call, clusterId, property } = await setUp();
+    const { uploadUrl } = await call('create_upload', {
+      clusterId,
+      kind: 'photo',
+      name: 'front.jpg',
+      propertyId: property.id,
+    });
+    const photo = await sendFile(uploadUrl, JPEG);
+    const listing = await call('create_listing', {
+      propertyId: property.id,
+      headline: 'By the creek',
+      rent: '1850.00',
+      photoIds: [photo.id],
+    });
+    await call('record_listing_post', { listingId: listing.id, site: 'Zillow', postedOn: '2026-12-23' });
+    // #when
+    const [, row = ''] = readText(await exportFor(sam), 'My rentals/Listings.csv').split('\r\n');
+    // #then
+    expect(row).toMatch(/^"100 Test Creek Dr, Round Rock",,posted,By the creek,,1850\.00,/);
+    expect(row).toContain('front.jpg');
+    expect(row).toMatch(/"Zillow, posted 2026-12-23"$/);
+  });
+
+  it('lists leases and what the tenants paid', async () => {
+    // #given
+    const { sam, call, property } = await setUp();
+    const lease = await call('create_lease', leaseInput(property.id));
+    const payment = { leaseId: lease.id, paidOn: '2026-12-02', amount: '1850.00', note: 'Zelle' };
+    await call('record_payment', payment);
+    // #when
+    const files = await exportFor(sam);
+    // #then
+    const place = '"100 Test Creek Dr, Round Rock"';
+    const rows = (name: string) => readText(files, `My rentals/${name}`).trimEnd().split('\r\n').slice(1);
+    expect(rows('Leases.csv')).toEqual([
+      `${place},,Dana Ruiz,dana@example.com,,2026-10-01,2027-09-30,1850.00,1,1850.00,,,,`,
+    ]);
+    expect(rows('Rent.csv')).toEqual([`2026-12-02,${place},Dana Ruiz,Payment,1850.00,Zelle`]);
+  });
+
+  it('names a photo of a room after the room', async () => {
+    // #given
+    const { sam, call, clusterId, property } = await setUp();
+    const { id: leaseId } = await call('create_lease', leaseInput(property.id));
+    const room = { leaseId, moment: 'in', room: 'Kitchen' };
+    const { uploadUrl } = await call('create_upload', {
+      clusterId,
+      kind: 'photo',
+      name: 'IMG_2.jpg',
+      ...room,
+    });
+    // #when
+    await sendFile(uploadUrl, JPEG);
+    // #then
+    const path = 'My rentals/100 Test Creek Dr, Round Rock/Photos/Move-in Kitchen IMG_2.jpg';
+    expect(Object.keys(await exportFor(sam))).toContain(path);
   });
 
   it('marks spreadsheets as UTF-8 so Excel shows accented letters', async () => {

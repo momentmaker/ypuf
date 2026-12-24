@@ -41,7 +41,7 @@ Leaving is easy: one export holds every record, receipt, and photo in formats th
 
 ## Capabilities and Constraints
 
-- Planned: property tax lookup and protest packets, rent tracking, repairs, a weekly report, a repair QR code per unit, legal deadlines, move-in and move-out photo records, and listing packages for sites such as Zillow and HotPads.
+- Planned: property tax lookup and protest packets, rent tracking, a weekly report, legal deadlines, move-in and move-out photo records, and listing packages for sites such as Zillow and HotPads.
 - Agents draft. A person approves anything that deletes, contacts a tenant, invites someone, or changes access.
 - ypuf never moves money and never files a protest for the owner.
 - Terms: "cluster" (a shared group of properties), "playbook" (step-by-step instructions any agent can follow).

@@ -50,8 +50,10 @@ export function dayName(date: string, today: string): string {
   return `${month.slice(0, 3)} ${day}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
 }
 
+export const monthName = (date: string): string => parts(date).month;
+
 /** Leaves out the year unless the date is more than about a year away. */
-function longDay(date: string, today: string): string {
+export function longDay(date: string, today: string): string {
   const { year, month, day } = parts(date);
   const isFar = Math.abs(daysBetween(today, date)) > 330;
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;
@@ -111,12 +113,32 @@ const DONE: Record<string, string> = {
   Discard: 'Discarded',
   Disconnect: 'Disconnected',
   Edit: 'Edited',
+  Email: 'Emailed',
+  Finish: 'Finished',
+  Get: 'Got',
   Invite: 'Invited',
+  Import: 'Imported',
   Join: 'Joined',
+  Leave: 'Left',
+  Mark: 'Marked',
+  Note: 'Noted',
   Pay: 'Paid',
+  Post: 'Posted',
+  Record: 'Recorded',
   Remove: 'Removed',
   Rename: 'Renamed',
+  Renew: 'Renewed',
+  Reopen: 'Reopened',
+  Replace: 'Replaced',
+  Schedule: 'Scheduled',
+  Set: 'Set',
+  Settle: 'Settled',
+  Share: 'Shared',
+  Stop: 'Stopped',
+  Take: 'Took',
   Transfer: 'Transferred',
+  Turn: 'Turned',
+  Write: 'Wrote',
 };
 
 /** A change is described the way it is asked for ("Add bill"). In the log it has already happened. */

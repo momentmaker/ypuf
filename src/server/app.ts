@@ -9,8 +9,10 @@ import { AppError, type ErrorCode } from './errors.ts';
 import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
+import { downloadListingPhotos } from './listing-photos.ts';
 import { handleAgentRequest } from './mcp.ts';
 import { readSettings } from './settings.ts';
+import { readSticker, receiveReport } from './sticker.ts';
 import { checkAddress } from './taxes/public-check.ts';
 import { createVault } from './vault.ts';
 
@@ -137,6 +139,10 @@ export function createApp({ sendEmail }: AppDependencies) {
 
   app.get('/api/export', async (c) => exportEverything(await signedInContext(c.env, c.req.raw.headers)));
 
+  app.get('/api/listings/:id/photos', async (c) =>
+    downloadListingPhotos(await signedInContext(c.env, c.req.raw.headers), c.req.param('id')),
+  );
+
   app.put('/api/uploads/:token', async (c) =>
     c.json(await receiveUpload(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),
   );
@@ -150,6 +156,13 @@ export function createApp({ sendEmail }: AppDependencies) {
     }
     return c.json(await checkAddress(c.env.COUNTIES ?? null, await readJson(c.req.raw), new Date()));
   });
+
+  /** For whoever scans the sticker inside a rental. They have no account. */
+  app.get('/api/unit/:token', async (c) => c.json(await readSticker(c.env.DB, c.req.param('token'))));
+
+  app.post('/api/unit/:token/reports', async (c) =>
+    c.json(await receiveReport(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),
+  );
 
   app.all('/mcp', (c) => handleAgentRequest(authFor(c.env), baseContext(c.env), c.req.raw));
 

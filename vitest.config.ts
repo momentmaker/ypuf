@@ -11,6 +11,7 @@ export default defineConfig({
           TEST_COUNTY_MIGRATIONS: await readD1Migrations('./counties/migrations'),
           BETTER_AUTH_SECRET: 'test-secret-that-is-long-enough-to-be-accepted',
           CONTACT_EMAIL: 'more@example.com',
+          INBOX_DOMAIN: 'in.example.com',
         },
       },
     })),

@@ -1,0 +1,707 @@
+import { z } from 'zod';
+import { unitWords } from '../../shared/buildings.ts';
+import { daysAfter } from '../../shared/dates.ts';
+import type { PageNeed } from '../../shared/home.ts';
+import { fromCents, toCents } from '../../shared/money.ts';
+import type {
+  ConditionNote,
+  FileRecord,
+  Lease,
+  LeaseDetail,
+  Message,
+  Moment,
+  RentEntry,
+  Tenant,
+} from '../../shared/records.ts';
+import {
+  type LedgerEntry,
+  nextRentDay,
+  type RentEntryKind,
+  type RentTerms,
+  type Standing,
+  standingOf,
+} from '../../shared/rent.ts';
+import {
+  type Deadline,
+  deadlinesOf,
+  lateFeeAllowedFrom,
+  reasonableLateFeeCents,
+  STATE_RULES,
+} from '../../shared/state-rules.ts';
+import type { ClusterContext } from '../context.ts';
+import { AppError, notFound } from '../errors.ts';
+import { clusterChange, clusterRead } from '../operation.ts';
+import { date, id, line, paragraph, positivePrice, price } from './fields.ts';
+import { MINE, type NeedSource } from './needs.ts';
+import {
+  alongWith,
+  assignments,
+  clusterOf,
+  countOf,
+  insertValues,
+  type Row,
+  withoutUndefined,
+} from './sql.ts';
+import { requireUnit } from './units.ts';
+
+const USUAL_GRACE_DAYS = 3;
+/** A lease someone left stays on the list this long, because the deposit and the last rent take a while. */
+const DAYS_SHOWN_AFTER_LEAVING = 120;
+
+const tenant = z.strictObject({
+  name: line(120),
+  email: z.email().max(254).nullable().default(null),
+  phone: line(40).nullable().default(null),
+});
+
+const requiredFields = {
+  tenants: z.array(tenant).min(1).max(12).describe('Everyone on the lease'),
+  startsOn: date,
+  rent: positivePrice.describe('Rent for one month, in dollars as text'),
+};
+
+const optionalFields = {
+  endsOn: date.nullable().optional().describe('Leave out when it goes from month to month'),
+  dueDay: z.number().int().min(1).max(28).optional().describe('Day of the month rent is due. 1 if left out'),
+  graceDays: z
+    .number()
+    .int()
+    .min(0)
+    .max(28)
+    .optional()
+    .describe('Days after the due day before ypuf calls it late. 3 if left out'),
+  countFrom: date
+    .optional()
+    .describe(
+      'The first rent ypuf should expect. Leave out to start with this month, or with the lease if it starts later. Everything before it counts as settled',
+    ),
+  deposit: price.optional().describe('Security deposit held, in dollars as text'),
+  notes: paragraph.nullable().optional(),
+};
+
+const today = date.optional().describe("The person's own date. Leave out to use UTC.");
+
+type LeaseFields = Partial<z.output<z.ZodObject<typeof requiredFields & typeof optionalFields>>> & {
+  rekeyedOn?: string | null | undefined;
+  unitId?: string | null | undefined;
+};
+
+export interface LeaseRow {
+  id: string;
+  clusterId: string;
+  propertyId: string;
+  street: string;
+  city: string;
+  nickname: string | null;
+  state: string;
+  unitId: string | null;
+  unit: string | null;
+  unitCount: number;
+  tenantsJson: string;
+  startsOn: string;
+  endsOn: string | null;
+  rentCents: number;
+  dueDay: number;
+  countFrom: string;
+  graceDays: number;
+  depositCents: number;
+  renewsId: string | null;
+  renewedById: string | null;
+  rekeyedOn: string | null;
+  movedOutOn: string | null;
+  forwardingAddress: string | null;
+  depositSettledOn: string | null;
+  deductionsJson: string;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  entriesJson: string;
+}
+
+/** With every payment and charge, because what a tenant owes follows from all of them. */
+export const SELECT_LEASE = `
+  SELECT l.id, l.cluster_id AS clusterId, l.property_id AS propertyId, p.street, p.city, p.nickname, p.state,
+         l.unit_id AS unitId, u.name AS unit, (SELECT count(*) FROM units WHERE property_id = p.id) AS unitCount,
+         l.tenants_json AS tenantsJson, l.starts_on AS startsOn, l.ends_on AS endsOn, l.rent_cents AS rentCents,
+         l.due_day AS dueDay, l.count_from AS countFrom, l.grace_days AS graceDays, l.deposit_cents AS depositCents,
+         l.renews_id AS renewsId, (SELECT id FROM leases WHERE renews_id = l.id) AS renewedById,
+         l.rekeyed_on AS rekeyedOn, l.moved_out_on AS movedOutOn, l.forwarding_address AS forwardingAddress,
+         l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson, l.notes,
+         l.created_at AS createdAt, l.updated_at AS updatedAt,
+         (SELECT json_group_array(json_object('kind', kind, 'on', happened_on, 'cents', amount_cents))
+          FROM rent_entries WHERE lease_id = l.id) AS entriesJson
+  FROM leases l JOIN properties p ON p.id = l.property_id LEFT JOIN units u ON u.id = l.unit_id`;
+
+export type MessageRow = Omit<Message, 'to'> & { toJson: string };
+
+export const SELECT_MESSAGE = `
+  SELECT id, cluster_id AS clusterId, lease_id AS leaseId, subject, body, to_json AS toJson, agent_name AS agent,
+         created_at AS createdAt, sent_at AS sentAt, sent_by AS sentBy
+  FROM messages`;
+
+export const presentMessage = ({ toJson, ...row }: MessageRow): Message => ({
+  ...row,
+  to: JSON.parse(toJson),
+});
+
+/** True for a message that an agent asked to send, until a person answers. Bind the current time last. */
+export const IS_WAITING_FOR_YES = `EXISTS (
+  SELECT 1 FROM approvals a WHERE a.cluster_id = messages.cluster_id AND a.operation = 'send_message'
+    AND a.status = 'pending' AND a.expires_at > ? AND a.input_json ->> 'messageId' = messages.id)`;
+
+export const addressesOf = (tenants: Tenant[]): string[] => [
+  ...new Set(tenants.flatMap(({ email }) => email ?? [])),
+];
+
+export const tenantsOf = (row: { tenantsJson: string }): Tenant[] => JSON.parse(row.tenantsJson);
+
+export function tenantNames(tenants: Tenant[]): string {
+  const names = tenants.map(({ name }) => name);
+  return names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+}
+
+/** Such as "Creek house, Unit B". */
+export function placeOf({ street, nickname, unit }: Pick<LeaseRow, 'street' | 'nickname' | 'unit'>): string {
+  const name = nickname ?? street;
+  return unit === null ? name : `${name}, ${unitWords(unit)}`;
+}
+
+function termsOf(row: LeaseRow): RentTerms {
+  const { rentCents, dueDay, countFrom, graceDays, movedOutOn, renewedById, endsOn } = row;
+  return {
+    rentCents,
+    dueDay,
+    countFrom,
+    graceDays,
+    lastDay: movedOutOn ?? (renewedById === null ? null : endsOn),
+  };
+}
+
+export const standing = (row: LeaseRow, day: string): Standing =>
+  standingOf(termsOf(row), JSON.parse(row.entriesJson) as LedgerEntry[], day);
+
+function deadlinesFor(row: LeaseRow, day: string): Deadline[] {
+  return deadlinesOf(
+    {
+      state: row.state,
+      startsOn: row.startsOn,
+      endsOn: row.endsOn,
+      isRenewal: row.renewsId !== null,
+      isRenewed: row.renewedById !== null,
+      rekeyedOn: row.rekeyedOn,
+      movedOutOn: row.movedOutOn,
+      depositCents: row.depositCents,
+      depositSettledOn: row.depositSettledOn,
+      enteredOn: row.createdAt.slice(0, 10),
+    },
+    day,
+  );
+}
+
+function present(row: LeaseRow, day: string): Lease {
+  const { owed, balanceCents, openSince, isLate } = standing(row, day);
+  const dueThisMonth = owed.filter(({ kind, on }) => kind === 'rent' && on.slice(0, 7) === day.slice(0, 7));
+  const add = (part: 'cents' | 'paidCents') =>
+    fromCents(dueThisMonth.reduce((sum, line) => sum + line[part], 0));
+  const {
+    street: _street,
+    city: _city,
+    nickname: _nickname,
+    unitCount: _unitCount,
+    tenantsJson: _tenants,
+    rentCents,
+    depositCents,
+    deductionsJson,
+    entriesJson: _entries,
+    ...rest
+  } = row;
+  return {
+    ...rest,
+    place: placeOf(row),
+    tenants: tenantsOf(row),
+    rent: fromCents(rentCents),
+    deposit: fromCents(depositCents),
+    deductions: (JSON.parse(deductionsJson) as { what: string; cents: number }[]).map(({ what, cents }) => ({
+      what,
+      amount: fromCents(cents),
+    })),
+    balance: fromCents(balanceCents),
+    openSince,
+    isLate,
+    nextRentOn: nextRentDay(termsOf(row), day),
+    thisMonth: { due: add('cents'), paid: add('paidCents') },
+    deadlines: deadlinesFor(row, day),
+  };
+}
+
+export function leaseClusterOf(db: D1Database, leaseId: string): Promise<string | null> {
+  return clusterOf(db, 'leases', leaseId);
+}
+
+export async function findLease(ctx: ClusterContext, leaseId: string): Promise<LeaseRow> {
+  const row = await ctx.db
+    .prepare(`${SELECT_LEASE} WHERE l.id = ? AND l.cluster_id = ?`)
+    .bind(leaseId, ctx.clusterId)
+    .first<LeaseRow>();
+  if (!row) throw notFound('lease');
+  return row;
+}
+
+/** Also finds it by a payment on the lease. Null when neither is there anymore. */
+export function propertyOfLease(
+  ctx: ClusterContext,
+  { leaseId, entryId }: { leaseId?: string | undefined; entryId?: string | undefined },
+): Promise<string | null> {
+  return ctx.db
+    .prepare(
+      `SELECT property_id FROM leases
+       WHERE cluster_id = ?1 AND id = COALESCE(?2, (SELECT lease_id FROM rent_entries WHERE id = ?3))`,
+    )
+    .bind(ctx.clusterId, leaseId ?? null, entryId ?? null)
+    .first<string>('property_id');
+}
+
+export const dayFor = (ctx: ClusterContext, day: string | undefined): string =>
+  day ?? ctx.now.toISOString().slice(0, 10);
+
+function toColumns(fields: LeaseFields): Row {
+  return withoutUndefined({
+    tenants_json: fields.tenants && JSON.stringify(fields.tenants),
+    unit_id: fields.unitId,
+    starts_on: fields.startsOn,
+    ends_on: fields.endsOn,
+    rent_cents: fields.rent === undefined ? undefined : toCents(fields.rent),
+    due_day: fields.dueDay,
+    count_from: fields.countFrom,
+    grace_days: fields.graceDays,
+    deposit_cents: fields.deposit === undefined ? undefined : toCents(fields.deposit),
+    rekeyed_on: fields.rekeyedOn,
+    notes: fields.notes,
+  });
+}
+
+function requireOrder(startsOn: string, endsOn: string | null | undefined): void {
+  if (endsOn && endsOn < startsOn) throw new AppError('invalid_input', 'The lease ends before it starts.');
+}
+
+/** Rent counts from this month, or from the start of a lease that starts later. */
+function usualCountFrom(startsOn: string, day: string): string {
+  const thisMonth = `${day.slice(0, 7)}-01`;
+  return startsOn > thisMonth ? startsOn : thisMonth;
+}
+
+/** Messages that aren't sent yet go to the new addresses, except one that a person is being asked about. */
+function readdress(ctx: ClusterContext, leaseId: string, tenants: Tenant[]): D1PreparedStatement {
+  return ctx.db
+    .prepare(
+      `UPDATE messages SET to_json = ? WHERE lease_id = ? AND sent_at IS NULL AND NOT ${IS_WAITING_FOR_YES}`,
+    )
+    .bind(JSON.stringify(addressesOf(tenants)), leaseId, ctx.now.toISOString());
+}
+
+const deadlineTitles: Record<Deadline['kind'], (row: LeaseRow) => string> = {
+  deposit: () => 'Return the deposit',
+  rekey: () => 'Change the locks',
+  lease_end: (row) => `${tenantNames(tenantsOf(row))}: lease ends`,
+};
+
+/** Late rent, and what the law or the lease wants done by a day. */
+export const leaseNeeds: NeedSource = {
+  statement: (ctx, day) =>
+    ctx.db
+      .prepare(
+        `${SELECT_LEASE}
+         WHERE l.cluster_id IN (${MINE}) AND (l.moved_out_on IS NULL OR l.moved_out_on >= ?2
+           OR (l.deposit_cents > 0 AND l.deposit_settled_on IS NULL))`,
+      )
+      .bind(ctx.actor.userId, daysAfter(day, -DAYS_SHOWN_AFTER_LEAVING)),
+  read: (rows, day) =>
+    (rows as LeaseRow[]).flatMap((row) => {
+      const at = row.unit === null ? '' : `${unitWords(row.unit)}: `;
+      const need = (
+        kind: PageNeed['kind'],
+        what: string,
+        rest: Pick<PageNeed, 'title' | 'amount' | 'due'>,
+      ) => ({
+        kind,
+        id: `${row.id} ${what}`,
+        recordId: row.id,
+        propertyId: row.propertyId,
+        since: null,
+        ...rest,
+        title: at + rest.title,
+      });
+      const { isLate, balanceCents, openSince } = standing(row, day);
+      const late = isLate
+        ? [
+            need('rent', 'rent', {
+              title: `Rent from ${tenantNames(tenantsOf(row))}`,
+              amount: fromCents(balanceCents),
+              due: openSince,
+            }),
+          ]
+        : [];
+      const deadlines = deadlinesFor(row, day).map(({ kind, due }) =>
+        need('deadline', kind, {
+          title: deadlineTitles[kind](row),
+          amount: kind === 'deposit' ? fromCents(row.depositCents) : null,
+          due,
+        }),
+      );
+      return [...late, ...deadlines];
+    }),
+};
+
+interface EntryRow {
+  id: string;
+  kind: RentEntryKind;
+  on: string;
+  cents: number;
+  note: string | null;
+}
+
+type ConditionPhoto = FileRecord & { moment: Moment; room: string };
+
+export const leaseOperations = [
+  clusterRead({
+    name: 'list_leases',
+    description:
+      'List leases with who lives there, the rent, what they owe today, and what is due by when. Leaves out renewed leases and tenants who left and are settled, unless includePast is true.',
+    input: z.strictObject({
+      clusterId: id,
+      propertyId: id.optional(),
+      includePast: z.boolean().default(false),
+      today,
+    }),
+    role: 'viewer',
+    findCluster: async (_db, input) => input.clusterId,
+    async read(ctx, input): Promise<Lease[]> {
+      const { results } = await ctx.db
+        .prepare(
+          `${SELECT_LEASE} WHERE l.cluster_id = ?1 AND (?2 IS NULL OR l.property_id = ?2)
+           ORDER BY p.created_at, p.rowid, u.position, l.starts_on DESC`,
+        )
+        .bind(ctx.clusterId, input.propertyId ?? null)
+        .all<LeaseRow>();
+      const leases = results.map((row) => present(row, dayFor(ctx, input.today)));
+      const isDone = (lease: Lease) =>
+        (lease.renewedById !== null || lease.movedOutOn !== null) &&
+        toCents(lease.balance) <= 0 &&
+        lease.deadlines.length === 0;
+      return input.includePast ? leases : leases.filter((lease) => !isDone(lease));
+    },
+  }),
+
+  clusterRead({
+    name: 'get_lease',
+    description:
+      'See one lease in full: the rent ledger, payments, messages to the tenants, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee.',
+    input: z.strictObject({ leaseId: id, today }),
+    role: 'viewer',
+    findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
+    async read(ctx, input): Promise<LeaseDetail> {
+      const row = await findLease(ctx, input.leaseId);
+      const day = dayFor(ctx, input.today);
+      const [entries, messages, notes, photos] = await ctx.db.batch([
+        ctx.db
+          .prepare(
+            `SELECT id, kind, happened_on AS "on", amount_cents AS cents, note FROM rent_entries
+             WHERE lease_id = ? ORDER BY happened_on DESC, rowid DESC`,
+          )
+          .bind(row.id),
+        ctx.db
+          .prepare(`${SELECT_MESSAGE} WHERE lease_id = ? ORDER BY created_at DESC, rowid DESC`)
+          .bind(row.id),
+        ctx.db
+          .prepare('SELECT moment, room, note FROM condition_notes WHERE lease_id = ? ORDER BY rowid')
+          .bind(row.id),
+        ctx.db
+          .prepare(
+            `SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, kind, name,
+                    content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt, moment, room
+             FROM files WHERE lease_id = ? AND room IS NOT NULL ORDER BY created_at, rowid`,
+          )
+          .bind(row.id),
+      ]);
+      const { owed, openSince } = standing(row, day);
+      const booked = (entries?.results ?? []) as EntryRow[];
+      const rules = STATE_RULES[row.state];
+      const rentIsOpenSince = owed.find(
+        ({ kind, cents, paidCents }) => kind === 'rent' && paidCents < cents,
+      )?.on;
+      return {
+        ...present(row, day),
+        ledger: owed.toReversed().map(({ kind, on, cents, paidCents }) => ({
+          kind,
+          on,
+          amount: fromCents(cents),
+          paid: fromCents(paidCents),
+          note: kind === 'rent' ? null : (booked.find((e) => e.kind === kind && e.on === on)?.note ?? null),
+        })),
+        entries: booked.map(({ cents, ...entry }): RentEntry => ({ ...entry, amount: fromCents(cents) })),
+        messages: ((messages?.results ?? []) as MessageRow[]).map(presentMessage),
+        condition: {
+          notes: (notes?.results ?? []) as ConditionNote[],
+          photos: (photos?.results ?? []) as ConditionPhoto[],
+        },
+        lateFee:
+          rules && openSince !== null && rentIsOpenSince
+            ? {
+                allowedFrom: lateFeeAllowedFrom(rules, rentIsOpenSince),
+                most: fromCents(reasonableLateFeeCents(rules, row.rentCents, row.unitCount)),
+                cite: rules.lateFee.cite,
+                url: rules.lateFee.url,
+              }
+            : null,
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'create_lease',
+    description:
+      'Add a lease, with its tenants and rent. ypuf then expects the rent every month and says when it is late.',
+    input: z.strictObject({
+      propertyId: id,
+      unitId: id.nullable().optional().describe('Which unit, when the property has units'),
+      ...requiredFields,
+      ...optionalFields,
+      today,
+    }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),
+    access: 'write',
+    async change(ctx, { propertyId, today: day, ...fields }) {
+      requireOrder(fields.startsOn, fields.endsOn);
+      await requireUnit(ctx, propertyId, fields.unitId);
+      const leaseId = crypto.randomUUID();
+      const createdAt = ctx.now.toISOString();
+      const row = insertValues({
+        id: leaseId,
+        cluster_id: ctx.clusterId,
+        property_id: propertyId,
+        due_day: 1,
+        grace_days: USUAL_GRACE_DAYS,
+        count_from: usualCountFrom(fields.startsOn, dayFor(ctx, day)),
+        ...toColumns(fields),
+        created_at: createdAt,
+        updated_at: createdAt,
+      });
+      return {
+        statements: [
+          ctx.db
+            .prepare(`INSERT INTO leases (${row.columns}) VALUES (${row.placeholders})`)
+            .bind(...row.values),
+        ],
+        refused: notFound('property'),
+        summary: `Add the lease of ${tenantNames(fields.tenants)}`,
+        targetId: leaseId,
+        result: { id: leaseId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'update_lease',
+    description:
+      'Change a lease. Send only the fields to change. Tenants are replaced as a whole. Null for endsOn makes it month to month. For a new term or a new rent, use renew_lease so that earlier months keep the old rent.',
+    input: z.strictObject({
+      leaseId: id,
+      unitId: id.nullable().optional(),
+      ...z.object(requiredFields).partial().shape,
+      ...optionalFields,
+      rekeyedOn: date.nullable().optional().describe('The day the locks were changed for this tenant'),
+    }),
+    role: 'manager',
+    findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
+    access: 'write',
+    async change(ctx, { leaseId, ...fields }) {
+      const { set, values } = assignments(toColumns(fields));
+      const before = await findLease(ctx, leaseId);
+      const now = ctx.now.toISOString();
+      requireOrder(
+        fields.startsOn ?? before.startsOn,
+        fields.endsOn === undefined ? before.endsOn : fields.endsOn,
+      );
+      await requireUnit(ctx, before.propertyId, fields.unitId);
+      return {
+        statements: [
+          ctx.db
+            .prepare(`UPDATE leases SET ${set}, updated_at = ? WHERE id = ? AND cluster_id = ?`)
+            .bind(...values, now, leaseId, ctx.clusterId),
+          ...(fields.tenants ? [readdress(ctx, leaseId, fields.tenants)] : []),
+        ],
+        refused: notFound('lease'),
+        summary: `Edit the lease of ${tenantNames(tenantsOf(before))}`,
+        targetId: leaseId,
+        before,
+        result: { id: leaseId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'renew_lease',
+    description:
+      'Start a new term with the same tenants, with a new end or a new rent. The old lease ends the day before, and keeps its ledger. The deposit moves along.',
+    input: z.strictObject({
+      leaseId: id,
+      startsOn: date.describe('First day of the new term'),
+      endsOn: date.nullable().describe('Null when it goes from month to month'),
+      rent: positivePrice.optional().describe('Leave out to keep the rent'),
+    }),
+    role: 'manager',
+    findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
+    access: 'write',
+    async change(ctx, { leaseId, startsOn, endsOn, rent }) {
+      requireOrder(startsOn, endsOn);
+      const old = await findLease(ctx, leaseId);
+      if (startsOn <= old.startsOn) {
+        throw new AppError('invalid_input', 'The new term has to start after the old one did.');
+      }
+      const renewalId = crypto.randomUUID();
+      const now = ctx.now.toISOString();
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `INSERT INTO leases
+                 (id, cluster_id, property_id, unit_id, tenants_json, starts_on, ends_on, rent_cents, due_day,
+                  count_from, grace_days, deposit_cents, renews_id, rekeyed_on, notes, created_at, updated_at)
+               SELECT ?1, cluster_id, property_id, unit_id, tenants_json, ?2, ?3, COALESCE(?4, rent_cents), due_day,
+                      ?2, grace_days, deposit_cents, id, rekeyed_on, notes, ?5, ?5
+               FROM leases l WHERE id = ?6 AND cluster_id = ?7 AND moved_out_on IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM leases WHERE renews_id = l.id)`,
+            )
+            .bind(
+              renewalId,
+              startsOn,
+              endsOn,
+              rent === undefined ? null : toCents(rent),
+              now,
+              leaseId,
+              ctx.clusterId,
+            ),
+          ctx.db
+            .prepare(
+              `UPDATE leases SET ends_on = date(?1, '-1 day'), updated_at = ?2
+               WHERE id = ?3 AND EXISTS (SELECT 1 FROM leases WHERE id = ?4)`,
+            )
+            .bind(startsOn, now, leaseId, renewalId),
+        ],
+        refused: new AppError('conflict', 'This lease was already renewed, or the tenant moved out.'),
+        summary: `Renew the lease of ${tenantNames(tenantsOf(old))}`,
+        targetId: renewalId,
+        before: old,
+        result: { id: renewalId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'end_lease',
+    description:
+      'Record that the tenants moved out. Rent stops, and the clock for returning the deposit starts. Send null for movedOutOn to take it back.',
+    input: z.strictObject({
+      leaseId: id,
+      movedOutOn: date.nullable(),
+      forwardingAddress: line(300).nullable().optional().describe('Where to send the deposit'),
+    }),
+    role: 'manager',
+    findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
+    access: 'write',
+    async change(ctx, { leaseId, movedOutOn, forwardingAddress }) {
+      const before = await findLease(ctx, leaseId);
+      const { set, values } = assignments(
+        withoutUndefined({ moved_out_on: movedOutOn, forwarding_address: forwardingAddress }),
+      );
+      const names = tenantNames(tenantsOf(before));
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `UPDATE leases SET ${set}, updated_at = ? WHERE id = ? AND cluster_id = ? AND deposit_settled_on IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM leases AS later WHERE later.renews_id = leases.id)`,
+            )
+            .bind(...values, ctx.now.toISOString(), leaseId, ctx.clusterId),
+        ],
+        refused: new AppError('conflict', 'This lease was renewed, or its deposit is already settled.'),
+        summary: movedOutOn === null ? `Cancel the move-out of ${names}` : `Record the move-out of ${names}`,
+        targetId: leaseId,
+        before,
+        result: { id: leaseId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'settle_deposit',
+    description:
+      'Record that the deposit was returned, and what was kept and why. This sends no money. What was kept counts as income. Normal wear and tear may not be deducted.',
+    input: z.strictObject({
+      leaseId: id,
+      settledOn: date.nullable().describe('Null to take it back'),
+      deductions: z
+        .array(z.strictObject({ what: line(200), amount: positivePrice }))
+        .max(50)
+        .default([]),
+    }),
+    role: 'manager',
+    findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
+    access: 'write',
+    async change(ctx, { leaseId, settledOn, deductions }) {
+      const before = await findLease(ctx, leaseId);
+      const kept = deductions.map(({ what, amount }) => ({ what, cents: toCents(amount) }));
+      if (kept.reduce((sum, { cents }) => sum + cents, 0) > before.depositCents) {
+        throw new AppError('invalid_input', 'The deductions add up to more than the deposit.');
+      }
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `UPDATE leases SET deposit_settled_on = ?, deductions_json = ?, updated_at = ?
+               WHERE id = ? AND cluster_id = ? AND moved_out_on IS NOT NULL`,
+            )
+            .bind(
+              settledOn,
+              JSON.stringify(settledOn === null ? [] : kept),
+              ctx.now.toISOString(),
+              leaseId,
+              ctx.clusterId,
+            ),
+        ],
+        refused: new AppError('conflict', 'Record the move-out first.'),
+        summary: `Settle the deposit of ${tenantNames(tenantsOf(before))}`,
+        targetId: leaseId,
+        before,
+        result: { id: leaseId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'delete_lease',
+    description:
+      'Permanently delete a lease with its payments and messages. For tenants who left, use end_lease instead, so the records stay.',
+    input: z.strictObject({ leaseId: id }),
+    role: 'admin',
+    findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
+    access: 'approval',
+    async change(ctx, { leaseId }) {
+      const before = await findLease(ctx, leaseId);
+      const payments = (JSON.parse(before.entriesJson) as LedgerEntry[]).filter(
+        ({ kind }) => kind === 'payment',
+      );
+      return {
+        statements: [
+          ctx.db.prepare('DELETE FROM leases WHERE id = ? AND cluster_id = ?').bind(leaseId, ctx.clusterId),
+        ],
+        refused: notFound('lease'),
+        summary: `Delete the lease of ${tenantNames(tenantsOf(before))}${alongWith([payments.length, 'payment'])}`,
+        targetId: leaseId,
+        before,
+        result: { deleted: true, payments: countOf(payments.length, 'payment') },
+      };
+    },
+  }),
+];

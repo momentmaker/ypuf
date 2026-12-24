@@ -12,9 +12,14 @@
 - **Expenses you can type like a spreadsheet**, and totals laid out like Schedule E. Every total opens to its rows.
 - **Your old records, brought in for you.** Your AI goes through your spreadsheets, email, and folders and drafts every property and expense, with where it found each one. You tick what's right, and only that counts.
 - **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
+- **Receipts by email.** Get your own address and forward receipts to it. Their PDFs and photos wait in your mailbox. (When you host ypuf yourself, this is a setting.)
 - **Bills** with due dates. Paying one records the expense.
-- **Properties and owners**, grouped into clusters you can share. Owners can be people or LLCs, with shares.
+- **Repairs**, from "the sink leaks" to who's coming to what it cost. Marking one as done records the expense.
+- **A sticker for each home.** Print it and put it inside a cabinet door. It says where the water shuts off, and whoever lives there can scan it to report what broke, with photos and no account.
+- **A price book.** Ask whether a quote is fair. It answers with what at least five other landlords in the area paid, never with who they are, and only counts people who chose to share.
+- **Properties and owners**, grouped into clusters you can share. Houses, condos, duplexes, up to apartment buildings with every unit on its own. Owners can be people or LLCs, with shares.
 - **Roles.** Viewers see, managers add and edit, admins delete and invite.
+- **Rental listings.** Write one next to a live preview. ypuf uses the facts it already has, says what's missing, and points out wording that can break fair housing rules. Then **Copy for your AI** hands the listing to your agent with step-by-step instructions for Zillow, HotPads, or any other site. You sign in and say yes before anything goes up.
 - **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Deleting, inviting, and changing access wait for you to approve them.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
@@ -55,6 +60,8 @@ Sign-in emails go through [Resend](https://resend.com) when you give it a key, w
 ## How it fits together
 
 Everything ypuf can do is one list of operations in `src/server/operations`. The website and agents both call that list, so permissions, approvals, and the activity log work the same for both. The website is in `src/client`, and what both sides share is in `src/shared`.
+
+Instructions for posting on a rental site are plain Markdown files in `playbooks`. To add a site, see [docs/playbooks.md](docs/playbooks.md).
 
 ## License
 

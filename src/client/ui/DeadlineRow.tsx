@@ -1,0 +1,47 @@
+import { Link } from 'react-router';
+import { dollars } from '../../shared/money.ts';
+import type { Lease } from '../../shared/records.ts';
+import type { Deadline } from '../../shared/state-rules.ts';
+import { deadline, isLate } from '../format.ts';
+import { namesOf } from '../rent.ts';
+import { LitWindow } from './Icon.tsx';
+
+const TITLES: Record<Deadline['kind'], (lease: Lease) => string> = {
+  deposit: ({ deposit }) => `Return the ${dollars(deposit)} deposit, or say what you keep`,
+  rekey: () => 'Change the locks',
+  lease_end: () => 'The lease ends',
+};
+
+interface DeadlineRowProps {
+  deadline: Deadline;
+  lease: Lease;
+  today: string;
+  /** On a page about several leases. */
+  isNamed?: boolean;
+}
+
+/** What to do by when, and which law says so. */
+export function DeadlineRow({ deadline: { kind, due, law }, lease, today, isNamed }: DeadlineRowProps) {
+  return (
+    <li className="row">
+      <LitWindow />
+      <span className="grow">
+        <span className="name">{TITLES[kind](lease)}</span>
+        <span className="soft">
+          {isNamed && (
+            <>
+              <Link to={`/leases/${lease.id}`}>{namesOf(lease.tenants)}</Link>, {lease.place}
+              {law && '. '}
+            </>
+          )}
+          {law && (
+            <a href={law.url} target="_blank" rel="noreferrer">
+              {law.cite}
+            </a>
+          )}
+        </span>
+      </span>
+      <span className={isLate(due, today) ? 'late' : 'soft'}>{deadline(due, today)}</span>
+    </li>
+  );
+}

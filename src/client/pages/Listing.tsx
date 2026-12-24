@@ -1,0 +1,166 @@
+import { type FormEvent, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { unitWords } from '../../shared/buildings.ts';
+import { listingWording } from '../../shared/listings.ts';
+import type { ListingDetail, ListingStatus, PropertyWithOwners } from '../../shared/records.ts';
+import { useRole } from '../account.tsx';
+import { op } from '../api.ts';
+import { useAction, useRead } from '../data.ts';
+import { localDate } from '../format.ts';
+import { listingFields, type TypedListing, typedListing, withTyped } from '../listings.ts';
+import { houseOf, nameOf } from '../properties.ts';
+import { Confirm } from '../ui/Confirm.tsx';
+import { Problem } from '../ui/Field.tsx';
+import { ListingForm } from '../ui/ListingForm.tsx';
+import { ListingPhotos } from '../ui/ListingPhotos.tsx';
+import { ListingPosts } from '../ui/ListingPosts.tsx';
+import { ListingPreview, WordingNotes } from '../ui/ListingPreview.tsx';
+import { PostIt } from '../ui/PostIt.tsx';
+import { Section } from '../ui/Section.tsx';
+import { Page } from '../ui/Shell.tsx';
+import { Failed } from './Failed.tsx';
+
+export function ListingPage() {
+  const { listingId = '' } = useParams();
+  const { data: listing, error, reload } = useRead('get_listing', { listingId });
+  const propertyId = listing?.propertyId;
+  const { data: property } = useRead('get_property', propertyId ? { propertyId } : null);
+  if (listing && property) return <OneListing key={listing.id} listing={listing} property={property} />;
+  return error ? <Failed error={error} onRetry={reload} /> : <Page title="Listing">{null}</Page>;
+}
+
+function OneListing({ listing, property }: { listing: ListingDetail; property: PropertyWithOwners }) {
+  const { canWrite } = useRole(listing.clusterId);
+  const today = localDate(new Date());
+  const [typed, setTyped] = useState(() => typedListing(listing));
+  const preview = withTyped(listing, typed, property.units);
+  const isSaved = JSON.stringify(typed) === JSON.stringify(typedListing(listing));
+  const name = [nameOf(property), listing.unit && unitWords(listing.unit)].filter(Boolean).join(', ');
+  return (
+    <Page
+      title={name}
+      subtitle={`For rent in ${property.city}, ${property.state}`}
+      back={{ to: '/listings', label: 'Listings' }}
+      house={houseOf(property)}
+      isAwake={listing.gaps.some(({ isNeeded }) => isNeeded)}
+    >
+      {canWrite && <Gaps listing={listing} propertyId={property.id} />}
+      <div className="columns listing">
+        {canWrite && (
+          <Words listing={listing} property={property} typed={typed} onType={setTyped} isSaved={isSaved} />
+        )}
+        <Section title="How it reads">
+          <ListingPreview listing={preview} today={today} />
+          {canWrite && <WordingNotes wording={listingWording(preview)} />}
+        </Section>
+      </div>
+      <ListingPhotos listing={listing} canWrite={canWrite} />
+      {canWrite && listing.status !== 'closed' && <PostIt listing={listing} isSaved={isSaved} />}
+      <ListingPosts listing={listing} canWrite={canWrite} today={today} />
+      {canWrite && <Finish listing={listing} name={name} />}
+    </Page>
+  );
+}
+
+const GAPS_TITLE: Record<ListingStatus, string> = {
+  draft: 'Before it goes up',
+  posted: 'Worth fixing',
+  closed: 'One more thing',
+};
+
+function Gaps({ listing, propertyId }: { listing: ListingDetail; propertyId: string }) {
+  const linkTo = (field: string) =>
+    field === 'place' ? `/properties/${propertyId}/edit` : `#listing-${field}`;
+  const needed = listing.gaps.filter(({ isNeeded }) => isNeeded);
+  const better = listing.gaps.filter(({ isNeeded }) => !isNeeded);
+  if (listing.status !== 'draft' && listing.gaps.length === 0) return null;
+  return (
+    <Section title={GAPS_TITLE[listing.status]}>
+      {listing.status === 'draft' && needed.length === 0 && <p>Everything a site asks for is here.</p>}
+      <ul className="gaps">
+        {needed.map(({ field, text }) => (
+          <li key={text}>
+            <a href={linkTo(field)}>{text}</a>
+          </li>
+        ))}
+      </ul>
+      {better.length > 0 && (
+        <details className="more">
+          <summary>
+            {better.length === 1 ? '1 thing' : `${better.length} things`} would make it better
+          </summary>
+          <ul className="gaps">
+            {better.map(({ field, text }) => (
+              <li key={text}>
+                <a href={linkTo(field)}>{text}</a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </Section>
+  );
+}
+
+interface WordsProps {
+  listing: ListingDetail;
+  property: PropertyWithOwners;
+  typed: TypedListing;
+  onType: (typed: TypedListing) => void;
+  isSaved: boolean;
+}
+
+function Words({ listing, property, typed, onType, isSaved }: WordsProps) {
+  const save = useAction(() => op('update_listing', { listingId: listing.id, ...listingFields(typed) }));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void save.run();
+  };
+  return (
+    <Section title="What it says">
+      <form onSubmit={submit}>
+        <ListingForm typed={typed} onType={onType} units={property.units} />
+        <div className="save-bar">
+          <button type="submit" className="button" disabled={save.isBusy || isSaved}>
+            {save.isBusy ? 'Saving…' : isSaved ? 'Saved' : 'Save'}
+          </button>
+          <Problem error={save.error} />
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+function Finish({ listing, name }: { listing: ListingDetail; name: string }) {
+  const { id: listingId, status } = listing;
+  const navigate = useNavigate();
+  const isClosed = status === 'closed';
+  const change = useAction(() => op('update_listing', { listingId, status: isClosed ? 'draft' : 'closed' }));
+  return (
+    <Section title={isClosed ? 'Empty again?' : 'Rented?'}>
+      <p>
+        {isClosed
+          ? 'Open this listing again, and change what’s different.'
+          : 'Close the listing. It stays here for next time.'}
+      </p>
+      <div className="form-actions after">
+        <button type="button" className="button quiet" disabled={change.isBusy} onClick={() => change.run()}>
+          {isClosed ? 'Open it again' : 'It’s rented'}
+        </button>
+        <Confirm
+          label="Delete this listing"
+          question={`Delete the listing for ${name}?`}
+          yes="Delete it"
+          onYes={async () => {
+            await op('delete_listing', { listingId });
+            navigate('/listings', { replace: true });
+          }}
+        >
+          The words and where it was posted will be gone for good. The photos stay with the property. Nothing
+          is taken down from other sites.
+        </Confirm>
+      </div>
+      <Problem error={change.error} />
+    </Section>
+  );
+}
