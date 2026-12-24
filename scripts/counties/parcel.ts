@@ -95,6 +95,18 @@ function chunksOf<Item>(items: Item[], size: number): Item[][] {
   );
 }
 
+export function insertParcels(roll: Roll, parcels: Parcel[]): string[] {
+  return chunksOf(parcels, ROWS_PER_STATEMENT).map(
+    (some) =>
+      `INSERT INTO parcels (${COLUMNS}) VALUES\n${some.map((parcel) => rowOf(roll, parcel)).join(',\n')};`,
+  );
+}
+
+export function insertRoll(roll: Roll, loadedAt: Date, insert: 'INSERT' | 'INSERT OR IGNORE'): string {
+  const values = [roll.county, roll.taxYear, roll.stage, roll.asOf, loadedAt.toISOString()].map(literal);
+  return `${insert} INTO rolls (county, tax_year, stage, as_of, loaded_at) VALUES (${values.join(', ')});`;
+}
+
 /**
  * SQL that replaces one county's homes, in files small enough for the database to run one at a time.
  * The county's roll is removed first and written last, so nobody sees a county that is only half there.
@@ -109,14 +121,9 @@ export function toSqlFiles(roll: Roll, parcels: Parcel[], loadedAt: Date): strin
         `DELETE FROM parcels WHERE id IN (SELECT id FROM parcels WHERE county = ${county} LIMIT ${ROWS_PER_DELETE});`,
     ),
   ];
-  const inserts = chunksOf(parcels, ROWS_PER_STATEMENT).map(
-    (some) =>
-      `INSERT INTO parcels (${COLUMNS}) VALUES\n${some.map((parcel) => rowOf(roll, parcel)).join(',\n')};`,
-  );
-  const finish = [roll.county, roll.taxYear, roll.stage, roll.asOf, loadedAt.toISOString()].map(literal);
   return [
     clear.join('\n'),
-    ...chunksOf(inserts, STATEMENTS_PER_FILE).map((some) => some.join('\n')),
-    `INSERT INTO rolls (county, tax_year, stage, as_of, loaded_at) VALUES (${finish.join(', ')});`,
+    ...chunksOf(insertParcels(roll, parcels), STATEMENTS_PER_FILE).map((some) => some.join('\n')),
+    insertRoll(roll, loadedAt, 'INSERT'),
   ];
 }

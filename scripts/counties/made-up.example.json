@@ -1,0 +1,41 @@
+{
+  "taxYear": 2027,
+  "homes": [
+    {
+      "county": "travis",
+      "address": "1200 Imaginary Oak Ln",
+      "city": "Austin",
+      "zip": "78799",
+      "building": "house",
+      "livingArea": 1840,
+      "yearBuilt": 1996,
+      "landValue": 150000,
+      "marketValue": 462000,
+      "similarHomes": 415000
+    },
+    {
+      "county": "williamson",
+      "address": "77 Pretend Creek Dr",
+      "city": "Round Rock",
+      "zip": "78699",
+      "building": "duplex",
+      "livingArea": 2180,
+      "yearBuilt": 1984,
+      "landValue": 96000,
+      "marketValue": 398000,
+      "similarHomes": 371000
+    },
+    {
+      "county": "williamson",
+      "address": "310 Nowhere St",
+      "city": "Georgetown",
+      "zip": "78699",
+      "building": "house",
+      "livingArea": 1420,
+      "yearBuilt": 2004,
+      "landValue": 88000,
+      "marketValue": 291000,
+      "similarHomes": 297000
+    }
+  ]
+}
