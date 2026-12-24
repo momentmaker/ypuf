@@ -1,4 +1,4 @@
-.year {
+.year-review {
   display: grid;
   grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
   gap: 32px 64px;
@@ -6,7 +6,7 @@
   max-width: 1040px;
 }
 
-.year ~ .other-weeks {
+.year-review ~ .other-weeks {
   max-width: 1040px;
 }
 
@@ -38,7 +38,7 @@
 }
 
 @media (max-width: 860px) {
-  .year {
+  .year-review {
     grid-template-columns: minmax(0, 1fr);
   }
 }

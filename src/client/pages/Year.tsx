@@ -58,7 +58,7 @@ function Review({ review, houses, thisYear }: ReviewProps) {
   }
   return (
     <>
-      <div className="year">
+      <div className="year-review">
         <Picture
           houses={houses}
           words={{

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { wholeDollars } from '../../shared/packet.ts';
 import { LitWindow } from './Icon.tsx';
+import '../pages/taxes.css';
 
 interface SpreadProps {
   /** What each similar home says this one should be valued at. */

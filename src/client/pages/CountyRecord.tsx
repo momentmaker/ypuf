@@ -7,6 +7,7 @@ import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
+import './taxes.css';
 
 const ACCOUNT_NUMBER = /^[RMPN]?\d+$/i;
 
