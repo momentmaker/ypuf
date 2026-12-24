@@ -76,9 +76,13 @@ cp hosting.example.json hosting.json
 | `inboxDomain`           | Where people can email receipts, such as `example.com`. Leave it empty until you've [set that up](#take-receipts-by-email)                        |
 | `sourceUrl`             | Where people can read your copy's code, if you share it. The landing page then says it's open source, with a link. Leave it empty otherwise       |
 | `runNear`               | A cloud region close to your database, such as `aws:us-east-1`, which makes every page faster. Not in the example file                            |
+| `runBy`                 | You or your company, if other people will use your ypuf. It adds `/privacy` and `/terms`, which name you. Not in the example file. See below      |
+| `lawOf`                 | The state whose law your terms follow, such as `Texas`. Leave it out and the terms don't say                                                      |
 | `propertyLimit`         | Properties for each account, or `"unlimited"`                                                                                                     |
 | `storageLimitMb`        | Megabytes of files for each account, or `"unlimited"`                                                                                             |
 | `backupRequestsPerHour` | Keep 40 on the free plan. On the paid plan, 1000 is fine                                                                                          |
+
+If you set `runBy`, read both pages before you let anyone in. They describe ypuf as it comes: Cloudflare's paid plan, with the data in the United States, and Resend for email. If yours is different, change `src/client/pages/Privacy.tsx` and `Terms.tsx`. No lawyer has checked them.
 
 **5. Make your secrets**
 

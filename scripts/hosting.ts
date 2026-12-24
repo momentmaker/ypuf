@@ -20,6 +20,8 @@ export const ON_THIS_COMPUTER: Hosting = {
   inboxDomain: '',
   sourceUrl: '',
   runNear: '',
+  runBy: 'momentmaker',
+  lawOf: 'Texas',
   isDemo: process.env.DEMO === 'on' ? 'on' : '',
   propertyLimit: '3',
   storageLimitMb: '1024',

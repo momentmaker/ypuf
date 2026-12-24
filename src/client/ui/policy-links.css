@@ -1,0 +1,16 @@
+.policy-links {
+  display: flex;
+  gap: 24px;
+}
+
+.policy-links a {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+}
+
+.sign-in .say .agreement {
+  max-width: 44ch;
+  margin-top: 20px;
+  font-size: 1rem;
+}

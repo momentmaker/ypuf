@@ -218,8 +218,9 @@ Moving money, tenant screening, legal advice, filing on anyone's behalf, full do
 - [x] Pick from the proposed additions: all of them (2026-12-23).
 - [x] An address for "I need more than 3 properties" emails: upgrade@ypuf.com (2026-12-24).
 - [ ] Send a test email to upgrade@ypuf.com. Forwarding is on for every address at ypuf.com (checked 2026-12-24), but nobody has tried it.
-- [ ] Remove the old GitHub Pages records for ypuf.com and www.ypuf.com. They block the launch, and nothing answers there anymore.
-- [ ] The storage limit per account (1 GB proposed).
-- [x] A Resend account with ypuf.com verified (2026-12-24). It accepted a sign-in email from hello@ypuf.com. The key goes into `secrets.env` when ypuf.com launches; the demo never sends email, so it doesn't have it.
+- [x] Remove the old GitHub Pages records for ypuf.com and www.ypuf.com (2026-12-24). www doesn't lead anywhere yet.
+- [x] The storage limit per account: 1 GB (2026-12-24).
+- [x] A Resend account with ypuf.com verified (2026-12-24). It accepted a sign-in email from hello@ypuf.com. ypuf.com has the key (send-only); the demo never sends email, so it doesn't.
 - [x] Workers Paid: the owner already has it (2026-12-24). Backups and exports fit, and Cloudflare can email anyone once ypuf.com is set up for sending.
-- [ ] Privacy policy and terms before anyone else's tenant data goes into the hosted version.
+- [x] Privacy policy and terms, written from what the code does (2026-12-24).
+- [ ] Before other landlords get in: read both, put a legal or company name in `runBy` if "momentmaker" isn't it, confirm Texas law, and have a lawyer look.

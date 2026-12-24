@@ -6,6 +6,7 @@ import { safePath, safeReturn } from '../links.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
+import { Agreement } from '../ui/PolicyLinks.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
@@ -184,6 +185,7 @@ function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolea
         </button>
       </form>
       <Problem error={send.error} />
+      <Agreement by="signing in" />
     </>
   );
 }

@@ -9,6 +9,7 @@ import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { AgentAddress } from '../ui/CopyText.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Icon, LitWindow } from '../ui/Icon.tsx';
+import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { LightsOut } from './LightsOut.tsx';
 import { Neighbors } from './Neighbors.tsx';
@@ -304,6 +305,7 @@ function Yours({ site: { contactEmail, sourceUrl } }: { site: Site }) {
           Want it for your own rentals? Write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
         </p>
       )}
+      <PolicyLinks />
     </section>
   );
 }

@@ -24,6 +24,8 @@ describe('the settings of an install', () => {
       inboxDomain: '',
       sourceUrl: '',
       runNear: '',
+      runBy: '',
+      lawOf: '',
       propertyLimit: 'unlimited',
       storageLimitMb: 'unlimited',
       backupRequestsPerHour: '40',
@@ -53,6 +55,7 @@ describe('the settings of an install', () => {
     ['an inbox that is an address, not a domain', { inboxDomain: 'receipts@example.com' }, 'inboxDomain'],
     ['source code that is not at a web address', { sourceUrl: 'my-code' }, 'sourceUrl'],
     ['a region without its provider', { runNear: 'us-east-1' }, 'runNear'],
+    ['a privacy policy with nobody to write to', { runBy: 'Sam Rivera' }, 'contactEmail'],
     ['a misspelled setting', { propertyLimits: 5 }, 'propertyLimits'],
   ])('refuses %s, and names the setting', (_what, changes, name) => {
     expect(() => parse(changes)).toThrow(name);

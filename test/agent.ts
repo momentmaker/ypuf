@@ -68,7 +68,7 @@ export async function connectAgent(person: Browser, options: ConnectOptions = {}
     }),
   );
   const code = new URL(consent.url).searchParams.get('code');
-  const token = await readJson<{ access_token: string }>(
+  const token = await readJson<{ access_token: string; refresh_token: string }>(
     await network.fetch(server.token_endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -111,6 +111,18 @@ export async function connectAgent(person: Browser, options: ConnectOptions = {}
 
   return {
     send,
+    /** What an agent does by itself when its hour is up. */
+    renew: () =>
+      network.fetch(server.token_endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          client_id: client.client_id,
+          refresh_token: token.refresh_token,
+          resource: `${ORIGIN}/mcp`,
+        }).toString(),
+      }),
     tools: async () =>
       (await request<{ tools: { name: string; annotations: { readOnlyHint: boolean } }[] }>('tools/list', {}))
         .tools,

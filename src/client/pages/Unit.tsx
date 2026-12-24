@@ -9,6 +9,7 @@ import { shrinkPhoto } from '../photos.ts';
 import { phoneLink } from '../repairs.ts';
 import { useSky } from '../street/SkyProvider.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
+import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { PublicPage } from '../ui/PublicPage.tsx';
 import { Section } from '../ui/Section.tsx';
 
@@ -56,6 +57,7 @@ export function UnitPage() {
         <Emergency sticker={sticker} />
         <Report token={token} phone={sticker.emergencyPhone} />
       </div>
+      <PolicyLinks className="after-list" />
     </PublicPage>
   );
 }

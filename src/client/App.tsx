@@ -25,6 +25,7 @@ import { MorePage } from './pages/More.tsx';
 import { NewLeasePage } from './pages/NewLease.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
 import { PacketPage, PacketsPage } from './pages/Packet.tsx';
+import { PrivacyPage } from './pages/Privacy.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
 import { RentPage } from './pages/Rent.tsx';
@@ -38,6 +39,7 @@ import { StickersPage } from './pages/Stickers.tsx';
 import { TaxCasePage } from './pages/TaxCase.tsx';
 import { TaxesPage } from './pages/Taxes.tsx';
 import { TaxTimePage } from './pages/TaxTime.tsx';
+import { TermsPage } from './pages/Terms.tsx';
 import { UnitPage } from './pages/Unit.tsx';
 import { WelcomePage } from './pages/Welcome.tsx';
 import { SiteProvider, useSite } from './site.tsx';
@@ -56,6 +58,8 @@ export function App() {
             <Route path="sign-in" element={<SignInPage />} />
             <Route path="check" element={<CheckPage />} />
             <Route path="unit/:token" element={<UnitPage />} />
+            <Route path="privacy" element={<PrivacyPage />} />
+            <Route path="terms" element={<TermsPage />} />
             <Route element={<SignedIn />}>
               <Route index element={<StreetPage />} />
               <Route path="properties" element={<PropertiesPage />} />

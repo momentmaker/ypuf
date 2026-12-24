@@ -12,6 +12,8 @@ export default defineConfig({
           BETTER_AUTH_SECRET: 'test-secret-that-is-long-enough-to-be-accepted',
           CONTACT_EMAIL: 'more@example.com',
           INBOX_DOMAIN: 'in.example.com',
+          RUN_BY: '',
+          LAW_OF: '',
         },
       },
     })),

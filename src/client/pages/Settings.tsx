@@ -11,6 +11,7 @@ import { Confirm } from '../ui/Confirm.tsx';
 import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
+import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 
@@ -33,6 +34,7 @@ export function SettingsPage() {
         <LightChoice />
         <YourData />
         {!isDemo && <DeleteAccount />}
+        <PolicyLinks className="after-list" />
       </div>
     </Page>
   );
@@ -281,7 +283,7 @@ function DeleteAccount() {
   const navigate = useNavigate();
   return (
     <Section title="Leaving">
-      <p>Download everything first. Deleting is instant, and nobody can bring it back.</p>
+      <p>Download everything first. Deleting is instant, and there’s no undo.</p>
       <Confirm
         label="Delete my account"
         question="Delete your account?"

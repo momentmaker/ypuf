@@ -10,6 +10,7 @@ import { sendDueReports } from './report-emails.ts';
 import { readSettings } from './settings.ts';
 import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
+import { forgetOldVisits } from './visits.ts';
 
 const dependencies: AppDependencies = {
   sendEmail: (env, message) => {
@@ -49,6 +50,7 @@ export default {
       ...demoChores(env, now),
       sweepDeletedFiles(env.DB, env.FILES),
       removeExpiredUploadLinks(env.DB, now),
+      forgetOldVisits(env.DB, now),
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
       sendDueReports(baseContext(env, dependencies)),
       backUpWhoeverIsDue(

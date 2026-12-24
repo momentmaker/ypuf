@@ -69,13 +69,26 @@ describe('a regular install', () => {
 
   it('says so to strangers', async () => {
     const site = await (await browser().fetch('/api/site')).json();
-    expect(site).toEqual({ isDemo: false, isOpen: true, contactEmail: 'more@example.com', sourceUrl: null });
+    expect(site).toEqual({
+      isDemo: false,
+      isOpen: true,
+      contactEmail: 'more@example.com',
+      sourceUrl: null,
+      runBy: null,
+      lawOf: null,
+    });
   });
 
   it('says where its code is, once its owner has put it somewhere', async () => {
     const sourceUrl = 'https://code.example.com/ypuf';
     const site = await (await browser({ SOURCE_URL: sourceUrl as never }).fetch('/api/site')).json();
     expect(site).toMatchObject({ sourceUrl });
+  });
+
+  it('says who runs it, for the privacy policy and the terms', async () => {
+    const vars = { RUN_BY: 'Rivera Rentals LLC', LAW_OF: 'Texas' } as never;
+    const site = await (await browser(vars).fetch('/api/site')).json();
+    expect(site).toMatchObject({ runBy: 'Rivera Rentals LLC', lawOf: 'Texas' });
   });
 
   it('lets nobody in without an email address', async () => {

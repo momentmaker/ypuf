@@ -15,6 +15,10 @@ export interface Settings {
   inboxDomain: string | null;
   /** Where anyone can read the code. Null when nobody said. */
   sourceUrl: string | null;
+  /** Who answers for this install. Null leaves out the privacy policy and the terms. */
+  runBy: string | null;
+  /** The state whose law the terms follow. */
+  lawOf: string | null;
   /** Anyone may look around in made-up rentals, and nothing leaves: no email goes out, and no backup. */
   isDemo: boolean;
 }
@@ -29,6 +33,8 @@ type SettingVars = Record<
   | 'EMAIL_FROM'
   | 'INBOX_DOMAIN'
   | 'SOURCE_URL'
+  | 'RUN_BY'
+  | 'LAW_OF'
   | 'DEMO',
   string
 >;
@@ -53,6 +59,8 @@ export function readSettings(vars: SettingVars): Settings {
     emailFrom: vars.EMAIL_FROM,
     inboxDomain: vars.INBOX_DOMAIN || null,
     sourceUrl: vars.SOURCE_URL || null,
+    runBy: vars.RUN_BY || null,
+    lawOf: vars.LAW_OF || null,
     isDemo: vars.DEMO === 'on',
   };
 }

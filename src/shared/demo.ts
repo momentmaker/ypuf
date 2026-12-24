@@ -40,4 +40,8 @@ export interface Site {
   contactEmail: string | null;
   /** Where anyone can read the code. */
   sourceUrl: string | null;
+  /** Who the privacy policy and the terms name. Null when this ypuf has neither. */
+  runBy: string | null;
+  /** The state whose law the terms follow. */
+  lawOf: string | null;
 }
