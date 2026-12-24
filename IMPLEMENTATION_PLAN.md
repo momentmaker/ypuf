@@ -220,6 +220,6 @@ Moving money, tenant screening, legal advice, filing on anyone's behalf, full do
 - [ ] Send a test email to upgrade@ypuf.com. Forwarding is on for every address at ypuf.com (checked 2026-12-24), but nobody has tried it.
 - [ ] Remove the old GitHub Pages records for ypuf.com and www.ypuf.com. They block the launch, and nothing answers there anymore.
 - [ ] The storage limit per account (1 GB proposed).
-- [ ] A Resend account with ypuf.com verified, and its API key stored as a secret. It sends the sign-in emails (100 a day are free). The owner will do this later. Until then Cloudflare can send them.
+- [x] A Resend account with ypuf.com verified (2026-12-24). It accepted a sign-in email from hello@ypuf.com. The key goes into `secrets.env` when ypuf.com launches; the demo never sends email, so it doesn't have it.
 - [x] Workers Paid: the owner already has it (2026-12-24). Backups and exports fit, and Cloudflare can email anyone once ypuf.com is set up for sending.
 - [ ] Privacy policy and terms before anyone else's tenant data goes into the hosted version.
