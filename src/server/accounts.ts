@@ -10,6 +10,23 @@ export function hasRoomForProperties(accountId: string, count: string, defaultLi
     <= COALESCE((SELECT property_limit FROM account_limits WHERE user_id = ${accountId}), ${defaultLimit})`;
 }
 
+/** An install can be for some people only. They let others in by inviting them. */
+export async function mayComeIn(
+  db: D1Database,
+  email: string,
+  people: ReadonlySet<string> | null,
+): Promise<boolean> {
+  if (people === null || people.has(email)) return true;
+  const row = await db
+    .prepare(
+      `SELECT EXISTS (SELECT 1 FROM "user" WHERE email = ?1)
+           OR EXISTS (SELECT 1 FROM invitations WHERE email = ?1 AND status = 'pending') AS isExpected`,
+    )
+    .bind(email)
+    .first<{ isExpected: number }>();
+  return row?.isExpected === 1;
+}
+
 export async function onUserCreated(db: D1Database, userId: string, now: Date): Promise<void> {
   const clusterId = crypto.randomUUID();
   const createdAt = now.toISOString();

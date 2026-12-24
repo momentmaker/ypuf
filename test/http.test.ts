@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { browser, ORIGIN, sentEmails } from './browser.ts';
+import { browser, ORIGIN, sentEmails, UNDELIVERABLE } from './browser.ts';
 import { HTML, JPEG } from './samples.ts';
 
 describe('signing in', () => {
@@ -28,11 +28,53 @@ describe('signing in', () => {
     expect(message?.subject).toMatch(/^Your ypuf code is \d{6}$/);
   });
 
+  it('says so when the email could not be sent', async () => {
+    const response = await browser().requestCode(UNDELIVERABLE);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      error: { message: "We couldn't send the email. Try again in a few minutes." },
+    });
+  });
+
   it('does not store the code where a database reader could use it', async () => {
     await browser().requestCode('fourth@example.com');
     const code = sentEmails.findLast((m) => m.to === 'fourth@example.com')?.subject.slice(-6) ?? 'missing';
     const { results } = await env.DB.prepare('SELECT value FROM verification').all<{ value: string }>();
     expect(results.some((row) => row.value.includes(code))).toBe(false);
+  });
+});
+
+describe('an install that is for some people only', () => {
+  const PRIVATE = { PEOPLE: 'owner@example.com, Partner@Example.com' };
+  const wasSentTo = (email: string) => sentEmails.some((message) => message.to === email);
+
+  it.each(['owner@example.com', 'partner@example.com'])('lets %s in', async (email) => {
+    const owner = await browser(PRIVATE).signIn(email);
+    expect((await owner.op('get_account')).status).toBe(200);
+  });
+
+  it('sends nothing to a stranger, and says why', async () => {
+    const response = await browser(PRIVATE).requestCode('stranger@example.com');
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      error: { message: 'This ypuf is private. Ask its owner to invite this email address.' },
+    });
+    expect(wasSentTo('stranger@example.com')).toBe(false);
+  });
+
+  it('lets in someone who was invited', async () => {
+    const owner = await browser(PRIVATE).signIn('owner@example.com');
+    const [cluster] = (await owner.op('get_account')).body.clusters;
+    const email = 'bookkeeper@example.com';
+    await owner.op('invite_member', { clusterId: cluster.id, email, role: 'viewer' });
+    const bookkeeper = await browser(PRIVATE).signIn(email);
+    expect((await bookkeeper.op('get_account')).status).toBe(200);
+  });
+
+  it('lets in someone who already has an account', async () => {
+    await browser().signIn('early@example.com');
+    const early = await browser(PRIVATE).signIn('early@example.com');
+    expect((await early.op('get_account')).status).toBe(200);
   });
 });
 

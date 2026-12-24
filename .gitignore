@@ -9,6 +9,10 @@ dist/
 *.tsbuildinfo
 coverage/
 
+# One install's own settings and secrets
+/hosting.json
+/secrets.env
+
 # Real addresses and county downloads used for testing: never committed.
 /private/
 

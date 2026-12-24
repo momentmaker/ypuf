@@ -1,5 +1,11 @@
 export type ErrorCode =
-  'invalid_input' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict' | 'limit_reached';
+  | 'invalid_input'
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'limit_reached'
+  | 'unavailable';
 
 export class AppError extends Error {
   readonly code: ErrorCode;

@@ -1,0 +1,47 @@
+import { z } from 'zod';
+
+const UNLIMITED = 'unlimited';
+const ANYONE = 'anyone';
+
+const limit = z
+  .union([z.int().nonnegative(), z.literal(UNLIMITED)], `Use a whole number or "${UNLIMITED}"`)
+  .transform(String);
+
+const HostingSettings = z.strictObject({
+  address: z
+    .string()
+    .transform((address) => address.replace(/\/$/, ''))
+    .refine(
+      (address) => address.startsWith('https://') && URL.parse(address)?.origin === address,
+      'Use https:// and the domain, with nothing after it',
+    ),
+  databaseId: z.uuid('Use the uuid that "cf d1 create" printed'),
+  emailFrom: z.email('Use an email address'),
+  /** Who may make an account. Whoever they invite may come in too. */
+  people: z
+    .union([z.literal(ANYONE), z.array(z.email()).min(1)], `Use a list of email addresses, or "${ANYONE}"`)
+    .transform((people) => (people === ANYONE ? people : people.join(', '))),
+  /** Shown to people who reach a limit. Empty when nobody will. */
+  contactEmail: z.union([z.literal(''), z.email()], 'Use an email address, or leave it empty').default(''),
+  propertyLimit: limit.default(UNLIMITED),
+  storageLimitMb: limit.default(UNLIMITED),
+  /** Shared by everyone's automatic backups. Cloudflare's free plan allows 50 requests to other sites at a time. */
+  backupRequestsPerHour: limit.default('40'),
+});
+
+/** What one install of ypuf needs to know about itself. */
+export type Hosting = z.output<typeof HostingSettings>;
+
+export function parseHosting(text: string): Hosting {
+  const parsed = HostingSettings.safeParse(parseJson(text));
+  if (!parsed.success) throw new Error(`hosting.json needs a fix:\n${z.prettifyError(parsed.error)}`);
+  return parsed.data;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error('hosting.json is not valid JSON', { cause: error });
+  }
+}

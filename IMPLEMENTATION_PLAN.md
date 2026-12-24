@@ -87,7 +87,7 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 4. [x] Home screen and the everyday screens, designed with the owner through Impeccable (`DESIGN.md`)
 5. [x] Shoebox import: the owner's agent reads their email, folders, and spreadsheets, and drafts every property and expense for one bulk approval
 6. [x] Automatic backup: every week, to a storage bucket the owner controls
-7. [ ] First deploy (CI and README are done; `NOTICE.md` comes with the first borrowed code)
+7. [ ] First deploy. Ready: `docs/self-hosting.md`, `pnpm ship`, a private mode (`people` in `hosting.json`), CI, and README. Waiting for the owner's accounts. `NOTICE.md` comes with the first borrowed code
 
 **Found along the way, not built yet**:
 
@@ -97,7 +97,7 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 - Bills that repeat every month or year, and bills not tied to one property, such as umbrella insurance.
 - An undo button. Edits and deletions already record what they replaced, except the bytes of deleted files.
 - Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
-- Self-hosting on Cloudflare's free plan: check that large exports and backups fit its processing limit (10 ms per run).
+- Exports and backups on Cloudflare's free plan, which stops a request after 10 ms of computing. Measured on our own computer on 2026-12-24, with the simulated database included: pages and agent requests 3 to 7 ms, one backup step 30 to 50 ms, an export of 53 files 40 ms. So everyday use fits, and those two probably don't.
 - Backups to a real R2, B2, or S3 bucket. So far they ran against Cloudflare's local S3 server, which checks signatures.
 - Loading a backup or export back into ypuf.
 - Backup to Google Drive or by email, for owners who don't want a bucket.
@@ -155,7 +155,7 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 ## Stage 5: Open it up
 
 **Goal**: Anyone can self-host, and anyone can add a county.
-**Includes**: one-click Cloudflare deploy; self-hosting guide; county pack template and validator; a playbook that lets an agent draft a new county pack; opt-in, anonymous repair price book by area; paid plans above the free limit; security review; landing page.
+**Includes**: one-click Cloudflare deploy; county pack template and validator; a playbook that lets an agent draft a new county pack; opt-in, anonymous repair price book by area; paid plans above the free limit; security review; landing page.
 **Success Criteria**: a fresh Cloudflare account reaches a working install by following only the guide; a third county ships using only the template.
 **Tests**: clean-account deploy; pack validator on good and broken packs.
 **Status**: Not Started
@@ -185,5 +185,5 @@ Moving money, tenant screening, legal advice, filing on anyone's behalf, full do
 - [ ] Make sure upgrade@ypuf.com actually receives mail before launch.
 - [ ] The storage limit per account (1 GB proposed).
 - [ ] A Resend account with ypuf.com verified, and its API key stored as a secret. It sends the sign-in emails (100 a day are free).
-- [ ] Decide on Workers Paid ($5/month). Only the backup email needs it: the free plan can only email addresses verified in your own Cloudflare account.
+- [ ] Decide on Workers Paid ($5/month). Recommended for ypuf.com: weekly backups and big exports probably go over the free plan's 10 ms, and the free plan can only email addresses verified in your own Cloudflare account.
 - [ ] Privacy policy and terms before anyone else's tenant data goes into the hosted version.

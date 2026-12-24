@@ -1,6 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { onUserCreated } from './accounts.ts';
+import { mayComeIn, onUserCreated } from './accounts.ts';
 import { type Auth, createAuth } from './auth.ts';
 import type { AccountContext, Actor, EmailMessage } from './context.ts';
 import { signInEmail } from './email.ts';
@@ -25,11 +26,13 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   not_found: 404,
   conflict: 409,
   limit_reached: 403,
+  unavailable: 503,
 };
 
 export function createApp({ sendEmail }: AppDependencies) {
   const app = new Hono<{ Bindings: Env }>();
   const auths = new WeakMap<Env, Auth>();
+  const signInEmails = new AsyncLocalStorage<{ problem: AppError | null }>();
 
   function authFor(env: Env): Auth {
     const existing = auths.get(env);
@@ -39,7 +42,25 @@ export function createApp({ sendEmail }: AppDependencies) {
       appUrl: env.APP_URL,
       secret: env.BETTER_AUTH_SECRET,
       onUserCreated: (userId) => onUserCreated(env.DB, userId, new Date()),
-      sendSignInCode: (email, code) => sendEmail(env, signInEmail(env.APP_URL, email, code)),
+      sendSignInCode: async (email, code) => {
+        const outcome = signInEmails.getStore() ?? { problem: null };
+        if (!(await mayComeIn(env.DB, email.toLowerCase(), readSettings(env).people))) {
+          outcome.problem = new AppError(
+            'forbidden',
+            'This ypuf is private. Ask its owner to invite this email address.',
+          );
+          return;
+        }
+        try {
+          await sendEmail(env, signInEmail(env.APP_URL, email, code));
+        } catch (error) {
+          outcome.problem = new AppError(
+            'unavailable',
+            "We couldn't send the email. Try again in a few minutes.",
+          );
+          throw error;
+        }
+      },
     });
     auths.set(env, auth);
     return auth;
@@ -70,6 +91,14 @@ export function createApp({ sendEmail }: AppDependencies) {
   });
 
   app.get('/api/health', (c) => c.json({ ok: true }));
+
+  /** Better Auth keeps it to itself when no email went out. The person would wait for a code that never comes. */
+  app.post('/api/auth/email-otp/send-verification-otp', async (c) => {
+    const outcome: { problem: AppError | null } = { problem: null };
+    const response = await signInEmails.run(outcome, () => authFor(c.env).handler(c.req.raw));
+    if (outcome.problem) throw outcome.problem;
+    return response;
+  });
 
   app.all('/api/auth/*', (c) => authFor(c.env).handler(c.req.raw));
   app.all('/.well-known/oauth-authorization-server/*', (c) => authFor(c.env).handler(c.req.raw));

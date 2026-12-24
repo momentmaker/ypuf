@@ -1,0 +1,10 @@
+{
+  "address": "https://rentals.example.com",
+  "databaseId": "the uuid that cf d1 create printed",
+  "emailFrom": "hello@example.com",
+  "people": ["you@example.com"],
+  "contactEmail": "",
+  "propertyLimit": "unlimited",
+  "storageLimitMb": "unlimited",
+  "backupRequestsPerHour": 40
+}

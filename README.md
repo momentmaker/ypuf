@@ -44,12 +44,13 @@ Then open http://localhost:8787. Emails aren't sent while developing. The sign-i
 | `pnpm db:local`                              | Update the database on your computer |
 | `pnpm db:remote`                             | Update the hosted database           |
 | `pnpm set-limit sam@example.com 10 --remote` | Let one account hold more properties |
+| `pnpm ship`                                  | Put this version online              |
 
-`PROPERTY_LIMIT` in `cloudflare.config.ts` sets how many properties each account gets. Self-hosting? Set it to `"unlimited"`, and change `CONTACT_EMAIL` to your own address.
+## Host your own
 
-A step-by-step guide to hosting your own comes with the first public release. The settings are all in `cloudflare.config.ts`. Sign-in emails go through [Resend](https://resend.com) when you set a `RESEND_API_KEY` secret, with Cloudflare's own email as the backup.
+[docs/self-hosting.md](docs/self-hosting.md) goes through it step by step: your own address, in your own Cloudflare account, with no limits unless you set them.
 
-Backups run from the hourly trigger. Everyone's backups share 40 requests each time, to stay within Cloudflare's free plan. On a paid plan you can raise `BACKUP_REQUESTS_PER_HOUR`. The keys to people's buckets are encrypted with your `BETTER_AUTH_SECRET`. If you change it, everyone has to connect their bucket again.
+Sign-in emails go through [Resend](https://resend.com) when you give it a key, with Cloudflare's own email as the backup. The keys to people's backup buckets are encrypted with your `BETTER_AUTH_SECRET`. If you change it, everyone has to connect their bucket again.
 
 ## How it fits together
 

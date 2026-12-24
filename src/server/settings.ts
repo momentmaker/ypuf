@@ -7,6 +7,8 @@ export interface Settings {
   propertyLimit: number;
   storageLimitBytes: number;
   backupRequestsPerHour: number;
+  /** Who may make an account. Null when anyone may. */
+  people: ReadonlySet<string> | null;
   contactEmail: string | null;
   emailFrom: string;
 }
@@ -16,6 +18,7 @@ type SettingVars = Record<
   | 'PROPERTY_LIMIT'
   | 'STORAGE_LIMIT_MB'
   | 'BACKUP_REQUESTS_PER_HOUR'
+  | 'PEOPLE'
   | 'CONTACT_EMAIL'
   | 'EMAIL_FROM',
   string
@@ -36,6 +39,7 @@ export function readSettings(vars: SettingVars): Settings {
     propertyLimit: readLimit('PROPERTY_LIMIT', vars.PROPERTY_LIMIT),
     storageLimitBytes: storageLimitMb === UNLIMITED ? UNLIMITED : storageLimitMb * BYTES_PER_MB,
     backupRequestsPerHour: readLimit('BACKUP_REQUESTS_PER_HOUR', vars.BACKUP_REQUESTS_PER_HOUR),
+    people: vars.PEOPLE === 'anyone' ? null : new Set(vars.PEOPLE.toLowerCase().split(/\s*,\s*/)),
     contactEmail: vars.CONTACT_EMAIL || null,
     emailFrom: vars.EMAIL_FROM,
   };

@@ -6,8 +6,12 @@ export const ORIGIN = 'http://localhost:8787';
 
 export const sentEmails: EmailMessage[] = [];
 
+/** Email to this address never goes out. */
+export const UNDELIVERABLE = 'undeliverable@example.com';
+
 const app = createApp({
   sendEmail: async (_env, message) => {
+    if (message.to === UNDELIVERABLE) throw new Error('No email service would take this');
     sentEmails.push(message);
   },
 });
@@ -18,8 +22,10 @@ let visitorCount = 0;
 export class Browser {
   readonly #cookies = new Map<string, string>();
   readonly #address: string;
+  readonly #env: Cloudflare.Env;
 
-  constructor() {
+  constructor(vars: Partial<Record<keyof Cloudflare.Env, string>> = {}) {
+    this.#env = { ...env, ...vars } as Cloudflare.Env;
     visitorCount += 1;
     this.#address = `10.0.${Math.floor(visitorCount / 250)}.${(visitorCount % 250) + 1}`;
   }
@@ -31,7 +37,7 @@ export class Browser {
       headers.set('cookie', [...this.#cookies].map(([name, value]) => `${name}=${value}`).join('; '));
     }
     const request = new Request(new URL(path, ORIGIN), { ...init, headers, redirect: 'manual' });
-    const response = await app.fetch(request, env, {
+    const response = await app.fetch(request, this.#env, {
       waitUntil: () => {},
       passThroughOnException: () => {},
     } as unknown as ExecutionContext);
@@ -75,6 +81,6 @@ export class Browser {
   }
 }
 
-export function browser(): Browser {
-  return new Browser();
+export function browser(...options: ConstructorParameters<typeof Browser>): Browser {
+  return new Browser(...options);
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { DATABASE_ID } from '../cloudflare.config.ts';
+import { ON_THIS_COMPUTER, readHosting } from './hosting.ts';
 
 export type Where = '--local' | '--remote';
 
@@ -9,7 +9,9 @@ export function isWhere(value: string | undefined): value is Where {
 
 /** Runs `cf d1 <command> <our database> ...` and returns what it printed. */
 export function d1(command: string[], options: string[], where: Where): string {
-  const args = ['d1', ...command, DATABASE_ID, ...options];
-  if (where === '--local') args.push('--local');
+  const isLocal = where === '--local';
+  const hosting = isLocal ? ON_THIS_COMPUTER : readHosting();
+  if (!hosting) throw new Error('There is no hosting.json yet. See docs/self-hosting.md.');
+  const args = ['d1', ...command, hosting.databaseId, ...options, ...(isLocal ? ['--local'] : [])];
   return execFileSync('cf', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 }

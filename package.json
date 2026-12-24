@@ -19,7 +19,7 @@
     "test": "vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "set-limit": "node scripts/set-limit.ts",
-    "deploy": "cf deploy"
+    "ship": "node scripts/ship.ts"
   },
   "dependencies": {
     "@better-auth/mcp": "^1.7.32",
