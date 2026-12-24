@@ -1,0 +1,41 @@
+{
+  "name": "ypuf",
+  "version": "0.0.0",
+  "private": true,
+  "description": "your property, unf*ed. Open-source, agent-native software for landlords who manage their own rentals.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.18.2",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply ypuf --local",
+    "types": "wrangler types worker-configuration.d.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@better-auth/mcp": "^1.7.32",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "better-auth": "^1.7.32",
+    "client-zip": "^2.6.0",
+    "hono": "^5.0.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd"
+    ]
+  }
+}

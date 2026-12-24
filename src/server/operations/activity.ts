@@ -1,0 +1,37 @@
+import { z } from 'zod';
+import { clusterRead } from '../operation.ts';
+import { id } from './fields.ts';
+
+interface ActivityRow extends Record<string, unknown> {
+  beforeJson: string | null;
+}
+
+export const activityOperations = [
+  clusterRead({
+    name: 'list_activity',
+    description:
+      'List what changed in a cluster, newest first: who did it, whether an agent acted for them, and what an edit or deletion replaced.',
+    input: z.strictObject({
+      clusterId: id,
+      limit: z.number().int().min(1).max(200).default(50),
+      offset: z.number().int().min(0).default(0),
+    }),
+    role: 'viewer',
+    findCluster: async (_db, input) => input.clusterId,
+    async read(ctx, { limit, offset }) {
+      const { results } = await ctx.db
+        .prepare(
+          `SELECT a.id, COALESCE(NULLIF(u.name, ''), u.email) AS person, a.agent_name AS agent, a.operation,
+                  a.summary, a.target_id AS targetId, a.before_json AS beforeJson, a.created_at AS createdAt
+           FROM activity_log a LEFT JOIN "user" u ON u.id = a.user_id
+           WHERE a.cluster_id = ? ORDER BY a.created_at DESC, a.rowid DESC LIMIT ? OFFSET ?`,
+        )
+        .bind(ctx.clusterId, limit, offset)
+        .all<ActivityRow>();
+      return results.map(({ beforeJson, ...entry }) => ({
+        ...entry,
+        before: beforeJson === null ? null : JSON.parse(beforeJson),
+      }));
+    },
+  }),
+];

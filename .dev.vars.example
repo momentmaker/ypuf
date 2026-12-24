@@ -1,0 +1,2 @@
+# Copy to .dev.vars. Generate a value with: openssl rand -base64 32
+BETTER_AUTH_SECRET=

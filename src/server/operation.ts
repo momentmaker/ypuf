@@ -1,0 +1,121 @@
+import type { z } from 'zod';
+import type { AccountContext, ClusterContext } from './context.ts';
+import type { AppError } from './errors.ts';
+import type { Role } from './roles.ts';
+
+/**
+ * read: anyone with the role.
+ * write: people, and agents allowed to make changes.
+ * approval: runs at once for a person; from an agent it waits until a person approves it.
+ * person: never available to agents.
+ */
+export type Access = 'read' | 'write' | 'approval' | 'person';
+
+export interface Change<Result> {
+  /**
+   * Applied together with the activity log entry, or not at all.
+   * If the first statement changes no rows, nothing is logged and `refused` is thrown,
+   * so later statements must depend on what the first one wrote.
+   */
+  statements: [D1PreparedStatement, ...D1PreparedStatement[]];
+  refused: AppError;
+  summary: string;
+  targetId: string;
+  before?: unknown;
+  /** Where to log it, when that is not the cluster the operation ran in. Null logs to the account. */
+  logClusterId?: string | null;
+  afterwards?: () => Promise<void>;
+  result: Result;
+}
+
+export type Prepared = { result: unknown } | { change: Change<unknown> };
+
+interface OperationBase {
+  name: string;
+  description: string;
+  input: z.ZodObject;
+  access: Access;
+}
+
+export interface AccountOperation extends OperationBase {
+  scope: 'account';
+  prepare: (ctx: AccountContext, input: unknown) => Promise<Prepared>;
+}
+
+export interface ClusterOperation extends OperationBase {
+  scope: 'cluster';
+  role: Role;
+  findCluster: (db: D1Database, input: unknown) => Promise<string | null>;
+  prepare: (ctx: ClusterContext, input: unknown) => Promise<Prepared>;
+}
+
+export type Operation = AccountOperation | ClusterOperation;
+
+interface Definition<Input extends z.ZodObject> {
+  name: string;
+  description: string;
+  input: Input;
+}
+
+interface ClusterDefinition<Input extends z.ZodObject> extends Definition<Input> {
+  role: Role;
+  findCluster: (db: D1Database, input: z.infer<Input>) => Promise<string | null>;
+}
+
+export function accountRead<Input extends z.ZodObject>(
+  definition: Definition<Input> & {
+    read: (ctx: AccountContext, input: z.infer<Input>) => Promise<unknown>;
+  },
+): AccountOperation {
+  const { read, ...rest } = definition;
+  return {
+    ...rest,
+    access: 'read',
+    scope: 'account',
+    prepare: async (ctx, input) => ({ result: await read(ctx, input as z.infer<Input>) }),
+  };
+}
+
+export function accountChange<Input extends z.ZodObject>(
+  definition: Definition<Input> & {
+    access: 'write' | 'person';
+    change: (ctx: AccountContext, input: z.infer<Input>) => Promise<Change<unknown>>;
+  },
+): AccountOperation {
+  const { change, ...rest } = definition;
+  return {
+    ...rest,
+    scope: 'account',
+    prepare: async (ctx, input) => ({ change: await change(ctx, input as z.infer<Input>) }),
+  };
+}
+
+export function clusterRead<Input extends z.ZodObject>(
+  definition: ClusterDefinition<Input> & {
+    read: (ctx: ClusterContext, input: z.infer<Input>) => Promise<unknown>;
+  },
+): ClusterOperation {
+  const { read, findCluster, ...rest } = definition;
+  return {
+    ...rest,
+    access: 'read',
+    scope: 'cluster',
+    findCluster: (db, input) => findCluster(db, input as z.infer<Input>),
+    prepare: async (ctx, input) => ({ result: await read(ctx, input as z.infer<Input>) }),
+  };
+}
+
+export function clusterChange<Input extends z.ZodObject>(
+  definition: ClusterDefinition<Input> & {
+    access: 'write' | 'approval';
+    change: (ctx: ClusterContext, input: z.infer<Input>) => Promise<Change<unknown>>;
+  },
+): ClusterOperation {
+  const { change, findCluster, ...rest } = definition;
+  return {
+    ...rest,
+    scope: 'cluster',
+    findCluster: (db, input) => findCluster(db, input as z.infer<Input>),
+    prepare: async (ctx, input) => ({ change: await change(ctx, input as z.infer<Input>) }),
+  };
+}

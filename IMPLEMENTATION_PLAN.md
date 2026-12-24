@@ -1,0 +1,169 @@
+# ypuf: your property, unf*ed
+
+An open-source, agent-native app for landlords who manage their own rentals (1 to about 20 properties).
+Hosted at ypuf.com, or deployed by anyone to their own Cloudflare account.
+
+**Promise:** everything a property manager does for you, without the property manager.
+**Launch market:** Travis and Williamson counties, Texas. Then the rest of Texas, then the US.
+
+## Decisions
+
+| Topic            | Decision                                                                                                             | Why                                                                                                            |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| License          | MIT                                                                                                                  | Owner's choice, and matches their other projects. We take code only from MIT and Apache-2.0 projects           |
+| Price            | Free for up to 3 properties. More on request by email, raised by hand. Paid plans later. Users bring their own agent | Keeps early costs and support small. Storage is the main cost, so each account also gets a storage limit       |
+| Limit applies to | The person who created the property. Self-hosters set their own limit, or none                                       | Being invited to someone's cluster never uses up your 3                                                        |
+| Leaving          | One button exports everything: spreadsheets, a complete data file, and every receipt and photo                       | Owner's request. Never blocked by a limit, a bill, or an approval                                              |
+| Name             | "your property, unf*ed" on the landing page and home screen; plain "ypuf" everywhere else                            | Nothing sent to a county, tenant, or accountant swears                                                         |
+| Stack            | TypeScript, Hono, React, Vite, D1, R2 on Cloudflare Workers                                                          | Matches OpenProperty and the owner's other Cloudflare projects                                                 |
+| Sign-in          | Better Auth, for people and for agents (its MCP plugin)                                                              | One permission system instead of two; it supports D1                                                           |
+| Agent access     | Remote MCP server at `/mcp`, stateless `createMcpHandler`, OAuth with dynamic client registration                    | Works with Claude. Third-party guides report it working with Muse, but Meta doesn't document it, so test early |
+| Built-in AI      | None in v1. The app is fully usable by hand                                                                          | Users bring their own agent, so we pay for no AI                                                               |
+| Money            | We record rent. We never move it                                                                                     | Avoids payment processing and its regulation                                                                   |
+| Protests         | The owner files. We prepare                                                                                          | Texas requires registration for paid property tax consulting                                                   |
+| Design           | Impeccable: `PRODUCT.md` first, then the visual world, then screens                                                  | See "Design" below                                                                                             |
+
+## Rules that hold in every stage
+
+1. **One operation layer.** The web app and the agent call the same functions. A test fails if an operation exists in one and not the other.
+2. **Every query is scoped to a cluster and a role.** Tests try to read across clusters for every operation.
+3. **Agents draft, people approve.** Anything that deletes, contacts a tenant, invites someone, or changes access waits for approval on the website, never in the agent's chat.
+4. **Everything is logged** with who did it (person or agent), and can be undone where possible.
+5. **Text from outside is data, not instructions.** That covers receipts, tenant emails, and listings.
+6. **Export and delete work from day one.** A new table or file type ships with its export. A test fails if a table is missing from it.
+7. **County data holds property facts only.** We drop owner names and mailing addresses on import.
+
+## Data model (first cut)
+
+`users`, `account_limits`, `clusters`, `memberships` (admin, manager, viewer), `invitations`, `owners` (a person or an LLC), `properties` (one cluster), `property_owners` (shares),
+`expenses`, `files`, `approvals`, `activity_log`. An agent has no membership of its own: it acts for the person who connected it and can never do more than that person. Later: `units`, `tenants`, `leases`, `rent_charges`, `payments`, `work_orders`, `protests`, `listings`.
+
+County data lives in its own database per county, kept under 500 MB so it fits Cloudflare's free plan for people who self-host.
+
+## Code we reuse
+
+| Source                                  | License | What we take                                                                                                                                  |
+| --------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clawnify/OpenProperty`                 | MIT     | Rent ledger, bank statement import and matching, late-rent reminders, work orders. Replace its two `@clawnify` packages (no license listed)   |
+| `ChallengerA91/tx-property-tax-protest` | MIT     | Texas deadlines, sourced law notes, county filing details, unequal-appraisal and income calculations. Python, so port the logic to TypeScript |
+
+**Never copy or port code from** Rentular or HaVeWa (AGPL-3.0), current MicroRealEstate (non-commercial), or Hearth (no license).
+We write roles, agent logins, and email intake ourselves.
+
+Keep original copyright notices and list every source in `NOTICE.md`. Read, not run, as of 2026-12-23: run each project's tests before porting from it.
+
+## What the county data says
+
+Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-homestead home" means a residential building over
+400 sq ft without a homestead exemption: mostly rentals, but also second homes and builder inventory.
+
+|                               | Filed by owner | Filed by an agent |
+| ----------------------------- | -------------- | ----------------- |
+| Non-homestead homes protested | 2,751          | 21,271            |
+| Got a lower value             | 38%            | 67%               |
+| Median cut when lowered       | $14,028        | $8,599            |
+
+- At a tax rate of roughly 2%, a typical owner win is worth about $280 a year per house.
+- Only 523 of 51,683 non-homestead homes (1%) had the expiring 20% cap holding their value down. The cap is a footnote here, not the pitch.
+- 47% of non-homestead homes already protest, nearly all through agents. Our opening is the 38% versus 67% gap.
+
+**Sources**
+
+- Williamson: daily open data API at `data.wcad.org`. Values and addresses `ij43-xknu`, building details `cvyp-ab5t`, exemptions `nbn7-h4pp`, protest results `yfdh-r8zz`.
+- Travis: bulk downloads at `traviscad.org/publicinformation` (557 MB fixed-width export plus layout file). Last year's preliminary values were posted March 25. Use the downloads only: the search site says it is not for bulk transfer.
+- Neither publishes sale prices, because Texas doesn't require disclosure. Our automatic case is unequal appraisal (Tax Code 41.43(b)(3)). Sales evidence comes from the owner or their agent.
+
+---
+
+## Stage 1: Foundation
+
+**Goal**: A landlord signs in, adds properties to a cluster, invites people, and logs expenses with receipts, in the browser or through their agent.
+**Slices**:
+
+1. [ ] Core: operations, clusters, roles, invitations, owners and LLC shares, properties with the 3-property limit, expenses in Schedule E categories, approvals, activity log
+2. [ ] Files and leaving: receipt and photo upload, full export, delete everything
+3. [ ] Sign-in for people (email code) and agents (`/mcp`)
+4. [ ] Home screen and the everyday screens, designed with the owner through Impeccable
+5. [ ] Shoebox import: the owner's agent reads their email, folders, and spreadsheets, and drafts every property and expense for one bulk approval
+6. [ ] Automatic backup: a scheduled full export to storage the user controls
+7. [ ] CI, `NOTICE.md`, README, first deploy
+       **Success Criteria**:
+
+- Claude, connected to `/mcp`, adds a property and files a receipt photo as a categorized expense.
+- A viewer cannot change anything, by browser or by agent.
+- A year of expenses exports by property and Schedule E line.
+- A fourth property is refused with how to ask for more, and raising the limit by hand lets it through.
+- An account exports completely, and the export opens in a spreadsheet without ypuf.
+  **Tests**: role matrix for every operation; cross-cluster access attempts; web and agent operation parity; approval required for each risky action; receipt file limits and types; export totals match the ledger.
+  **Status**: In Progress
+
+## Stage 2: Property tax, live before notices arrive
+
+**Goal**: Enter an address, see whether each rental is appraised above similar homes, and get a ready-to-file protest for every one worth protesting.
+**Deadline**: working on 2026 data by mid-March 2027; loads 2027 preliminary values when posted. General protest deadline: May 17, 2027.
+**Includes**: import jobs for both counties; address matching; comparable selection; an odds estimate from past results (Williamson; Travis if its data allows); deadlines; bulk protest packets; filing playbook; results tracking. A public address check with no account, as the way people find us.
+**Success Criteria**:
+
+- The owner's own properties in both counties match the district's records exactly.
+- 20 properties produce 20 packets in one action.
+- Every packet shows each comparable, its source, and the math.
+  **Tests**: parser against real sample rows from each county; comparable selection on fixed cases; deadline rules including weekends and late notices; re-running past protests to check the odds estimate; packet totals recomputed independently.
+  **Open question**: why owners win less often. Check how many withdrew or missed the hearing before promising to close the gap.
+  **Status**: Not Started
+
+## Stage 3: Run the rental
+
+**Goal**: Know who paid, chase who didn't, and track repairs.
+**Includes**: tenants, leases, monthly charges, bank statement import and matching, reminder drafts, work orders and vendors, lease-end alerts, a forwarding email address for bills and receipts. Also:
+
+- **Monday report**: a weekly summary with the few items that need a yes.
+- **Unit sticker**: a QR code in each unit to report a repair with photos and find the water shutoff. No tenant login.
+- **Deadline keeper**: state rules as data. Texas first: deposit refund or itemized list within 30 days of move-out (Property Code 92.103), rekey within 7 days of turnover (92.156), late fee limits (92.019).
+- **Move-in and move-out record**: dated photos by room, compared side by side to support deposit deductions.
+
+**Success Criteria**: a real bank CSV matches a month of rent with every uncertain match held for review; no message reaches a tenant without approval.
+**Tests**: matching cases ported from OpenProperty; partial, late, and combined payments; duplicate imports; reminder timing; hostile text in an inbound email changes nothing.
+**Status**: Not Started
+
+## Stage 4: Fill the vacancy
+
+**Goal**: Turn photos and facts into a listing any personal agent can post.
+**Includes**: listing builder; playbooks for Zillow and HotPads; fair housing wording check; the playbook format documented so others can contribute.
+**Before building**: confirm Zillow's terms allow an owner's agent to post, and apply for its official rental feed (approval plus 4 to 6 weeks of testing).
+**Success Criteria**: one property goes from photos to a complete posting package; Muse and Claude can both follow the playbook.
+**Tests**: required fields per site; wording check on known violations; playbook format validation.
+**Status**: Not Started
+
+## Stage 5: Open it up
+
+**Goal**: Anyone can self-host, and anyone can add a county.
+**Includes**: one-click Cloudflare deploy; self-hosting guide; county pack template and validator; a playbook that lets an agent draft a new county pack; opt-in, anonymous repair price book by area; paid plans above the free limit; security review; landing page.
+**Success Criteria**: a fresh Cloudflare account reaches a working install by following only the guide; a third county ships using only the template.
+**Tests**: clean-account deploy; pack validator on good and broken packs.
+**Status**: Not Started
+
+---
+
+## Design
+
+1. `PRODUCT.md` is written (2026-12-23).
+2. `/impeccable shape` for the home screen: the list of what's f*ed, ranked by dollars and deadline.
+3. Choose the visual world with the owner, then build. `DESIGN.md` is written from the finished screens.
+4. Every stage ends with `/impeccable critique` and `/impeccable audit`.
+
+The app is a tool people use to finish a task, so clarity comes first there. The landing page is where the personality goes.
+Swearing never appears in anything sent to a county, tenant, or accountant.
+
+## Not doing
+
+Moving money, tenant screening, legal advice, filing on anyone's behalf, full double-entry accounting, native mobile apps.
+
+## Needs the owner
+
+- [ ] Renew ypuf.com (expires 2027-02-24).
+- [ ] Two or three real addresses per county for testing (keep them out of the public repo).
+- [x] Pick from the proposed additions: all of them (2026-12-23).
+- [ ] An address for "I need more than 3 properties" emails, such as hello@ypuf.com.
+- [ ] The storage limit per account (1 GB proposed).
+- [ ] Workers Paid ($5/month) before launch: the free plan can only email addresses verified in your own Cloudflare account, so sign-in codes for other people need it.
+- [ ] Privacy policy and terms before anyone else's tenant data goes into the hosted version.
