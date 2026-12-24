@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { type MadeUpHome, madeUpSql } from './counties/made-up.ts';
 import { type Offer, worthLoading } from './counties/newest.ts';
-import { type Parcel, type Roll, toSqlFiles } from './counties/parcel.ts';
+import { MADE_UP, type Parcel, type Roll, toSqlFiles } from './counties/parcel.ts';
 import { downloadTravis, offersOfTravis, readTravis } from './counties/travis.ts';
 import { downloadWilliamson, offersOfWilliamson, readWilliamson } from './counties/williamson.ts';
 import { d1, type Where } from './database.ts';
@@ -25,6 +26,8 @@ Or homes that don't exist, for showing ypuf to people.
 
 /** Fewer than this means the district changed its format, and loading would throw good data away. */
 const FEWEST_HOMES = 150_000;
+const MOST_TRIES = 4;
+const SECONDS_BETWEEN_TRIES = 60;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -91,15 +94,27 @@ function writeSql(name: string, files: string[], now: Date): void {
 }
 
 /** The database remembers which files it has run, so a load that stops can go on where it was. */
-function load(name: string): void {
+async function load(name: string): Promise<void> {
   if (!where) return;
-  d1(['migrations', 'apply'], ['--dir', folderOf(name), '--table', 'loads'], where, 'counties');
-  console.log('Loaded.');
+  for (let tries = 1; ; tries += 1) {
+    try {
+      d1(['migrations', 'apply'], ['--dir', folderOf(name), '--table', 'loads'], where, 'counties');
+      console.log('Loaded.');
+      return;
+    } catch (error) {
+      // The county has no records until all of it is in, so this is worth another try.
+      if (tries === MOST_TRIES) throw error;
+      console.error(`The load stopped partway. Going on in ${SECONDS_BETWEEN_TRIES} seconds.`);
+      await setTimeout(SECONDS_BETWEEN_TRIES * 1000);
+    }
+  }
 }
 
 function readLoaded(): Map<string, Offer> {
   if (!where) return new Map();
-  const sql = 'SELECT county, tax_year, stage FROM rolls';
+  // Made-up homes have a roll as well, but no county ever loaded that one.
+  const sql = `SELECT county, tax_year, stage FROM rolls WHERE EXISTS
+    (SELECT 1 FROM parcels WHERE parcels.county = rolls.county AND account NOT LIKE '${MADE_UP}%')`;
   const [{ results }] = JSON.parse(d1(['raw'], ['--sql', sql], where, 'counties')) as [
     { results: { rows: [county: string, taxYear: number, stage: Roll['stage']][] } },
   ];
@@ -129,7 +144,7 @@ async function loadNew(): Promise<void> {
       const values = await fetchNew();
       if (!values) continue;
       writeCounty(name, values);
-      load(name);
+      await load(name);
     } catch (error) {
       // The other county can still load.
       console.error(error);
@@ -151,7 +166,7 @@ async function run(): Promise<void> {
   else if (what === 'williamson') writeCounty(what, await fetchWilliamson(stage));
   else if (what === 'travis' && file) writeCounty(what, await readTravis(file, stage));
   else return explain();
-  load(what);
+  await load(what);
 }
 
 await run();

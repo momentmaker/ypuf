@@ -44,14 +44,16 @@ describe('counting', () => {
 describe('words that the server wrote in English', () => {
   const fromServer = {
     'Add bill {0}, due {1}': '添加账单“{0}”，{1} 到期',
-    'Mark as {0}': '标记为{0}',
+    'Mark as {0}': '标记为{0*}',
+    'Invite {0} to {1} as {2}': '邀请 {0} 加入 {1}，角色是{2*}',
+    manager: '管理者',
+    Home: '首页',
     paid: '已付',
     'Email “{0}” to {1}': '把“{0}”发邮件给 {1}',
     '{0}, Unit {1}': '{0} {1} 单元',
     'Unit {0}:': '{0} 单元：',
     'Rent from {0}': '{0} 的房租',
     '{0} house': '{0} 处房子',
-    '{0} houses': '{0} 处房子',
     'This bill is already paid.': '这张账单已经付过了。',
   };
 
@@ -63,6 +65,11 @@ describe('words that the server wrote in English', () => {
     ['12 houses', '12 处房子'],
     ['Oakline house', 'Oakline house'],
     ['Fourth Street, Unit A', 'Fourth Street A 单元'],
+    ['Invite a@example.com to Home as manager', '邀请 a@example.com 加入 Home，角色是管理者'],
+    ['Juniper 4', 'Juniper 4'],
+    ['Marlin 3', 'Marlin 3'],
+    ['January 31', '1月31日'],
+    ['Jan 31, 2027', '2027年1月31日'],
     ['Email “Rent for Oak St, Unit A” to dana', '把“Rent for Oak St, Unit A”发邮件给 dana'],
   ])('turn “%s” into “%s”', (english, chinese) => {
     speak({ locale: 'zh-CN', words: {}, fromServer });

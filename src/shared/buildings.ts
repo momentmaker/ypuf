@@ -1,5 +1,5 @@
 import type { PropertyKind } from './records.ts';
-import { t } from './translate.ts';
+import { isEnglish, t } from './translate.ts';
 
 interface BuildingFacts {
   label: string;
@@ -48,3 +48,7 @@ export function usualUnitNames(count: number): string[] {
     count <= 4 ? String.fromCharCode('A'.charCodeAt(0) + i) : String(i + 1),
   );
 }
+
+/** A place from the server, such as "Oakline house, Unit B". Its name is the owner's, so only the unit is translated. */
+export const placeWords = (place: string): string =>
+  isEnglish() ? place : place.replace(/, Unit ([\w-]+)$/, (_, unit: string) => ` ${unitWords(unit)}`);

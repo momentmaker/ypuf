@@ -1,3 +1,4 @@
+import { TAX_BILL_TITLE } from '../../shared/bills.ts';
 import { fromCents } from '../../shared/money.ts';
 import { type CountyHome, USUAL_TAX_RATE } from '../../shared/taxes.ts';
 import { type AccountContext, YPUF_NAME } from '../context.ts';
@@ -5,7 +6,6 @@ import { execute } from '../execute.ts';
 import { COVERED_STATE, homesOf, SELECT_TAX_PROPERTY, type TaxProperty } from './standing.ts';
 
 const MOST_PER_RUN = 50;
-const TITLE = 'Property tax';
 /** Texas counties send bills from October on, and most have by the middle of November. */
 const FIRST_DAY = '10-15';
 /** Tax Code section 31.02: a bill is late on February 1. */
@@ -100,7 +100,7 @@ export async function addTaxBills(base: Omit<AccountContext, 'actor'>): Promise<
     try {
       await execute({ ...base, actor }, 'create_bill', {
         propertyId: property.propertyId,
-        title: TITLE,
+        title: TAX_BILL_TITLE,
         category: 'taxes',
         dueOn: season.dueOn,
         estimate: estimateTax(property, homes[i] ?? null),

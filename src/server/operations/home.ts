@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { type EveryMonths, isAddedTaxBill } from '../../shared/bills.ts';
 import type { CategoryId } from '../../shared/categories.ts';
 import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
 import type {
@@ -40,21 +41,27 @@ function query(ctx: AccountContext, sql: string, ...values: string[]): D1Prepare
   return ctx.db.prepare(sql).bind(ctx.actor.userId, ...values);
 }
 
-type BillRow = Omit<AtProperty<BillNeed>, 'kind' | 'amount' | 'estimate'> & {
+type BillRow = Omit<AtProperty<BillNeed>, 'kind' | 'amount' | 'estimate' | 'isAdded'> & {
+  vendor: string | null;
+  everyMonths: EveryMonths | null;
   cents: number | null;
   estimateCents: number | null;
 };
 /** One that pays itself needs nobody. */
 const DUE_BILLS = `
   SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, estimate_cents AS estimateCents,
-         due_on AS due FROM bills
+         due_on AS due, vendor, every_months AS everyMonths FROM bills
   WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND pays_itself = 0 AND due_on <= ?2`;
-const toBillNeed = ({ cents, estimateCents, ...bill }: BillRow): AtProperty<BillNeed> => ({
-  kind: 'bill',
-  ...bill,
-  amount: cents === null ? null : fromCents(cents),
-  estimate: cents === null && estimateCents !== null ? fromCents(estimateCents) : null,
-});
+function toBillNeed({ cents, estimateCents, vendor, everyMonths, ...bill }: BillRow): AtProperty<BillNeed> {
+  const amount = cents === null ? null : fromCents(cents);
+  return {
+    kind: 'bill',
+    ...bill,
+    amount,
+    estimate: amount === null && estimateCents !== null ? fromCents(estimateCents) : null,
+    isAdded: isAddedTaxBill({ ...bill, amount, vendor, everyMonths, expenseId: null }),
+  };
+}
 const billNeeds: NeedSource = {
   statement: (ctx, today) =>
     query(ctx, `${DUE_BILLS} AND property_id IS NOT NULL`, daysAfter(today, DAYS_AHEAD)),

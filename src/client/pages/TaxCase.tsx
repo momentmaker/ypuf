@@ -14,6 +14,7 @@ import {
 } from '../../shared/taxes.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
+import { leaveTaxToLender } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import {
@@ -64,7 +65,10 @@ export function TaxCasePage() {
 function YearlyBill({ taxes }: { taxes: PropertyTaxes }) {
   const { propertyId, clusterId, lenderPays } = taxes;
   const { canWrite } = useRole(clusterId);
-  const change = useAction(() => op('set_tax_payer', { propertyId, lenderPays: !lenderPays }));
+  const change = useAction(async () => {
+    if (lenderPays) await op('set_tax_payer', { propertyId, lenderPays: false });
+    else await leaveTaxToLender(clusterId, propertyId);
+  });
   if (taxes.state !== 'TX') return null;
   return (
     <Section title={t`Your tax bill`}>

@@ -1,23 +1,13 @@
-import { chooseLanguage, type Dictionary, type Language, speak } from '../shared/translate.ts';
+import { chooseLanguage, type Dictionary, type Language, writeIn } from '../shared/translate.ts';
 import { zh } from '../shared/zh.ts';
 
 const DICTIONARIES: Record<Language, Dictionary | null> = { en: null, zh };
 
-/**
- * Writes something in somebody's language, such as an email. `write` can't wait for anything, because the server
- * writes for many people at once and they all share the dictionary.
- */
-export function inLanguage<Words>(
+/** Such as an email. See `writeIn` for why it can't wait for anything. */
+export const inLanguage = <Words>(
   language: Language,
   write: () => Words extends Promise<unknown> ? never : Words,
-): Words {
-  speak(DICTIONARIES[language]);
-  try {
-    return write();
-  } finally {
-    speak(null);
-  }
-}
+): Words => writeIn(DICTIONARIES[language], write);
 
 /** Our own pages say which language they are in. Anything else says what its browser is set to. */
 export function languageOf(headers: Headers): Language {

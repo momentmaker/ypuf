@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { dayName, dayOf, fileSize, localDate } from '../../shared/format.ts';
 import { FILE_KINDS, type FileKind, type ListedFile } from '../../shared/records.ts';
-import { known, t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -149,6 +149,12 @@ interface FileRowProps {
   canWrite: boolean;
 }
 
+/** Such as "$61.27, Pecan Hardware, Supplies". The tax line comes last. */
+function belongsToWords(words: string): string {
+  const parts = words.split(', ');
+  return [...parts.slice(0, -1), say(parts.at(-1) ?? '')].join(', ');
+}
+
 function FileRow({ file, properties, canWrite }: FileRowProps) {
   const today = localDate(new Date());
   const canMove = canWrite && file.kind !== 'receipt';
@@ -160,9 +166,7 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
         <span>
           <span className="name">{file.name}</span>
           {!canMove && (
-            <span className="soft">
-              {file.belongsTo?.split(', ').map(known).join(', ') ?? t`Not filed yet`}
-            </span>
+            <span className="soft">{file.belongsTo ? belongsToWords(file.belongsTo) : t`Not filed yet`}</span>
           )}
         </span>
       </a>

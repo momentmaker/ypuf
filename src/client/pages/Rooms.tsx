@@ -1,8 +1,9 @@
 import { type FormEvent, useState } from 'react';
 import { useParams } from 'react-router';
+import { placeWords } from '../../shared/buildings.ts';
 import { dayName, localDate } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
-import { say, t } from '../../shared/translate.ts';
+import { known, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -29,15 +30,15 @@ function Rooms({ lease }: { lease: LeaseDetail }) {
   const { canWrite } = useRole(lease.clusterId);
   const [added, setAdded] = useState<string[]>([]);
   const { notes, photos } = lease.condition;
-  const known = [...new Set([...notes, ...photos].map(({ room }) => room))];
+  const inUse = [...new Set([...notes, ...photos].map(({ room }) => room))];
   const suggested = canWrite ? USUAL_ROOMS : [];
-  const rooms = [...suggested, ...[...known, ...added].filter((room) => !suggested.includes(room))].filter(
+  const rooms = [...suggested, ...[...inUse, ...added].filter((room) => !suggested.includes(room))].filter(
     (room, i, all) => all.indexOf(room) === i,
   );
   return (
     <Page
       title={t`Move-in and move-out`}
-      subtitle={`${namesOf(lease.tenants)}, ${say(lease.place)}`}
+      subtitle={`${namesOf(lease.tenants)}, ${placeWords(lease.place)}`}
       back={{ to: `/leases/${lease.id}`, label: t`The lease` }}
     >
       <div className="toolbar">
@@ -58,8 +59,8 @@ function Rooms({ lease }: { lease: LeaseDetail }) {
         </thead>
         <tbody>
           {rooms.map((room) => (
-            <tr key={room} className={known.includes(room) ? '' : 'untouched'}>
-              <th scope="row">{say(room)}</th>
+            <tr key={room} className={inUse.includes(room) ? '' : 'untouched'}>
+              <th scope="row">{known(room)}</th>
               {(['in', 'out'] as const).map((moment) => (
                 <td key={moment}>
                   <RoomThen lease={lease} room={room} moment={moment} canWrite={canWrite} />
@@ -97,7 +98,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
   const saveIfChanged = () => {
     if (note.trim() !== saved) void save.run();
   };
-  const label = t`${say(room)} at ${MOMENT_WORDS[moment].toLowerCase()}`;
+  const label = t`${known(room)} at ${MOMENT_WORDS[moment].toLowerCase()}`;
   return (
     <div className="room-then">
       <p className="moment">{MOMENT_WORDS[moment]}</p>

@@ -1,10 +1,10 @@
-import { type EveryMonths, repeatWords, splitLoanPayment } from '../shared/bills.ts';
+import { type EveryMonths, isAddedTaxBill, repeatWords, splitLoanPayment } from '../shared/bills.ts';
 import type { CategoryId } from '../shared/categories.ts';
 import { deadline, longDay, readAmount, wholeAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Bill, BillLoan } from '../shared/records.ts';
 import { t } from '../shared/translate.ts';
-import { ApiError } from './api.ts';
+import { ApiError, op } from './api.ts';
 import { toPropertyId } from './draft.ts';
 
 /** What landlords usually pay, with the tax line and how often it comes. */
@@ -138,4 +138,11 @@ export function monthlyTotal(bills: Bill[]): string | null {
     0,
   );
   return fromCents(Math.round(cents / 100) * 100);
+}
+
+/** Says that the lender pays, and takes away the bill that ypuf added for it. Bills the owner made stay. */
+export async function leaveTaxToLender(clusterId: string, propertyId: string): Promise<void> {
+  await op('set_tax_payer', { propertyId, lenderPays: true });
+  const bills = await op<Bill[]>('list_bills', { clusterId, propertyId });
+  for (const { id } of bills.filter(isAddedTaxBill)) await op('delete_bill', { billId: id });
 }

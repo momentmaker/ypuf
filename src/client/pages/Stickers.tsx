@@ -4,7 +4,7 @@ import { useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { PropertyWithOwners, Unit } from '../../shared/records.ts';
 import type { Sticker } from '../../shared/repairs.ts';
-import { alsoKnows } from '../../shared/sticker-words.ts';
+import { alsoKnows, type StickerPlace } from '../../shared/sticker-words.ts';
 import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
@@ -69,7 +69,7 @@ function Stickers({ property, stickers }: { property: PropertyWithOwners; sticke
         const sticker = stickers.find(({ unitId }) => unitId === (unit?.id ?? null));
         const title = unit === null ? nameOf(property) : unitWords(unit.name);
         const { street, city, state, zip } = property;
-        const address = `${unit === null ? '' : `${unitWords(unit.name)}, `}${street}, ${city}, ${state} ${zip}`;
+        const place = { unit: unit?.name ?? null, address: `${street}, ${city}, ${state} ${zip}` };
         const isLeftOut = !sticker?.isOn || (printing !== null && printing !== sticker.id);
         return (
           <div key={unit?.id ?? 'whole'} className={isLeftOut ? 'section not-printed' : 'section'}>
@@ -77,7 +77,7 @@ function Stickers({ property, stickers }: { property: PropertyWithOwners; sticke
               <OneSticker
                 sticker={sticker}
                 title={title}
-                address={address}
+                place={place}
                 canWrite={canWrite}
                 onPrint={() => print(sticker.id)}
               />
@@ -100,12 +100,12 @@ function Stickers({ property, stickers }: { property: PropertyWithOwners; sticke
 interface OneStickerProps {
   sticker: Sticker;
   title: string;
-  address: string;
+  place: StickerPlace;
   canWrite: boolean;
   onPrint: () => void;
 }
 
-function OneSticker({ sticker, title, address, canWrite, onPrint }: OneStickerProps) {
+function OneSticker({ sticker, title, place, canWrite, onPrint }: OneStickerProps) {
   const { id: stickerId, url, isOn } = sticker;
   const [isEditing, setEditing] = useState(false);
   const turn = useAction(() => op('update_sticker', { stickerId, isOn: !isOn }));
@@ -122,7 +122,7 @@ function OneSticker({ sticker, title, address, canWrite, onPrint }: OneStickerPr
         <>
           {isOn ? (
             <>
-              <PrintedSticker sticker={sticker} address={address} />
+              <PrintedSticker sticker={sticker} place={place} />
               {sticker.waterShutoff === null && (
                 <p className="sticker-hint not-printed">{t`It doesn’t say where the water shuts off. That’s the part that saves the floor.`}</p>
               )}

@@ -26,7 +26,7 @@ import { WorkAdvice } from '../ui/WorkAdvice.tsx';
 import { Worksheet } from '../ui/Worksheet.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 import './tax-time.css';
-import { known, plural, say, t } from '../../shared/translate.ts';
+import { isEnglish, known, plural, say, t } from '../../shared/translate.ts';
 import { tx } from '../rich.tsx';
 
 const TITLE = t`Tax time`;
@@ -69,6 +69,9 @@ function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
         </span>
       </div>
       <p className="after no-print">{t`Your year laid out like Schedule E, for you or your tax preparer to copy over. It’s a worksheet, not tax advice, and ypuf doesn’t file anything.`}</p>
+      {!isEnglish() && (
+        <p className="no-print">{t`This page prints in Chinese. For your tax preparer, get the spreadsheet. It’s in English.`}</p>
+      )}
       <Problem error={error} />
       {error && !sheet && (
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>

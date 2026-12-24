@@ -14,7 +14,7 @@ const server = import.meta.glob<string>('../../src/server/**/*.ts', {
 
 const LETTERS = /[A-Za-z]{2}/;
 const used = new Set(Object.values(files).flatMap(keysIn));
-const placesIn = (text: string): Set<string> => new Set(text.match(/\{\d+\}/g));
+const placesIn = (text: string): Set<string> => new Set(text.match(/\{\d+/g));
 
 describe('the Chinese dictionary', () => {
   it('has everything the pages and the emails say', () => {

@@ -29,6 +29,7 @@ const bill = (fields: Partial<BillNeed> = {}): BillNeed => ({
   estimate: null,
   due: '2027-01-31',
   category: 'taxes',
+  isAdded: false,
   ...fields,
 });
 const receipt: ReceiptNeed = {

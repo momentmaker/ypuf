@@ -1,4 +1,5 @@
 import { monthsAfter } from './dates.ts';
+import type { Bill } from './records.ts';
 import { t } from './translate.ts';
 
 /** How often a bill can come, in months. */
@@ -41,4 +42,16 @@ export function splitLoanPayment(cents: number, { rate, balanceCents, escrowCent
   const charged = Math.round((balanceCents * rate) / THOUSANDTHS_OF_A_PERCENT / 12);
   const interest = Math.min(charged, cents - escrow);
   return { interestCents: interest, principalCents: cents - escrow - interest, escrowCents: escrow };
+}
+
+/** What ypuf calls the property tax bill that it adds each fall. */
+export const TAX_BILL_TITLE = 'Property tax';
+
+/** A bill that ypuf added and nobody has touched, so nothing is lost when it goes. */
+export function isAddedTaxBill(
+  bill: Pick<Bill, 'title' | 'vendor' | 'category' | 'amount' | 'everyMonths' | 'expenseId'>,
+): boolean {
+  const { title, vendor, category, amount, everyMonths, expenseId } = bill;
+  const isUntouched = vendor === null && amount === null && everyMonths === null && expenseId === null;
+  return title === TAX_BILL_TITLE && category === 'taxes' && isUntouched;
 }

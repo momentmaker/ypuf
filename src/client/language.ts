@@ -10,9 +10,14 @@ export const languageNow = (): Language =>
 /** Call this before anything else loads, because many words are looked up only once. */
 export async function learnWords(): Promise<void> {
   if (languageNow() !== 'zh') return;
-  const { zh } = await import('../shared/zh.ts');
-  speak(zh);
-  document.documentElement.lang = 'zh-Hans';
+  try {
+    const { zh } = await import('../shared/zh.ts');
+    speak(zh);
+    document.documentElement.lang = 'zh-Hans';
+  } catch (error) {
+    // English beats an empty page for someone who is looking for the water shutoff.
+    console.error(error);
+  }
 }
 
 /** The page loads again, so that every word on it changes. */

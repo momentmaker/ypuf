@@ -15,7 +15,8 @@ export function chooseLanguage(chosen: string | null, browser: readonly string[]
 
 /**
  * The key is the English in the code, with {0}, {1} where its values go. `fromServer` is for what the server says in
- * English, such as an error or a line of the log.
+ * English, such as an error or a line of the log. There, {0*} in the translation is a value to translate as well, such
+ * as a role. Without the star it's a name that somebody typed, which stays as it is.
  */
 export interface Dictionary {
   /** For dates and numbers. */
@@ -30,6 +31,23 @@ const patternsOf = new WeakMap<Dictionary, Pattern[]>();
 
 export function speak(words: Dictionary | null): void {
   dictionary = words;
+}
+
+/**
+ * Writes something in another language than the page, such as a letter in English. `write` can't wait for anything,
+ * because everybody shares the dictionary.
+ */
+export function writeIn<Words>(
+  words: Dictionary | null,
+  write: () => Words extends Promise<unknown> ? never : Words,
+): Words {
+  const before = dictionary;
+  dictionary = words;
+  try {
+    return write();
+  } finally {
+    dictionary = before;
+  }
 }
 
 export const pageLocale = (): string => dictionary?.locale ?? 'en-US';
@@ -47,12 +65,12 @@ export function translationOf(parts: readonly string[]): Piece[] | null {
   return translated === undefined ? null : cut(translated);
 }
 
-type Piece = string | { index: number };
+type Piece = string | { index: number; isWords: boolean };
 
 function cut(translated: string): Piece[] {
-  return translated.split(/(\{\d+\})/).flatMap((piece): Piece[] => {
-    const [, index] = /^\{(\d+)\}$/.exec(piece) ?? [];
-    if (index !== undefined) return [{ index: Number(index) }];
+  return translated.split(/(\{\d+\*?\})/).flatMap((piece): Piece[] => {
+    const [, index, star] = /^\{(\d+)(\*?)\}$/.exec(piece) ?? [];
+    if (index !== undefined) return [{ index: Number(index), isWords: star === '*' }];
     return piece === '' ? [] : [piece];
   });
 }
@@ -99,7 +117,8 @@ function sayList(english: string): string | null {
   return null;
 }
 
-const ENGLISH_DAY = /^([A-Z][a-z]{2,8}) (\d{1,2})(?:, (\d{4}))?$/;
+const ENGLISH_DAY =
+  /^(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) (\d{1,2})(?:, (\d{4}))?$/;
 
 /** A day in an English sentence, such as "January 31" or "Jan 31, 2027". Null for anything else. */
 function sayDay(english: string): string | null {
@@ -114,17 +133,24 @@ function sayDay(english: string): string | null {
   });
 }
 
-interface Pattern {
-  rule: RegExp;
-  translated: string;
-  /** More fixed letters make a surer match. */
-  certainty: number;
-  /** For each value: somebody's own words, which stay as they are. */
-  isQuote: boolean[];
+const COUNT = /^([\d,.]+) ([a-z][a-z -]*)$/;
+
+/** Such as "3 bills". Null for anything else, such as "Oakline house". */
+function sayCount(english: string): string | null {
+  const [, count = '', noun = ''] = COUNT.exec(english) ?? [];
+  const one = [noun, noun.replace(/s$/, ''), noun.replace(/ies$/, 'y')];
+  const translated = one.map((word) => find(`{0} ${word}`)).find((words) => words !== undefined);
+  return count !== '' && translated !== undefined ? fill(translated, [count]) : null;
 }
 
-/** Such as "{0} houses". Without a number it's a name, such as "Oakline house". */
-const COUNTED = /^\{0\} [a-z ]+$/;
+const find = (key: string): string | undefined => dictionary?.fromServer[key] ?? dictionary?.words[key];
+
+interface Pattern {
+  rule: RegExp;
+  pieces: Piece[];
+  /** More fixed letters make a surer match. */
+  certainty: number;
+}
 
 /** Fewer fixed letters than this would match almost anything. A page has more short phrases than the server. */
 const FEWEST_LETTERS = { words: 12, fromServer: 3 };
@@ -132,41 +158,34 @@ const FEWEST_LETTERS = { words: 12, fromServer: 3 };
 const toPatterns = (words: Dictionary, from: keyof typeof FEWEST_LETTERS): Pattern[] =>
   Object.entries(words[from]).flatMap(([key, translated]) => {
     const fixed = key.split(/\{\d+\}/);
-    if (fixed.length === 1 || fixed.join('').replace(/\W/g, '').length < FEWEST_LETTERS[from]) return [];
+    const isCount = /^\{0\} [a-z -]+$/.test(key);
+    const letters = fixed.join('').replace(/\W/g, '').length;
+    if (isCount || fixed.length === 1 || letters < FEWEST_LETTERS[from]) return [];
     const rule = fixed
       .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      .reduce((sofar, part) => {
-        if (COUNTED.test(key)) return `${sofar}([\\d,.]+)${part}`;
-        return `${sofar}${sofar.endsWith('Unit ') ? '([\\w-]{1,12})' : '(.+?)'}${part}`;
-      });
-    return {
-      rule: new RegExp(`^${rule}$`, 's'),
-      translated,
-      certainty: fixed.join('').length,
-      isQuote: fixed.slice(0, -1).map((part) => part.endsWith('“')),
-    };
+      .reduce((sofar, part) => `${sofar}${sofar.endsWith('Unit ') ? '([\\w-]{1,12})' : '(.+?)'}${part}`);
+    return { rule: new RegExp(`^${rule}$`, 's'), pieces: cut(translated), certainty: fixed.join('').length };
   });
 
-/** For a name that the owner may have typed, such as "Property tax". Only a whole match counts. */
-export const known = (english: string): string =>
-  dictionary?.fromServer[english] ?? dictionary?.words[english] ?? english;
+/** For a name that somebody may have typed, such as "Property tax". Only what ypuf suggests is translated. */
+export const known = (english: string): string => dictionary?.fromServer[english] ?? english;
 
 /** The translation of something the server wrote in English. What it can't place stays as it is. */
 export function say(english: string): string {
   if (dictionary === null) return english;
-  const known = dictionary.fromServer[english] ?? dictionary.words[english];
-  if (known !== undefined) return known;
-  const day = sayDay(english);
-  if (day !== null) return day;
-  for (const { rule, translated, isQuote } of patternsIn(dictionary)) {
+  const whole = find(english) ?? sayDay(english) ?? sayCount(english);
+  if (whole !== null) return whole;
+  for (const { rule, pieces } of patternsIn(dictionary)) {
     const [, ...values] = rule.exec(english) ?? [];
-    if (values.length === 0) continue;
-    return fill(
-      translated,
-      values.map((value, i) => (isQuote[i] ? value : say(value))),
-    );
+    if (values.length > 0) return pieces.map((piece) => sayPiece(piece, values)).join('');
   }
   return sayList(english) ?? english;
+}
+
+function sayPiece(piece: Piece, values: readonly string[]): string {
+  if (typeof piece === 'string') return piece;
+  const value = values[piece.index] ?? '';
+  return piece.isWords ? say(value) : (sayDay(value) ?? sayCount(value) ?? value);
 }
 
 /** Like `say`, for a few lines with a few sentences each. */

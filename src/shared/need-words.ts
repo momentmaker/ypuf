@@ -1,3 +1,4 @@
+import { placeWords } from './buildings.ts';
 import { dayName, dayOf, deadline, listOf, wholeAmount } from './format.ts';
 import type { Home, Need, PageNeed } from './home.ts';
 import { dollars } from './money.ts';
@@ -47,6 +48,8 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
         amount: need.amount === null ? null : t`About ${wholeAmount(need.amount)} a year`,
         when: pageNeedTime(need, today),
       };
+    case 'repair':
+      return { what: placeWords(need.title), amount: null, when: pageNeedTime(need, today) };
     case 'hearing':
       return { what: say(need.title), amount: null, when: need.due === null ? '' : dayName(need.due, today) };
     case 'rent': {

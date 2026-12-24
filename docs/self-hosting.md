@@ -186,7 +186,7 @@ It loads the spring values from April 15 on, once most notices are out, and the 
 
 3. Try it: `gh workflow run county-values.yml`.
 
-GitHub emails you when a run fails, for example because a county changed its files. Nothing is loaded then, and the old values stay. GitHub also turns off scheduled runs in a public repository after 60 days without a commit. It emails you about that too, and turning them back on is one click.
+GitHub emails you when a run fails. When a county changed its files, nothing is loaded and the old values stay. When the database stops answering in the middle of a load, it tries three more times. If that doesn't help either, that county has no records until the next run, or until you start one yourself. GitHub also turns off scheduled runs in a public repository after 60 days without a commit. It emails you about that too, and turning them back on is one click.
 
 **Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file and run `pnpm counties made-up <the file> --remote`. `scripts/counties/made-up.example.json` has the demo's three rentals. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county leaves them alone and moves them to its year. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
 

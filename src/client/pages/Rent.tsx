@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { unitWords } from '../../shared/buildings.ts';
+import { placeWords, unitWords } from '../../shared/buildings.ts';
 import { localDate, monthName } from '../../shared/format.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { Cluster, Lease, Property } from '../../shared/records.ts';
-import { plural, say, t } from '../../shared/translate.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
@@ -205,7 +205,7 @@ function Earlier({ clusterId, today, current }: EarlierProps) {
               <Link to={`/leases/${lease.id}`} className="name">
                 {namesOf(lease.tenants)}
               </Link>
-              <span className="soft">{say(lease.place)}</span>
+              <span className="soft">{placeWords(lease.place)}</span>
             </span>
             <span className="soft">{termWords(lease, today)}</span>
           </li>
@@ -232,7 +232,7 @@ function LeaseRow({ lease, today, canWrite, onFinish }: LeaseRowProps) {
           {namesOf(lease.tenants)}
         </Link>
         <span className="soft">
-          {say(lease.place)}
+          {placeWords(lease.place)}
           {lease.movedOutOn !== null && t`, moved out`}
         </span>
       </span>

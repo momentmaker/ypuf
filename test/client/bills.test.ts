@@ -7,6 +7,7 @@ import {
   toBillFields,
   typeTitle,
 } from '../../src/client/bills.ts';
+import { isAddedTaxBill } from '../../src/shared/bills.ts';
 import type { Bill } from '../../src/shared/records.ts';
 
 const BILL: Bill = {
@@ -87,5 +88,24 @@ describe('a usual month', () => {
 
   it('says nothing when no bill repeats', () => {
     expect(monthlyTotal([BILL])).toBeNull();
+  });
+});
+
+describe('the bill that goes away when the lender pays', () => {
+  const ADDED = { ...BILL, title: 'Property tax', category: 'taxes' as const, amount: null, vendor: null };
+
+  it('is the one that ypuf added', () => {
+    expect(isAddedTaxBill(ADDED)).toBe(true);
+  });
+
+  it.each<[string, Partial<Bill>]>([
+    ['repeats', { everyMonths: 12 }],
+    ['says who gets paid', { vendor: 'Travis County' }],
+    ['has another name', { title: 'MUD tax' }],
+    ['has an amount', { amount: '9683.12' }],
+    ['is paid', { expenseId: 'e1' }],
+    ['is for something else', { category: 'insurance' }],
+  ])('is never one that %s', (_what, changes) => {
+    expect(isAddedTaxBill({ ...ADDED, ...changes })).toBe(false);
   });
 });

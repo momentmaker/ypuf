@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { placeWords } from '../../shared/buildings.ts';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, localDate } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { BankLineRecord, Cluster } from '../../shared/records.ts';
-import { plural, say, t } from '../../shared/translate.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer } from '../bank.ts';
@@ -220,7 +221,7 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
           {cameIn &&
             leases?.map(({ id, tenants, place }) => (
               <option key={id} value={`rent ${id}`}>
-                {tx`Rent from ${namesOf(tenants)}, ${say(place)}`}
+                {tx`Rent from ${namesOf(tenants)}, ${placeWords(place)}`}
               </option>
             ))}
           {!cameIn &&

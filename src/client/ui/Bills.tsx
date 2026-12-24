@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { isAddedTaxBill } from '../../shared/bills.ts';
 import { dayName, isLate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import { billAmount } from '../../shared/need-words.ts';
 import type { Bill } from '../../shared/records.ts';
 import { known, plural, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
-import { amountOrNull, billWords, ENTER_AMOUNT, splitWords } from '../bills.ts';
+import { amountOrNull, billWords, ENTER_AMOUNT, leaveTaxToLender, splitWords } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
 import { BillForm } from './BillForm.tsx';
@@ -90,8 +91,8 @@ export function BillRows(props: BillRowsProps) {
   const { bills, today, canWrite, dueSoon, isQuiet, properties, asksAmountOf, onClose } = props;
   const [open, setOpen] = useState<string | null>(asksAmountOf ? `amount ${asksAmountOf}` : null);
   const [lenderPays, setLenderPays] = useState<string | null>(null);
-  const leaveToLender = useAction(async (propertyId: string) => {
-    await op('set_tax_payer', { propertyId, lenderPays: true });
+  const leaveToLender = useAction(async ({ clusterId }: Bill, propertyId: string) => {
+    await leaveTaxToLender(clusterId, propertyId);
     setLenderPays(propertyId);
   });
   const close = () => {
@@ -151,12 +152,12 @@ export function BillRows(props: BillRowsProps) {
                           {nextStep(bill)}
                         </button>
                       )}
-                      {bill.amount === null && bill.category === 'taxes' && bill.propertyId && (
+                      {isAddedTaxBill(bill) && (
                         <button
                           type="button"
                           className="text-button"
                           disabled={leaveToLender.isBusy}
-                          onClick={() => leaveToLender.run(bill.propertyId ?? '')}
+                          onClick={() => leaveToLender.run(bill, bill.propertyId ?? '')}
                         >{t`My lender pays`}</button>
                       )}
                       <button

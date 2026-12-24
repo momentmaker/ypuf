@@ -310,22 +310,20 @@ export const taxOperations = [
   clusterChange({
     name: 'set_tax_payer',
     description:
-      'Say who pays the property tax on a rental: the owner, or their lender out of escrow. When the lender does, ypuf stops adding a property tax bill each fall and takes away the one that has no amount yet.',
+      'Say who pays the property tax on a rental: the owner, or their lender out of escrow. When the lender does, ypuf stops adding a property tax bill each fall. One that is there already stays until someone deletes it with delete_bill.',
     input: z.strictObject({ propertyId: id, lenderPays: z.boolean() }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),
     access: 'write',
     async change(ctx, { propertyId, lenderPays }) {
-      const withoutAmount = ctx.db
-        .prepare(
-          `DELETE FROM bills WHERE property_id = ? AND cluster_id = ? AND category = 'taxes'
-             AND amount_cents IS NULL AND expense_id IS NULL`,
-        )
-        .bind(propertyId, ctx.clusterId);
       return {
-        statements: lenderPays
-          ? [saveSetting(ctx, propertyId, { lender_pays: 1 }), withoutAmount]
-          : [saveSetting(ctx, propertyId, { lender_pays: 0, billed_year: null })],
+        statements: [
+          saveSetting(
+            ctx,
+            propertyId,
+            lenderPays ? { lender_pays: 1 } : { lender_pays: 0, billed_year: null },
+          ),
+        ],
         refused: notFound('property'),
         summary: lenderPays
           ? 'Leave the property tax to the lender'

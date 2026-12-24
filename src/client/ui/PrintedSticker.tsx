@@ -1,17 +1,17 @@
 import type { Sticker } from '../../shared/repairs.ts';
-import { alsoKnows } from '../../shared/sticker-words.ts';
+import { type StickerPlace, stickerWords } from '../../shared/sticker-words.ts';
 import { QrCode } from './QrCode.tsx';
 
 interface PrintedStickerProps {
   sticker: Sticker;
-  /** Where it goes, such as "Unit B, 100 Test Creek Dr". Emergency services ask for it. */
-  address: string;
+  /** Where it goes. */
+  place: StickerPlace;
 }
 
 /** Drawn the way it comes out of the printer. The water is on it in words, because phones run out of battery. */
-export function PrintedSticker({ sticker, address }: PrintedStickerProps) {
+export function PrintedSticker({ sticker, place }: PrintedStickerProps) {
   const { url, waterShutoff, breaker, gasShutoff, emergencyPhone } = sticker;
-  const more = alsoKnows(sticker);
+  const { address, more } = stickerWords(sticker, place);
   const facts: [string, string | null][] = [
     ['Power', breaker],
     ['Gas', gasShutoff],

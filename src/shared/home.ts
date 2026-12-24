@@ -14,6 +14,8 @@ export interface BillNeed {
   estimate: string | null;
   due: string;
   category: CategoryId;
+  /** ypuf added it and nobody has touched it, such as this year's property tax. */
+  isAdded: boolean;
 }
 
 /** An improvement with no receipt. The id is the expense's. */

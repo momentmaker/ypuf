@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addTaxBills } from '../../src/server/taxes/bills.ts';
 import type { Bill } from '../../src/shared/records.ts';
-import { addMember, asPerson, contextFor, createUser, NOW, propertyInput } from '../support.ts';
+import { addMember, asAgent, asPerson, contextFor, createUser, NOW, propertyInput } from '../support.ts';
 import { CREEK_HOUSE, seedCounty } from './homes.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -264,24 +264,12 @@ describe('when the lender pays', () => {
   const lenderPays = async (property: Awaited<ReturnType<typeof setUp>>, is = true) =>
     property.call('set_tax_payer', { propertyId: property.propertyId, lenderPays: is });
 
-  it('takes away the bill that has no amount yet', async () => {
+  it('deletes no bill by itself, because an AI may say so too', async () => {
     // #given
     const sams = await setUp();
     await run();
     // #when
-    await lenderPays(sams);
-    // #then
-    expect(await sams.bills()).toEqual([]);
-  });
-
-  it('leaves alone a bill with an amount', async () => {
-    // #given
-    const sams = await setUp();
-    await run();
-    const [bill] = await sams.bills();
-    await sams.call('update_bill', { billId: bill?.id, amount: '7911.42' });
-    // #when
-    await lenderPays(sams);
+    await asAgent(sams.sam)('set_tax_payer', { propertyId: sams.propertyId, lenderPays: true });
     // #then
     expect(await sams.bills()).toHaveLength(1);
   });
@@ -301,7 +289,9 @@ describe('when the lender pays', () => {
     // #given
     const sams = await setUp();
     await run();
+    const [bill] = await sams.bills();
     await lenderPays(sams);
+    await sams.call('delete_bill', { billId: bill?.id });
     // #when
     await lenderPays(sams, false);
     await run();

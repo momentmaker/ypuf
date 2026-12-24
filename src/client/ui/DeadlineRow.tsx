@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { placeWords } from '../../shared/buildings.ts';
 import { deadline, isLate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Lease } from '../../shared/records.ts';
@@ -31,7 +32,7 @@ export function DeadlineRow({ deadline: { kind, due, law }, lease, today, isName
         <span className="soft">
           {isNamed && (
             <>
-              <Link to={`/leases/${lease.id}`}>{namesOf(lease.tenants)}</Link>, {say(lease.place)}
+              <Link to={`/leases/${lease.id}`}>{namesOf(lease.tenants)}</Link>, {placeWords(lease.place)}
               {law && '. '}
             </>
           )}

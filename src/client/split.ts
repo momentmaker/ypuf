@@ -53,11 +53,12 @@ export function startSplit(draft: Draft): TypedPart[] {
   ];
 }
 
+/** These go into the books, so they're the same in every language. */
 const MORTGAGE: [string, CategoryId][] = [
-  [t`Mortgage interest`, 'mortgage_interest'],
-  [t`Loan principal`, 'principal'],
-  [t`Property tax`, 'taxes'],
-  [t`Insurance`, 'insurance'],
+  ['Mortgage interest', 'mortgage_interest'],
+  ['Loan principal', 'principal'],
+  ['Property tax', 'taxes'],
+  ['Insurance', 'insurance'],
 ];
 
 export function mortgageParts(propertyId: string): TypedPart[] {
