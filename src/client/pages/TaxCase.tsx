@@ -84,8 +84,9 @@ function Case({ taxes, taxCase, today }: CaseProps) {
     <>
       <p className="ask">{title}.</p>
       <p className="verdict">
-        {COUNTIES[home.county].name} County {isSettled ? 'wanted' : 'values this home at'}{' '}
-        {wholeDollars(home.marketValue)} for {home.taxYear}. {text}
+        {!isSettled &&
+          `${COUNTIES[home.county].name} County values this home at ${wholeDollars(home.marketValue)} for ${home.taxYear}. `}
+        {text}
       </p>
       {opinion !== null && (
         <Spread
