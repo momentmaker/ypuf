@@ -1,0 +1,133 @@
+import { Hono } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { onUserCreated } from './accounts.ts';
+import { type Auth, createAuth } from './auth.ts';
+import type { AccountContext, Actor, EmailMessage } from './context.ts';
+import { AppError, type ErrorCode } from './errors.ts';
+import { execute } from './execute.ts';
+import { exportEverything } from './export.ts';
+import { FileContent, receiveUpload } from './files.ts';
+import { handleAgentRequest } from './mcp.ts';
+import { readSettings } from './settings.ts';
+
+export type Env = Cloudflare.Env;
+
+export interface AppDependencies {
+  sendEmail: (env: Env, message: EmailMessage) => Promise<void>;
+}
+
+const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
+  invalid_input: 400,
+  unauthenticated: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  limit_reached: 403,
+};
+
+export function createApp({ sendEmail }: AppDependencies) {
+  const app = new Hono<{ Bindings: Env }>();
+  const auths = new WeakMap<Env, Auth>();
+
+  function authFor(env: Env): Auth {
+    const existing = auths.get(env);
+    if (existing) return existing;
+    const auth = createAuth({
+      database: env.DB,
+      appUrl: env.APP_URL,
+      secret: env.BETTER_AUTH_SECRET,
+      onUserCreated: (userId) => onUserCreated(env.DB, userId, new Date()),
+      sendSignInCode: (email, code) =>
+        sendEmail(env, {
+          to: email,
+          subject: `Your ypuf code is ${code}`,
+          text: `Your ypuf sign-in code is ${code}. It works for 10 minutes.\n\nIf you didn't ask for it, ignore this email.`,
+        }),
+    });
+    auths.set(env, auth);
+    return auth;
+  }
+
+  function baseContext(env: Env): Omit<AccountContext, 'actor'> {
+    return {
+      db: env.DB,
+      files: env.FILES,
+      settings: readSettings(env),
+      now: new Date(),
+      sendEmail: (message) => sendEmail(env, message),
+    };
+  }
+
+  async function signedInContext(env: Env, headers: Headers): Promise<AccountContext> {
+    const session = await authFor(env).api.getSession({ headers });
+    if (!session) throw new AppError('unauthenticated', 'Sign in first.');
+    const actor: Actor = { userId: session.user.id, agentName: null, canWrite: true };
+    return { ...baseContext(env), actor };
+  }
+
+  app.use('/api/*', async (c, next) => {
+    await next();
+    if (!c.res.headers.has('cache-control')) c.res.headers.set('cache-control', 'no-store');
+  });
+
+  app.get('/api/health', (c) => c.json({ ok: true }));
+
+  app.all('/api/auth/*', (c) => authFor(c.env).handler(c.req.raw));
+  app.all('/.well-known/oauth-authorization-server/*', (c) => authFor(c.env).handler(c.req.raw));
+  app.all('/.well-known/oauth-protected-resource', (c) => authFor(c.env).handler(c.req.raw));
+  app.all('/.well-known/oauth-protected-resource/*', (c) => authFor(c.env).handler(c.req.raw));
+
+  app.post('/api/op/:name', async (c) => {
+    const origin = c.req.header('origin');
+    if (origin !== undefined && origin !== new URL(c.env.APP_URL).origin) {
+      throw new AppError('forbidden', 'This request came from another site.');
+    }
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const result = await execute(ctx, c.req.param('name'), await readJson(c.req.raw));
+    return c.json(result);
+  });
+
+  app.get('/api/files/:id', async (c) => {
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const content = await execute(ctx, 'read_file', { fileId: c.req.param('id') });
+    if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
+    return new Response(content.body.body, {
+      headers: {
+        'content-type': content.file.contentType,
+        'content-length': String(content.file.sizeBytes),
+        'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(content.file.name)}`,
+        'cache-control': 'private, max-age=3600',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  });
+
+  app.get('/api/export', async (c) => exportEverything(await signedInContext(c.env, c.req.raw.headers)));
+
+  app.put('/api/uploads/:token', async (c) =>
+    c.json(await receiveUpload(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),
+  );
+
+  app.all('/mcp', (c) => handleAgentRequest(authFor(c.env), baseContext(c.env), c.req.raw));
+
+  app.onError((error, c) => {
+    if (error instanceof AppError) {
+      return c.json({ error: { code: error.code, message: error.message } }, STATUS[error.code]);
+    }
+    console.error(error);
+    return c.json({ error: { code: 'internal', message: 'Something went wrong on our side.' } }, 500);
+  });
+
+  return app;
+}
+
+/** Requiring JSON means a form on another site cannot make a signed-in person's browser send this. */
+async function readJson(request: Request): Promise<unknown> {
+  const contentType = request.headers.get('content-type') ?? '';
+  if (!contentType.startsWith('application/json')) throw new AppError('invalid_input', 'Send JSON.');
+  try {
+    return await request.json();
+  } catch {
+    throw new AppError('invalid_input', 'That is not valid JSON.');
+  }
+}

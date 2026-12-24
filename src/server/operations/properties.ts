@@ -3,9 +3,10 @@ import { fromCents, toCents } from '../../shared/money.ts';
 import { HAS_ROOM_FOR_PROPERTY, propertyLimitReached } from '../accounts.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { date, id, line, paragraph, price, userId, year } from './fields.ts';
-import { assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
+import { assignments, clusterOf, countOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 
 const KINDS = ['single_family', 'multi_family', 'short_term', 'commercial', 'land', 'other'] as const;
 
@@ -286,10 +287,15 @@ export const propertyOperations = [
     access: 'approval',
     async change(ctx, { propertyId }) {
       const property = await findProperty(ctx, propertyId);
-      const expenses = await ctx.db
-        .prepare('SELECT count(*) AS count FROM expenses WHERE property_id = ?')
+      const counts = await ctx.db
+        .prepare(
+          `SELECT (SELECT count(*) FROM expenses WHERE property_id = ?1) AS expenses,
+                  (SELECT count(*) FROM files WHERE property_id = ?1
+                     OR expense_id IN (SELECT id FROM expenses WHERE property_id = ?1)) AS files`,
+        )
         .bind(propertyId)
-        .first<{ count: number }>();
+        .first<{ expenses: number; files: number }>();
+      const contents = `${countOf(counts?.expenses ?? 0, 'expense')} and ${countOf(counts?.files ?? 0, 'file')}`;
       return {
         statements: [
           ctx.db
@@ -297,9 +303,10 @@ export const propertyOperations = [
             .bind(propertyId, ctx.clusterId),
         ],
         refused: notFound('property'),
-        summary: `Delete ${propertyLabel(property)}, with ${expenses?.count ?? 0} expenses`,
+        summary: `Delete ${propertyLabel(property)}, with ${contents}`,
         targetId: propertyId,
         before: present(property),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
         result: { deleted: true },
       };
     },

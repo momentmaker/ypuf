@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { propertyUsage } from '../accounts.ts';
-import { accountRead } from '../operation.ts';
+import { WRITE_SCOPE } from '../auth.ts';
+import { AppError, notFound } from '../errors.ts';
+import { storageUsed, sweepDeletedFiles } from '../files.ts';
+import { accountChange, accountRead } from '../operation.ts';
+import { UNLIMITED } from '../settings.ts';
 
 export const accountOperations = [
   accountRead({
     name: 'get_account',
     description:
-      'Start here. Returns the signed-in person, their clusters (shared groups of properties) with their role in each, waiting invitations, and how many properties they may add.',
+      'Start here. Returns the signed-in person, their clusters (shared groups of properties) with their role in each, waiting invitations, and how many properties and how much storage they may use.',
     input: z.strictObject({}),
     async read(ctx) {
       const { userId } = ctx.actor;
@@ -30,12 +34,103 @@ export const accountOperations = [
           .bind(userId),
       ]);
       const { limit, used } = await propertyUsage(ctx);
+      const { storageLimitBytes } = ctx.settings;
       return {
         user: user?.results[0],
         clusters: clusters?.results,
         invitations: invitations?.results,
         propertyLimit: limit,
         propertiesUsed: used,
+        storageLimitBytes: storageLimitBytes === UNLIMITED ? null : storageLimitBytes,
+        storageUsedBytes: await storageUsed(ctx.db, userId),
+      };
+    },
+  }),
+
+  accountRead({
+    name: 'export_everything',
+    description:
+      'Get the link to download everything the person can see: spreadsheets, a complete data file, and every receipt, photo, and document. They must open it in a browser where they are signed in.',
+    input: z.strictObject({}),
+    read: async (ctx) => ({ downloadUrl: new URL('/api/export', ctx.settings.appUrl).toString() }),
+  }),
+
+  accountRead({
+    name: 'list_agents',
+    description: 'List the AI agents this person has connected.',
+    input: z.strictObject({}),
+    async read(ctx) {
+      const { results } = await ctx.db
+        .prepare(
+          `SELECT consent.id, c.name, consent.scopes, consent.createdAt AS connectedAt
+           FROM oauthConsent consent JOIN oauthClient c ON c.clientId = consent.clientId
+           WHERE consent.userId = ? ORDER BY consent.createdAt`,
+        )
+        .bind(ctx.actor.userId)
+        .all<{ id: string; name: string | null; scopes: string; connectedAt: string }>();
+      return results.map(({ scopes, ...agent }) => ({ ...agent, canWrite: scopes.includes(WRITE_SCOPE) }));
+    },
+  }),
+
+  accountChange({
+    name: 'disconnect_agent',
+    description: 'Cut off an AI agent at once.',
+    input: z.strictObject({ agentId: z.string().min(1).max(64) }),
+    access: 'person',
+    async change(ctx, { agentId }) {
+      const { userId } = ctx.actor;
+      const agent = await ctx.db
+        .prepare(
+          `SELECT c.clientId, c.name FROM oauthConsent consent JOIN oauthClient c ON c.clientId = consent.clientId
+           WHERE consent.id = ? AND consent.userId = ?`,
+        )
+        .bind(agentId, userId)
+        .first<{ clientId: string; name: string | null }>();
+      if (!agent) throw notFound('agent');
+      const forget = (table: 'oauthConsent' | 'oauthRefreshToken' | 'oauthAccessToken') =>
+        ctx.db.prepare(`DELETE FROM ${table} WHERE clientId = ? AND userId = ?`).bind(agent.clientId, userId);
+      return {
+        statements: [forget('oauthConsent'), forget('oauthRefreshToken'), forget('oauthAccessToken')],
+        refused: notFound('agent'),
+        summary: `Disconnect ${agent.name ?? 'an agent'}`,
+        targetId: agentId,
+        result: { disconnected: true },
+      };
+    },
+  }),
+
+  accountChange({
+    name: 'delete_account',
+    description:
+      "Permanently delete this account and every cluster no one else is in. Properties added to other people's clusters stay with them.",
+    input: z.strictObject({}),
+    access: 'person',
+    async change(ctx) {
+      const { userId } = ctx.actor;
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `DELETE FROM "user" WHERE id = ?1 AND NOT EXISTS (
+                 SELECT 1 FROM memberships mine WHERE mine.user_id = ?1 AND mine.role = 'admin'
+                   AND EXISTS (SELECT 1 FROM memberships o WHERE o.cluster_id = mine.cluster_id AND o.user_id <> ?1)
+                   AND NOT EXISTS (SELECT 1 FROM memberships o WHERE o.cluster_id = mine.cluster_id
+                                   AND o.user_id <> ?1 AND o.role = 'admin'))`,
+            )
+            .bind(userId),
+          ctx.db.prepare(
+            'DELETE FROM clusters WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.cluster_id = clusters.id)',
+          ),
+          ctx.db.prepare('DELETE FROM activity_log WHERE user_id IS NULL AND cluster_id IS NULL'),
+        ],
+        refused: new AppError(
+          'conflict',
+          'You are the only admin of a cluster other people use. Make someone else an admin, or delete the cluster.',
+        ),
+        summary: 'Delete account',
+        targetId: userId,
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        result: { deleted: true },
       };
     },
   }),

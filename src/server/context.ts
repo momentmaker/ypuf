@@ -16,6 +16,7 @@ export interface EmailMessage {
 
 export interface AccountContext {
   db: D1Database;
+  files: R2Bucket;
   settings: Settings;
   actor: Actor;
   now: Date;

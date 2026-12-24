@@ -3,10 +3,11 @@ import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../../shared/categori
 import { fromCents, toCents } from '../../shared/money.ts';
 import type { ClusterContext } from '../context.ts';
 import { notFound } from '../errors.ts';
+import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { amount, date, id, line, paragraph, year } from './fields.ts';
 import { propertyLabel } from './properties.ts';
-import { assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
+import { assignments, clusterOf, countOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 
 const category = z
   .enum(CATEGORY_IDS)
@@ -31,13 +32,15 @@ type ExpenseFields = Omit<z.infer<typeof updateInput>, 'expenseId'>;
 
 const SELECT_EXPENSE = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, spent_on AS spentOn, amount_cents AS amountCents,
-         category, vendor, description, created_at AS createdAt, updated_at AS updatedAt
+         category, vendor, description, created_at AS createdAt, updated_at AS updatedAt,
+         (SELECT count(*) FROM files WHERE files.expense_id = expenses.id) AS fileCount
   FROM expenses`;
 
 interface ExpenseRow extends Record<string, unknown> {
   amountCents: number;
   category: CategoryId;
   vendor: string | null;
+  fileCount: number;
 }
 
 function toColumns(fields: ExpenseFields): Row {
@@ -210,7 +213,7 @@ export const expenseOperations = [
 
   clusterChange({
     name: 'delete_expense',
-    description: 'Permanently delete an expense.',
+    description: 'Permanently delete an expense and its receipts.',
     input: z.strictObject({ expenseId: id }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'expenses', input.expenseId),
@@ -224,9 +227,10 @@ export const expenseOperations = [
             .bind(expenseId, ctx.clusterId),
         ],
         refused: notFound('expense'),
-        summary: `Delete expense ${expenseLabel({ ...before, cents: before.amountCents })}`,
+        summary: `Delete expense ${expenseLabel({ ...before, cents: before.amountCents })}, with ${countOf(before.fileCount, 'file')}`,
         targetId: expenseId,
         before: present(before),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
         result: { deleted: true },
       };
     },

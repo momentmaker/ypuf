@@ -16,15 +16,21 @@ export async function runOperation(
   refuseWhatAgentsCannotDo(ctx, operation);
   if (operation.scope === 'account') {
     const prepared = await operation.prepare(ctx, input);
-    return 'result' in prepared ? prepared.result : applyChange(ctx, operation, prepared.change, null);
+    return 'result' in prepared ? prepared.result : applyChange(ctx, operation.name, prepared.change, null);
   }
   const clusterCtx = await enterCluster(ctx, operation, input);
   const prepared = await operation.prepare(clusterCtx, input);
   if ('result' in prepared) return prepared.result;
   if (operation.access === 'approval' && ctx.actor.agentName !== null && !options.approved) {
-    return requestApproval(clusterCtx, operation, input, prepared.change.summary, ctx.actor.agentName);
+    return requestApproval(
+      clusterCtx,
+      operation,
+      input,
+      prepared.change.summary ?? operation.name,
+      ctx.actor.agentName,
+    );
   }
-  return applyChange(ctx, operation, prepared.change, clusterCtx.clusterId);
+  return applyChange(ctx, operation.name, prepared.change, clusterCtx.clusterId);
 }
 
 function parseInput(operation: Operation, rawInput: unknown): unknown {
@@ -70,34 +76,46 @@ export function requireRole(actual: Role, operation: ClusterOperation): void {
   }
 }
 
-async function applyChange(
+export async function applyChange(
   ctx: AccountContext,
-  operation: Operation,
+  operationName: string,
   change: Change<unknown>,
   clusterId: string | null,
 ): Promise<unknown> {
   const [first, ...rest] = change.statements;
-  const log = ctx.db
+  const log =
+    change.summary === null ? [] : [logEntry(ctx, operationName, change, change.summary, clusterId)];
+  const [outcome] = await ctx.db.batch([first, ...log, ...rest]);
+  if (!outcome?.meta.changes) throw change.refused;
+  await change.afterwards?.();
+  return change.result;
+}
+
+/** A deleted account leaves no user to point at, so the user id is looked up as it is written. */
+function logEntry(
+  ctx: AccountContext,
+  operationName: string,
+  change: Change<unknown>,
+  summary: string,
+  clusterId: string | null,
+): D1PreparedStatement {
+  return ctx.db
     .prepare(
       `INSERT INTO activity_log
          (id, cluster_id, user_id, agent_name, operation, summary, target_id, before_json, created_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
+       SELECT ?, ?, (SELECT id FROM "user" WHERE id = ?), ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
     )
     .bind(
       crypto.randomUUID(),
       change.logClusterId === undefined ? clusterId : change.logClusterId,
       ctx.actor.userId,
       ctx.actor.agentName,
-      operation.name,
-      change.summary,
+      operationName,
+      summary,
       change.targetId,
       change.before === undefined ? null : JSON.stringify(change.before),
       ctx.now.toISOString(),
     );
-  const [outcome] = await ctx.db.batch([first, log, ...rest]);
-  if (!outcome?.meta.changes) throw change.refused;
-  await change.afterwards?.();
-  return change.result;
 }
 
 async function requestApproval(

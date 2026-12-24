@@ -1,0 +1,185 @@
+import type { AccountContext } from './context.ts';
+import { AppError } from './errors.ts';
+import { applyChange } from './run.ts';
+
+export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+
+export const FILE_TYPES = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'application/pdf': 'pdf',
+} as const;
+
+export type ContentType = keyof typeof FILE_TYPES;
+
+const HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1'];
+const SWEEP_BATCH = 500;
+
+export interface StoredFile {
+  id: string;
+  name: string;
+  contentType: ContentType;
+  sizeBytes: number;
+}
+
+/** An operation returns this to hand back the file itself instead of JSON. */
+export class FileContent {
+  readonly file: StoredFile;
+  readonly body: R2ObjectBody;
+
+  constructor(file: StoredFile, body: R2ObjectBody) {
+    this.file = file;
+    this.body = body;
+  }
+}
+
+/** Goes by the bytes, because the sender chooses the name and the declared type. */
+export function detectType(bytes: Uint8Array): ContentType | null {
+  const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes[0] === 0x89 && ascii(1, 8) === 'PNG\r\n\x1a\n') return 'image/png';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
+  if (ascii(4, 8) === 'ftyp' && HEIC_BRANDS.includes(ascii(8, 12))) return 'image/heic';
+  if (ascii(0, 5) === '%PDF-') return 'application/pdf';
+  return null;
+}
+
+export async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Buffer.from(digest).toString('hex');
+}
+
+export async function storageUsed(db: D1Database, accountId: string): Promise<number> {
+  const row = await db
+    .prepare('SELECT COALESCE(sum(size_bytes), 0) AS bytes FROM files WHERE account_id = ?')
+    .bind(accountId)
+    .first<{ bytes: number }>();
+  return row?.bytes ?? 0;
+}
+
+interface UploadLink {
+  clusterId: string;
+  userId: string;
+  agentName: string | null;
+  propertyId: string | null;
+  expenseId: string | null;
+  kind: string;
+  name: string;
+}
+
+const LIVE_LINK = `
+  FROM upload_links l
+  JOIN memberships m ON m.cluster_id = l.cluster_id AND m.user_id = l.user_id AND m.role IN ('manager', 'admin')
+  WHERE l.token_hash = ? AND l.expires_at > ?`;
+
+export async function receiveUpload(
+  base: Omit<AccountContext, 'actor'>,
+  token: string,
+  body: ReadableStream<Uint8Array> | null,
+): Promise<StoredFile> {
+  const linkIsGone = new AppError(
+    'not_found',
+    'This upload link was already used, or it expired. Ask for a new one.',
+  );
+  const tokenHash = await hashToken(token);
+  const now = base.now.toISOString();
+  const link = await base.db
+    .prepare(
+      `SELECT l.cluster_id AS clusterId, l.user_id AS userId, l.agent_name AS agentName,
+              l.property_id AS propertyId, l.expense_id AS expenseId, l.kind, l.name ${LIVE_LINK}`,
+    )
+    .bind(tokenHash, now)
+    .first<UploadLink>();
+  if (!link) throw linkIsGone;
+
+  const bytes = await readUpTo(body, MAX_FILE_BYTES);
+  const contentType = detectType(bytes);
+  if (!contentType) {
+    throw new AppError('invalid_input', 'Send a photo (JPEG, PNG, WebP, or HEIC) or a PDF.');
+  }
+  const { storageLimitBytes } = base.settings;
+  if ((await storageUsed(base.db, link.userId)) + bytes.length > storageLimitBytes) {
+    throw new AppError('limit_reached', 'This account is out of storage. Delete some files to make room.');
+  }
+
+  const file: StoredFile = { id: crypto.randomUUID(), name: link.name, contentType, sizeBytes: bytes.length };
+  const ctx = { ...base, actor: { userId: link.userId, agentName: link.agentName, canWrite: true } };
+  await base.files.put(file.id, bytes, { httpMetadata: { contentType } });
+  try {
+    await applyChange(
+      ctx,
+      'create_upload',
+      {
+        statements: [
+          base.db
+            .prepare(
+              `INSERT INTO files
+                 (id, cluster_id, account_id, property_id, expense_id, kind, name, content_type, size_bytes, created_at)
+               SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.kind, l.name, ?, ?, ? ${LIVE_LINK}
+                 AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = l.user_id) + ? <= ?`,
+            )
+            .bind(file.id, contentType, bytes.length, now, tokenHash, now, bytes.length, storageLimitBytes),
+          base.db
+            .prepare(
+              'DELETE FROM upload_links WHERE token_hash = ? AND EXISTS (SELECT 1 FROM files WHERE id = ?)',
+            )
+            .bind(tokenHash, file.id),
+        ],
+        refused: linkIsGone,
+        summary: `Add ${link.kind} ${link.name}`,
+        targetId: file.id,
+        result: null,
+      },
+      link.clusterId,
+    );
+  } catch (error) {
+    await base.files.delete(file.id);
+    throw error;
+  }
+  return file;
+}
+
+async function readUpTo(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of body ?? []) {
+    size += chunk.length;
+    if (size > maxBytes) {
+      throw new AppError('invalid_input', `Files can be up to ${maxBytes / 1024 / 1024} MB.`);
+    }
+    chunks.push(chunk);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+
+/** The database forgets a file first, then this removes its bytes. Safe to run again if it is interrupted. */
+export async function sweepDeletedFiles(db: D1Database, files: R2Bucket): Promise<void> {
+  while (true) {
+    const { results } = await db
+      .prepare('SELECT id FROM deleted_files LIMIT ?')
+      .bind(SWEEP_BATCH)
+      .all<{ id: string }>();
+    if (results.length === 0) return;
+    const ids = results.map((row) => row.id);
+    await files.delete(ids);
+    await db
+      .prepare('DELETE FROM deleted_files WHERE id IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(ids))
+      .run();
+  }
+}
+
+export async function removeExpiredUploadLinks(db: D1Database, now: Date): Promise<void> {
+  await db.prepare('DELETE FROM upload_links WHERE expires_at <= ?').bind(now.toISOString()).run();
+}

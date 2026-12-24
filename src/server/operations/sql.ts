@@ -23,7 +23,11 @@ export function withoutUndefined(row: Record<string, string | number | null | un
   return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as Row;
 }
 
-type ScopedTable = 'properties' | 'expenses' | 'owners' | 'invitations' | 'approvals';
+export function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+type ScopedTable = 'properties' | 'expenses' | 'owners' | 'invitations' | 'approvals' | 'files';
 
 export async function clusterOf(db: D1Database, table: ScopedTable, id: string): Promise<string | null> {
   const row = await db

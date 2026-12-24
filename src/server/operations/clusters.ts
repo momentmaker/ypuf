@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ClusterContext } from '../context.ts';
 import { notFound } from '../errors.ts';
+import { sweepDeletedFiles } from '../files.ts';
 import { accountChange, clusterChange } from '../operation.ts';
 import { id, line } from './fields.ts';
 
@@ -79,9 +80,10 @@ export const clusterOperations = [
       return {
         statements: [ctx.db.prepare('DELETE FROM clusters WHERE id = ?').bind(ctx.clusterId)],
         refused: notFound('cluster'),
-        summary: `Delete cluster ${name}, with ${properties?.count ?? 0} properties and all their records`,
+        summary: `Delete cluster ${name}, with ${properties?.count ?? 0} properties and all their records and files`,
         targetId: ctx.clusterId,
         logClusterId: null,
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
         result: { deleted: true },
       };
     },

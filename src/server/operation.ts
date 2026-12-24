@@ -19,7 +19,8 @@ export interface Change<Result> {
    */
   statements: [D1PreparedStatement, ...D1PreparedStatement[]];
   refused: AppError;
-  summary: string;
+  /** What the activity log and approval request say. Null when the change is not worth a log entry. */
+  summary: string | null;
   targetId: string;
   before?: unknown;
   /** Where to log it, when that is not the cluster the operation ran in. Null logs to the account. */

@@ -69,7 +69,7 @@ async function removal(ctx: ClusterContext, memberId: string): Promise<Change<un
 export const memberOperations = [
   clusterRead({
     name: 'list_members',
-    description: 'List who can see a cluster and their roles. Admins also see waiting invitations.',
+    description: 'List who can see a cluster and their roles, and who has an invitation waiting.',
     input: z.strictObject({ clusterId: id }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
@@ -82,7 +82,6 @@ export const memberOperations = [
         )
         .bind(ctx.clusterId)
         .all();
-      if (ctx.role !== 'admin') return { members: members.results, invitations: [] };
       const invitations = await ctx.db
         .prepare(
           `SELECT id, email, role, created_at AS createdAt FROM invitations

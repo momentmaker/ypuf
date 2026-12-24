@@ -15,6 +15,8 @@
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "ypuf-files" }],
   "send_email": [{ "name": "EMAIL" }],
+  // Hourly: removes the bytes of deleted files and expired upload links.
+  "triggers": { "crons": ["17 * * * *"] },
   "vars": {
     "APP_URL": "http://localhost:8787",
     // Properties each account may hold. "unlimited" suits a self-hosted install.

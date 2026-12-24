@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { onUserCreated } from '../src/server/accounts.ts';
-import type { Actor } from '../src/server/context.ts';
+import type { AccountContext, Actor } from '../src/server/context.ts';
 import { AppError, type ErrorCode } from '../src/server/errors.ts';
 import { execute } from '../src/server/execute.ts';
+import { receiveUpload, type StoredFile } from '../src/server/files.ts';
 import { readSettings } from '../src/server/settings.ts';
 
 export const NOW = new Date('2026-12-23T18:00:00.000Z');
@@ -39,21 +40,38 @@ export async function createUser(name = 'Sam', options: { emailVerified?: boolea
 // biome-ignore lint/suspicious/noExplicitAny: tests read many different result shapes
 export type Caller = (operation: string, input?: Record<string, unknown>) => Promise<any>;
 
-function callAs(actor: Actor, now: Date, vars: Partial<Cloudflare.Env>): Caller {
-  return (operation, input = {}) =>
-    execute(
-      {
-        db: env.DB,
-        settings: readSettings({ ...env, ...vars }),
-        actor,
-        now,
-        sendEmail: async (message) => {
-          sentEmails.push(message);
-        },
-      },
-      operation,
-      input,
-    );
+type Vars = Partial<Cloudflare.Env>;
+
+export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountContext {
+  return {
+    db: env.DB,
+    files: env.FILES,
+    settings: readSettings({ ...env, ...vars }),
+    actor,
+    now,
+    sendEmail: async (message) => {
+      sentEmails.push(message);
+    },
+  };
+}
+
+/** Sends bytes to the link that create_upload returned. */
+export function sendFile(
+  uploadUrl: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  options: { now?: Date; vars?: Vars } = {},
+): Promise<StoredFile> {
+  const token = uploadUrl.split('/').at(-1) ?? '';
+  const { actor: _, ...base } = contextFor(
+    { userId: '', agentName: null, canWrite: false },
+    options.now,
+    options.vars,
+  );
+  return receiveUpload(base, token, new Response(bytes).body);
+}
+
+function callAs(actor: Actor, now: Date, vars: Vars): Caller {
+  return (operation, input = {}) => execute(contextFor(actor, now, vars), operation, input);
 }
 
 export function asPerson(

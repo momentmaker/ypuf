@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { operations } from '../src/server/operations/index.ts';
 import type { Role } from '../src/server/roles.ts';
+import { JPEG } from './samples.ts';
 import {
   addMember,
   asAgent,
@@ -8,6 +9,7 @@ import {
   createUser,
   errorCode,
   propertyInput,
+  sendFile,
   type TestUser,
 } from './support.ts';
 
@@ -18,6 +20,7 @@ interface Fixture {
   propertyId: string;
   ownerId: string;
   expenseId: string;
+  fileId: string;
   invitationId: string;
   approvalId: string;
   bystander: TestUser;
@@ -71,13 +74,29 @@ const CLUSTER_RULES: Record<string, Rule> = {
   update_expense: { role: 'manager', input: (f) => ({ expenseId: f.expenseId, amount: '11.00' }) },
   delete_expense: { role: 'manager', input: (f) => ({ expenseId: f.expenseId }) },
   summarize_expenses: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
+  create_upload: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, kind: 'receipt', name: 'r.jpg', expenseId: f.expenseId }),
+  },
+  list_files: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  read_file: { role: 'viewer', input: (f) => ({ fileId: f.fileId }) },
+  update_file: { role: 'manager', input: (f) => ({ fileId: f.fileId, propertyId: f.propertyId }) },
+  delete_file: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   decide_approval: { role: 'manager', input: (f) => ({ approvalId: f.approvalId, approve: false }) },
   list_activity: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
 };
 
-const ACCOUNT_OPERATIONS = ['get_account', 'create_cluster', 'accept_invitation'];
-const PERSON_ONLY = ['accept_invitation', 'decide_approval'];
+const ACCOUNT_OPERATIONS = [
+  'get_account',
+  'create_cluster',
+  'accept_invitation',
+  'export_everything',
+  'list_agents',
+  'disconnect_agent',
+  'delete_account',
+];
+const PERSON_ONLY = ['accept_invitation', 'decide_approval', 'delete_account', 'disconnect_agent'];
 
 async function buildFixture(member: { user: TestUser; role: Role } | null): Promise<Fixture> {
   const admin = await createUser('Admin');
@@ -96,12 +115,15 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     category: 'repairs',
   });
   const invitation = await call('invite_member', { clusterId, email: 'pending@example.com', role: 'viewer' });
+  const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
+  const file = await sendFile(link.uploadUrl, JPEG);
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
   return {
     clusterId,
     propertyId: property.id,
     ownerId: owner.id,
     expenseId: expense.id,
+    fileId: file.id,
     invitationId: invitation.id,
     approvalId: parked.approvalId,
     bystander,
