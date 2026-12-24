@@ -1,24 +1,29 @@
 import type { Operation } from '../operation.ts';
 import { accountOperations } from './account.ts';
 import { activityOperations } from './activity.ts';
-import { decideApproval, listApprovals } from './approvals.ts';
+import { decideApproval, getApproval, listApprovals } from './approvals.ts';
+import { billOperations } from './bills.ts';
 import { clusterOperations } from './clusters.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
+import { homeOperation } from './home.ts';
 import { memberOperations } from './members.ts';
 import { ownerOperations } from './owners.ts';
 import { propertyOperations } from './properties.ts';
 
 const all: Operation[] = [
   ...accountOperations,
+  homeOperation,
   ...clusterOperations,
   ...memberOperations,
   ...ownerOperations,
   ...propertyOperations,
   ...expenseOperations,
+  ...billOperations,
   ...fileOperations,
   ...activityOperations,
   listApprovals,
+  getApproval,
   decideApproval((name) => operations.get(name)),
 ];
 

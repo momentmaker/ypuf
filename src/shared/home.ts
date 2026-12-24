@@ -1,0 +1,74 @@
+import type { CategoryId } from './categories.ts';
+import type { House } from './house.ts';
+import type { Role } from './roles.ts';
+
+export interface BillNeed {
+  kind: 'bill';
+  id: string;
+  title: string;
+  amount: string | null;
+  due: string;
+  category: CategoryId;
+}
+
+/** An improvement with no receipt. The id is the expense's. */
+export interface ReceiptNeed {
+  kind: 'receipt';
+  id: string;
+  title: string;
+  amount: string;
+  due: null;
+  spentOn: string;
+}
+
+/** Something an agent asked to do. The id is the approval's. */
+export interface RequestNeed {
+  kind: 'request';
+  id: string;
+  title: string;
+  amount: null;
+  due: string;
+  agent: string;
+}
+
+export type Need = BillNeed | ReceiptNeed | RequestNeed;
+
+export interface YearSoFar {
+  total: string;
+  taxes: string;
+  insurance: string;
+  repairs: string;
+  everythingElse: string;
+}
+
+export interface HomeProperty {
+  id: string;
+  clusterId: string;
+  role: Role;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  kind: string;
+  nickname: string | null;
+  house: House | null;
+  /** Nearest deadline first, then the largest amount. */
+  needs: Need[];
+  spent: YearSoFar;
+}
+
+export interface Invitation {
+  id: string;
+  role: Role;
+  clusterName: string;
+  invitedBy: string | null;
+}
+
+export interface Home {
+  year: number;
+  /** In the order they need the owner. Properties that need nothing come last. */
+  homes: HomeProperty[];
+  mailbox: { unfiledReceipts: number; requests: RequestNeed[]; invitations: Invitation[] };
+  propertyLimit: number | null;
+  propertiesUsed: number;
+}

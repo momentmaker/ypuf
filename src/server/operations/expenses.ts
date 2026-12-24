@@ -17,6 +17,10 @@ const optionalFields = {
   propertyId: id.nullable().optional().describe('Leave out for a shared cost not assigned to a property'),
   vendor: line(200).nullable().optional(),
   description: paragraph.nullable().optional(),
+  noReceipt: z
+    .boolean()
+    .optional()
+    .describe('True when the owner has no receipt for this and never will, so ypuf stops asking for it'),
 };
 
 const requiredFields = { spentOn: date, amount, category };
@@ -32,7 +36,7 @@ type ExpenseFields = Omit<z.infer<typeof updateInput>, 'expenseId'>;
 
 const SELECT_EXPENSE = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, spent_on AS spentOn, amount_cents AS amountCents,
-         category, vendor, description, created_at AS createdAt, updated_at AS updatedAt,
+         category, vendor, description, no_receipt AS noReceipt, created_at AS createdAt, updated_at AS updatedAt,
          (SELECT count(*) FROM files WHERE files.expense_id = expenses.id) AS fileCount
   FROM expenses`;
 
@@ -41,6 +45,7 @@ interface ExpenseRow extends Record<string, unknown> {
   category: CategoryId;
   vendor: string | null;
   fileCount: number;
+  noReceipt: number;
 }
 
 function toColumns(fields: ExpenseFields): Row {
@@ -51,11 +56,12 @@ function toColumns(fields: ExpenseFields): Row {
     category: fields.category,
     vendor: fields.vendor,
     description: fields.description,
+    no_receipt: fields.noReceipt === undefined ? undefined : Number(fields.noReceipt),
   });
 }
 
-function present({ amountCents, ...row }: ExpenseRow) {
-  return { ...row, amount: fromCents(amountCents) };
+function present({ amountCents, noReceipt, ...row }: ExpenseRow) {
+  return { ...row, amount: fromCents(amountCents), noReceipt: noReceipt === 1 };
 }
 
 function expenseLabel(expense: { cents: number; category: CategoryId; vendor?: string | null }): string {

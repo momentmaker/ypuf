@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COLOR_PATTERN, HOUSE_STYLES, TREES } from '../../shared/house.ts';
 import { AMOUNT_PATTERN, toCents } from '../../shared/money.ts';
 
 const NO_CONTROL_CHARACTERS = /^\P{Cc}*$/u;
@@ -22,6 +23,25 @@ export const price = z
   .regex(AMOUNT_PATTERN, 'Use dollars such as "1250.00", without $ or commas')
   .describe('Dollars as text, such as "1250.00"');
 
+export const positivePrice = price.refine(
+  (value) => !AMOUNT_PATTERN.test(value) || toCents(value) > 0,
+  'Must be more than zero',
+);
+
 export const amount = price
   .refine((value) => !AMOUNT_PATTERN.test(value) || toCents(value) !== 0, 'Must not be zero')
   .describe('Dollars as text, such as "45.10". Negative for a refund.');
+
+const color = z.string().regex(COLOR_PATTERN, 'Use a lowercase color such as #e2cfa8');
+
+export const house = z
+  .strictObject({
+    style: z.enum(HOUSE_STYLES).describe('two_story is a typical suburban house with a garage'),
+    walls: color,
+    roof: color,
+    door: color,
+    trees: z.enum(TREES).describe('oak stands for any broad tree, cypress for any narrow one'),
+  })
+  .describe(
+    "How the property is drawn on the owner's home screen, which shows their houses on one street. When you have a photo of the front, choose the closest style and the real colors as they look in daylight.",
+  );

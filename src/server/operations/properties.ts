@@ -5,7 +5,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
-import { date, id, line, paragraph, price, userId, year } from './fields.ts';
+import { date, house, id, line, paragraph, price, userId, year } from './fields.ts';
 import { assignments, clusterOf, countOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 
 const KINDS = ['single_family', 'multi_family', 'short_term', 'commercial', 'land', 'other'] as const;
@@ -28,6 +28,7 @@ const optionalFields = {
   purchasedOn: date.nullable().optional(),
   purchasePrice: price.nullable().optional(),
   notes: paragraph.nullable().optional(),
+  house: house.nullable().optional(),
 };
 
 const createInput = z.strictObject({ clusterId: id, ...requiredFields, ...optionalFields });
@@ -43,6 +44,7 @@ const SELECT_PROPERTY = `
   SELECT p.id, p.cluster_id AS clusterId, p.account_id AS accountId, p.street, p.city, p.state, p.zip, p.county,
          p.kind, p.nickname, p.bedrooms, p.bathrooms, p.square_feet AS squareFeet, p.year_built AS yearBuilt,
          p.purchased_on AS purchasedOn, p.purchase_price_cents AS purchasePriceCents, p.notes,
+         p.house_json AS houseJson,
          p.created_at AS createdAt, p.updated_at AS updatedAt
   FROM properties p`;
 
@@ -52,6 +54,7 @@ interface PropertyRow extends Record<string, unknown> {
   city: string;
   accountId: string | null;
   purchasePriceCents: number | null;
+  houseJson: string | null;
 }
 
 function toColumns(fields: PropertyFields): Row {
@@ -71,11 +74,16 @@ function toColumns(fields: PropertyFields): Row {
     purchase_price_cents:
       typeof fields.purchasePrice === 'string' ? toCents(fields.purchasePrice) : fields.purchasePrice,
     notes: fields.notes,
+    house_json: fields.house ? JSON.stringify(fields.house) : fields.house,
   });
 }
 
-function present({ purchasePriceCents, ...row }: PropertyRow) {
-  return { ...row, purchasePrice: purchasePriceCents === null ? null : fromCents(purchasePriceCents) };
+function present({ purchasePriceCents, houseJson, ...row }: PropertyRow) {
+  return {
+    ...row,
+    purchasePrice: purchasePriceCents === null ? null : fromCents(purchasePriceCents),
+    house: houseJson === null ? null : JSON.parse(houseJson),
+  };
 }
 
 export function propertyLabel(property: { street: string; city: string }): string {

@@ -12,6 +12,7 @@ const CLUSTER_TABLES = [
   'properties',
   'property_owners',
   'expenses',
+  'bills',
   'files',
   'approvals',
   'activity_log',
@@ -50,6 +51,7 @@ const READ_ME = `This is everything you have in ypuf.
 
 One folder per cluster:
   Properties.csv, Owners.csv, Expenses.csv    open in Excel, Numbers, or Google Sheets
+  Bills.csv                                   what is due, and what was paid
   Schedule E summary.csv                      each year's expenses by property and tax form line
   Activity.csv                                who changed what, and when
   A folder per property                       receipts, photos, and documents
@@ -147,6 +149,7 @@ class ClusterExport {
       { name: `${this.folder}/Properties.csv`, input: this.#propertiesCsv() },
       { name: `${this.folder}/Owners.csv`, input: this.#ownersCsv() },
       { name: `${this.folder}/Expenses.csv`, input: this.#expensesCsv() },
+      { name: `${this.folder}/Bills.csv`, input: this.#billsCsv() },
       { name: `${this.folder}/Schedule E summary.csv`, input: this.#scheduleECsv() },
       { name: `${this.folder}/Activity.csv`, input: this.#activityCsv() },
     ];
@@ -233,6 +236,21 @@ class ClusterExport {
         category(expense).scheduleELine,
         expense.description,
         (attached.get(expense.id ?? null) ?? []).map((file) => this.pathOf(file)).join('; '),
+      ]),
+    );
+  }
+
+  #billsCsv(): string {
+    const byDueDate = this.#data.bills.toSorted((a, b) => String(a.due_on).localeCompare(String(b.due_on)));
+    return toCsv(
+      ['Due', 'Property', 'Bill', 'Amount', 'Category', 'Paid on'],
+      byDueDate.map((bill) => [
+        bill.due_on,
+        this.#propertyName(bill.property_id),
+        bill.title,
+        dollars(bill.amount_cents),
+        category(bill).label,
+        this.#expenses.get(bill.expense_id ?? null)?.spent_on ?? null,
       ]),
     );
   }

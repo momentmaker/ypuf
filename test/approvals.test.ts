@@ -28,6 +28,7 @@ describe('approvals', () => {
     const waiting = [...operations.values()].filter((o) => o.access === 'approval').map((o) => o.name);
     expect(waiting.sort()).toEqual([
       'change_member_role',
+      'delete_bill',
       'delete_cluster',
       'delete_expense',
       'delete_file',

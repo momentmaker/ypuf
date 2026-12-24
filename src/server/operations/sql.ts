@@ -27,7 +27,7 @@ export function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-type ScopedTable = 'properties' | 'expenses' | 'owners' | 'invitations' | 'approvals' | 'files';
+type ScopedTable = 'properties' | 'expenses' | 'bills' | 'owners' | 'invitations' | 'approvals' | 'files';
 
 export async function clusterOf(db: D1Database, table: ScopedTable, id: string): Promise<string | null> {
   const row = await db

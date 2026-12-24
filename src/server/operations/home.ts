@@ -1,0 +1,182 @@
+import { z } from 'zod';
+import type { CategoryId } from '../../shared/categories.ts';
+import type {
+  BillNeed,
+  Home,
+  HomeProperty,
+  Invitation,
+  Need,
+  ReceiptNeed,
+  RequestNeed,
+  YearSoFar,
+} from '../../shared/home.ts';
+import { fromCents, toCents } from '../../shared/money.ts';
+import { propertyUsage } from '../accounts.ts';
+import type { AccountContext } from '../context.ts';
+import { accountRead } from '../operation.ts';
+import { date } from './fields.ts';
+import { INVITATIONS_FOR_PERSON } from './members.ts';
+
+/** Texas tax bills arrive by December and are due January 31. This leaves time to plan for one. */
+const DAYS_AHEAD = 45;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** ?1 is the person. Every query starts here, so nobody sees a cluster they are not in. */
+const MINE = 'SELECT cluster_id FROM memberships WHERE user_id = ?1';
+
+type AtProperty<T> = T & { propertyId: string };
+type PropertyRow = Omit<HomeProperty, 'house' | 'needs' | 'spent'> & { houseJson: string | null };
+type BillRow = AtProperty<Omit<BillNeed, 'kind' | 'amount'> & { cents: number | null }>;
+type ReceiptRow = AtProperty<Omit<ReceiptNeed, 'kind' | 'due' | 'amount'> & { cents: number }>;
+type RequestRow = Omit<RequestNeed, 'kind' | 'amount'> & { propertyId: string | null };
+type SpendingRow = AtProperty<{ category: CategoryId; cents: number }>;
+
+function query(ctx: AccountContext, sql: string, ...values: string[]): D1PreparedStatement {
+  return ctx.db.prepare(sql).bind(ctx.actor.userId, ...values);
+}
+
+async function loadRows(ctx: AccountContext, today: string) {
+  const lastDueDate = new Date(Date.parse(today) + DAYS_AHEAD * MS_PER_DAY).toISOString().slice(0, 10);
+  const [properties, spending, bills, receipts, requests, unfiled, invitations] = await ctx.db.batch([
+    query(
+      ctx,
+      `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.nickname,
+              p.house_json AS houseJson
+       FROM properties p JOIN memberships m ON m.cluster_id = p.cluster_id AND m.user_id = ?1
+       ORDER BY p.created_at, p.rowid`,
+    ),
+    query(
+      ctx,
+      `SELECT property_id AS propertyId, category, sum(amount_cents) AS cents FROM expenses
+       WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND substr(spent_on, 1, 4) = ?2
+       GROUP BY property_id, category`,
+      today.slice(0, 4),
+    ),
+    query(
+      ctx,
+      `SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
+       WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND due_on <= ?2`,
+      lastDueDate,
+    ),
+    query(
+      ctx,
+      `SELECT id, property_id AS propertyId, COALESCE(description, vendor, 'An improvement') AS title,
+              amount_cents AS cents, spent_on AS spentOn
+       FROM expenses e
+       WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND category = 'improvement'
+         AND amount_cents > 0 AND no_receipt = 0
+         AND NOT EXISTS (SELECT 1 FROM files WHERE files.expense_id = e.id)`,
+    ),
+    query(
+      ctx,
+      `SELECT a.id, a.summary AS title, a.agent_name AS agent, substr(a.expires_at, 1, 10) AS due,
+              COALESCE(
+                a.input_json ->> 'propertyId',
+                (SELECT property_id FROM bills WHERE id = a.input_json ->> 'billId'),
+                (SELECT property_id FROM expenses WHERE id = COALESCE(a.input_json ->> 'expenseId', f.expense_id)),
+                f.property_id
+              ) AS propertyId
+       FROM approvals a LEFT JOIN files f ON f.id = a.input_json ->> 'fileId'
+       WHERE a.cluster_id IN (${MINE}) AND a.status = 'pending' AND a.expires_at > ?2
+       ORDER BY a.created_at, a.rowid`,
+      ctx.now.toISOString(),
+    ),
+    query(
+      ctx,
+      `SELECT count(*) AS count FROM files
+       WHERE cluster_id IN (${MINE}) AND kind = 'receipt' AND expense_id IS NULL AND property_id IS NULL`,
+    ),
+    query(ctx, INVITATIONS_FOR_PERSON),
+  ]);
+  return {
+    properties: (properties?.results ?? []) as PropertyRow[],
+    spending: (spending?.results ?? []) as SpendingRow[],
+    bills: (bills?.results ?? []) as BillRow[],
+    receipts: (receipts?.results ?? []) as ReceiptRow[],
+    requests: (requests?.results ?? []) as RequestRow[],
+    unfiledReceipts: (unfiled?.results[0] as { count: number } | undefined)?.count ?? 0,
+    invitations: (invitations?.results ?? []) as Invitation[],
+  };
+}
+
+function yearSoFar(rows: SpendingRow[]): YearSoFar {
+  const sum = (some: SpendingRow[]) => some.reduce((cents, row) => cents + row.cents, 0);
+  const inCategory = (category: CategoryId) => sum(rows.filter((row) => row.category === category));
+  const [total, taxes, insurance, repairs] = [
+    sum(rows),
+    inCategory('taxes'),
+    inCategory('insurance'),
+    inCategory('repairs'),
+  ];
+  return {
+    total: fromCents(total),
+    taxes: fromCents(taxes),
+    insurance: fromCents(insurance),
+    repairs: fromCents(repairs),
+    everythingElse: fromCents(total - taxes - insurance - repairs),
+  };
+}
+
+const NO_DEADLINE = '9999-12-31';
+
+function byUrgency(a: Need | undefined, b: Need | undefined): number {
+  if (!a || !b) return Number(!a) - Number(!b);
+  const cents = (need: Need) => (need.amount === null ? 0 : toCents(need.amount));
+  return (a.due ?? NO_DEADLINE).localeCompare(b.due ?? NO_DEADLINE) || cents(b) - cents(a);
+}
+
+function toRequest({ propertyId: _, ...row }: RequestRow): RequestNeed {
+  return { kind: 'request', amount: null, ...row };
+}
+
+export const homeOperation = accountRead({
+  name: 'get_home',
+  description:
+    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, and requests from agents, in the order to handle them. Also what each property has cost this year. This is what the owner's home screen shows.",
+  input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
+  async read(ctx, input): Promise<Home> {
+    const today = input.today ?? ctx.now.toISOString().slice(0, 10);
+    const [rows, { limit, used }] = await Promise.all([loadRows(ctx, today), propertyUsage(ctx)]);
+    const isAt = (propertyId: string) => (row: { propertyId: string | null }) =>
+      row.propertyId === propertyId;
+
+    const homes = rows.properties.map(({ houseJson, ...property }): HomeProperty => {
+      const here = isAt(property.id);
+      const bills = rows.bills.filter(here).map(
+        ({ propertyId: _, cents, ...bill }): BillNeed => ({
+          kind: 'bill',
+          ...bill,
+          amount: cents === null ? null : fromCents(cents),
+        }),
+      );
+      const receipts = rows.receipts.filter(here).map(
+        ({ propertyId: _, cents, ...expense }): ReceiptNeed => ({
+          kind: 'receipt',
+          ...expense,
+          amount: fromCents(cents),
+          due: null,
+        }),
+      );
+      const requests = rows.requests.filter(here).map(toRequest);
+      return {
+        ...property,
+        house: houseJson === null ? null : JSON.parse(houseJson),
+        needs: [...bills, ...receipts, ...requests].sort(byUrgency),
+        spent: yearSoFar(rows.spending.filter(here)),
+      };
+    });
+
+    const drawn = new Set(homes.map((home) => home.id));
+    return {
+      year: Number(today.slice(0, 4)),
+      homes: homes.toSorted((a, b) => byUrgency(a.needs[0], b.needs[0])),
+      mailbox: {
+        unfiledReceipts: rows.unfiledReceipts,
+        requests: rows.requests.filter((row) => !drawn.has(row.propertyId ?? '')).map(toRequest),
+        invitations: rows.invitations,
+      },
+      propertyLimit: limit,
+      propertiesUsed: used,
+    };
+  },
+});

@@ -106,6 +106,22 @@ describe('export', () => {
     ]);
   });
 
+  it('lists bills with the day each was paid', async () => {
+    const { sam, call, property } = await setUp();
+    const bill = { propertyId: property.id, category: 'taxes', amount: '6214.80' };
+    const paid = await call('create_bill', { ...bill, title: 'County tax', dueOn: '2027-01-31' });
+    await call('create_bill', { ...bill, title: 'City tax', dueOn: '2027-02-15', amount: null });
+    await call('pay_bill', { billId: paid.id, paidOn: '2026-12-23' });
+    const bills = readText(await exportFor(sam), 'My rentals/Bills.csv')
+      .trimEnd()
+      .split('\r\n')
+      .slice(1);
+    expect(bills).toEqual([
+      '2027-01-31,"100 Test Creek Dr, Round Rock",County tax,6214.80,Taxes,2026-12-23',
+      '2027-02-15,"100 Test Creek Dr, Round Rock",City tax,,Taxes,',
+    ]);
+  });
+
   it('marks spreadsheets as UTF-8 so Excel shows accented letters', async () => {
     const { sam } = await setUp();
     const sheet = (await exportFor(sam))['My rentals/Expenses.csv'];

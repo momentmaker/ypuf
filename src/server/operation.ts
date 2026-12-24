@@ -1,7 +1,7 @@
 import type { z } from 'zod';
+import type { Role } from '../shared/roles.ts';
 import type { AccountContext, ClusterContext } from './context.ts';
 import type { AppError } from './errors.ts';
-import type { Role } from './roles.ts';
 
 /**
  * read: anyone with the role.

@@ -5,6 +5,7 @@ import { AppError, notFound } from '../errors.ts';
 import { storageUsed, sweepDeletedFiles } from '../files.ts';
 import { accountChange, accountRead } from '../operation.ts';
 import { UNLIMITED } from '../settings.ts';
+import { INVITATIONS_FOR_PERSON } from './members.ts';
 
 export const accountOperations = [
   accountRead({
@@ -22,16 +23,7 @@ export const accountOperations = [
              WHERE m.user_id = ? ORDER BY c.created_at, c.rowid`,
           )
           .bind(userId),
-        ctx.db
-          .prepare(
-            `SELECT i.id, i.role, c.name AS clusterName, COALESCE(NULLIF(s.name, ''), s.email) AS invitedBy
-             FROM invitations i
-             JOIN "user" u ON u.email = i.email AND u.emailVerified = 1
-             JOIN clusters c ON c.id = i.cluster_id
-             LEFT JOIN "user" s ON s.id = i.invited_by
-             WHERE u.id = ? AND i.status = 'pending' ORDER BY i.created_at`,
-          )
-          .bind(userId),
+        ctx.db.prepare(INVITATIONS_FOR_PERSON).bind(userId),
       ]);
       const { limit, used } = await propertyUsage(ctx);
       const { storageLimitBytes } = ctx.settings;

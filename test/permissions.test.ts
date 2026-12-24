@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { operations } from '../src/server/operations/index.ts';
-import type { Role } from '../src/server/roles.ts';
+import type { Role } from '../src/shared/roles.ts';
 import { JPEG } from './samples.ts';
 import {
   addMember,
@@ -23,6 +23,7 @@ interface Fixture {
   fileId: string;
   invitationId: string;
   approvalId: string;
+  billId: string;
   bystander: TestUser;
 }
 
@@ -74,6 +75,14 @@ const CLUSTER_RULES: Record<string, Rule> = {
   update_expense: { role: 'manager', input: (f) => ({ expenseId: f.expenseId, amount: '11.00' }) },
   delete_expense: { role: 'manager', input: (f) => ({ expenseId: f.expenseId }) },
   summarize_expenses: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
+  list_bills: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  create_bill: {
+    role: 'manager',
+    input: (f) => ({ propertyId: f.propertyId, title: 'HOA dues', category: 'other', dueOn: '2027-01-15' }),
+  },
+  update_bill: { role: 'manager', input: (f) => ({ billId: f.billId, amount: '11.00' }) },
+  pay_bill: { role: 'manager', input: (f) => ({ billId: f.billId, paidOn: '2026-12-23' }) },
+  delete_bill: { role: 'manager', input: (f) => ({ billId: f.billId }) },
   create_upload: {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, kind: 'receipt', name: 'r.jpg', expenseId: f.expenseId }),
@@ -83,12 +92,14 @@ const CLUSTER_RULES: Record<string, Rule> = {
   update_file: { role: 'manager', input: (f) => ({ fileId: f.fileId, propertyId: f.propertyId }) },
   delete_file: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  get_approval: { role: 'viewer', input: (f) => ({ approvalId: f.approvalId }) },
   decide_approval: { role: 'manager', input: (f) => ({ approvalId: f.approvalId, approve: false }) },
   list_activity: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
 };
 
 const ACCOUNT_OPERATIONS = [
   'get_account',
+  'get_home',
   'create_cluster',
   'accept_invitation',
   'export_everything',
@@ -115,6 +126,13 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     category: 'repairs',
   });
   const invitation = await call('invite_member', { clusterId, email: 'pending@example.com', role: 'viewer' });
+  const bill = await call('create_bill', {
+    propertyId: property.id,
+    title: 'Insurance',
+    category: 'insurance',
+    amount: '1910.00',
+    dueOn: '2027-01-10',
+  });
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
@@ -126,6 +144,7 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     fileId: file.id,
     invitationId: invitation.id,
     approvalId: parked.approvalId,
+    billId: bill.id,
     bystander,
   };
 }

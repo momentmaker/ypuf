@@ -1,4 +1,4 @@
-import type { Role } from './roles.ts';
+import type { Role } from '../shared/roles.ts';
 import type { Settings } from './settings.ts';
 
 export interface Actor {

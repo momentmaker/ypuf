@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { ROLES, type Role } from '../../shared/roles.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { accountChange, type Change, clusterChange, clusterRead } from '../operation.ts';
-import { ROLES, type Role } from '../roles.ts';
 import { clusterName } from './clusters.ts';
 import { id, userId } from './fields.ts';
 import { clusterOf } from './sql.ts';
@@ -65,6 +65,15 @@ async function removal(ctx: ClusterContext, memberId: string): Promise<Change<un
     result: { removed: true },
   };
 }
+
+/** Invitations waiting for a person. ?1 is their id. */
+export const INVITATIONS_FOR_PERSON = `
+  SELECT i.id, i.role, c.name AS clusterName, COALESCE(NULLIF(s.name, ''), s.email) AS invitedBy
+  FROM invitations i
+  JOIN "user" u ON u.email = i.email AND u.emailVerified = 1
+  JOIN clusters c ON c.id = i.cluster_id
+  LEFT JOIN "user" s ON s.id = i.invited_by
+  WHERE u.id = ?1 AND i.status = 'pending' ORDER BY i.created_at`;
 
 export const memberOperations = [
   clusterRead({

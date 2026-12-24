@@ -1,8 +1,8 @@
 import { z } from 'zod';
+import { type Role, roleAllows } from '../shared/roles.ts';
 import type { AccountContext, ClusterContext } from './context.ts';
 import { AppError, notFound } from './errors.ts';
 import type { Change, ClusterOperation, Operation } from './operation.ts';
-import { type Role, roleAllows } from './roles.ts';
 
 const APPROVAL_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 

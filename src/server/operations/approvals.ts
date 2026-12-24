@@ -15,6 +15,13 @@ interface ApprovalRow {
   agentName: string;
 }
 
+/** ?1 is the current time. */
+const SELECT_APPROVAL = `
+  SELECT a.id, a.operation, a.summary, a.agent_name AS agent, COALESCE(NULLIF(u.name, ''), u.email) AS person,
+         CASE WHEN a.status = 'pending' AND a.expires_at <= ?1 THEN 'expired' ELSE a.status END AS status,
+         a.failure, a.created_at AS createdAt, a.expires_at AS expiresAt, a.decided_at AS decidedAt
+  FROM approvals a JOIN "user" u ON u.id = a.requested_by`;
+
 export const listApprovals = clusterRead({
   name: 'list_approvals',
   description: 'List what agents asked to do that needs a person to approve it, newest first.',
@@ -24,16 +31,27 @@ export const listApprovals = clusterRead({
   async read(ctx) {
     const { results } = await ctx.db
       .prepare(
-        `SELECT a.id, a.operation, a.summary, a.agent_name AS agent,
-                COALESCE(NULLIF(u.name, ''), u.email) AS person,
-                CASE WHEN a.status = 'pending' AND a.expires_at <= ? THEN 'expired' ELSE a.status END AS status,
-                a.failure, a.created_at AS createdAt, a.expires_at AS expiresAt, a.decided_at AS decidedAt
-         FROM approvals a JOIN "user" u ON u.id = a.requested_by
-         WHERE a.cluster_id = ? ORDER BY a.created_at DESC, a.rowid DESC LIMIT ${PAGE_SIZE}`,
+        `${SELECT_APPROVAL} WHERE a.cluster_id = ?2 ORDER BY a.created_at DESC, a.rowid DESC LIMIT ${PAGE_SIZE}`,
       )
       .bind(ctx.now.toISOString(), ctx.clusterId)
       .all();
     return results;
+  },
+});
+
+export const getApproval = clusterRead({
+  name: 'get_approval',
+  description: 'See one thing an agent asked to do, and whether a person has approved it yet.',
+  input: z.strictObject({ approvalId: id }),
+  role: 'viewer',
+  findCluster: (db, input) => clusterOf(db, 'approvals', input.approvalId),
+  async read(ctx, { approvalId }) {
+    const approval = await ctx.db
+      .prepare(`${SELECT_APPROVAL} WHERE a.id = ?2 AND a.cluster_id = ?3`)
+      .bind(ctx.now.toISOString(), approvalId, ctx.clusterId)
+      .first();
+    if (!approval) throw notFound('request');
+    return approval;
   },
 });
 
