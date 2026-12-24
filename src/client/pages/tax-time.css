@@ -191,7 +191,7 @@
 
   .top-bar,
   .tabs,
-  .strip,
+  .page:has(.paper) .strip,
   .no-print {
     display: none;
   }
