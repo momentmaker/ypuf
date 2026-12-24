@@ -216,6 +216,16 @@ describe('about how much it will be', () => {
     expect(await estimateFrom(bills)).toBe('8000.00');
   });
 
+  it('doesn’t drop because a cap holds the taxed value under last year’s market value', async () => {
+    // #given
+    const capped = { ...CREEK_HOUSE, marketValue: 500_000, appraisedValue: 400_000, lastYearValue: 500_000 };
+    await seedCounty({ homes: [capped] });
+    const { bills, payTax } = await setUp();
+    await payTax('2026-01-28', '8000.00');
+    // #then
+    expect(await estimateFrom(bills)).toBe('8000.00');
+  });
+
   it('is the county’s value at the owner’s own rate, when they gave it', async () => {
     // #given
     const { call, propertyId, bills, payTax } = await setUp();

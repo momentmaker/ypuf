@@ -40,7 +40,7 @@ function toRoundDollars(dollars: number): string | null {
 function estimateTax(property: BilledProperty, home: CountyHome | null): string | null {
   const { taxRate, paidLastTimeCents } = property;
   const atRate = (rate: number) => home && (home.appraisedValue * rate) / 100;
-  const change = home?.lastYearValue ? home.appraisedValue / home.lastYearValue : 1;
+  const change = home?.lastYearValue ? home.marketValue / home.lastYearValue : 1;
   const lastTime = paidLastTimeCents === null ? null : (paidLastTimeCents / 100) * change;
   const dollars = (taxRate === null ? lastTime : (atRate(taxRate) ?? lastTime)) ?? atRate(USUAL_TAX_RATE);
   return dollars === null ? null : toRoundDollars(dollars);

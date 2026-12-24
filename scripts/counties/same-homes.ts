@@ -40,25 +40,28 @@ export function whyNotTheSameHomes(before: readonly KnownHome[], now: Iterable<K
   return isLikely ? null : `The middle value is ${change.toFixed(1)} times what it was.`;
 }
 
-export type LoadedHome = KnownHome & Pick<Parcel, 'lastYearValue'>;
+export type LoadedHome = KnownHome & Pick<Parcel, 'lastYearValue'> & { taxYear: number };
 
 export interface LoadedCounty {
-  roll: Offer;
+  /** Null when a load stopped partway. Then some homes are from the old list, and some from the new one. */
+  roll: Offer | null;
   homes: readonly LoadedHome[];
+  newestId: number;
 }
 
 /** Fills in last year's value from what is loaded, because neither district puts it next to the new one. */
 export function withLastYear(
   parcels: readonly Parcel[],
-  roll: Offer,
-  { roll: before, homes }: LoadedCounty,
+  { taxYear }: Offer,
+  { roll, homes }: Pick<LoadedCounty, 'roll' | 'homes'>,
 ): Parcel[] {
-  const isYearBefore = before.taxYear === roll.taxYear - 1 && before.stage === 'certified';
-  const isSameYear = before.taxYear === roll.taxYear;
-  if (!isYearBefore && !isSameYear) return [...parcels];
-  const lastYearOf = new Map(
-    homes.map((home) => [home.account, isYearBefore ? home.marketValue : home.lastYearValue]),
-  );
+  // After a load that stopped, the old list was almost surely a final one, because those stay for most of a year.
+  const isFinal = roll === null || roll.stage === 'certified';
+  const valueBefore = (home: LoadedHome): number | null => {
+    if (home.taxYear === taxYear) return home.lastYearValue;
+    return home.taxYear === taxYear - 1 && isFinal ? home.marketValue : null;
+  };
+  const lastYearOf = new Map(homes.map((home) => [home.account, valueBefore(home)]));
   return parcels.map((parcel) => ({
     ...parcel,
     lastYearValue: parcel.lastYearValue ?? lastYearOf.get(parcel.account) ?? null,

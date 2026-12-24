@@ -85,7 +85,8 @@ function writeCounty(name: string, { roll, parcels }: CountyValues): void {
     throw new Error(`${problem} Check whether the district moved a column. Nothing was loaded.`);
   }
   const now = new Date();
-  writeSql(name, toSqlFiles(roll, before ? withLastYear(parcels, roll, before) : parcels, now), now);
+  const complete = before ? withLastYear(parcels, roll, before) : parcels;
+  writeSql(name, toSqlFiles(roll, complete, now, before?.newestId ?? null), now);
 }
 
 function writeMadeUp(): void {
@@ -135,21 +136,20 @@ function query<Cells extends Cell[]>(sql: string): Cells[] {
 
 /** What is loaded for a county, without homes that don't exist. Null when that's nothing. */
 function readCounty(county: CountyId): LoadedCounty | null {
-  const roll = readLoaded().get(county);
-  if (!roll) return null;
+  const roll = readLoaded().get(county) ?? null;
   const homes: LoadedHome[] = [];
   // The plus keeps the database from using its index on counties, which would read the whole county for every part.
   for (let last = 0; ; ) {
-    const rows = query<[number, string, string, number, number, number | null]>(
-      `SELECT id, account, address, living_area, market_value, last_year_value FROM parcels
+    const rows = query<[number, number, string, string, number, number, number | null]>(
+      `SELECT id, tax_year, account, address, living_area, market_value, last_year_value FROM parcels
        WHERE id > ${last} AND +county = '${county}' AND account NOT LIKE '${MADE_UP}%'
        ORDER BY id LIMIT ${HOMES_PER_READ}`,
     );
-    for (const [id, account, address, livingArea, marketValue, lastYearValue] of rows) {
-      homes.push({ account, address, livingArea, marketValue, lastYearValue });
+    for (const [id, taxYear, account, address, livingArea, marketValue, lastYearValue] of rows) {
+      homes.push({ taxYear, account, address, livingArea, marketValue, lastYearValue });
       last = id;
     }
-    if (rows.length < HOMES_PER_READ) return { roll, homes };
+    if (rows.length < HOMES_PER_READ) return homes.length === 0 ? null : { roll, homes, newestId: last };
   }
 }
 

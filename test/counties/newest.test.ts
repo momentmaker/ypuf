@@ -150,6 +150,7 @@ describe('last year’s value', () => {
   const parcel = (account: string, lastYearValue: number | null = null) =>
     ({ account, lastYearValue }) as Parcel;
   const known = (account: string, marketValue: number, lastYearValue: number | null = null): LoadedHome => ({
+    taxYear: 2026,
     account,
     address: '',
     livingArea: 0,
@@ -157,7 +158,10 @@ describe('last year’s value', () => {
     lastYearValue,
   });
   const valuesFrom = (before: Offer, homes: LoadedHome[], now: Parcel[], roll = preliminary(2027)) =>
-    withLastYear(now, roll, { roll: before, homes }).map(({ lastYearValue }) => lastYearValue);
+    withLastYear(now, roll, {
+      roll: before,
+      homes: homes.map((home) => ({ ...home, taxYear: before.taxYear })),
+    }).map(({ lastYearValue }) => lastYearValue);
 
   it('is the final value that was loaded for the year before', () => {
     expect(valuesFrom(certified(2026), [known('R1', 400_000)], [parcel('R1'), parcel('R2')])).toEqual([
@@ -173,6 +177,12 @@ describe('last year’s value', () => {
   it('stays when the final values of the same year come in', () => {
     const spring = [known('R1', 440_000, 400_000)];
     expect(valuesFrom(preliminary(2027), spring, [parcel('R1')], certified(2027))).toEqual([400_000]);
+  });
+
+  it('survives a load that stopped partway, with some homes from each year', () => {
+    const homes = [known('R1', 400_000), { ...known('R2', 550_000, 500_000), taxYear: 2027 }];
+    const now = withLastYear([parcel('R1'), parcel('R2')], preliminary(2027), { roll: null, homes });
+    expect(now.map(({ lastYearValue }) => lastYearValue)).toEqual([400_000, 500_000]);
   });
 
   it('is unknown when what was loaded is older than that, or never became final', () => {
