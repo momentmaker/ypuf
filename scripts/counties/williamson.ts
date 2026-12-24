@@ -124,7 +124,7 @@ export function readWilliamson(
   };
 }
 
-async function download(dataset: string, columns: string[], where: string): Promise<SourceRow[]> {
+export async function downloadRows(dataset: string, columns: string[], where: string): Promise<SourceRow[]> {
   const rows: SourceRow[] = [];
   for (;;) {
     const query = new URLSearchParams({
@@ -144,14 +144,18 @@ async function download(dataset: string, columns: string[], where: string): Prom
 
 export async function downloadWilliamson(stage: Roll['stage']): Promise<WilliamsonTables> {
   const [properties, buildings, homesteads, finalValues] = await Promise.all([
-    download(PROPERTIES[stage], PROPERTY_COLUMNS, "propertystatuscode = 'A' AND streetnumber IS NOT NULL"),
-    download(BUILDINGS, ['quickrefid', 'segclass', 'actyrbuilt', 'fsptb'], 'fsptb IS NOT NULL'),
-    download(
+    downloadRows(
+      PROPERTIES[stage],
+      PROPERTY_COLUMNS,
+      "propertystatuscode = 'A' AND streetnumber IS NOT NULL",
+    ),
+    downloadRows(BUILDINGS, ['quickrefid', 'segclass', 'actyrbuilt', 'fsptb'], 'fsptb IS NOT NULL'),
+    downloadRows(
       EXEMPTIONS,
       ['propertyid'],
       "exemptiontypedescription = 'Homestead' AND exemptionstatusdescription = 'Active'",
     ),
-    download(FINAL_VALUES, ['propertyid', 'adhoctaxyear', 'finaltotal'], 'finaltotal > 0'),
+    downloadRows(FINAL_VALUES, ['propertyid', 'adhoctaxyear', 'finaltotal'], 'finaltotal > 0'),
   ]);
   const yearBefore = String(Number(properties[0]?.tax_year) - 1);
   const lastYear = finalValues.filter((row) => row.adhoctaxyear === yearBefore);
