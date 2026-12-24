@@ -1,7 +1,8 @@
 import { daysAfter } from '../shared/dates.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Deduction, LeaseDetail } from '../shared/records.ts';
-import { longDay } from './format.ts';
+import type { Repair } from '../shared/repairs.ts';
+import { longDay, weekday } from './format.ts';
 import { firstNamesOf } from './rent.ts';
 
 export interface Letter {
@@ -18,7 +19,16 @@ interface About {
 
 type Writer = (about: About) => Letter;
 
-const letter = ({ lease, sender }: About, subject: string, ...paragraphs: (string | false)[]): Letter => ({
+interface Addressed {
+  lease: Pick<LeaseDetail, 'tenants' | 'place'>;
+  sender: string;
+}
+
+const letter = (
+  { lease, sender }: Addressed,
+  subject: string,
+  ...paragraphs: (string | false)[]
+): Letter => ({
   subject,
   body: [`Hi ${firstNamesOf(lease.tenants)},`, ...paragraphs.filter(Boolean), `Thank you,\n${sender}`].join(
     '\n\n',
@@ -85,5 +95,30 @@ export function depositLetter(about: About, deductions: Deduction[]): Letter {
     kept > 0 &&
       ['I kept:', ...deductions.map(({ what, amount }) => `- ${what}: ${dollars(amount)}`)].join('\n'),
     'All the best in your new home.',
+  );
+}
+
+type Fixing = Pick<Repair, 'title' | 'vendor' | 'scheduledOn' | 'arrival' | 'doneOn'>;
+
+export function repairLetter(about: Addressed & Pick<About, 'today'>, repair: Fixing): Letter {
+  const { title, vendor, scheduledOn, arrival, doneOn } = repair;
+  const write = (...paragraphs: string[]) => letter(about, `Repair: ${title}`, ...paragraphs);
+  if (doneOn !== null) {
+    return write(
+      `The repair at ${about.lease.place} (“${title}”) should be fixed now.`,
+      'If anything still isn’t right, write back and tell me.',
+    );
+  }
+  if (scheduledOn === null) {
+    return write(
+      `Thank you for telling me about this: “${title}”.`,
+      'I’m finding someone to fix it, and I’ll write again when I know the day.',
+    );
+  }
+  const day = `${weekday(scheduledOn)}, ${longDay(scheduledOn, about.today)}`;
+  return write(
+    `Good news about this: “${title}”.`,
+    `${vendor ?? 'Someone'} comes on ${day}${arrival ? `, ${arrival}` : ''}.`,
+    'You don’t have to be there. If that day doesn’t work, tell me one that does.',
   );
 }

@@ -36,6 +36,11 @@ describe('connecting an agent', () => {
     expect(tools.length).toBeGreaterThan(5);
   });
 
+  it('spares an agent the patterns, which were a third of what it had to read', async () => {
+    const { agent } = await connected('patterns@example.com');
+    expect(JSON.stringify(await agent.tools())).not.toContain('"pattern"');
+  });
+
   it('stops working the moment the person disconnects it', async () => {
     const { person, agent } = await connected('disconnect@example.com');
     const { body: agents } = await person.op('list_agents');

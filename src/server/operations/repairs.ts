@@ -270,7 +270,7 @@ export const repairOperations = [
   clusterChange({
     name: 'schedule_repair',
     description:
-      'Note the day someone comes to do a repair, and who. This only writes it down: it does not book or tell anyone.',
+      'Note the day someone comes to do a repair, and who. This only writes it down: it does not book or tell anyone. To let the tenant know, use draft_message.',
     input: z.strictObject({ repairId: id, ...visitFields, scheduledOn: date.describe('The day they come') }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'repairs', input.repairId),

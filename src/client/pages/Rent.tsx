@@ -6,6 +6,7 @@ import type { Cluster, Lease, Property } from '../../shared/records.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { localDate, monthName, plural } from '../format.ts';
+import { newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
 import { namesOf, standingWords, termWords } from '../rent.ts';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
@@ -34,7 +35,8 @@ export function RentPage() {
 interface Vacancy {
   key: string;
   name: string;
-  to: string;
+  propertyId: string;
+  unitId: string | null;
 }
 
 /** Rentals that nobody has a lease for now. */
@@ -55,7 +57,8 @@ function vacanciesIn(properties: Property[], leases: Lease[]): Vacancy[] {
       .map((unit) => ({
         key: unit?.id ?? id,
         name: unit === null ? nameOf(property) : `${nameOf(property)}, ${unitWords(unit.name)}`,
-        to: `/leases/new?${new URLSearchParams({ property: id, ...(unit ? { unit: unit.id } : {}) })}`,
+        propertyId: id,
+        unitId: unit?.id ?? null,
       }));
   });
 }
@@ -140,16 +143,21 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
             onFinish={(finished) => setDone({ ...finished, who: namesOf(lease.tenants) })}
           />
         ))}
-        {vacancies.map(({ key, name, to }) => (
+        {vacancies.map(({ key, name, propertyId, unitId }) => (
           <li key={key} className="row">
             <span className="grow">
               <span className="name">{name}</span>
               <span className="soft">No lease here</span>
             </span>
             {canWrite && (
-              <Link className="text-button" to={to}>
-                Add the lease
-              </Link>
+              <span className="row-actions">
+                <Link className="text-button" to={newListingPath(propertyId, unitId)}>
+                  Find a tenant
+                </Link>
+                <Link className="text-button" to={newLeasePath(propertyId, unitId)}>
+                  Add the lease
+                </Link>
+              </span>
             )}
           </li>
         ))}

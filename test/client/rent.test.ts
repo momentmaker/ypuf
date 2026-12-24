@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decisionFor, NO_ANSWER, suggestedAnswer } from '../../src/client/bank.ts';
-import { depositLetter, writeLetter } from '../../src/client/letters.ts';
-import { standingWords, statementOf } from '../../src/client/rent.ts';
+import { depositLetter, repairLetter, writeLetter } from '../../src/client/letters.ts';
+import { leaseAt, standingWords, statementOf } from '../../src/client/rent.ts';
 import type { BankLineRecord } from '../../src/shared/records.ts';
 
 const TODAY = '2026-12-24';
@@ -77,6 +77,55 @@ describe('letters', () => {
     ]);
     expect(body).toContain('returning $1,600.00 of your $1,850.00 deposit');
     expect(body).toContain('- Broken window: $240.00\n- Missing key: $10.00');
+  });
+});
+
+describe('the letter about a repair', () => {
+  const about = {
+    lease: { tenants: [{ name: 'Marcus Bell', email: null, phone: null }], place: '815 Fourth St, Unit A' },
+    sender: 'Sam',
+    today: TODAY,
+  };
+  const repair = {
+    title: 'Kitchen sink leaks',
+    vendor: null,
+    scheduledOn: null,
+    arrival: null,
+    doneOn: null,
+  };
+
+  it.each([
+    ['nobody is coming yet', {}, 'I’m finding someone'],
+    [
+      'someone is coming',
+      { vendor: 'Ace Plumbing', scheduledOn: '2026-12-29', arrival: 'between 9 and noon' },
+      'Ace Plumbing comes on Tuesday, December 29, between 9 and noon.',
+    ],
+    ['nobody said who comes', { scheduledOn: '2026-12-29' }, 'Someone comes on Tuesday, December 29.'],
+    ['it’s done', { doneOn: '2026-12-23' }, 'should be fixed now'],
+  ])('says so when %s', (_, change, words) => {
+    expect(repairLetter(about, { ...repair, ...change }).body).toContain(words);
+  });
+});
+
+describe('the lease for a unit', () => {
+  const lease = (id: string, unitId: string | null, movedOutOn: string | null = null) => ({
+    id,
+    unitId,
+    movedOutOn,
+  });
+
+  it('is the one whose tenants still live there', () => {
+    const leases = [lease('left', 'a', '2026-11-30'), lease('next door', 'b'), lease('here', 'a')];
+    expect(leaseAt(leases, 'a')?.id).toBe('here');
+  });
+
+  it('is the whole place’s lease when nobody rents by the unit', () => {
+    expect(leaseAt([lease('all of it', null)], 'a')?.id).toBe('all of it');
+  });
+
+  it('is nobody’s when the repair is about a building with several tenants', () => {
+    expect(leaseAt([lease('a', 'a'), lease('b', 'b')], null)).toBeUndefined();
   });
 });
 

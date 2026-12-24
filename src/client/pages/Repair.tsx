@@ -22,6 +22,7 @@ import { LitWindow } from '../ui/Icon.tsx';
 import { RepairForm } from '../ui/RepairForm.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { TellTenant } from '../ui/TellTenant.tsx';
 import { Failed } from './Failed.tsx';
 
 const REPAIRS = { to: '/repairs', label: 'Repairs' };
@@ -259,6 +260,7 @@ function GettingItFixed(props: PartProps) {
             </div>
           )}
         </li>
+        {canWrite && <TellTenant repair={repair} today={today} />}
       </ul>
       {canWrite &&
         (open === 'done' ? (
@@ -532,6 +534,11 @@ function Done({ repair, property, today, canWrite }: PartProps) {
       </p>
       {expenseId !== null && (
         <ExpenseReceipts clusterId={clusterId} expenseId={expenseId} canWrite={canWrite} />
+      )}
+      {canWrite && (
+        <ul className="rows after">
+          <TellTenant repair={repair} today={today} />
+        </ul>
       )}
       {canWrite && (
         <div className="after">

@@ -28,6 +28,14 @@ export function placeName(redirect: string | null): string | null {
   return protocol === 'https:' ? hostname : 'an app on this device';
 }
 
+/** Starts a lease for a rental, or for one of its units. */
+export const newLeasePath = (propertyId: string, unitId: string | null): string =>
+  `/leases/new?${new URLSearchParams({ property: propertyId, ...(unitId ? { unit: unitId } : {}) })}`;
+
+/** Starts the ad for a rental, or for one of its units. */
+export const newListingPath = (propertyId: string, unitId: string | null): string =>
+  `/listings?${new URLSearchParams({ for: propertyId, ...(unitId ? { unit: unitId } : {}) })}`;
+
 interface ExpenseFilter {
   cluster: string;
   year: number | 'all';
