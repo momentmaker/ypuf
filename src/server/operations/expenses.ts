@@ -20,8 +20,12 @@ const category = z
   .enum(CATEGORY_IDS)
   .describe(CATEGORY_IDS.map((name) => `${name}: ${CATEGORIES[name].covers}`).join('. '));
 
-const optionalFields = {
-  propertyId: id.nullable().optional().describe('Leave out for a shared cost not assigned to a property'),
+const propertyId = id
+  .nullable()
+  .optional()
+  .describe('Leave out for a shared cost not assigned to a property');
+
+const detailFields = {
   vendor: line(200).nullable().optional(),
   description: paragraph.nullable().optional(),
   noReceipt: z
@@ -32,11 +36,15 @@ const optionalFields = {
 
 const requiredFields = { spentOn: date, amount, category };
 
-const createInput = z.strictObject({ clusterId: id, ...requiredFields, ...optionalFields });
+/** Everything a new expense can say about itself, apart from which property it is for. */
+export const expenseFields = { ...requiredFields, ...detailFields };
+
+const createInput = z.strictObject({ clusterId: id, propertyId, ...expenseFields });
 const updateInput = z.strictObject({
   expenseId: id,
+  propertyId,
   ...z.object(requiredFields).partial().shape,
-  ...optionalFields,
+  ...detailFields,
 });
 
 type ExpenseFields = Omit<z.infer<typeof updateInput>, 'expenseId'>;
@@ -49,7 +57,7 @@ const SELECT_EXPENSE = `
 
 type ExpenseRow = Omit<Expense, 'amount' | 'noReceipt'> & { amountCents: number; noReceipt: number };
 
-function toColumns(fields: ExpenseFields): Row {
+export function expenseColumns(fields: ExpenseFields): Row {
   return withoutUndefined({
     property_id: fields.propertyId,
     spent_on: fields.spentOn,
@@ -194,7 +202,7 @@ export const expenseOperations = [
       const row = insertValues({
         id: expenseId,
         cluster_id: clusterId,
-        ...toColumns(fields),
+        ...expenseColumns(fields),
         created_by: ctx.actor.userId,
         created_at: createdAt,
         updated_at: createdAt,
@@ -221,7 +229,7 @@ export const expenseOperations = [
     findCluster: (db, input) => clusterOf(db, 'expenses', input.expenseId),
     access: 'write',
     async change(ctx, { expenseId, ...fields }) {
-      const { set, values } = assignments(toColumns(fields));
+      const { set, values } = assignments(expenseColumns(fields));
       await requireProperty(ctx, fields.propertyId);
       const before = await findExpense(ctx, expenseId);
       return {

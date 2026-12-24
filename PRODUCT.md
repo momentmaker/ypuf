@@ -41,11 +41,11 @@ Leaving is easy: one export holds every record, receipt, and photo in formats th
 
 ## Capabilities and Constraints
 
-- Planned: clusters and roles, owner entities such as LLCs, expenses with receipts, import of existing records, full export and automatic backup, property tax lookup and protest packets, rent tracking, repairs, a weekly report, a repair QR code per unit, legal deadlines, move-in and move-out photo records, and listing packages for sites such as Zillow and HotPads.
+- Planned: automatic backup, property tax lookup and protest packets, rent tracking, repairs, a weekly report, a repair QR code per unit, legal deadlines, move-in and move-out photo records, and listing packages for sites such as Zillow and HotPads.
 - Agents draft. A person approves anything that deletes, contacts a tenant, invites someone, or changes access.
 - ypuf never moves money and never files a protest for the owner.
 - Terms: "cluster" (a shared group of properties), "playbook" (step-by-step instructions any agent can follow).
-- Nothing is built yet.
+- Built so far: everything in the README under "What works today". It isn't hosted anywhere yet.
 - Undecided: the storage limit per account and future prices. Do not show prices.
 
 ## Brand Commitments
@@ -73,7 +73,7 @@ What would make it feel wrong (Claude's proposal when the owner asked for it, 20
 ## Evidence on Hand
 
 - Williamson County 2026 protest results, computed from the district's open data on 2026-12-23. Figures and caveats are in `IMPLEMENTATION_PLAN.md`.
-- No users, testimonials, screenshots, logo, or savings claims exist. Do not invent them.
+- No users, testimonials, logo, or savings claims exist. The screenshot in `docs/` shows made-up houses. Do not invent them.
 
 ## Product Principles
 

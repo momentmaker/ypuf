@@ -8,6 +8,7 @@ import type {
   Need,
   ReceiptNeed,
   RequestNeed,
+  WaitingDrafts,
   YearSoFar,
 } from '../../shared/home.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
@@ -37,7 +38,7 @@ function query(ctx: AccountContext, sql: string, ...values: string[]): D1Prepare
 
 async function loadRows(ctx: AccountContext, today: string) {
   const lastDueDate = new Date(Date.parse(today) + DAYS_AHEAD * MS_PER_DAY).toISOString().slice(0, 10);
-  const [properties, spending, bills, receipts, requests, unfiled, invitations] = await ctx.db.batch([
+  const [properties, spending, bills, receipts, requests, unfiled, invitations, drafts] = await ctx.db.batch([
     query(
       ctx,
       `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.nickname,
@@ -87,6 +88,13 @@ async function loadRows(ctx: AccountContext, today: string) {
        WHERE cluster_id IN (${MINE}) AND kind = 'receipt' AND expense_id IS NULL AND property_id IS NULL`,
     ),
     query(ctx, INVITATIONS_FOR_PERSON),
+    query(
+      ctx,
+      `SELECT cluster_id AS clusterId, CASE WHEN count(DISTINCT agent_name) = 1 THEN min(agent_name) END AS agent,
+              sum(kind = 'property') AS properties, sum(kind = 'expense') AS expenses
+       FROM drafts WHERE cluster_id IN (${MINE} AND role <> 'viewer')
+       GROUP BY cluster_id ORDER BY min(created_at)`,
+    ),
   ]);
   return {
     properties: (properties?.results ?? []) as PropertyRow[],
@@ -96,6 +104,7 @@ async function loadRows(ctx: AccountContext, today: string) {
     requests: (requests?.results ?? []) as RequestRow[],
     unfiledReceipts: (unfiled?.results[0] as { count: number } | undefined)?.count ?? 0,
     invitations: (invitations?.results ?? []) as Invitation[],
+    drafts: (drafts?.results ?? []) as WaitingDrafts[],
   };
 }
 
@@ -132,7 +141,7 @@ function toRequest({ propertyId: _, ...row }: RequestRow): RequestNeed {
 export const homeOperation = accountRead({
   name: 'get_home',
   description:
-    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, and requests from agents, in the order to handle them. Also what each property has cost this year. This is what the owner's home screen shows.",
+    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, and requests from agents, in the order to handle them. The mailbox holds what belongs to no property, such as drafted records to check. Also what each property has cost this year. This is what the owner's home screen shows.",
   input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
   async read(ctx, input): Promise<Home> {
     const today = input.today ?? ctx.now.toISOString().slice(0, 10);
@@ -171,6 +180,7 @@ export const homeOperation = accountRead({
       year: Number(today.slice(0, 4)),
       homes: homes.toSorted((a, b) => byUrgency(a.needs[0], b.needs[0])),
       mailbox: {
+        drafts: rows.drafts,
         unfiledReceipts: rows.unfiledReceipts,
         requests: rows.requests.filter((row) => !drawn.has(row.propertyId ?? '')).map(toRequest),
         invitations: rows.invitations,

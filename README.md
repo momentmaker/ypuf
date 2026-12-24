@@ -2,12 +2,15 @@
 
 **your property, unf\*ed.** Open-source software for landlords who manage their own rentals, built so your own AI agent can run all of it.
 
+![A street at night with three houses. Their windows are lit because each one needs something, such as a property tax bill due January 31.](docs/street.png)
+
 > Early days. It works on your own computer, and it isn't hosted anywhere yet.
 
 ## What works today
 
 - **Your street.** Each rental is a house drawn in its real colors under the real sky of its town. A lit window means that house needs you: a bill, a missing receipt, or a question from your AI. Handle it and the light goes out.
 - **Expenses you can type like a spreadsheet**, and totals laid out like Schedule E. Every total opens to its rows.
+- **Your old records, brought in for you.** Your AI goes through your spreadsheets, email, and folders and drafts every property and expense, with where it found each one. You tick what's right, and only that counts.
 - **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
 - **Bills** with due dates. Paying one records the expense.
 - **Properties and owners**, grouped into clusters you can share. Owners can be people or LLCs, with shares.

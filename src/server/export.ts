@@ -15,6 +15,7 @@ const CLUSTER_TABLES = [
   'bills',
   'files',
   'approvals',
+  'drafts',
   'activity_log',
 ] as const;
 

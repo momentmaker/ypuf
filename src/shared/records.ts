@@ -211,3 +211,37 @@ export interface UploadLink {
   maxBytes: number;
   accepts: string[];
 }
+
+/** A property an agent found in the owner's records, waiting for a person to add it. */
+export type DraftProperty = Pick<Property, 'street' | 'city' | 'state' | 'zip' | 'kind'> &
+  Partial<Omit<Property, 'id' | 'clusterId' | 'accountId' | 'createdAt' | 'updatedAt'>> & {
+    id: string;
+    /** What the agent calls it. */
+    name: string;
+    agent: string | null;
+    /** The property already in ypuf at the same address. */
+    propertyId: string | null;
+  };
+
+export interface DraftExpense extends Pick<Expense, 'spentOn' | 'amount' | 'category'> {
+  id: string;
+  /** Where it came from, such as a row in a spreadsheet. */
+  source: string;
+  agent: string | null;
+  vendor?: string | null;
+  description?: string | null;
+  noReceipt?: boolean;
+  /** As the agent wrote it. Null for a cost shared by every property. */
+  property: string | null;
+  propertyId: string | null;
+  propertyDraftId: string | null;
+  /** The same property, day, and amount, in the books or in an earlier draft. Its source is null when it is in the books. */
+  duplicateOf: { vendor: string | null; source: string | null } | null;
+}
+
+export interface DraftList {
+  properties: DraftProperty[];
+  expenses: DraftExpense[];
+  /** How many more properties the person looking can add. Null for no limit. */
+  room: number | null;
+}

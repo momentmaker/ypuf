@@ -6,6 +6,7 @@ import type {
   Approval,
   ApprovalDetail,
   Bill,
+  DraftList,
   ExpenseList,
   FileKind,
   FileRecord,
@@ -34,6 +35,7 @@ export interface Reads {
   list_owners: Owner[];
   list_agents: Agent[];
   list_activity: ActivityEntry[];
+  list_drafts: DraftList;
 }
 
 export type Input = Record<string, unknown>;

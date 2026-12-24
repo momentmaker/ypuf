@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asDone, dayName, deadline, fileSize, listOf } from '../../src/client/format.ts';
+import { asDone, dayName, deadline, fileSize, listOf, recordWords } from '../../src/client/format.ts';
 import {
   count,
   finishedWords,
@@ -41,7 +41,8 @@ const request: RequestNeed = {
   agent: 'Claude',
 };
 const home = (id: string, needs: Need[], kind = 'single_family') => ({ id, needs, kind }) as HomeProperty;
-const EMPTY_MAIL = { unfiledReceipts: 0, requests: [], invitations: [] };
+const EMPTY_MAIL = { drafts: [], unfiledReceipts: 0, requests: [], invitations: [] };
+const drafts = { clusterId: 'c', agent: 'Claude', properties: 2, expenses: 211 };
 
 describe('money and dates', () => {
   it.each([
@@ -119,6 +120,7 @@ describe('the headline', () => {
     [[home('1', [bill()]), home('2', [])], EMPTY_MAIL, 'One house needs you'],
     [[home('1', [bill()]), home('2', [bill()], 'land')], EMPTY_MAIL, 'Two places need you'],
     [[home('1', [])], { ...EMPTY_MAIL, unfiledReceipts: 2 }, 'You’ve got mail'],
+    [[home('1', [])], { ...EMPTY_MAIL, drafts: [drafts] }, 'You’ve got mail'],
     [[home('1', [])], EMPTY_MAIL, 'All unf*ed.'],
   ])('counts what needs the owner', (homes, mailbox, words) => {
     expect(headline(homes, mailbox)).toBe(words);
@@ -144,12 +146,22 @@ describe('the headline', () => {
 describe('the mailbox', () => {
   it('lists what is inside', () => {
     const invitation = { id: 'i', role: 'viewer', clusterName: 'Ana’s rentals', invitedBy: 'Ana' } as const;
-    expect(mailLines({ unfiledReceipts: 3, requests: [request], invitations: [invitation] })).toEqual([
+    const mailbox = { drafts: [drafts], unfiledReceipts: 3, requests: [request], invitations: [invitation] };
+    expect(mailLines(mailbox)).toEqual([
+      '213 records to check',
       '3 receipts to file',
       '1 question from Claude',
       '1 invitation',
     ]);
     expect(mailLines(EMPTY_MAIL)).toEqual([]);
+  });
+});
+
+describe('records an agent found', () => {
+  it('says what is waiting', () => {
+    expect(recordWords(drafts)).toBe('2 properties and 211 expenses');
+    expect(recordWords({ properties: 1, expenses: 0 })).toBe('1 property');
+    expect(recordWords({ properties: 0, expenses: 1 })).toBe('1 expense');
   });
 });
 

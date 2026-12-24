@@ -4,9 +4,11 @@ import { UNLIMITED } from './settings.ts';
 
 const FIRST_CLUSTER_NAME = 'My rentals';
 
-/** A property may be added while this is true. Bind: account id, account id, default limit. */
-export const HAS_ROOM_FOR_PROPERTY = `(SELECT count(*) FROM properties WHERE account_id = ?)
-  < COALESCE((SELECT property_limit FROM account_limits WHERE user_id = ?), ?)`;
+/** SQL that is true while an account may add this many properties. The arguments are placeholders, never values. */
+export function hasRoomForProperties(accountId: string, count: string, defaultLimit: string): string {
+  return `(SELECT count(*) FROM properties WHERE account_id = ${accountId}) + ${count}
+    <= COALESCE((SELECT property_limit FROM account_limits WHERE user_id = ${accountId}), ${defaultLimit})`;
+}
 
 export async function onUserCreated(db: D1Database, userId: string, now: Date): Promise<void> {
   const clusterId = crypto.randomUUID();
@@ -33,8 +35,8 @@ export async function propertyUsage(ctx: AccountContext): Promise<{ limit: numbe
   return { used: row.used, limit: row.limit === UNLIMITED ? null : row.limit };
 }
 
-export function propertyLimitReached(ctx: AccountContext, whose: string): AppError {
+export function propertyLimitReached(ctx: AccountContext, problem: string): AppError {
   const { contactEmail } = ctx.settings;
   const next = contactEmail ? `Email ${contactEmail} to get more.` : 'Ask whoever runs this site for more.';
-  return new AppError('limit_reached', `${whose} at the property limit. ${next}`);
+  return new AppError('limit_reached', `${problem} ${next}`);
 }

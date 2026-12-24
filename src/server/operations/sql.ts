@@ -12,6 +12,20 @@ export function insertValues(row: Row): { columns: string; placeholders: string;
   };
 }
 
+/**
+ * Adds many rows in one statement, by sending them as one JSON value. A column that a row leaves out is null.
+ * Table and column names come from code, never from input. In `where`, `value` is the row being added.
+ */
+export function insertMany(db: D1Database, table: string, rows: Row[], where = 'true'): D1PreparedStatement {
+  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  const values = columns.map((column) => `value ->> '$.${column}'`);
+  return db
+    .prepare(
+      `INSERT INTO ${table} (${columns.join(', ')}) SELECT ${values.join(', ')} FROM json_each(?) WHERE ${where}`,
+    )
+    .bind(JSON.stringify(rows));
+}
+
 /** Column names come from code, never from input. */
 export function assignments(row: Row): { set: string; values: Row[string][] } {
   const columns = Object.keys(row);

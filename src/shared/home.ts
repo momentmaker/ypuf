@@ -65,11 +65,25 @@ export interface Invitation {
   invitedBy: string | null;
 }
 
+/** Records an agent drafted, waiting for a person to check them. */
+export interface WaitingDrafts {
+  clusterId: string;
+  /** Null when more than one agent drafted them. */
+  agent: string | null;
+  properties: number;
+  expenses: number;
+}
+
 export interface Home {
   year: number;
   /** In the order they need the owner. Properties that need nothing come last. */
   homes: HomeProperty[];
-  mailbox: { unfiledReceipts: number; requests: RequestNeed[]; invitations: Invitation[] };
+  mailbox: {
+    drafts: WaitingDrafts[];
+    unfiledReceipts: number;
+    requests: RequestNeed[];
+    invitations: Invitation[];
+  };
   propertyLimit: number | null;
   propertiesUsed: number;
 }

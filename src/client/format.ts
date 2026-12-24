@@ -95,12 +95,21 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** Such as "2 properties and 211 expenses". */
+export function recordWords({ properties, expenses }: { properties: number; expenses: number }): string {
+  return listOf([
+    ...(properties > 0 ? [plural(properties, 'property', 'properties')] : []),
+    ...(expenses > 0 ? [plural(expenses, 'expense')] : []),
+  ]);
+}
+
 const DONE: Record<string, string> = {
   Add: 'Added',
   Cancel: 'Canceled',
   Change: 'Changed',
   Create: 'Created',
   Delete: 'Deleted',
+  Discard: 'Discarded',
   Disconnect: 'Disconnected',
   Edit: 'Edited',
   Invite: 'Invited',

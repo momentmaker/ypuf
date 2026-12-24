@@ -23,6 +23,17 @@ export function CopyText({ text, label = 'Copy' }: { text: string; label?: strin
   );
 }
 
+/** Where an AI connects to this site. */
+export function AgentAddress() {
+  const address = new URL('/mcp', window.location.origin).toString();
+  return (
+    <p className="address">
+      <code>{address}</code>
+      <CopyText text={address} />
+    </p>
+  );
+}
+
 /** Words an owner can give to their own AI. */
 export function SayToAi({ children, text }: { children: string; text: string }) {
   return (

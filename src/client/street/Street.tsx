@@ -6,7 +6,7 @@ import { dollars } from '../../shared/money.ts';
 import { roleAllows } from '../../shared/roles.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
-import { localDate, plural } from '../format.ts';
+import { localDate, plural, recordWords } from '../format.ts';
 import { expensesPath } from '../links.ts';
 import { Problem } from '../ui/Field.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
@@ -116,7 +116,7 @@ function Street({ home, today }: { home: Home; today: string }) {
     <Scene className={isAsleep ? 'asleep' : ''} style={style}>
       <Say ref={words} isLive>
         {homes.length === 0 ? (
-          <NoHousesYet canAdd={canAdd} invitations={home.mailbox.invitations} />
+          <NoHousesYet canAdd={canAdd} mailbox={home.mailbox} />
         ) : (
           <Greeting
             home={home}
@@ -204,10 +204,24 @@ function UndoButton({ isBusy, onUndo, children }: UndoButtonProps) {
 
 interface NoHousesYetProps {
   canAdd: boolean;
-  invitations: Home['mailbox']['invitations'];
+  mailbox: Home['mailbox'];
 }
 
-function NoHousesYet({ canAdd, invitations }: NoHousesYetProps) {
+function NoHousesYet({ canAdd, mailbox: { drafts, invitations } }: NoHousesYetProps) {
+  const [found] = drafts;
+  if (found) {
+    return (
+      <>
+        <h1>Look what turned up.</h1>
+        <p>
+          {found.agent ?? 'Your AI'} found {recordWords(found)}. Check them, and your houses go up right here.
+        </p>
+        <Link to={`/drafts/${found.clusterId}`} className="button">
+          Check them
+        </Link>
+      </>
+    );
+  }
   if (invitations.length > 0) {
     return (
       <>
@@ -228,6 +242,9 @@ function NoHousesYet({ canAdd, invitations }: NoHousesYetProps) {
           <Link to="/properties/new" className="button">
             Add a property
           </Link>
+          <p>
+            Got it all in a spreadsheet? <Link to="/bring-in">Your AI can bring it in</Link>
+          </p>
         </>
       ) : (
         <p>Nothing is shared with you yet.</p>

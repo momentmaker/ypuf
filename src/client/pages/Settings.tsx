@@ -6,7 +6,7 @@ import { forgetEverything, useAction, useRead } from '../data.ts';
 import { dayName, dayOf, fileSize, localDate } from '../format.ts';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
-import { CopyText, SayToAi } from '../ui/CopyText.tsx';
+import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
@@ -75,17 +75,13 @@ function You() {
 function YourAi() {
   const { data: agents, error } = useRead('list_agents');
   const today = localDate(new Date());
-  const address = new URL('/mcp', window.location.origin).toString();
   return (
     <Section title="Your AI">
       <p>
         Bring Claude, ChatGPT, Muse, or any AI that takes connectors. Add this address there, and it can do
         what you can. It asks you before it deletes anything or lets anyone in.
       </p>
-      <p className="address">
-        <code>{address}</code>
-        <CopyText text={address} />
-      </p>
+      <AgentAddress />
       {agents && agents.length > 0 ? (
         <ul className="rows">
           {agents.map(({ id, name, canWrite, connectedAt }) => (
@@ -111,6 +107,9 @@ function YourAi() {
       ) : (
         <SayToAi text="What needs me at my rentals this month?">Once it’s in, try asking it:</SayToAi>
       )}
+      <p className="after">
+        <Link to="/bring-in">Bring in old records with it</Link>
+      </p>
       <Problem error={error} />
     </Section>
   );

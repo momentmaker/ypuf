@@ -83,28 +83,32 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 1. [x] Core: operations, clusters, roles, invitations, owners and LLC shares, properties with the 3-property limit, expenses in Schedule E categories, approvals, activity log
 2. [x] Files and leaving: receipt and photo upload, full export, delete everything
 3. [x] Sign-in for people (email with a link and a code, sent by Resend with Cloudflare as the backup) and agents (`/mcp`)
-4. [ ] Home screen and the everyday screens, designed with the owner through Impeccable
-5. [ ] Shoebox import: the owner's agent reads their email, folders, and spreadsheets, and drafts every property and expense for one bulk approval
+4. [x] Home screen and the everyday screens, designed with the owner through Impeccable (`DESIGN.md`)
+5. [x] Shoebox import: the owner's agent reads their email, folders, and spreadsheets, and drafts every property and expense for one bulk approval
 6. [ ] Automatic backup: a scheduled full export to storage the user controls
 7. [ ] First deploy (CI and README are done; `NOTICE.md` comes with the first borrowed code)
 
 **Found along the way, not built yet**:
 
 - Moving a property to another cluster. Until then, someone who leaves a shared cluster has to transfer or delete their properties there first.
+- Receipts attached to imported expenses. An agent can attach them after the owner adds the expenses, but not to the drafts.
+- Taking back a whole import at once. Until then, its expenses are deleted one by one.
 - Bills that repeat every month or year, and bills not tied to one property, such as umbrella insurance.
 - An undo button. Edits and deletions already record what they replaced, except the bytes of deleted files.
 - Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
 - Self-hosting on Cloudflare's free plan: check that large exports fit its processing limit.
 
-      **Success Criteria**:
+**Success Criteria**:
 
 - Claude, connected to `/mcp`, adds a property and files a receipt photo as a categorized expense.
 - A viewer cannot change anything, by browser or by agent.
 - A year of expenses exports by property and Schedule E line.
+- An agent drafts a spreadsheet's worth of expenses, nothing counts until a person adds them, and a second import doesn't add them twice unnoticed.
 - A fourth property is refused with how to ask for more, and raising the limit by hand lets it through.
 - An account exports completely, and the export opens in a spreadsheet without ypuf.
-  **Tests**: role matrix for every operation; cross-cluster access attempts; web and agent operation parity; approval required for each risky action; receipt file limits and types; export totals match the ledger.
-  **Status**: In Progress
+
+**Tests**: role matrix for every operation; cross-cluster access attempts; web and agent operation parity; approval required for each risky action; receipt file limits and types; export totals match the ledger.
+**Status**: In Progress
 
 ## Stage 2: Property tax, live before notices arrive
 
@@ -156,8 +160,8 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 ## Design
 
 1. `PRODUCT.md` is written (2026-12-23).
-2. `/impeccable shape` for the home screen: the list of what's f*ed, ranked by dollars and deadline.
-3. Choose the visual world with the owner, then build. `DESIGN.md` is written from the finished screens.
+2. The owner chose the look, Evening street, from sketches (2026-12-23). The first screens passed the finish review on 2026-12-24.
+3. `DESIGN.md` describes what was built. Read it before adding a page, and update it when a page adds something new.
 4. Every stage ends with `/impeccable critique` and `/impeccable audit`.
 
 The app is a tool people use to finish a task, so clarity comes first there. The landing page is where the personality goes.

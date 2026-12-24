@@ -108,7 +108,7 @@ export function clusterRead<Input extends z.ZodObject>(
 
 export function clusterChange<Input extends z.ZodObject>(
   definition: ClusterDefinition<Input> & {
-    access: 'write' | 'approval';
+    access: Exclude<Access, 'read'>;
     change: (ctx: ClusterContext, input: z.infer<Input>) => Promise<Change<unknown>>;
   },
 ): ClusterOperation {

@@ -24,6 +24,7 @@ interface Fixture {
   invitationId: string;
   approvalId: string;
   billId: string;
+  draftId: string;
   bystander: TestUser;
 }
 
@@ -94,6 +95,15 @@ const CLUSTER_RULES: Record<string, Rule> = {
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_approval: { role: 'viewer', input: (f) => ({ approvalId: f.approvalId }) },
   decide_approval: { role: 'manager', input: (f) => ({ approvalId: f.approvalId, approve: false }) },
+  draft_records: {
+    role: 'manager',
+    input: (f) => ({
+      clusterId: f.clusterId,
+      expenses: [{ source: 'row 9', spentOn: '2026-05-01', amount: '10.00', category: 'repairs' }],
+    }),
+  },
+  list_drafts: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  decide_drafts: { role: 'manager', input: (f) => ({ clusterId: f.clusterId, add: [f.draftId] }) },
   list_activity: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
 };
 
@@ -107,7 +117,13 @@ const ACCOUNT_OPERATIONS = [
   'disconnect_agent',
   'delete_account',
 ];
-const PERSON_ONLY = ['accept_invitation', 'decide_approval', 'delete_account', 'disconnect_agent'];
+const PERSON_ONLY = [
+  'accept_invitation',
+  'decide_approval',
+  'decide_drafts',
+  'delete_account',
+  'disconnect_agent',
+];
 
 async function buildFixture(member: { user: TestUser; role: Role } | null): Promise<Fixture> {
   const admin = await createUser('Admin');
@@ -136,6 +152,11 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
+  await call('draft_records', {
+    clusterId,
+    expenses: [{ source: 'row 2', spentOn: '2026-04-02', amount: '26.00', category: 'repairs' }],
+  });
+  const drafts = await call('list_drafts', { clusterId });
   return {
     clusterId,
     propertyId: property.id,
@@ -145,6 +166,7 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     invitationId: invitation.id,
     approvalId: parked.approvalId,
     billId: bill.id,
+    draftId: drafts.expenses[0].id,
     bystander,
   };
 }

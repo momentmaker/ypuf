@@ -45,8 +45,8 @@ export function finishedWords(need: Need): string {
 
 const isHouse = (home: HomeProperty) => home.kind !== 'land' && home.kind !== 'commercial';
 
-export function isMailEmpty({ unfiledReceipts, requests, invitations }: Mailbox): boolean {
-  return unfiledReceipts === 0 && requests.length === 0 && invitations.length === 0;
+export function isMailEmpty({ drafts, unfiledReceipts, requests, invitations }: Mailbox): boolean {
+  return drafts.length + unfiledReceipts + requests.length + invitations.length === 0;
 }
 
 export function headline(homes: HomeProperty[], mailbox: Mailbox): string {
@@ -87,9 +87,11 @@ export function needSummary(homes: HomeProperty[]): string {
   return `${capitalize(listOf(groups))}.`;
 }
 
-export function mailLines({ unfiledReceipts, requests, invitations }: Mailbox): string[] {
+export function mailLines({ drafts, unfiledReceipts, requests, invitations }: Mailbox): string[] {
   const agents = [...new Set(requests.map((request) => request.agent))];
+  const drafted = drafts.reduce((sum, { properties, expenses }) => sum + properties + expenses, 0);
   return [
+    drafted > 0 && `${plural(drafted, 'record')} to check`,
     unfiledReceipts > 0 && `${plural(unfiledReceipts, 'receipt')} to file`,
     requests.length > 0 && `${plural(requests.length, 'question')} from ${listOf(agents)}`,
     invitations.length > 0 && plural(invitations.length, 'invitation'),

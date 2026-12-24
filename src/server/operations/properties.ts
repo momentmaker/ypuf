@@ -6,7 +6,7 @@ import {
   type PropertyOwner,
   type PropertyWithOwners,
 } from '../../shared/records.ts';
-import { HAS_ROOM_FOR_PROPERTY, propertyLimitReached } from '../accounts.ts';
+import { hasRoomForProperties, propertyLimitReached } from '../accounts.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
@@ -37,7 +37,10 @@ const optionalFields = {
   house: house.nullable().optional(),
 };
 
-const createInput = z.strictObject({ clusterId: id, ...requiredFields, ...optionalFields });
+/** Everything a new property can say about itself. */
+export const propertyFields = { ...requiredFields, ...optionalFields };
+
+const createInput = z.strictObject({ clusterId: id, ...propertyFields });
 const updateInput = z.strictObject({
   propertyId: id,
   ...z.object(requiredFields).partial().shape,
@@ -59,7 +62,7 @@ type PropertyRow = Omit<Property, 'purchasePrice' | 'house'> & {
   houseJson: string | null;
 };
 
-function toColumns(fields: PropertyFields): Row {
+export function propertyColumns(fields: PropertyFields): Row {
   return withoutUndefined({
     street: fields.street,
     city: fields.city,
@@ -156,7 +159,7 @@ export const propertyOperations = [
         id: propertyId,
         cluster_id: clusterId,
         account_id: accountId,
-        ...toColumns(fields),
+        ...propertyColumns(fields),
         created_at: createdAt,
         updated_at: createdAt,
       });
@@ -164,11 +167,11 @@ export const propertyOperations = [
         statements: [
           ctx.db
             .prepare(
-              `INSERT INTO properties (${row.columns}) SELECT ${row.placeholders} WHERE ${HAS_ROOM_FOR_PROPERTY}`,
+              `INSERT INTO properties (${row.columns}) SELECT ${row.placeholders} WHERE ${hasRoomForProperties('?', '1', '?')}`,
             )
             .bind(...row.values, accountId, accountId, ctx.settings.propertyLimit),
         ],
-        refused: propertyLimitReached(ctx, 'This account is'),
+        refused: propertyLimitReached(ctx, 'This account is at the property limit.'),
         summary: `Add ${propertyLabel(fields)}`,
         targetId: propertyId,
         result: { id: propertyId },
@@ -185,7 +188,7 @@ export const propertyOperations = [
     findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),
     access: 'write',
     async change(ctx, { propertyId, ...fields }) {
-      const { set, values } = assignments(toColumns(fields));
+      const { set, values } = assignments(propertyColumns(fields));
       const before = await findProperty(ctx, propertyId);
       return {
         statements: [
@@ -279,7 +282,7 @@ export const propertyOperations = [
             )
             .bind(toUserId, ctx.now.toISOString(), propertyId, ctx.clusterId, ctx.settings.propertyLimit),
         ],
-        refused: propertyLimitReached(ctx, `${recipient.name} is`),
+        refused: propertyLimitReached(ctx, `${recipient.name} is at the property limit.`),
         summary: `Transfer ${propertyLabel(property)} to ${recipient.name}`,
         targetId: propertyId,
         before: { accountId: property.accountId },

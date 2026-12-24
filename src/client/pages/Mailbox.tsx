@@ -7,8 +7,9 @@ import { useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, emptyDraft, findTwin, nextDraft, toFields } from '../draft.ts';
-import { dayName, deadline, localDate, plural } from '../format.ts';
+import { dayName, deadline, localDate, plural, recordWords } from '../format.ts';
 import { usePropertyNames } from '../properties.ts';
+import { isMailEmpty } from '../street/words.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { ExpenseInputs, type PropertyChoice } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -24,12 +25,10 @@ export function MailboxPage() {
   const clusters = useWritableClusters();
   const accept = useAction((invitationId: string) => op('accept_invitation', { invitationId }));
   const mailbox = home?.mailbox;
-  const isEmpty =
-    mailbox?.unfiledReceipts === 0 && mailbox.requests.length === 0 && mailbox.invitations.length === 0;
   return (
     <Page title="Mailbox" back={{ to: '/', label: 'Home' }}>
       <Problem error={error} />
-      {isEmpty && <p className="nothing">Empty. The cat checked.</p>}
+      {mailbox && isMailEmpty(mailbox) && <p className="nothing">Empty. The cat checked.</p>}
       {mailbox && mailbox.invitations.length > 0 && (
         <Section title="Invitations">
           <ul className="rows">
@@ -53,6 +52,30 @@ export function MailboxPage() {
             ))}
           </ul>
           <Problem error={accept.error} />
+        </Section>
+      )}
+      {mailbox && mailbox.drafts.length > 0 && (
+        <Section title="Found in your records">
+          <ul className="rows">
+            {mailbox.drafts.map((drafts) => (
+              <li key={drafts.clusterId} className="row">
+                <span className="grow">
+                  <span className="name">{recordWords(drafts)}</span>
+                  <span className="soft">
+                    {[
+                      drafts.agent && `Drafted by ${drafts.agent}`,
+                      clusters.length > 1 && clusters.find(({ id }) => id === drafts.clusterId)?.name,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </span>
+                </span>
+                <Link className="button quiet" to={`/drafts/${drafts.clusterId}`}>
+                  Check them
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       {mailbox && mailbox.requests.length > 0 && (

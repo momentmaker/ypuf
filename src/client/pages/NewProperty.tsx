@@ -9,6 +9,7 @@ import { useSky } from '../street/SkyProvider.tsx';
 import { type Address, AddressFields } from '../ui/AddressFields.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { HousePicker } from '../ui/HousePicker.tsx';
+import { MoreRoom } from '../ui/MoreRoom.tsx';
 import { Page } from '../ui/Shell.tsx';
 
 export function NewPropertyPage() {
@@ -21,15 +22,7 @@ function StreetIsFull({ contactEmail }: { contactEmail: string | null }) {
   return (
     <Page title="Your street is full" back={{ to: '/', label: 'Home' }}>
       <p>
-        You’ve used every property that comes with your account.{' '}
-        {contactEmail ? (
-          <>
-            Write to <a href={`mailto:${contactEmail}?subject=More%20properties`}>{contactEmail}</a> and we’ll
-            make room.
-          </>
-        ) : (
-          'Ask whoever runs this site for more.'
-        )}
+        You’ve used every property that comes with your account. <MoreRoom contactEmail={contactEmail} />
       </p>
     </Page>
   );
