@@ -177,6 +177,7 @@ const CLUSTER_RULES: Record<string, Rule> = {
     }),
   },
   set_tax_rate: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, taxRate: 1.98 }) },
+  set_tax_payer: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, lenderPays: true }) },
   start_protest: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, taxYear: 2030 }) },
   update_protest: { role: 'manager', input: (f) => ({ protestId: f.protestId, status: 'filed' }) },
   list_repairs: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },

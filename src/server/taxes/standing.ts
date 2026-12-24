@@ -20,7 +20,7 @@ import {
   loadRolls,
 } from './parcels.ts';
 
-const COVERED_STATE = 'TX';
+export const COVERED_STATE = 'TX';
 
 export interface TaxProperty {
   propertyId: string;
@@ -33,6 +33,8 @@ export interface TaxProperty {
   county: CountyId | null;
   account: string | null;
   taxRate: number | null;
+  /** 0, or 1. Null when nothing was ever set. */
+  lenderPays: number | null;
   protestsJson: string;
 }
 
@@ -45,7 +47,7 @@ type ProtestRow = Omit<Protest, 'noticeValue' | 'opinionValue' | 'resultValue'> 
 /** Add a WHERE after it. `p` is the property. */
 export const SELECT_TAX_PROPERTY = `
   SELECT p.id AS propertyId, p.cluster_id AS clusterId, p.street, p.city, p.state, p.zip, p.nickname,
-         s.county, s.county_account AS account, s.tax_rate AS taxRate,
+         s.county, s.county_account AS account, s.tax_rate AS taxRate, s.lender_pays AS lenderPays,
          (SELECT json_group_array(json_object(
              'id', id, 'clusterId', cluster_id, 'propertyId', property_id, 'taxYear', tax_year, 'status', status,
              'noticeDate', notice_date, 'noticeCents', notice_value_cents, 'opinionCents', opinion_value_cents,
@@ -94,6 +96,15 @@ async function locate(counties: D1Database, properties: readonly TaxProperty[]):
   });
 }
 
+/** Which home each property is in the county's records. Null when that isn't clear. */
+export async function homesOf(
+  counties: D1Database | null,
+  properties: readonly TaxProperty[],
+): Promise<(CountyHome | null)[]> {
+  if (!counties) return properties.map(() => null);
+  return (await locate(counties, properties)).map(({ home }) => home);
+}
+
 interface CountyFacts {
   located: Located;
   roll: CountyRoll | null;
@@ -102,7 +113,7 @@ interface CountyFacts {
 }
 
 function describe(property: TaxProperty, facts: CountyFacts, today: string): PropertyTaxes {
-  const { county: _, account: __, taxRate, protestsJson, ...place } = property;
+  const { county: _, account: __, taxRate, lenderPays, protestsJson, ...place } = property;
   const { located, roll, neighbors, hasHomestead } = facts;
   const protests = readProtests(protestsJson);
   const rate = taxRate ?? USUAL_TAX_RATE;
@@ -114,6 +125,7 @@ function describe(property: TaxProperty, facts: CountyFacts, today: string): Pro
     choices: located.choices,
     taxRate: rate,
     isUsualTaxRate: taxRate === null,
+    lenderPays: lenderPays === 1,
     hasHomestead,
     roll,
     season: roll && seasonOf(roll.taxYear, today, thisYear?.noticeDate ?? null),

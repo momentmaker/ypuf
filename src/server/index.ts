@@ -11,6 +11,7 @@ import { receiveEmail } from './inbox.ts';
 import { forgetUnconfirmed, sendDueReminders } from './reminders.ts';
 import { sendDueReports } from './report-emails.ts';
 import { readSettings } from './settings.ts';
+import { addTaxBills } from './taxes/bills.ts';
 import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
 import { forgetOldVisits } from './visits.ts';
@@ -57,6 +58,7 @@ export default {
       removeExpiredUploadLinks(env.DB, now),
       forgetOldVisits(env.DB, now),
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
+      addTaxBills(baseContext(env, dependencies)),
       payDueBills(baseContext(env, dependencies)),
       checkWeather(baseContext(env, dependencies)),
       sendWhatRulesAllow(baseContext(env, dependencies)),

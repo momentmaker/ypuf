@@ -11,6 +11,7 @@ export interface BillRow {
   vendor: string | null;
   category: CategoryId;
   amountCents: number | null;
+  estimateCents: number | null;
   dueOn: string;
   dueDay: number;
   everyMonths: EveryMonths | null;
@@ -26,7 +27,7 @@ export interface BillRow {
 
 export const SELECT_BILL = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, title, vendor, category, amount_cents AS amountCents,
-         due_on AS dueOn, due_day AS dueDay, every_months AS everyMonths, pays_itself AS paysItself,
+         estimate_cents AS estimateCents, due_on AS dueOn, due_day AS dueDay, every_months AS everyMonths, pays_itself AS paysItself,
          loan_rate AS loanRate, loan_balance_cents AS loanBalanceCents, loan_escrow_cents AS loanEscrowCents,
          expense_id AS expenseId, created_at AS createdAt, updated_at AS updatedAt
   FROM bills`;

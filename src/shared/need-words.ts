@@ -1,11 +1,18 @@
 import { dayName, dayOf, deadline, listOf, plural, wholeAmount } from './format.ts';
 import type { Home, Need, PageNeed } from './home.ts';
 import { dollars } from './money.ts';
+import type { Bill } from './records.ts';
 
 export interface NeedWords {
   what: string;
   amount: string | null;
   when: string;
+}
+
+/** What a bill comes to, or about how much while the real one hasn't come. */
+export function billAmount({ amount, estimate }: Pick<Bill, 'amount' | 'estimate'>, unknown: string): string {
+  if (amount !== null) return dollars(amount);
+  return estimate === null ? unknown : `About ${wholeAmount(estimate)}`;
 }
 
 /** On the server, `timeZone` says where the person is. A browser already knows. */
@@ -14,7 +21,7 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
     case 'bill':
       return {
         what: need.title,
-        amount: need.amount === null ? 'Amount not in yet' : dollars(need.amount),
+        amount: billAmount(need, 'Amount not in yet'),
         when: deadline(need.due, today),
       };
     case 'receipt':

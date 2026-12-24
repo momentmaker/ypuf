@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { dayName, isLate, plural } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
+import { billAmount } from '../../shared/need-words.ts';
 import type { Bill } from '../../shared/records.ts';
 import { op } from '../api.ts';
-import { amountOrNull, billWords, splitWords } from '../bills.ts';
+import { amountOrNull, billWords, ENTER_AMOUNT, splitWords } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
 import { BillForm } from './BillForm.tsx';
 import type { PropertyChoice } from './ExpenseInputs.tsx';
@@ -24,6 +26,16 @@ interface BillsProps {
 export function Bills({ clusterId, propertyId, today, canWrite, dueSoon }: BillsProps) {
   const { data: bills, error } = useRead('list_bills', { clusterId, propertyId });
   const [isAdding, setAdding] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get(ENTER_AMOUNT);
+  const forget = () =>
+    setParams(
+      (now) => {
+        now.delete(ENTER_AMOUNT);
+        return now;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   return (
     <Section
       id="bills"
@@ -42,7 +54,15 @@ export function Bills({ clusterId, propertyId, today, canWrite, dueSoon }: Bills
         <BillForm clusterId={clusterId} propertyId={propertyId} onClose={() => setAdding(false)} />
       )}
       {bills && (
-        <BillRows bills={bills} today={today} canWrite={canWrite} dueSoon={dueSoon} isQuiet={isAdding} />
+        <BillRows
+          key={asked}
+          bills={bills}
+          today={today}
+          canWrite={canWrite}
+          dueSoon={dueSoon}
+          isQuiet={isAdding}
+          {...(asked && { asksAmountOf: asked, onClose: forget })}
+        />
       )}
     </Section>
   );
@@ -57,11 +77,23 @@ interface BillRowsProps {
   isQuiet?: boolean;
   /** Names the property on each row. Leave out on that property's own page. */
   properties?: PropertyChoice[] | undefined;
+  /** The bill whose amount somebody came here to enter. */
+  asksAmountOf?: string;
+  onClose?: () => void;
 }
 
-export function BillRows({ bills, today, canWrite, dueSoon, isQuiet, properties }: BillRowsProps) {
-  const [open, setOpen] = useState<string | null>(null);
-  const close = () => setOpen(null);
+export function BillRows(props: BillRowsProps) {
+  const { bills, today, canWrite, dueSoon, isQuiet, properties, asksAmountOf, onClose } = props;
+  const [open, setOpen] = useState<string | null>(asksAmountOf ? `amount ${asksAmountOf}` : null);
+  const [lenderPays, setLenderPays] = useState<string | null>(null);
+  const leaveToLender = useAction(async (propertyId: string) => {
+    await op('set_tax_payer', { propertyId, lenderPays: true });
+    setLenderPays(propertyId);
+  });
+  const close = () => {
+    setOpen(null);
+    onClose?.();
+  };
   const unpaid = bills.filter((bill) => bill.expenseId === null);
   const paid = bills.filter((bill) => bill.expenseId !== null).reverse();
   const placeOf = ({ propertyId }: Bill): string | null =>
@@ -69,6 +101,12 @@ export function BillRows({ bills, today, canWrite, dueSoon, isQuiet, properties 
   return (
     <>
       {unpaid.length === 0 && !isQuiet && <p className="nothing">Nothing to pay.</p>}
+      {lenderPays && (
+        <p className="soft" role="status">
+          OK, no property tax bill here. <Link to={`/taxes/${lenderPays}`}>Change that</Link>
+        </p>
+      )}
+      <Problem error={leaveToLender.error} />
       <ul className="rows">
         {unpaid.map((bill) => (
           <li key={bill.id}>
@@ -91,18 +129,32 @@ export function BillRows({ bills, today, canWrite, dueSoon, isQuiet, properties 
                     </span>
                   </span>
                   <span className="number">
-                    {bill.amount === null ? <span className="soft">Not in yet</span> : dollars(bill.amount)}
+                    {bill.amount === null ? (
+                      <span className="soft">{billAmount(bill, 'Not in yet')}</span>
+                    ) : (
+                      dollars(bill.amount)
+                    )}
                   </span>
-                  {canWrite && open !== `pay ${bill.id}` && (
+                  {canWrite && open !== `pay ${bill.id}` && open !== `amount ${bill.id}` && (
                     <span className="row-actions">
                       {!bill.paysItself && (
                         <button
                           type="button"
                           className={dueSoon.includes(bill.id) ? 'do' : 'text-button'}
-                          onClick={() => setOpen(`pay ${bill.id}`)}
-                          aria-label={`Mark as paid: ${bill.title}`}
+                          onClick={() => setOpen(`${bill.amount === null ? 'amount' : 'pay'} ${bill.id}`)}
+                          aria-label={`${nextStep(bill)}: ${bill.title}`}
                         >
-                          Mark as paid
+                          {nextStep(bill)}
+                        </button>
+                      )}
+                      {bill.amount === null && bill.category === 'taxes' && bill.propertyId && (
+                        <button
+                          type="button"
+                          className="text-button"
+                          disabled={leaveToLender.isBusy}
+                          onClick={() => leaveToLender.run(bill.propertyId ?? '')}
+                        >
+                          My lender pays
                         </button>
                       )}
                       <button
@@ -116,6 +168,9 @@ export function BillRows({ bills, today, canWrite, dueSoon, isQuiet, properties 
                     </span>
                   )}
                 </div>
+                {open === `amount ${bill.id}` && (
+                  <AmountForm bill={bill} onPaid={() => setOpen(`pay ${bill.id}`)} onClose={close} />
+                )}
                 {open === `pay ${bill.id}` && <PayForm bill={bill} today={today} onClose={close} />}
               </>
             )}
@@ -141,6 +196,65 @@ export function BillRows({ bills, today, canWrite, dueSoon, isQuiet, properties 
         </details>
       )}
     </>
+  );
+}
+
+const nextStep = ({ amount }: Bill): string => (amount === null ? 'Enter amount' : 'Mark as paid');
+
+interface AmountFormProps {
+  bill: Bill;
+  /** It's paid already, so there is a day to enter too. */
+  onPaid: () => void;
+  onClose: () => void;
+}
+
+function AmountForm({ bill, onPaid, onClose }: AmountFormProps) {
+  const [amount, setAmount] = useState('');
+  const save = useAction(async () => {
+    await op('update_bill', { billId: bill.id, amount: amountOrNull(amount) });
+    onClose();
+  });
+  return (
+    <form
+      className="inline-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save.run();
+      }}
+    >
+      <Field
+        label="Amount on the bill"
+        {...(bill.category === 'taxes' && {
+          hint: 'The tax office mails it in November or December, and has it on its website.',
+        })}
+      >
+        {(ids) => (
+          <input
+            {...ids}
+            className="amount"
+            required
+            inputMode="decimal"
+            placeholder="0.00"
+            value={amount}
+            // biome-ignore lint/a11y/noAutofocus: the person just opened this form
+            autoFocus
+            onChange={(event) => setAmount(event.target.value)}
+          />
+        )}
+      </Field>
+      <div className="form-actions">
+        <button type="submit" className="button" disabled={save.isBusy}>
+          {save.isBusy ? 'Saving…' : 'Save'}
+        </button>
+        <button type="button" className="text-button" onClick={onPaid}>
+          I paid it already
+        </button>
+        <button type="button" className="text-button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      <Problem error={save.error} />
+    </form>
   );
 }
 

@@ -26,6 +26,7 @@ const bill = (fields: Partial<BillNeed> = {}): BillNeed => ({
   id: 'b',
   title: 'Property tax',
   amount: '6214.80',
+  estimate: null,
   due: '2027-01-31',
   category: 'taxes',
   ...fields,
@@ -113,6 +114,10 @@ describe('what a house needs', () => {
 
   it('says so when a bill has no amount yet', () => {
     expect(needWords(bill({ amount: null }), TODAY).amount).toBe('Amount not in yet');
+  });
+
+  it('says about how much a bill will be until the real one comes', () => {
+    expect(needWords(bill({ amount: null, estimate: '9700.00' }), TODAY).amount).toBe('About $9,700');
   });
 
   it('asks for a receipt by what was bought and when', () => {

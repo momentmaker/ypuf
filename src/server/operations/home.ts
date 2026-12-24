@@ -40,15 +40,20 @@ function query(ctx: AccountContext, sql: string, ...values: string[]): D1Prepare
   return ctx.db.prepare(sql).bind(ctx.actor.userId, ...values);
 }
 
-type BillRow = Omit<AtProperty<BillNeed>, 'kind' | 'amount'> & { cents: number | null };
+type BillRow = Omit<AtProperty<BillNeed>, 'kind' | 'amount' | 'estimate'> & {
+  cents: number | null;
+  estimateCents: number | null;
+};
 /** One that pays itself needs nobody. */
 const DUE_BILLS = `
-  SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
+  SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, estimate_cents AS estimateCents,
+         due_on AS due FROM bills
   WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND pays_itself = 0 AND due_on <= ?2`;
-const toBillNeed = ({ cents, ...bill }: BillRow): AtProperty<BillNeed> => ({
+const toBillNeed = ({ cents, estimateCents, ...bill }: BillRow): AtProperty<BillNeed> => ({
   kind: 'bill',
   ...bill,
   amount: cents === null ? null : fromCents(cents),
+  estimate: cents === null && estimateCents !== null ? fromCents(estimateCents) : null,
 });
 const billNeeds: NeedSource = {
   statement: (ctx, today) =>
@@ -188,7 +193,7 @@ function deadlineOf(need: Need): string {
 
 function byUrgency(a: Need | undefined, b: Need | undefined): number {
   if (!a || !b) return Number(!a) - Number(!b);
-  const cents = (need: Need) => (need.amount === null ? 0 : toCents(need.amount));
+  const cents = (need: Need) => toCents(need.amount ?? ('estimate' in need ? need.estimate : null) ?? '0');
   return deadlineOf(a).localeCompare(deadlineOf(b)) || cents(b) - cents(a);
 }
 

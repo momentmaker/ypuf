@@ -54,6 +54,7 @@ const TAXES: PropertyTaxes<TaxCaseSummary> = {
   choices: [],
   taxRate: 2,
   isUsualTaxRate: true,
+  lenderPays: false,
   hasHomestead: false,
   roll: { county: 'travis', taxYear: 2026, stage: 'certified', asOf: '2026-04-20', loadedAt: '2026-04-21' },
   season: { taxYear: 2026, deadline: '2026-05-15', isOpen: true },

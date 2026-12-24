@@ -90,6 +90,11 @@ export function toBillFields(typed: TypedBill) {
   };
 }
 
+/** Opens the form for the amount of one bill, on its property's page. */
+export const ENTER_AMOUNT = 'amount';
+export const enterAmountPath = (propertyId: string, billId: string): string =>
+  `/properties/${propertyId}?${new URLSearchParams({ [ENTER_AMOUNT]: billId })}#bills`;
+
 export const whoseBill = (propertyId: string, clusterId: string) =>
   toPropertyId(propertyId) === null ? { clusterId } : { propertyId };
 

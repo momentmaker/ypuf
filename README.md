@@ -20,6 +20,7 @@
 - **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
 - **Receipts by email.** Get your own address and forward receipts to it. Their PDFs and photos wait in your mailbox. (When you host ypuf yourself, this is a setting.)
 - **Bills that come back on their own.** Mortgage, insurance, HOA dues, lawn care. Pay one and the next is already there. A mortgage payment splits itself into interest, principal, and escrow. What the bank pays by itself just shows up in your books.
+- **The property tax bill, before it comes.** Each fall, ypuf puts one on your list for every rental in Texas, due January 31, with about how much it will be. Type in the real amount when it arrives. If your lender pays it, say so once.
 - **Repairs**, from "the sink leaks" to who's coming to what it cost. Marking one as done records the expense.
 - **A sticker for each home.** Print it and put it inside a cabinet door. It says where the water shuts off, and whoever lives there can scan it to report what broke, with photos and no account. It also answers what they'd text you about: trash day, the Wi-Fi, parking, and how to pay rent.
 - **Hard freezes.** When one is coming, there's a message ready for every tenant: how to keep the pipes from bursting, and where their own water shuts off. Email it, text it from your phone, or have your AI text it. The street gets icicles. It gets your real weather all year, too.

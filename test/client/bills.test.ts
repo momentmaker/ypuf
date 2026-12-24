@@ -17,6 +17,7 @@ const BILL: Bill = {
   vendor: null,
   category: 'other',
   amount: '285.00',
+  estimate: null,
   dueOn: '2027-01-05',
   everyMonths: null,
   paysItself: false,

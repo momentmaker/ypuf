@@ -10,6 +10,8 @@ export interface BillNeed {
   id: string;
   title: string;
   amount: string | null;
+  /** About how much it will be. Null once the amount is known. */
+  estimate: string | null;
   due: string;
   category: CategoryId;
 }

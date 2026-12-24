@@ -161,6 +161,8 @@ export interface PropertyTaxes<Case = TaxCase> {
   /** Dollars for each $100 of value. */
   taxRate: number;
   isUsualTaxRate: boolean;
+  /** The lender pays the tax out of escrow, so ypuf adds no bill for it. */
+  lenderPays: boolean;
   /** Only for a home the owner lives in, so a rental shouldn't have one. */
   hasHomestead: boolean;
   roll: CountyRoll | null;

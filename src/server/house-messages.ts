@@ -1,5 +1,5 @@
 import { HOME_TIME_ZONE } from '../shared/report.ts';
-import { type AccountContext, type ClusterContext, RULES_NAME } from './context.ts';
+import { type AccountContext, type ClusterContext, YPUF_NAME } from './context.ts';
 import { AppError } from './errors.ts';
 import { execute } from './execute.ts';
 import { readHouseRules } from './operations/house-rules.ts';
@@ -53,7 +53,7 @@ export async function sendWhatRulesAllow(base: Omit<AccountContext, 'actor'>): P
   const failures: unknown[] = [];
   for (const { clusterId, userId } of results) {
     if (userId === null) continue;
-    const actor = { userId, agentName: RULES_NAME, canWrite: true };
+    const actor = { userId, agentName: YPUF_NAME, canWrite: true };
     try {
       await followRules({ ...base, actor, clusterId, role: 'admin' });
     } catch (error) {

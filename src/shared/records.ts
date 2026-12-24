@@ -201,6 +201,8 @@ export interface Bill {
   vendor: string | null;
   category: CategoryId;
   amount: string | null;
+  /** About how much it will be. Null once the amount is known. */
+  estimate: string | null;
   dueOn: string;
   /** Null for a bill that comes once. */
   everyMonths: EveryMonths | null;

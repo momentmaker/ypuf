@@ -58,6 +58,34 @@ export function TaxCasePage() {
   );
 }
 
+/** Who pays the tax, so that ypuf knows whether to put the bill on the list. */
+function YearlyBill({ taxes }: { taxes: PropertyTaxes }) {
+  const { propertyId, clusterId, lenderPays } = taxes;
+  const { canWrite } = useRole(clusterId);
+  const change = useAction(() => op('set_tax_payer', { propertyId, lenderPays: !lenderPays }));
+  if (taxes.state !== 'TX') return null;
+  return (
+    <Section title="Your tax bill">
+      <p>
+        {lenderPays
+          ? 'Your lender pays it out of escrow, so ypuf leaves it off your list.'
+          : 'It’s due January 31. ypuf puts it on your list each fall, unless your mortgage in ypuf has escrow.'}{' '}
+        {canWrite && (
+          <button
+            type="button"
+            className="text-button in-line"
+            disabled={change.isBusy}
+            onClick={() => change.run()}
+          >
+            {lenderPays ? 'I pay it myself' : 'My lender pays'}
+          </button>
+        )}
+      </p>
+      <Problem error={change.error} />
+    </Section>
+  );
+}
+
 function Unmatched({ taxes, today }: { taxes: PropertyTaxes; today: string }) {
   const { title, text } = standingWords(taxes, today);
   const canLookUp = taxes.match === 'choose' || taxes.match === 'not_found';
@@ -66,6 +94,7 @@ function Unmatched({ taxes, today }: { taxes: PropertyTaxes; today: string }) {
       <p className="tax-says">{title}</p>
       <p>{text}</p>
       {canLookUp && <CountyRecord taxes={taxes} isOpen />}
+      <YearlyBill taxes={taxes} />
     </>
   );
 }
@@ -111,6 +140,7 @@ function Case({ taxes, taxCase, today }: CaseProps) {
         </div>
         <div>
           <Numbers taxes={taxes} taxCase={taxCase} today={today} />
+          <YearlyBill taxes={taxes} />
           <CountyRecord taxes={taxes} />
         </div>
       </div>

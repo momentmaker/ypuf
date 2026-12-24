@@ -17,6 +17,7 @@ export async function tellStory(stage: Stage): Promise<void> {
   await Promise.all([
     keepReceipts(stage),
     billsComeIn(stage, homes),
+    taxBillsComeIn(stage, homes),
     walkThrough(stage, leases),
     advertise(stage, homes),
     bringInOldRecords(stage),
@@ -119,6 +120,25 @@ async function keepReceipts({ clusterId, landlord, addPicture }: Stage): Promise
 function nextFifth(today: string): string {
   const fifth = `${today.slice(0, 7)}-05`;
   return today < fifth ? fifth : monthsAfter(fifth, 1);
+}
+
+/** About what each one will be this year. The ones they paid last time are in year.ts. */
+const TAX_ESTIMATES = { oakline: '9400.00', cedar: '7100.00', fourth: '14800.00' } as const;
+
+/** What ypuf adds by itself each fall for real rentals. */
+async function taxBillsComeIn({ day, landlord }: Stage, { properties }: Homes): Promise<void> {
+  const today = day(0);
+  const thisJanuary = `${today.slice(0, 4)}-01-31`;
+  const dueOn = today <= thisJanuary ? thisJanuary : `${Number(today.slice(0, 4)) + 1}-01-31`;
+  for (const home of ['oakline', 'cedar', 'fourth'] as const) {
+    await landlord(12)('create_bill', {
+      propertyId: properties[home],
+      title: 'Property tax',
+      category: 'taxes',
+      dueOn,
+      estimate: TAX_ESTIMATES[home],
+    });
+  }
 }
 
 async function billsComeIn({ clusterId, day, landlord }: Stage, { properties }: Homes): Promise<void> {

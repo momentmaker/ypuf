@@ -43,6 +43,10 @@ const requiredFields = {
 const optionalFields = {
   vendor: line(200).nullable().optional().describe('Who gets paid'),
   amount: positivePrice.nullable().optional().describe('Leave out when the amount is not known yet'),
+  estimate: positivePrice
+    .nullable()
+    .optional()
+    .describe('About how much it will be, to show until the amount is known'),
   everyMonths: everyMonths.optional(),
   paysItself: z
     .boolean()
@@ -55,7 +59,7 @@ type BillFields = Partial<z.infer<z.ZodObject<typeof requiredFields & typeof opt
 
 const toRate = (rate: string): number => Math.round(Number(rate) * 1000);
 
-function toColumns({ title, vendor, category, dueOn, amount, ...rest }: BillFields): Row {
+function toColumns({ title, vendor, category, dueOn, amount, estimate, ...rest }: BillFields): Row {
   return withoutUndefined({
     title,
     vendor,
@@ -63,6 +67,7 @@ function toColumns({ title, vendor, category, dueOn, amount, ...rest }: BillFiel
     due_on: dueOn,
     due_day: dueOn === undefined ? undefined : Number(dueOn.slice(8, 10)),
     amount_cents: typeof amount === 'string' ? toCents(amount) : amount,
+    estimate_cents: typeof estimate === 'string' ? toCents(estimate) : estimate,
     every_months: rest.everyMonths,
     pays_itself: rest.paysItself === undefined ? undefined : Number(rest.paysItself),
     ...(rest.loan !== undefined && {
@@ -89,10 +94,20 @@ function refuseNonsense(bill: Pick<Bill, 'amount' | 'category' | 'paysItself' | 
 }
 
 function present(row: BillRow): Bill {
-  const { amountCents, dueDay: _, paysItself, loanRate, loanBalanceCents, loanEscrowCents, ...bill } = row;
+  const {
+    amountCents,
+    estimateCents,
+    dueDay: _,
+    paysItself,
+    loanRate,
+    loanBalanceCents,
+    loanEscrowCents,
+    ...bill
+  } = row;
   return {
     ...bill,
     amount: amountCents === null ? null : fromCents(amountCents),
+    estimate: amountCents === null && estimateCents !== null ? fromCents(estimateCents) : null,
     paysItself: paysItself === 1,
     loan:
       loanRate === null || loanBalanceCents === null

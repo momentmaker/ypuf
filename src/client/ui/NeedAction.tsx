@@ -1,8 +1,9 @@
 import { Link } from 'react-router';
-import type { Need } from '../../shared/home.ts';
+import type { BillNeed, Need } from '../../shared/home.ts';
 import { NEED_PAGES } from '../../shared/need-words.ts';
 import type { FileRecord } from '../../shared/records.ts';
 import { op, upload } from '../api.ts';
+import { enterAmountPath } from '../bills.ts';
 import { useAction } from '../data.ts';
 import { finishedWords } from '../street/words.ts';
 import { Problem } from './Field.tsx';
@@ -13,6 +14,12 @@ import { RemindByText } from './RemindByText.tsx';
 export interface Finished {
   words: string;
   undo: () => Promise<unknown>;
+}
+
+/** Puts back the bill that went away when the lender was said to pay it. */
+async function payItMyself({ title, category, due, estimate }: BillNeed, propertyId: string): Promise<void> {
+  await op('set_tax_payer', { propertyId, lenderPays: false });
+  await op('create_bill', { propertyId, title, category, dueOn: due, estimate });
 }
 
 interface NeedActionProps {
@@ -61,10 +68,27 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
 
   if (need.kind === 'bill') {
     if (need.amount === null) {
+      const leaveToLender = async () => {
+        await op('set_tax_payer', { propertyId, lenderPays: true });
+        return { words: 'Your lender pays it', undo: () => payItMyself(need, propertyId) };
+      };
       return (
-        <Link className="do" to={`/properties/${propertyId}#bills`}>
-          Enter the amount
-        </Link>
+        <>
+          <Link className="do" to={enterAmountPath(propertyId, need.id)}>
+            Enter amount
+          </Link>
+          {need.category === 'taxes' && (
+            <button
+              type="button"
+              className="text-button"
+              disabled={finish.isBusy}
+              onClick={() => finish.run(leaveToLender)}
+            >
+              My lender pays
+            </button>
+          )}
+          <Problem error={finish.error} />
+        </>
       );
     }
     const pay = async () => {

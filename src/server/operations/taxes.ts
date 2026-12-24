@@ -308,6 +308,35 @@ export const taxOperations = [
   }),
 
   clusterChange({
+    name: 'set_tax_payer',
+    description:
+      'Say who pays the property tax on a rental: the owner, or their lender out of escrow. When the lender does, ypuf stops adding a property tax bill each fall and takes away the one that has no amount yet.',
+    input: z.strictObject({ propertyId: id, lenderPays: z.boolean() }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),
+    access: 'write',
+    async change(ctx, { propertyId, lenderPays }) {
+      const withoutAmount = ctx.db
+        .prepare(
+          `DELETE FROM bills WHERE property_id = ? AND cluster_id = ? AND category = 'taxes'
+             AND amount_cents IS NULL AND expense_id IS NULL`,
+        )
+        .bind(propertyId, ctx.clusterId);
+      return {
+        statements: lenderPays
+          ? [saveSetting(ctx, propertyId, { lender_pays: 1 }), withoutAmount]
+          : [saveSetting(ctx, propertyId, { lender_pays: 0, billed_year: null })],
+        refused: notFound('property'),
+        summary: lenderPays
+          ? 'Leave the property tax to the lender'
+          : 'Pay the property tax without the lender',
+        targetId: propertyId,
+        result: { id: propertyId },
+      };
+    },
+  }),
+
+  clusterChange({
     name: 'start_protest',
     description:
       "Start keeping track of a property tax protest for one rental and year. This files nothing: the owner sends the packet to the county themselves. Give the date and value on the county's notice when you have them.",

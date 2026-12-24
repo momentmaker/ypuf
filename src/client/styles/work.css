@@ -503,6 +503,10 @@
   overflow-wrap: anywhere;
 }
 
+.row .grow:has(+ .number) {
+  flex-basis: 150px;
+}
+
 .row .grow > .name,
 .row .grow > .soft,
 .row .grow > .late,
