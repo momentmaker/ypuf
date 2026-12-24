@@ -1,7 +1,7 @@
+import { dayName, listOf, plural, readAmount } from '../shared/format.ts';
 import type { Listing, ListingDetail, ListingPhoto, Unit } from '../shared/records.ts';
 import type { WordingFlag } from '../shared/wording.ts';
 import { ApiError } from './api.ts';
-import { dayName, listOf, plural, readAmount } from './format.ts';
 
 const TEXT_FIELDS = [
   'headline',

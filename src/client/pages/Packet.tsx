@@ -1,7 +1,7 @@
 import { Link, useParams, useSearchParams } from 'react-router';
+import { localDate } from '../../shared/format.ts';
 import { type Packet, perSquareFoot, placeOf, wholeDollars } from '../../shared/packet.ts';
 import { useRead } from '../data.ts';
-import { localDate } from '../format.ts';
 import { nameOf, useHomes } from '../properties.ts';
 import { isWorthProtesting } from '../tax-words.ts';
 import { Problem } from '../ui/Field.tsx';

@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from 'react';
 import { useParams } from 'react-router';
+import { dayName, localDate } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
 import { useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, localDate } from '../format.ts';
 import { namesOf } from '../rent.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Problem } from '../ui/Field.tsx';

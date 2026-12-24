@@ -1,7 +1,7 @@
 import { CATEGORIES, CATEGORY_IDS, type CategoryId, DEDUCTIBLE, isDeductible } from '../shared/categories.ts';
+import { capitalize, listOf } from '../shared/format.ts';
 import { fromCents, toCents } from '../shared/money.ts';
 import type { NameTotal, PropertySummary } from '../shared/records.ts';
-import { capitalize, listOf } from './format.ts';
 import { NO_NAME } from './links.ts';
 
 /** One line of a year's spending, with an amount for each property. */

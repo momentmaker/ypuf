@@ -1,8 +1,8 @@
 import { Link } from 'react-router';
+import { deadline, isLate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Lease } from '../../shared/records.ts';
 import type { Deadline } from '../../shared/state-rules.ts';
-import { deadline, isLate } from '../format.ts';
 import { namesOf } from '../rent.ts';
 import { LitWindow } from './Icon.tsx';
 

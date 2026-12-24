@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { plural } from '../../shared/format.ts';
 import type { Property } from '../../shared/records.ts';
 import { useRead } from '../data.ts';
-import { plural } from '../format.ts';
 import { Problem } from './Field.tsx';
 import { RepairForm } from './RepairForm.tsx';
 import { RepairRows } from './RepairRows.tsx';

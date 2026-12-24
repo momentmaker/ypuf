@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
+import { listOf, localDate, recordWords } from '../../shared/format.ts';
 import { useWritableClusters } from '../account.tsx';
 import { useRead } from '../data.ts';
-import { listOf, localDate, recordWords } from '../format.ts';
 import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';

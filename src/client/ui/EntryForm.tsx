@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from 'react';
+import { dayName } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import type { RentEntryKind } from '../../shared/rent.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
-import { dayName } from '../format.ts';
 import { typedPrice } from '../rent.ts';
 import { Field, Problem } from './Field.tsx';
 

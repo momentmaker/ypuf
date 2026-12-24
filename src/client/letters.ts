@@ -1,8 +1,8 @@
 import { daysAfter } from '../shared/dates.ts';
+import { longDay, weekday } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Deduction, LeaseDetail } from '../shared/records.ts';
 import type { Repair } from '../shared/repairs.ts';
-import { longDay, weekday } from './format.ts';
 import { firstNamesOf } from './rent.ts';
 
 export interface Letter {

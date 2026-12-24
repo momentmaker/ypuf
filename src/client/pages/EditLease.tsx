@@ -1,9 +1,9 @@
 import { useNavigate, useParams } from 'react-router';
+import { localDate } from '../../shared/format.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useRead } from '../data.ts';
-import { localDate } from '../format.ts';
 import { namesOf } from '../rent.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Field } from '../ui/Field.tsx';

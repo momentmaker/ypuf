@@ -1,4 +1,4 @@
-import { readAmount } from './format.ts';
+import { readAmount } from '../shared/format.ts';
 
 export interface StatementLine {
   postedOn: string;

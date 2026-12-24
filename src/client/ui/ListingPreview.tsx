@@ -1,7 +1,7 @@
+import { listOf } from '../../shared/format.ts';
 import { type ListingWording, listingAddress, listingFacts, listingWording } from '../../shared/listings.ts';
 import type { Listing } from '../../shared/records.ts';
 import { WORDING_NOTE } from '../../shared/wording.ts';
-import { listOf } from '../format.ts';
 import { markFlags } from '../listings.ts';
 import { FileThumb } from './FileThumb.tsx';
 

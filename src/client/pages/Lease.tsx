@@ -1,12 +1,12 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ordinal } from '../../shared/dates.ts';
+import { dayName, localDate, plural } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { FileRecord, LeaseDetail } from '../../shared/records.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, localDate, plural } from '../format.ts';
 import { houseOf, useHomes } from '../properties.ts';
 import { namesOf, standingWords, statementOf, termWords } from '../rent.ts';
 import { Confirm } from '../ui/Confirm.tsx';

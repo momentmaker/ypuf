@@ -1,10 +1,10 @@
 import type { CategoryId } from '../shared/categories.ts';
 import type { AssetKind } from '../shared/depreciation.ts';
 import { guessCategory } from '../shared/expense-words.ts';
+import { readAmount } from '../shared/format.ts';
 import { toCents } from '../shared/money.ts';
 import type { Expense, ExpenseName } from '../shared/records.ts';
 import { ApiError } from './api.ts';
-import { readAmount } from './format.ts';
 
 /** Stands for a cost that belongs to no single property. */
 export const SHARED = 'shared';

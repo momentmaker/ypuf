@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from 'react';
+import { plural } from '../../shared/format.ts';
 import type { Vendor } from '../../shared/repairs.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { plural } from '../format.ts';
 import { phoneLink } from '../repairs.ts';
 import { Confirm } from './Confirm.tsx';
 import { Field, Problem } from './Field.tsx';

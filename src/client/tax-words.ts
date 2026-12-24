@@ -1,3 +1,4 @@
+import { dayName, wholeAmount } from '../shared/format.ts';
 import { toCents } from '../shared/money.ts';
 import { wholeDollars } from '../shared/packet.ts';
 import {
@@ -7,7 +8,6 @@ import {
   type Season,
   type TaxCaseSummary,
 } from '../shared/taxes.ts';
-import { dayName, wholeAmount } from './format.ts';
 
 type Taxes = PropertyTaxes<TaxCaseSummary>;
 

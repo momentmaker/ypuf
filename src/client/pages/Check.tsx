@@ -1,11 +1,11 @@
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
+import { dayName, localDate } from '../../shared/format.ts';
 import { wholeDollars } from '../../shared/packet.ts';
 import { readable } from '../../shared/street.ts';
 import { COUNTIES, type PublicAnswer, type PublicCheck, type PublicHome } from '../../shared/taxes.ts';
 import { checkAddress } from '../api.ts';
 import { useAction } from '../data.ts';
-import { dayName, localDate } from '../format.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';

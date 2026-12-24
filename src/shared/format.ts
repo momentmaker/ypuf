@@ -1,6 +1,6 @@
-import { CATEGORIES, type CategoryId } from '../shared/categories.ts';
-import { daysBetween } from '../shared/dates.ts';
-import { dollars } from '../shared/money.ts';
+import { CATEGORIES, type CategoryId } from './categories.ts';
+import { daysBetween } from './dates.ts';
+import { dollars } from './money.ts';
 
 const MONTHS = [
   'January',

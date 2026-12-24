@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { CategoryId } from '../../shared/categories.ts';
 import type { AssetKind } from '../../shared/depreciation.ts';
+import { readAmount } from '../../shared/format.ts';
 import { toCents } from '../../shared/money.ts';
 import {
   type Advice,
@@ -12,7 +13,6 @@ import {
 } from '../../shared/repair-or-improvement.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, toPropertyId } from '../draft.ts';
-import { readAmount } from '../format.ts';
 import { DialogButton } from './DialogButton.tsx';
 import { Problem } from './Field.tsx';
 

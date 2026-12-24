@@ -1,9 +1,10 @@
 import { Link } from 'react-router';
 import type { Need } from '../../shared/home.ts';
+import { NEED_PAGES } from '../../shared/need-words.ts';
 import type { FileRecord } from '../../shared/records.ts';
 import { op, upload } from '../api.ts';
 import { useAction } from '../data.ts';
-import { finishedWords, NEED_PAGES } from '../street/words.ts';
+import { finishedWords } from '../street/words.ts';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 import { PaidButton } from './PaidButton.tsx';

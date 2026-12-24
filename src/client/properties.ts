@@ -1,8 +1,8 @@
 import type { Building } from '../shared/buildings.ts';
+import { localDate } from '../shared/format.ts';
 import type { HomeProperty } from '../shared/home.ts';
 import type { House } from '../shared/house.ts';
 import { useRead } from './data.ts';
-import { localDate } from './format.ts';
 import { guessHouse } from './street/paint.ts';
 
 type Named = Pick<HomeProperty, 'street' | 'nickname'>;

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { CATEGORIES } from '../../shared/categories.ts';
+import { dayName, dayOf, deadline, fileSize, listOf, localDate, plural } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { ApprovalDetail } from '../../shared/records.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, dayOf, deadline, fileSize, listOf, localDate, plural } from '../format.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { progressOf } from '../repairs.ts';

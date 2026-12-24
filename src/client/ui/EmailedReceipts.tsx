@@ -1,6 +1,6 @@
+import { dayName, dayOf, localDate } from '../../shared/format.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, dayOf, localDate } from '../format.ts';
 import { Confirm } from './Confirm.tsx';
 import { CopyText } from './CopyText.tsx';
 import { Problem } from './Field.tsx';

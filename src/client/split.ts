@@ -1,9 +1,9 @@
 import type { CategoryId } from '../shared/categories.ts';
 import type { AssetKind } from '../shared/depreciation.ts';
+import { readAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Expense } from '../shared/records.ts';
 import { type Draft, type Purpose, SHARED, toPropertyId, typedAmount } from './draft.ts';
-import { readAmount } from './format.ts';
 
 /** One part of a payment as it is being typed. */
 export interface TypedPart extends Purpose {

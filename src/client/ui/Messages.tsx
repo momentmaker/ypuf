@@ -1,9 +1,9 @@
 import { type FormEvent, useState } from 'react';
+import { dayName, dayOf, listOf } from '../../shared/format.ts';
 import type { LeaseDetail, Message } from '../../shared/records.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
-import { dayName, dayOf, listOf } from '../format.ts';
 import { LETTER_KINDS, type LetterKind, writeLetter } from '../letters.ts';
 import { firstNamesOf } from '../rent.ts';
 import { Confirm } from './Confirm.tsx';

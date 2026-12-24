@@ -10,7 +10,7 @@ import {
   typeDraftName,
   typeVendor,
 } from '../../src/client/draft.ts';
-import { readAmount } from '../../src/client/format.ts';
+import { readAmount } from '../../src/shared/format.ts';
 import type { Expense, ExpenseName } from '../../src/shared/records.ts';
 
 const TODAY = '2026-12-23';

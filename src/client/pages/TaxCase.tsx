@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useParams } from 'react-router';
 import { FILING } from '../../shared/filing.ts';
+import { dayName, localDate } from '../../shared/format.ts';
 import { perSquareFoot, wholeDollars } from '../../shared/packet.ts';
 import { readable } from '../../shared/street.ts';
 import {
@@ -14,7 +15,6 @@ import {
 import { useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, localDate } from '../format.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import {
   isWorthProtesting,

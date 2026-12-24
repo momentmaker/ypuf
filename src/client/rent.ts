@@ -1,8 +1,8 @@
+import { dayName, listOf, readAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Lease, LeaseDetail, Tenant } from '../shared/records.ts';
 import type { RentEntryKind } from '../shared/rent.ts';
 import { ApiError } from './api.ts';
-import { dayName, listOf, readAmount } from './format.ts';
 
 export const namesOf = (tenants: Tenant[]): string => listOf(tenants.map(({ name }) => name));
 

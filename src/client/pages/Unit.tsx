@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
+import { plural } from '../../shared/format.ts';
 import { MOST_REPORT_PHOTOS, type ScannedSticker } from '../../shared/repairs.ts';
 import { ApiError, sticker as scanned } from '../api.ts';
 import { useAction } from '../data.ts';
-import { plural } from '../format.ts';
 import { shrinkPhoto } from '../photos.ts';
 import { phoneLink } from '../repairs.ts';
 import { useSky } from '../street/SkyProvider.tsx';

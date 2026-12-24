@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { dayName, localDate } from '../../shared/format.ts';
 import { listingText, postingPrompt } from '../../shared/listings.ts';
 import type { ListingDetail, PostingPackage } from '../../shared/records.ts';
 import { useRead } from '../data.ts';
-import { dayName, localDate } from '../format.ts';
 import { CopyText } from './CopyText.tsx';
 import { Field, Problem } from './Field.tsx';
 import { Section } from './Section.tsx';

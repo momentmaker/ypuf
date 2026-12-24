@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { asDone, dayName, deadline, fileSize, listOf, recordWords } from '../../src/client/format.ts';
 import {
   count,
   finishedWords,
@@ -8,8 +7,8 @@ import {
   keepOrder,
   mailLines,
   needSummary,
-  needWords,
 } from '../../src/client/street/words.ts';
+import { asDone, dayName, deadline, fileSize, listOf, recordWords } from '../../src/shared/format.ts';
 import type {
   BillNeed,
   HomeProperty,
@@ -19,6 +18,7 @@ import type {
   RequestNeed,
 } from '../../src/shared/home.ts';
 import { dollars } from '../../src/shared/money.ts';
+import { needWords } from '../../src/shared/need-words.ts';
 
 const TODAY = '2026-12-23';
 

@@ -1,10 +1,10 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { readAmount, wholeAmount } from '../../shared/format.ts';
 import type { PropertyTaxes, Protest, Season, TaxCase } from '../../shared/taxes.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, type Input, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { readAmount, wholeAmount } from '../format.ts';
 import { protestWords, seasonWords, thisYearsProtest } from '../tax-words.ts';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';

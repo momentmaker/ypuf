@@ -1,12 +1,13 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { CategoryId } from '../../shared/categories.ts';
+import { localDate, plural, recordWords } from '../../shared/format.ts';
 import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
+import { needWords } from '../../shared/need-words.ts';
 import { roleAllows } from '../../shared/roles.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
-import { localDate, plural, recordWords } from '../format.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf } from '../properties.ts';
 import { Problem } from '../ui/Field.tsx';
@@ -18,16 +19,7 @@ import { EmptyLot, HouseOnLot, MailboxOnLot } from './Lot.tsx';
 import { layOut } from './layout.ts';
 import { useSky } from './SkyProvider.tsx';
 import { isDaylight } from './sky.ts';
-import {
-  count,
-  headline,
-  invitationLine,
-  isMailEmpty,
-  keepOrder,
-  mailLines,
-  needSummary,
-  needWords,
-} from './words.ts';
+import { count, headline, invitationLine, isMailEmpty, keepOrder, mailLines, needSummary } from './words.ts';
 
 const NAME = 'your property, unf*ed';
 const LONG_NAME = 26;

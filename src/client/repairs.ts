@@ -1,6 +1,6 @@
+import { dayName } from '../shared/format.ts';
 import { dollars } from '../shared/money.ts';
 import type { PriceRange, Repair, Urgency, Verdict } from '../shared/repairs.ts';
-import { dayName } from './format.ts';
 
 export const URGENCY_WORDS: Record<Urgency, string> = {
   urgent: 'It can’t wait',

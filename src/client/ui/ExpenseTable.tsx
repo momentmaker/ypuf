@@ -1,11 +1,11 @@
 import { type FormEvent, type ReactElement, useId, useRef, useState } from 'react';
 import { CATEGORIES } from '../../shared/categories.ts';
+import { dayName, taxLineWords } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Expense } from '../../shared/records.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { type Draft, draftOf, nextDraft, toFields } from '../draft.ts';
-import { dayName, taxLineWords } from '../format.ts';
 import { Confirm } from './Confirm.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from './ExpenseInputs.tsx';
 import { Problem } from './Field.tsx';

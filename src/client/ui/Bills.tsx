@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from 'react';
 import type { CategoryId } from '../../shared/categories.ts';
+import { dayName, deadline, isLate, plural, readAmount } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Bill } from '../../shared/records.ts';
 import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, deadline, isLate, plural, readAmount } from '../format.ts';
 import { Confirm } from './Confirm.tsx';
 import { CategorySelect } from './ExpenseInputs.tsx';
 import { Field, Problem } from './Field.tsx';
