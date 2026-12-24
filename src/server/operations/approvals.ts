@@ -1,9 +1,13 @@
 import { z } from 'zod';
-import type { Approval } from '../../shared/records.ts';
+import type { Approval, ApprovalDetail } from '../../shared/records.ts';
+import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { type ClusterOperation, clusterRead, type Operation } from '../operation.ts';
 import { requireRole, runOperation } from '../run.ts';
+import { billIfAny } from './bills.ts';
+import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
+import { fileIfAny } from './files.ts';
 import { clusterOf } from './sql.ts';
 
 const PAGE_SIZE = 200;
@@ -14,6 +18,24 @@ interface ApprovalRow {
   operation: string;
   inputJson: string;
   agentName: string;
+}
+
+/** The records an operation can name in its input. */
+interface Named {
+  propertyId?: string;
+  expenseId?: string;
+  billId?: string;
+  fileId?: string;
+}
+
+/** Records that are already gone come back as null. */
+async function recordsIn(ctx: ClusterContext, named: Named) {
+  const file = named.fileId ? await fileIfAny(ctx, named.fileId) : null;
+  const expenseId = named.expenseId ?? file?.expenseId;
+  const expense = expenseId ? await expenseIfAny(ctx, expenseId) : null;
+  const bill = named.billId ? await billIfAny(ctx, named.billId) : null;
+  const propertyId = named.propertyId ?? expense?.propertyId ?? bill?.propertyId ?? file?.propertyId ?? null;
+  return { clusterId: ctx.clusterId, propertyId, expense, bill, file };
 }
 
 /** ?1 is the current time. */
@@ -43,17 +65,24 @@ export const listApprovals = clusterRead({
 
 export const getApproval = clusterRead({
   name: 'get_approval',
-  description: 'See one thing an agent asked to do, and whether a person has approved it yet.',
+  description:
+    'See one thing an agent asked to do, the records it is about, and whether a person has approved it yet.',
   input: z.strictObject({ approvalId: id }),
   role: 'viewer',
   findCluster: (db, input) => clusterOf(db, 'approvals', input.approvalId),
-  async read(ctx, { approvalId }): Promise<Approval> {
-    const approval = await ctx.db
-      .prepare(`${SELECT_APPROVAL} WHERE a.id = ?2 AND a.cluster_id = ?3`)
-      .bind(ctx.now.toISOString(), approvalId, ctx.clusterId)
-      .first<Approval>();
-    if (!approval) throw notFound('request');
-    return approval;
+  async read(ctx, { approvalId }): Promise<ApprovalDetail> {
+    const [approval, input] = await Promise.all([
+      ctx.db
+        .prepare(`${SELECT_APPROVAL} WHERE a.id = ?2 AND a.cluster_id = ?3`)
+        .bind(ctx.now.toISOString(), approvalId, ctx.clusterId)
+        .first<Approval>(),
+      ctx.db
+        .prepare('SELECT input_json FROM approvals WHERE id = ?')
+        .bind(approvalId)
+        .first<string>('input_json'),
+    ]);
+    if (!approval || input === null) throw notFound('request');
+    return { ...approval, ...(await recordsIn(ctx, JSON.parse(input))) };
   },
 });
 

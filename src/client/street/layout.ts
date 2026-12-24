@@ -1,0 +1,70 @@
+const PHONE_WIDTH = 760;
+const HOUSE_WIDTH = 270;
+/** From the tallest chimney down to where the grass ends. */
+const HOUSE_HEIGHT = 264;
+const SMALL_WIDTH = 130;
+const SMALL_PADDING = 24;
+const EDGES = 90;
+/** Narrower than this, the words under a house break up. */
+const NARROWEST_LOT = 256;
+const NARROWEST_SMALL_LOT = 148;
+const SHORT_SCREEN = 720;
+const ROOM_UNDER_HEADLINE = 8;
+const SMALLEST_HOUSE = 0.55;
+
+export interface StreetLayout {
+  /** How large the houses are drawn. */
+  scale: number;
+  /** How wide a house's place on the street is. It can be wider than the house. */
+  lot: number;
+  smallLot: number;
+  gap: number;
+  /** The height under a house for its words. It stays the same while lights go out, so the street stays put. */
+  below: number;
+}
+
+interface Contents {
+  houses: number;
+  /** The mailbox, and the empty lot when there is one. */
+  smallLots: number;
+}
+
+/** Houses are as large as the street allows without a roof running into the words above it. */
+export function layOut(
+  { width, height }: { width: number; height: number },
+  wordsBottom: number,
+  { houses, smallLots }: Contents,
+): StreetLayout {
+  const isPhone = width <= PHONE_WIDTH;
+  const below = isPhone ? 264 : height < SHORT_SCREEN ? 244 : 268;
+  const tallest = (height - wordsBottom - ROOM_UNDER_HEADLINE - below) / HOUSE_HEIGHT;
+  const sized = (wanted: number) => Math.max(SMALLEST_HOUSE, Math.min(wanted, tallest));
+
+  if (isPhone) {
+    const lot = width * 0.78;
+    const scale = sized(lot / HOUSE_WIDTH);
+    return { scale, lot, smallLot: smallLotFor(scale), gap: 0, below };
+  }
+
+  const gap = houses <= 3 ? 36 : 0;
+  const room = width - EDGES - smallLots * SMALL_PADDING - gap * (houses + smallLots - 1);
+  const fits = room / (houses * HOUSE_WIDTH + smallLots * SMALL_WIDTH);
+  const isScrolled = fits < 0.86;
+  if (isScrolled) {
+    const isTall = height > width;
+    const scale = sized(isTall ? (width * 0.42) / HOUSE_WIDTH : 0.96);
+    return { scale, lot: lotFor(scale), smallLot: smallLotFor(scale), gap, below };
+  }
+  const largest = houses <= 1 ? 1.5 : houses <= 3 ? 1.2 : 1.12;
+  const scale = sized(Math.min(fits, largest));
+  return {
+    scale,
+    lot: Math.min(lotFor(scale), Math.max(fits, scale) * HOUSE_WIDTH),
+    smallLot: Math.min(smallLotFor(scale), Math.max(fits, scale) * SMALL_WIDTH + SMALL_PADDING),
+    gap,
+    below,
+  };
+}
+
+const lotFor = (scale: number) => Math.max(NARROWEST_LOT, scale * HOUSE_WIDTH);
+const smallLotFor = (scale: number) => Math.max(NARROWEST_SMALL_LOT, scale * SMALL_WIDTH + SMALL_PADDING);

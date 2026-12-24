@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { operations } from '../src/server/operations/index.ts';
+import { JPEG } from './samples.ts';
 import {
   addMember,
   asAgent,
@@ -9,6 +10,7 @@ import {
   errorCode,
   NOW,
   propertyInput,
+  sendFile,
   sentEmails,
 } from './support.ts';
 
@@ -112,6 +114,70 @@ describe('approvals', () => {
     expect(sentEmails.some((m) => m.to === email)).toBe(false);
     await asPerson(sam)('decide_approval', { approvalId: parked.approvalId, approve: true });
     expect(sentEmails.some((m) => m.to === email)).toBe(true);
+  });
+
+  describe('what it is about', () => {
+    async function records() {
+      const sam = await createUser();
+      const { clusterId } = sam;
+      const call = asPerson(sam);
+      const { id: propertyId } = await call('create_property', propertyInput(clusterId));
+      const { id: expenseId } = await call('create_expense', {
+        clusterId,
+        propertyId,
+        spentOn: '2026-10-08',
+        amount: '54.20',
+        category: 'supplies',
+        vendor: 'Lowe’s',
+        description: 'Bulbs, door stop',
+      });
+      const ask = async (operation: string, input: Record<string, unknown>) => {
+        const { approvalId } = await asAgent(sam)(operation, input);
+        return { approvalId, seen: () => call('get_approval', { approvalId }) };
+      };
+      return { call, clusterId, propertyId, expenseId, ask };
+    }
+
+    it('shows the whole expense and its property', async () => {
+      const { clusterId, propertyId, expenseId, ask } = await records();
+      const { seen } = await ask('delete_expense', { expenseId });
+      expect(await seen()).toMatchObject({
+        clusterId,
+        propertyId,
+        expense: { id: expenseId, spentOn: '2026-10-08', amount: '54.20', description: 'Bulbs, door stop' },
+        bill: null,
+        file: null,
+      });
+    });
+
+    it('shows the whole bill and its property', async () => {
+      const { call, propertyId, ask } = await records();
+      const bill = { title: 'HOA dues', category: 'other', amount: '185.00', dueOn: '2027-01-02' };
+      const { id: billId } = await call('create_bill', { propertyId, ...bill });
+      const { seen } = await ask('delete_bill', { billId });
+      expect(await seen()).toMatchObject({ propertyId, bill });
+    });
+
+    it('shows a receipt with the expense it proves', async () => {
+      const { call, clusterId, propertyId, expenseId, ask } = await records();
+      const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg', expenseId });
+      const { id: fileId } = await sendFile(link.uploadUrl, JPEG);
+      const { seen } = await ask('delete_file', { fileId });
+      expect(await seen()).toMatchObject({ propertyId, file: { id: fileId }, expense: { id: expenseId } });
+    });
+
+    it('shows only the property when that is all there is', async () => {
+      const { propertyId, ask } = await records();
+      const { seen } = await ask('delete_property', { propertyId });
+      expect(await seen()).toMatchObject({ propertyId, expense: null, bill: null, file: null });
+    });
+
+    it('still opens once the record is gone', async () => {
+      const { call, expenseId, ask } = await records();
+      const { approvalId, seen } = await ask('delete_expense', { expenseId });
+      await call('decide_approval', { approvalId, approve: true });
+      expect(await seen()).toMatchObject({ status: 'approved', propertyId: null, expense: null });
+    });
   });
 
   it('lets a person act without a second step', async () => {

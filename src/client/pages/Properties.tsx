@@ -1,12 +1,18 @@
 import { Link, useSearchParams } from 'react-router';
-import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
+import {
+  CATEGORIES,
+  CATEGORY_IDS,
+  type CategoryId,
+  DEDUCTIBLE,
+  isDeductible,
+} from '../../shared/categories.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { Cluster, PropertySummary } from '../../shared/records.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
-
+import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -94,15 +100,10 @@ function ScheduleE({ columns, year, clusterId }: { columns: Column[]; year: numb
   const amountIn = ({ summary }: Column, category: CategoryId) =>
     summary?.lines.find((line) => line.category === category)?.total;
   const used = CATEGORY_IDS.filter((category) => columns.some((column) => amountIn(column, category)));
-  const deductible = used.filter((category) => CATEGORIES[category].scheduleELine !== null);
+  const deductible = used.filter(isDeductible);
   const hasTotal = columns.length > 1;
-  const expensesFor = (column: string | null, category?: CategoryId) =>
-    `/expenses?${new URLSearchParams({
-      cluster: clusterId,
-      year: String(year),
-      ...(column ? { property: column } : {}),
-      ...(category ? { category } : {}),
-    })}`;
+  const expensesFor = (property: string | null, category: CategoryId | typeof DEDUCTIBLE) =>
+    expensesPath({ cluster: clusterId, year, property, category });
 
   const row = (category: CategoryId) => {
     const amounts = columns.map((column) => amountIn(column, category));
@@ -120,19 +121,7 @@ function ScheduleE({ columns, year, clusterId }: { columns: Column[]; year: numb
       </>
     );
   };
-  const totals = (amountOf: (summary: PropertySummary | undefined) => string) => {
-    const amounts = columns.map(({ summary }) => amountOf(summary));
-    return (
-      <>
-        {columns.map(({ id }, i) => (
-          <td key={id} className="number">
-            {dollars(amounts[i] ?? '0.00')}
-          </td>
-        ))}
-        {hasTotal && <td className="number">{dollars(sum(amounts))}</td>}
-      </>
-    );
-  };
+  const toDeduct = columns.map(({ summary }) => summary?.deductibleTotal ?? '0.00');
 
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: a wide table has to scroll by keyboard too
@@ -180,7 +169,10 @@ function ScheduleE({ columns, year, clusterId }: { columns: Column[]; year: numb
         <tfoot>
           <tr className="sum">
             <th scope="row">To deduct</th>
-            {totals((summary) => summary?.deductibleTotal ?? '0.00')}
+            {columns.map(({ id }, i) => (
+              <Amount key={id} amount={toDeduct[i]} to={expensesFor(id, DEDUCTIBLE)} />
+            ))}
+            {hasTotal && <Amount amount={sum(toDeduct)} to={expensesFor(null, DEDUCTIBLE)} />}
           </tr>
           {used.includes('improvement') && (
             <tr>
@@ -220,7 +212,7 @@ function Totals({ columns, year, clusterId }: { columns: Column[]; year: number;
                 {words}
               </Link>
             ) : (
-              <Link to={`/expenses?cluster=${clusterId}&year=${year}&property=${SHARED}`}>{words}</Link>
+              <Link to={expensesPath({ cluster: clusterId, year, property: SHARED })}>{words}</Link>
             )}
           </li>
         );

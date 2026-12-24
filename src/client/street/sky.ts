@@ -226,18 +226,28 @@ export function isDaylight(sunHeight: number): boolean {
   return sunHeight > -3;
 }
 
-export function skyGradient({ sky }: Light): string {
-  return `linear-gradient(${sky.map((color, i) => `${color} ${(SKY_STOPS[i] ?? 1) * 100}%`).join(', ')})`;
+/** One color of a sky, and where it is: 0 is the top and 1 is the horizon. */
+interface SkyStop {
+  at: number;
+  color: string;
 }
 
-/** 0 is the top of the sky and 1 is the horizon. */
-export function skyColorAt({ sky }: Light, fraction: number): string {
+export function naturalSky({ sky }: Light): SkyStop[] {
+  return sky.map((color, i) => ({ at: SKY_STOPS[i] ?? 1, color }));
+}
+
+export function skyGradient(sky: SkyStop[]): string {
+  return `linear-gradient(${sky.map(({ at, color }) => `${color} ${Math.round(at * 100)}%`).join(', ')})`;
+}
+
+export function skyColorAt(sky: SkyStop[], fraction: number): string {
   const next = Math.max(
     1,
-    SKY_STOPS.findIndex((stop) => stop >= limit(fraction)),
+    sky.findIndex(({ at }) => at >= limit(fraction)),
   );
-  const [start = 0, end = 1] = [SKY_STOPS[next - 1], SKY_STOPS[next]];
-  return mix(sky[next - 1] ?? '', sky[next] ?? '', (limit(fraction) - start) / (end - start));
+  const [above, below] = [sky[next - 1], sky[next]];
+  if (!above || !below) throw new Error('A sky needs at least two colors');
+  return mix(above.color, below.color, (limit(fraction) - above.at) / (below.at - above.at));
 }
 
 const LIGHT_INK = '#ffffff';
@@ -256,10 +266,47 @@ export function contrast(a: string, b: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** Picks the ink that is easier to read where it is hardest to read. */
-export function inkOn(...backgrounds: string[]): string {
-  const worst = (ink: string) => Math.min(...backgrounds.map((background) => contrast(ink, background)));
+/** Words never reach lower than this. */
+const LOWEST_WORDS = 0.8;
+const FINE_STOPS = Array.from({ length: 21 }, (_, i) => i / 20);
+
+/** One ink for the whole sky, so words next to each other always match. */
+export function inkOn(light: Light): string {
+  const natural = naturalSky(light);
+  const behind = FINE_STOPS.filter((at) => at <= LOWEST_WORDS).map((at) => skyColorAt(natural, at));
+  const worst = (ink: string) => Math.min(...behind.map((color) => contrast(ink, color)));
   return worst(LIGHT_INK) >= worst(DARK_INK) ? LIGHT_INK : DARK_INK;
+}
+
+/** A little over the 4.5 that small text needs, because colors between two stops are mixed. */
+const READABLE = 4.6;
+const DEEP_DUSK = '#0d1738';
+const HAZE = '#ffffff';
+/** How far below the words the sky takes to get back to its own colors. */
+const FADE = 0.2;
+
+function shadeNeeded(color: string, ink: string, shade: string): number {
+  let share = 0;
+  while (share < 1 && contrast(ink, mix(color, shade, share)) < READABLE) share += 0.02;
+  return share;
+}
+
+/**
+ * Around sunrise and sunset no ink can be read on every color of the sky. Then the sky behind the words
+ * is a bit deeper, or hazier, than it really is. The horizon keeps its colors.
+ */
+export function readableSky(light: Light, wordsReach: number): SkyStop[] {
+  const natural = naturalSky(light);
+  const ink = inkOn(light);
+  const shade = ink === LIGHT_INK ? DEEP_DUSK : HAZE;
+  const reach = Math.min(wordsReach, LOWEST_WORDS);
+  const atTheEnd = shadeNeeded(skyColorAt(natural, reach), ink, shade);
+  return FINE_STOPS.map((at) => {
+    const color = skyColorAt(natural, at);
+    const isBehindWords = at <= reach;
+    const share = isBehindWords ? shadeNeeded(color, ink, shade) : atTheEnd * limit(1 - (at - reach) / FADE);
+    return { at, color: mix(color, shade, share) };
+  });
 }
 
 export function seasonAt(at: Date, state: string): Season {

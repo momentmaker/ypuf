@@ -15,7 +15,7 @@ import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
-import { Backdrop, Words } from './street/Backdrop.tsx';
+import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
 
@@ -71,17 +71,17 @@ function SignedIn() {
   }
   return (
     <Backdrop>
-      <section className="say">
+      <Say>
         {error && (
           <>
-            <Words as="h1">The lights are out.</Words>
-            <Words>{error.message}</Words>
+            <h1>The lights are out.</h1>
+            <p>{error.message}</p>
             <button type="button" className="button" onClick={reload}>
               Try again
             </button>
           </>
         )}
-      </section>
+      </Say>
     </Backdrop>
   );
 }

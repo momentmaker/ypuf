@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { type CategoryId, DEDUCTIBLE, isDeductible } from '../../shared/categories.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import type { PropertySummary, PropertyWithOwners } from '../../shared/records.ts';
@@ -7,6 +8,7 @@ import { useRole } from '../account.tsx';
 import { upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { dayName, listOf, localDate, plural } from '../format.ts';
+import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
 import { needWords } from '../street/words.ts';
 import { Bills } from '../ui/Bills.tsx';
@@ -138,9 +140,9 @@ interface YearLinesProps {
 }
 
 function YearLines({ summary, year, property }: YearLinesProps) {
-  const linkTo = (category: string) =>
-    `/expenses?${new URLSearchParams({ cluster: property.clusterId, year: String(year), property: property.id, category })}`;
-  const deductible = summary.lines.filter(({ scheduleELine }) => scheduleELine !== null);
+  const linkTo = (category: CategoryId | typeof DEDUCTIBLE) =>
+    expensesPath({ cluster: property.clusterId, year, property: property.id, category });
+  const deductible = summary.lines.filter(({ category }) => isDeductible(category));
   return (
     <table className="sheet year">
       <thead className="unseen">
@@ -165,7 +167,9 @@ function YearLines({ summary, year, property }: YearLinesProps) {
       <tfoot>
         <tr className="sum">
           <th scope="row">To deduct</th>
-          <td className="number">{dollars(summary.deductibleTotal)}</td>
+          <td className="number">
+            <Link to={linkTo(DEDUCTIBLE)}>{dollars(summary.deductibleTotal)}</Link>
+          </td>
         </tr>
         {summary.lines.length > deductible.length && (
           <tr>
@@ -266,7 +270,9 @@ function Latest({ property, today, canWrite }: PartProps & { today: string }) {
       )}
       {data && data.count > LATEST && (
         <p className="after-table">
-          <Link to={`${here}&year=all`}>See all {data.count}</Link>
+          <Link to={expensesPath({ cluster: clusterId, year: 'all', property: id })}>
+            See all {data.count}
+          </Link>
         </p>
       )}
     </Section>

@@ -1,19 +1,40 @@
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
-import type { Approval } from '../../shared/records.ts';
+import { CATEGORIES } from '../../shared/categories.ts';
+import { dollars } from '../../shared/money.ts';
+import type { ApprovalDetail } from '../../shared/records.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayOf, deadline, localDate } from '../format.ts';
+import { dayName, dayOf, deadline, fileSize, localDate, plural } from '../format.ts';
+import { expensesPath } from '../links.ts';
+import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { Problem } from '../ui/Field.tsx';
+import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
 
-const ANSWERED: Record<Exclude<Approval['status'], 'pending'>, string> = {
+const ANSWERED: Record<Exclude<ApprovalDetail['status'], 'pending'>, string> = {
   approved: 'You said yes. It’s done.',
   rejected: 'You said no. Nothing changed.',
   failed: 'You said yes, but it didn’t work.',
   expired: 'This request ran out of time. Nothing changed. Your AI can ask again.',
 };
+
+const ACTS: Record<string, string> = {
+  change_member_role: 'Change the role',
+  invite_member: 'Send the invitation',
+  leave_cluster: 'Leave it',
+  remove_member: 'Remove them',
+  revoke_invitation: 'Take it back',
+  transfer_property: 'Transfer it',
+};
+
+/** The button says what will happen, and only what is lost for good is red. */
+function wordsFor(operation: string): { yes: string; no: string; look: string } {
+  if (operation.startsWith('delete_')) return { yes: 'Delete it', no: 'Keep it', look: 'danger' };
+  return { yes: ACTS[operation] ?? 'Yes, do it', no: 'No', look: 'quiet' };
+}
 
 export function ApprovalPage() {
   const { approvalId = '' } = useParams();
@@ -22,16 +43,27 @@ export function ApprovalPage() {
   return error ? <Failed error={error} onRetry={reload} /> : <Page title="Request">{null}</Page>;
 }
 
-function Decide({ approval }: { approval: Approval }) {
+function Decide({ approval }: { approval: ApprovalDetail }) {
   const { id: approvalId, agent, person, personId, summary, status, failure, expiresAt } = approval;
   const { user } = useAccount();
+  const { homes } = useHomes();
   const today = localDate(new Date());
   const decide = useAction((approve: boolean) => op('decide_approval', { approvalId, approve }));
+  const { yes, no, look } = wordsFor(approval.operation);
+  const home = homes?.find(({ id }) => id === approval.propertyId);
+  const isWaiting = status === 'pending';
   return (
-    <Page title={`${agent} is asking`} back={{ to: '/', label: 'Home' }}>
+    <Page
+      title={`${agent} is asking`}
+      subtitle={home && nameOf(home)}
+      back={{ to: '/', label: 'Home' }}
+      isAwake={isWaiting}
+      {...(home ? { house: houseOf(home) } : {})}
+    >
       <div className="decide">
-        <p className="ask">{summary}</p>
-        {status === 'pending' ? (
+        <h2 className="ask">{summary}</h2>
+        <About approval={approval} propertyName={home && nameOf(home)} today={today} />
+        {isWaiting ? (
           <>
             <p className="soft">
               {agent} asked this for {personId === user.id ? 'you' : person}. Nothing happens unless you say
@@ -40,11 +72,11 @@ function Decide({ approval }: { approval: Approval }) {
             <div className="form-actions">
               <button
                 type="button"
-                className="button"
+                className={`button ${look}`}
                 disabled={decide.isBusy}
                 onClick={() => decide.run(true)}
               >
-                Yes, do it
+                {yes}
               </button>
               <button
                 type="button"
@@ -52,7 +84,7 @@ function Decide({ approval }: { approval: Approval }) {
                 disabled={decide.isBusy}
                 onClick={() => decide.run(false)}
               >
-                No
+                {no}
               </button>
             </div>
           </>
@@ -71,5 +103,78 @@ function Decide({ approval }: { approval: Approval }) {
         <Problem error={decide.error} />
       </div>
     </Page>
+  );
+}
+
+interface AboutProps {
+  approval: ApprovalDetail;
+  propertyName: string | undefined;
+  today: string;
+}
+
+/** The record itself, so nobody has to say yes to a summary. */
+function About({ approval, propertyName, today }: AboutProps) {
+  const { clusterId, propertyId, expense, bill, file } = approval;
+  const facts: [string, ReactNode][] = [];
+  if (file) {
+    facts.push([
+      'File',
+      <a key="file" className="file" href={fileUrl(file.id)} target="_blank" rel="noreferrer">
+        <FileThumb file={file} />
+        <span>
+          <span className="name">{file.name}</span>
+          <span className="soft">{fileSize(file.sizeBytes)}</span>
+        </span>
+      </a>,
+    ]);
+  }
+  if (expense) {
+    const { spentOn, vendor, category, description, amount, fileCount } = expense;
+    const rows = expensesPath({
+      cluster: clusterId,
+      year: Number(spentOn.slice(0, 4)),
+      property: expense.propertyId,
+      category,
+    });
+    facts.push(
+      ['Spent', dayName(spentOn, today)],
+      ['Paid to', vendor],
+      ['Category', CATEGORIES[category].label],
+      ['What for', description],
+      [
+        'Amount',
+        <Link key="amount" to={rows}>
+          {dollars(amount)}
+        </Link>,
+      ],
+      ['Receipts', fileCount === 0 ? 'None' : plural(fileCount, 'receipt')],
+    );
+  }
+  if (bill) {
+    facts.push(
+      ['Due', dayName(bill.dueOn, today)],
+      ['Category', CATEGORIES[bill.category].label],
+      ['Amount', bill.amount === null ? 'Not in yet' : dollars(bill.amount)],
+    );
+  }
+  if (propertyName) {
+    facts.push([
+      'Property',
+      <Link key="property" to={`/properties/${propertyId}`}>
+        {propertyName}
+      </Link>,
+    ]);
+  }
+  const known = facts.filter(([, value]) => value);
+  if (known.length === 0) return null;
+  return (
+    <dl className="facts">
+      {known.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

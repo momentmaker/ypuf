@@ -144,6 +144,7 @@ interface FileRowProps {
 
 function FileRow({ file, properties, canWrite }: FileRowProps) {
   const today = localDate(new Date());
+  const canMove = canWrite && file.kind !== 'receipt';
   const move = useAction((propertyId: string) => op('update_file', { fileId: file.id, propertyId }));
   return (
     <li className="row file-row">
@@ -151,7 +152,7 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
         <FileThumb file={file} />
         <span>
           <span className="name">{file.name}</span>
-          <span className="soft">{file.belongsTo ?? 'Not filed yet'}</span>
+          {!canMove && <span className="soft">{file.belongsTo ?? 'Not filed yet'}</span>}
         </span>
       </a>
       <span className="soft file-facts">
@@ -159,7 +160,7 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
       </span>
       {canWrite && (
         <span className="row-actions">
-          {file.kind !== 'receipt' && (
+          {canMove && (
             <select
               className="input"
               aria-label={`Property for ${file.name}`}
@@ -179,6 +180,7 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
           )}
           <Confirm
             label="Delete"
+            isQuiet
             question="Delete this file?"
             yes="Delete it"
             onYes={() => op('delete_file', { fileId: file.id })}

@@ -1,17 +1,20 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import type { CategoryId } from '../../shared/categories.ts';
 import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { roleAllows } from '../../shared/roles.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { localDate, plural } from '../format.ts';
+import { expensesPath } from '../links.ts';
 import { Problem } from '../ui/Field.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
-import { type Size, useSize } from '../ui/useSize.ts';
-import { Backdrop, Words } from './Backdrop.tsx';
+import { useSize } from '../ui/useSize.ts';
+import { Backdrop, Say } from './Backdrop.tsx';
 import { EmptyLot, HouseOnLot, MailboxOnLot } from './Lot.tsx';
+import { layOut } from './layout.ts';
 import { guessHouse } from './paint.ts';
 import { useSky } from './SkyProvider.tsx';
 import { isDaylight } from './sky.ts';
@@ -28,14 +31,6 @@ import {
 
 const NAME = 'your property, unf*ed';
 const LONG_NAME = 26;
-const LOT_WIDTH = 270;
-const LOT_HEIGHT = 264;
-const SMALL_LOT_WIDTH = 130;
-const SMALL_LOT_PADDING = 24;
-const PHONE_WIDTH = 760;
-/** These match street.css: where the words start, with a little room under them, and the text below a house. */
-const PHONE_WORDS_TOP = 84;
-const PHONE_INFO_HEIGHT = 244;
 
 type Done = Finished & { propertyId: string };
 
@@ -52,17 +47,17 @@ export function StreetPage() {
   if (home) return <Street home={home} today={today} />;
   return (
     <Scene>
-      <section className="say">
+      <Say>
         {error && (
           <>
-            <Words as="h1">Can’t see the street.</Words>
-            <Words>{error.message}</Words>
+            <h1>Can’t see the street.</h1>
+            <p>{error.message}</p>
             <button type="button" className="button" onClick={reload}>
               Try again
             </button>
           </>
         )}
-      </section>
+      </Say>
     </Scene>
   );
 }
@@ -83,26 +78,6 @@ function Scene({ children, className, style }: SceneProps) {
   );
 }
 
-function layOut(
-  { width, height }: Size,
-  wordsHeight: number,
-  houses: number,
-  smallLots: number,
-): { scale: number; gap: number } {
-  if (width === 0) return { scale: 1, gap: 0 };
-  if (width <= PHONE_WIDTH) {
-    const roomForHouse = height - PHONE_WORDS_TOP - wordsHeight - PHONE_INFO_HEIGHT;
-    const fits = Math.min((width * 0.78) / LOT_WIDTH, roomForHouse / LOT_HEIGHT);
-    return { scale: Math.max(0.55, fits), gap: 0 };
-  }
-  const largest = houses <= 1 ? 1.5 : houses <= 3 ? 1.2 : 1.12;
-  const gap = houses <= 3 ? 36 : 0;
-  const room = width - 90 - smallLots * SMALL_LOT_PADDING - gap * (houses + smallLots - 1);
-  const fits = room / (houses * LOT_WIDTH + smallLots * SMALL_LOT_WIDTH);
-  const isTooSmallToRead = fits < 0.86;
-  return { scale: isTooSmallToRead ? 0.96 : Math.min(fits, largest), gap };
-}
-
 function Street({ home, today }: { home: Home; today: string }) {
   const account = useAccount();
   const canAdd = useWritableClusters().length > 0;
@@ -110,7 +85,7 @@ function Street({ home, today }: { home: Home; today: string }) {
   const [order, setOrder] = useState<string[]>([]);
   const [done, setDone] = useState<Done[]>([]);
   const [ref, size] = useSize<HTMLUListElement>();
-  const [words, { height: wordsHeight }] = useSize<HTMLElement>();
+  const [words, { bottom: wordsBottom }] = useSize<HTMLElement>();
   const mailbox = useRef<HTMLLIElement>(null);
 
   const ids = keepOrder(
@@ -128,12 +103,18 @@ function Street({ home, today }: { home: Home; today: string }) {
   const isMailDone = isMailEmpty(home.mailbox);
   const isAsleep = isMailDone && homes.every(({ needs }) => needs.length === 0);
   const smallLots = 1 + Number(canAdd);
-  const { scale, gap } = layOut(size, wordsHeight, homes.length, smallLots);
-  const style = { '--scale': scale, '--gap': `${gap}px` } as CSSProperties;
+  const { scale, lot, smallLot, gap, below } = layOut(size, wordsBottom, { houses: homes.length, smallLots });
+  const style = {
+    '--scale': scale,
+    '--lot': `${lot}px`,
+    '--small-lot': `${smallLot}px`,
+    '--gap': `${gap}px`,
+    '--info': `${below}px`,
+  } as CSSProperties;
 
   return (
     <Scene className={isAsleep ? 'asleep' : ''} style={style}>
-      <section className="say" aria-live="polite" ref={words}>
+      <Say ref={words} isLive>
         {homes.length === 0 ? (
           <NoHousesYet canAdd={canAdd} invitations={home.mailbox.invitations} />
         ) : (
@@ -147,7 +128,7 @@ function Street({ home, today }: { home: Home; today: string }) {
           />
         )}
         <Problem error={undo.error} />
-      </section>
+      </Say>
       <ul className="street" ref={ref}>
         {homes.map((one, i) => {
           const lastHere = done.findLast(({ propertyId }) => propertyId === one.id);
@@ -230,8 +211,8 @@ function NoHousesYet({ canAdd, invitations }: NoHousesYetProps) {
   if (invitations.length > 0) {
     return (
       <>
-        <Words as="h1">You’re invited.</Words>
-        <Words>{invitationLine(invitations)}</Words>
+        <h1>You’re invited.</h1>
+        <p>{invitationLine(invitations)}</p>
         <Link to="/mailbox" className="button">
           Open the mailbox
         </Link>
@@ -240,16 +221,16 @@ function NoHousesYet({ canAdd, invitations }: NoHousesYetProps) {
   }
   return (
     <>
-      <Words as="h1">Quiet street.</Words>
+      <h1>Quiet street.</h1>
       {canAdd ? (
         <>
-          <Words>Add your first rental, and its house goes up right here.</Words>
+          <p>Add your first rental, and its house goes up right here.</p>
           <Link to="/properties/new" className="button">
             Add a property
           </Link>
         </>
       ) : (
-        <Words>Nothing is shared with you yet.</Words>
+        <p>Nothing is shared with you yet.</p>
       )}
     </>
   );
@@ -276,21 +257,21 @@ function Greeting({ home, isAsleep, lastDone, onUndo, isUndoing, onOpenMail }: G
       : needSummary(homes);
   return (
     <>
-      <Words as="h1">{headline(homes, mailbox)}</Words>
-      <Words>{line}</Words>
+      <h1>{headline(homes, mailbox)}</h1>
+      <p>{line}</p>
       {isAsleep && lastDone && (
-        <Words>
+        <p>
           <UndoButton isBusy={isUndoing} onUndo={() => onUndo(lastDone)}>
             Undo the last one
           </UndoButton>
-        </Words>
+        </p>
       )}
       {!isAsleep && !isMailEmpty(mailbox) && (
-        <Words>
+        <p>
           <button type="button" onClick={onOpenMail}>
             There’s mail, too
           </button>
-        </Words>
+        </p>
       )}
     </>
   );
@@ -299,6 +280,8 @@ function Greeting({ home, isAsleep, lastDone, onUndo, isUndoing, onOpenMail }: G
 function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean; children: ReactNode }) {
   const { home, year, isAsleep, children } = props;
   const { spent } = home;
+  const rowsOf = (category?: CategoryId) =>
+    expensesPath({ cluster: home.clusterId, property: home.id, year, category });
   const label = home.nickname ?? home.street;
   const name = (
     <h2 className={label.length > LONG_NAME ? 'long' : ''}>
@@ -307,21 +290,25 @@ function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean
   );
   if (isAsleep) {
     const lines = [
-      ['Taxes', spent.taxes],
-      ['Insurance', spent.insurance],
-      ['Repairs', spent.repairs],
-      ['Everything else', spent.everythingElse],
+      ['Taxes', spent.taxes, rowsOf('taxes')],
+      ['Insurance', spent.insurance, rowsOf('insurance')],
+      ['Repairs', spent.repairs, rowsOf('repairs')],
+      ['Everything else', spent.everythingElse, `/properties/${home.id}?year=${year}`],
     ] as const;
     return (
       <>
         {name}
         <p>Spent in {year}</p>
-        <strong>{dollars(spent.total)}</strong>
+        <strong>
+          <Link to={rowsOf()}>{dollars(spent.total)}</Link>
+        </strong>
         <dl>
-          {lines.map(([label, amount]) => (
+          {lines.map(([label, amount, to]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{dollars(amount).replace('$', '')}</dd>
+              <dd>
+                <Link to={to}>{dollars(amount).replace('$', '')}</Link>
+              </dd>
             </div>
           ))}
         </dl>
@@ -331,11 +318,15 @@ function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean
   return (
     <>
       {name}
-      {home.needs.length === 0 && <p className="what">Asleep. Nothing needed.</p>}
       {children}
-      <p className="year">
-        {dollars(spent.total)} spent in {year}
-      </p>
+      {home.needs.length === 0 && (
+        <>
+          <p className="what">Asleep. Nothing needed.</p>
+          <p className="year">
+            <Link to={rowsOf()}>{dollars(spent.total)}</Link> spent in {year}
+          </p>
+        </>
+      )}
     </>
   );
 }
@@ -428,11 +419,11 @@ function EmptyLotWords({ contactEmail, left }: { contactEmail: string | null; le
     <>
       <h2>Empty lot</h2>
       <p className="what">{left === null ? 'Room to grow.' : `Room for ${plural(left, 'house')}.`}</p>
-      <div className="actions">
-        <Link className="do" to="/properties/new">
-          Add one
+      <p>
+        <Link className="text-button" to="/properties/new">
+          Add a property
         </Link>
-      </div>
+      </p>
     </>
   );
 }

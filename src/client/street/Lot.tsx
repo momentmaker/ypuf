@@ -128,8 +128,8 @@ export function LightPaints({ ambient }: { ambient: number[] }) {
         </radialGradient>
         <radialGradient id="sun-glow">
           <stop stopColor="#fff1c4" stopOpacity={0.75} />
-          <stop offset=".3" stopColor="#ffe3a6" stopOpacity={0.3} />
-          <stop offset="1" stopColor="#ffd9a0" stopOpacity={0} />
+          <stop offset=".3" stopColor="#fff3d9" stopOpacity={0.3} />
+          <stop offset="1" stopColor="#ffffff" stopOpacity={0} />
         </radialGradient>
         <linearGradient id="light-on-ground" x2="0" y2="1">
           <stop stopColor="#e89a4e" stopOpacity={0.62} />

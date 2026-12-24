@@ -2,7 +2,6 @@ import { type ReactNode, useEffect } from 'react';
 import { Link, NavLink } from 'react-router';
 import type { House } from '../../shared/house.ts';
 import { useWritableClusters } from '../account.tsx';
-import { Words } from '../street/Backdrop.tsx';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
@@ -18,10 +17,9 @@ const PLACES: { to: string; label: string; icon: IconName }[] = [
 ];
 
 export function TopBar({ name }: { name: string }) {
-  const ink = useSkyInk<HTMLElement>();
   const canWrite = useWritableClusters().length > 0;
   return (
-    <header className="top-bar" ref={ink}>
+    <header className="top-bar on-sky">
       <Link to="/" className="name">
         {name}
       </Link>
@@ -69,9 +67,10 @@ interface PageProps {
 
 export function Page({ title, subtitle, back, house, isAwake = false, children }: PageProps) {
   const { season } = useSky();
+  const ink = useSkyInk();
   useDocumentTitle(title);
   return (
-    <div className="page" data-sky>
+    <div className="page" style={ink} data-sky>
       <TopBar name="ypuf" />
       <main>
         <div className={`strip ${house ? 'with-house' : ''}`}>
@@ -81,17 +80,17 @@ export function Page({ title, subtitle, back, house, isAwake = false, children }
               <HouseOnLot house={house} season={season} />
             </div>
           )}
-          <div className="page-title">
+          <div className="page-title on-sky">
             {back && (
-              <Words>
+              <p>
                 <Link to={back.to} className="back">
                   <Icon name="back" size={18} />
                   {back.label}
                 </Link>
-              </Words>
+              </p>
             )}
-            <Words as="h1">{title}</Words>
-            {subtitle && <Words>{subtitle}</Words>}
+            <h1>{title}</h1>
+            {subtitle && <p>{subtitle}</p>}
           </div>
         </div>
         <div className="work">{children}</div>

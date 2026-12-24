@@ -68,30 +68,32 @@ function NewProperty() {
       house={house}
       isAwake
     >
-      <form className="form split" onSubmit={submit}>
-        <div className="form">
-          <AddressFields value={address} onChange={setAddress} />
-          {clusters.length > 1 && (
-            <Field label="Cluster" hint="Everyone in the cluster will see it.">
-              {(ids) => (
-                <select {...ids} value={clusterId} onChange={(event) => setClusterId(event.target.value)}>
-                  {clusters.map((cluster) => (
-                    <option key={cluster.id} value={cluster.id}>
-                      {cluster.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          )}
-          <div className="form-actions">
-            <button type="submit" className="button" disabled={add.isBusy}>
-              {add.isBusy ? 'Building…' : 'Put it on the street'}
-            </button>
+      <form className="form" onSubmit={submit}>
+        <div className="form split">
+          <div className="form">
+            <AddressFields value={address} onChange={setAddress} />
+            {clusters.length > 1 && (
+              <Field label="Cluster" hint="Everyone in the cluster will see it.">
+                {(ids) => (
+                  <select {...ids} value={clusterId} onChange={(event) => setClusterId(event.target.value)}>
+                    {clusters.map((cluster) => (
+                      <option key={cluster.id} value={cluster.id}>
+                        {cluster.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            )}
           </div>
-          <Problem error={add.error} />
+          <HousePicker house={house} onChange={setOwnChoice} />
         </div>
-        <HousePicker house={house} onChange={setOwnChoice} />
+        <Problem error={add.error} />
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={add.isBusy}>
+            {add.isBusy ? 'Building…' : 'Put it on the street'}
+          </button>
+        </div>
       </form>
     </Page>
   );

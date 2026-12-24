@@ -3,7 +3,7 @@ import { useLocation } from 'react-router';
 import { auth } from '../api.ts';
 import { useAction } from '../data.ts';
 import { placeName, safeReturn } from '../links.ts';
-import { Backdrop, Words } from '../street/Backdrop.tsx';
+import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { Neighbors } from './Neighbors.tsx';
@@ -35,10 +35,10 @@ export function ConnectPage() {
     return (
       <Backdrop className="sign-in">
         <main>
-          <section className="say">
-            <Words as="h1">Start from your AI.</Words>
-            <Words>Add ypuf there first, and it will bring you back here.</Words>
-          </section>
+          <Say>
+            <h1>Start from your AI.</h1>
+            <p>Add ypuf there first, and it will bring you back here.</p>
+          </Say>
           <Neighbors />
         </main>
       </Backdrop>
@@ -47,17 +47,17 @@ export function ConnectPage() {
   return (
     <Backdrop className="sign-in">
       <main>
-        <section className="say">
-          <Words as="h1">Let {name ?? 'this app'} in?</Words>
-          <Words>
+        <Say>
+          <h1>Let {name ?? 'this app'} in?</h1>
+          <p>
             {canWrite
               ? 'It will see what you see, and add and change things for you. Deleting and inviting always wait for your yes.'
               : 'It will see what you see. It can’t change anything.'}
-          </Words>
-          <Words>
+          </p>
+          <p>
             Anyone can give an app any name, so only say yes if you started this
             {place && ` from ${place}`}.
-          </Words>
+          </p>
           <div className="form-actions answer">
             <button
               type="button"
@@ -67,14 +67,14 @@ export function ConnectPage() {
             >
               {answer.isBusy ? 'One moment…' : 'Let it in'}
             </button>
-            <Words>
+            <p>
               <button type="button" disabled={answer.isBusy} onClick={() => answer.run(false)}>
                 No
               </button>
-            </Words>
+            </p>
           </div>
           <Problem error={answer.error} />
-        </section>
+        </Say>
         <Neighbors />
       </main>
     </Backdrop>

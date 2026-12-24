@@ -61,7 +61,10 @@ export function ExpenseTable({ expenses, properties, past, today, canWrite, entr
               <td className="date">{dayName(expense.spentOn, today)}</td>
               <td className="property">{nameOf(expense.propertyId)}</td>
               <td className="vendor">{expense.vendor}</td>
-              <td className="category">{CATEGORIES[expense.category].label}</td>
+              <td className="category">
+                {CATEGORIES[expense.category].label}
+                <span className="also">{expense.description}</span>
+              </td>
               <td className="description">{expense.description}</td>
               <td className="number">{dollars(expense.amount)}</td>
               <td className="receipt">

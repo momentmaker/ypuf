@@ -417,7 +417,12 @@
   padding: 0 16px;
 }
 
-.cell-label {
+.expenses .also {
+  display: none;
+}
+
+.cell-label,
+.expenses .spelled-out {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -685,6 +690,10 @@ form + .section {
   max-width: 62ch;
 }
 
+.decide .facts {
+  width: 100%;
+}
+
 .decide .ask {
   font: 400 1.75rem / 1.3 var(--display);
 }
@@ -832,7 +841,7 @@ form + .section {
   }
 }
 
-/* On a narrow screen each expense is two lines, and typing one in is a short form. */
+/* With less room, category and what it was for share a column, and typing one in is a short form. */
 
 @media (max-width: 1000px) {
   .scroller {
@@ -869,6 +878,91 @@ form + .section {
     font: 400 1.375rem / 1.25 var(--display);
   }
 
+  .sheet.expenses .entry {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 8px 0 20px;
+  }
+
+  .sheet.expenses .waiting {
+    display: none;
+  }
+
+  .type-one-in {
+    display: inline-flex;
+    margin-bottom: 16px;
+  }
+
+  .sheet.expenses .entry td,
+  .sheet.expenses .entry-more td {
+    grid-row: auto;
+    width: auto;
+    color: var(--ink);
+  }
+
+  .sheet.expenses .entry .cell-description,
+  .sheet.expenses .entry .entry-actions,
+  .sheet.expenses .entry-more td {
+    grid-column: 1 / -1;
+  }
+
+  .entry .cell-label {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    margin-bottom: 4px;
+    clip-path: none;
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1000px) {
+  /* A row can hold a table row's cells or a whole form, and the columns still line up. */
+  .expenses {
+    display: grid;
+    grid-template-columns:
+      auto minmax(0, 0.9fr) minmax(0, 0.9fr) minmax(0, 1.3fr) auto auto
+      auto;
+  }
+
+  .one-property .expenses {
+    grid-template-columns: auto minmax(0, 0.9fr) minmax(0, 1.3fr) auto auto auto;
+  }
+
+  .expenses thead,
+  .expenses tbody {
+    display: contents;
+  }
+
+  .sheet.expenses tr {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: baseline;
+  }
+
+  .sheet.expenses th,
+  .sheet.expenses td {
+    padding-inline: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .expenses thead th:nth-child(5),
+  .expenses td.description {
+    display: none;
+  }
+
+  .expenses .also {
+    display: block;
+    color: var(--soft);
+    font-size: 0.9375rem;
+  }
+}
+
+@media (max-width: 760px) {
   .expenses,
   .expenses tbody {
     display: block;
@@ -876,6 +970,11 @@ form + .section {
 
   .expenses thead {
     display: none;
+  }
+
+  .expenses .spelled-out {
+    position: static;
+    clip-path: none;
   }
 
   .sheet.expenses tr {
@@ -961,47 +1060,6 @@ form + .section {
     grid-row: 2 / span 2;
   }
 
-  .sheet.expenses .entry {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    padding: 8px 0 20px;
-  }
-
-  .sheet.expenses .waiting {
-    display: none;
-  }
-
-  .type-one-in {
-    display: inline-flex;
-    margin-bottom: 16px;
-  }
-
-  .sheet.expenses .entry td,
-  .sheet.expenses .entry-more td {
-    grid-row: auto;
-    color: var(--ink);
-  }
-
-  .sheet.expenses .entry .cell-description,
-  .sheet.expenses .entry .entry-actions,
-  .sheet.expenses .entry-more td {
-    grid-column: 1 / -1;
-  }
-
-  .entry .cell-label {
-    position: static;
-    display: block;
-    width: auto;
-    height: auto;
-    margin-bottom: 4px;
-    clip-path: none;
-    font-size: 0.9375rem;
-    font-weight: 500;
-  }
-}
-
-@media (max-width: 760px) {
   .toolbar .input {
     flex: 1 1 40%;
     min-width: 0;

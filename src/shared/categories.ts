@@ -51,3 +51,8 @@ export const CATEGORIES = {
 export type CategoryId = keyof typeof CATEGORIES;
 
 export const CATEGORY_IDS = Object.keys(CATEGORIES) as [CategoryId, ...CategoryId[]];
+
+/** Filters expenses down to everything except improvements. */
+export const DEDUCTIBLE = 'deductible';
+
+export const isDeductible = (id: CategoryId): boolean => CATEGORIES[id].scheduleELine !== null;

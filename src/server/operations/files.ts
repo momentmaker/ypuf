@@ -48,11 +48,15 @@ interface Attachment {
   expenseId?: string | null | undefined;
 }
 
-async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
-  const row = await ctx.db
+export function fileIfAny(ctx: ClusterContext, fileId: string): Promise<FileRow | null> {
+  return ctx.db
     .prepare(`${SELECT_FILE} WHERE id = ? AND cluster_id = ?`)
     .bind(fileId, ctx.clusterId)
     .first<FileRow>();
+}
+
+async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
+  const row = await fileIfAny(ctx, fileId);
   if (!row) throw notFound('file');
   return row;
 }

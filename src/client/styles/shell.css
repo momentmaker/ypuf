@@ -41,6 +41,10 @@
   }
 }
 
+.on-sky {
+  color: var(--sky-ink);
+}
+
 /* Navigation */
 
 .top-bar {
@@ -144,6 +148,17 @@
 
 .strip.with-house {
   height: 300px;
+}
+
+.with-house .page-title {
+  bottom: 62px;
+  max-width: min(58%, 820px, calc(100% - 2 * var(--side) - 290px));
+}
+
+@media (max-width: 1100px) {
+  .with-house .skyline {
+    display: none;
+  }
 }
 
 .strip-house {
@@ -290,6 +305,7 @@
   .with-house .page-title {
     top: 64px;
     bottom: auto;
+    max-width: none;
   }
 
   .page-title h1 {

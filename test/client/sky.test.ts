@@ -6,7 +6,9 @@ import {
   isDaylight,
   lightAt,
   moonAt,
+  naturalSky,
   placeOf,
+  readableSky,
   seasonAt,
   skyColorAt,
   sunAt,
@@ -51,15 +53,34 @@ describe('the moon', () => {
 });
 
 describe('text on the sky', () => {
-  it('can be read at every height of the sun and everywhere on the sky', () => {
-    let worst = 21;
-    for (let height = -30; height <= 90; height += 0.5) {
-      for (let fraction = 0; fraction <= 1; fraction += 0.05) {
-        const color = skyColorAt(lightAt(height), fraction);
-        worst = Math.min(worst, contrast(inkOn(color), color));
-      }
-    }
-    expect(worst).toBeGreaterThanOrEqual(4.5);
+  const heights = Array.from({ length: 240 }, (_, i) => i / 2 - 30);
+
+  it.each([0.42, 0.62, 0.8])('can be read down to %f of the sky at every height of the sun', (reach) => {
+    const worst = heights.map((height) => {
+      const light = lightAt(height);
+      const sky = readableSky(light, reach);
+      return Math.min(
+        ...[0, 0.1, 0.25, 0.4, 0.5, 0.6, 0.7, 0.8]
+          .filter((fraction) => fraction <= reach)
+          .map((fraction) => contrast(inkOn(light), skyColorAt(sky, fraction))),
+      );
+    });
+    expect(Math.min(...worst)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([35, -20])('does not change the sky with the sun at %i', (height) => {
+    const light = lightAt(height);
+    const sky = readableSky(light, 0.8);
+    expect(sky.map(({ color }) => color)).toEqual(sky.map(({ at }) => skyColorAt(naturalSky(light), at)));
+  });
+
+  it('keeps the sunset on the horizon', () => {
+    const light = lightAt(-1);
+    expect(skyColorAt(readableSky(light, 0.62), 1)).toBe(light.sky.at(-1));
+  });
+
+  it('is dark by day and white at night', () => {
+    expect([inkOn(lightAt(35)), inkOn(lightAt(-20))]).toEqual(['#02060f', '#ffffff']);
   });
 });
 
@@ -96,13 +117,5 @@ describe('the season', () => {
 
   it('keeps bluebonnets in Texas', () => {
     expect(seasonAt(new Date(2026, 3, 15), 'GA')).toBeNull();
-  });
-});
-
-describe('ink that works across a whole line', () => {
-  it('picks the color that reads best where it reads worst', () => {
-    expect(inkOn('#101a3a', '#1c2f60')).toBe('#ffffff');
-    expect(inkOn('#bfe0f5', '#4a90d0')).toBe('#02060f');
-    expect(inkOn('#4a90d0', '#101a3a')).toBe('#ffffff');
   });
 });

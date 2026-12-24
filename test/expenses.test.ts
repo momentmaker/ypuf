@@ -80,6 +80,17 @@ describe('expenses', () => {
     expect({ count, total }).toEqual({ count: 2, total: '200.00' });
   });
 
+  it('lists what adds up to the amount to deduct', async () => {
+    const { call, sam, spend } = await setUp();
+    await spend();
+    await spend({ category: 'insurance', amount: '40.00' });
+    await spend({ category: 'improvement', amount: '9000.00' });
+    const { clusterId } = sam;
+    const { count, total } = await call('list_expenses', { clusterId, category: 'deductible' });
+    const { properties } = await call('summarize_expenses', { clusterId, year: 2026 });
+    expect({ count, total }).toEqual({ count: 2, total: properties[0].deductibleTotal });
+  });
+
   it('can show only the shared costs that are not assigned to a property', async () => {
     const { call, sam, spend } = await setUp();
     await spend({ vendor: 'At the house' });

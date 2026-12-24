@@ -33,7 +33,10 @@ export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: bo
       <>
         {isMissing(expense) && <LitWindow />}
         <FilePicker className="text-button quiet" isBusy={add.isBusy} isMultiple onPick={add.run}>
-          <span className="unseen">{title}: </span>Add
+          <span>
+            Add<span className="spelled-out"> receipt</span>
+            <span className="unseen"> for {title}</span>
+          </span>
         </FilePicker>
         <Problem error={add.error} />
       </>

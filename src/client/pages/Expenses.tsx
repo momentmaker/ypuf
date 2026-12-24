@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CATEGORIES, CATEGORY_IDS } from '../../shared/categories.ts';
+import { CATEGORIES, CATEGORY_IDS, DEDUCTIBLE } from '../../shared/categories.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
@@ -129,6 +129,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           onChange={(event) => filterBy('category', event.target.value)}
         >
           <option value="">All categories</option>
+          <option value={DEDUCTIBLE}>All but improvements</option>
           {CATEGORY_IDS.map((id) => (
             <option key={id} value={id}>
               {CATEGORIES[id].label}

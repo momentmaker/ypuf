@@ -1,3 +1,4 @@
+import type { CategoryId, DEDUCTIBLE } from '../shared/categories.ts';
 import { ApiError } from './api.ts';
 
 const THIS_SITE = 'https://this-site.invalid';
@@ -25,4 +26,19 @@ export function placeName(redirect: string | null): string | null {
   const { protocol, hostname } = new URL(redirect);
   if (['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return 'an app on this computer';
   return protocol === 'https:' ? hostname : 'an app on this device';
+}
+
+interface ExpenseFilter {
+  cluster: string;
+  year: number | 'all';
+  property?: string | null | undefined;
+  category?: CategoryId | typeof DEDUCTIBLE | undefined;
+}
+
+/** The expenses behind an amount. */
+export function expensesPath({ cluster, year, property, category }: ExpenseFilter): string {
+  const filter = new URLSearchParams({ cluster, year: String(year) });
+  if (property) filter.set('property', property);
+  if (category) filter.set('category', category);
+  return `/expenses?${filter}`;
 }

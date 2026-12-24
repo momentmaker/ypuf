@@ -10,11 +10,14 @@ interface ConfirmProps {
   children: ReactNode;
   yes: string;
   no?: string;
+  /** For a list, where a red word on every row would be the loudest thing on the page. */
+  isQuiet?: boolean;
   onYes: () => Promise<unknown>;
 }
 
 /** Only for what cannot be undone. */
-export function Confirm({ label, question, children, yes, no = 'Keep it', onYes }: ConfirmProps) {
+export function Confirm(props: ConfirmProps) {
+  const { label, question, children, yes, no = 'Keep it', isQuiet = false, onYes } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const action = useAction(onYes);
@@ -24,7 +27,11 @@ export function Confirm({ label, question, children, yes, no = 'Keep it', onYes 
   };
   return (
     <>
-      <button type="button" className="text-button danger" onClick={() => dialog.current?.showModal()}>
+      <button
+        type="button"
+        className={`text-button ${isQuiet ? 'quiet' : 'danger'}`}
+        onClick={() => dialog.current?.showModal()}
+      >
         {label}
       </button>
       <dialog ref={dialog} className="dialog" aria-labelledby={titleId}>

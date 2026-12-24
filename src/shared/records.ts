@@ -157,6 +157,15 @@ export interface Approval {
   decidedAt: string | null;
 }
 
+/** With the records it is about, so the person can see what they are deciding. */
+export interface ApprovalDetail extends Approval {
+  clusterId: string;
+  propertyId: string | null;
+  expense: Expense | null;
+  bill: Bill | null;
+  file: FileRecord | null;
+}
+
 export interface Member {
   userId: string;
   name: string;

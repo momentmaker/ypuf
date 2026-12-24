@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
+import {
+  CATEGORIES,
+  CATEGORY_IDS,
+  type CategoryId,
+  DEDUCTIBLE,
+  isDeductible,
+} from '../../shared/categories.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { Expense, ExpenseList, PropertySummary, YearSummary } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
@@ -68,19 +74,31 @@ export function expenseLabel(expense: {
   return parts.filter(Boolean).join(', ');
 }
 
-async function findExpense(ctx: ClusterContext, expenseId: string): Promise<ExpenseRow> {
-  const row = await ctx.db
+function selectExpense(ctx: ClusterContext, expenseId: string): Promise<ExpenseRow | null> {
+  return ctx.db
     .prepare(`${SELECT_EXPENSE} WHERE id = ? AND cluster_id = ?`)
     .bind(expenseId, ctx.clusterId)
     .first<ExpenseRow>();
+}
+
+async function findExpense(ctx: ClusterContext, expenseId: string): Promise<ExpenseRow> {
+  const row = await selectExpense(ctx, expenseId);
   if (!row) throw notFound('expense');
   return row;
+}
+
+export async function expenseIfAny(ctx: ClusterContext, expenseId: string): Promise<Expense | null> {
+  const row = await selectExpense(ctx, expenseId);
+  return row && present(row);
 }
 
 async function requireProperty(ctx: ClusterContext, propertyId: string | null | undefined): Promise<void> {
   if (!propertyId) return;
   if ((await clusterOf(ctx.db, 'properties', propertyId)) !== ctx.clusterId) throw notFound('property');
 }
+
+const categoriesIn = (filter: CategoryId | typeof DEDUCTIBLE): CategoryId[] =>
+  filter === DEDUCTIBLE ? CATEGORY_IDS.filter(isDeductible) : [filter];
 
 interface SummaryRow {
   propertyId: string | null;
@@ -93,8 +111,8 @@ interface SummaryRow {
 function summarizeProperty(rows: SummaryRow[]): PropertySummary {
   const [first] = rows;
   const byCategory = CATEGORY_IDS.flatMap((name) => rows.filter((row) => row.category === name));
-  const deductible = byCategory.filter((row) => CATEGORIES[row.category].scheduleELine !== null);
-  const improvements = byCategory.filter((row) => CATEGORIES[row.category].scheduleELine === null);
+  const deductible = byCategory.filter((row) => isDeductible(row.category));
+  const improvements = byCategory.filter((row) => !isDeductible(row.category));
   const total = (some: SummaryRow[]) => fromCents(some.reduce((sum, row) => sum + row.cents, 0));
   return {
     propertyId: first?.propertyId ?? null,
@@ -122,7 +140,10 @@ export const expenseOperations = [
       clusterId: id,
       propertyId: id.nullable().optional().describe('Null for shared costs not assigned to a property'),
       year: year.optional(),
-      category: category.optional(),
+      category: z
+        .union([category, z.literal(DEDUCTIBLE)])
+        .optional()
+        .describe('One category, or "deductible" for everything except improvements'),
       limit: z.number().int().min(1).max(500).default(100),
       offset: z.number().int().min(0).default(0),
     }),
@@ -131,12 +152,13 @@ export const expenseOperations = [
     async read(ctx, input): Promise<ExpenseList> {
       const atProperty = input.propertyId === null ? 'property_id IS ?2' : '(?2 IS NULL OR property_id = ?2)';
       const matches = `cluster_id = ?1 AND ${atProperty}
-        AND (?3 IS NULL OR substr(spent_on, 1, 4) = ?3) AND (?4 IS NULL OR category = ?4)`;
+        AND (?3 IS NULL OR substr(spent_on, 1, 4) = ?3)
+        AND (?4 IS NULL OR category IN (SELECT value FROM json_each(?4)))`;
       const values = [
         ctx.clusterId,
         input.propertyId ?? null,
         input.year === undefined ? null : String(input.year),
-        input.category ?? null,
+        input.category === undefined ? null : JSON.stringify(categoriesIn(input.category)),
       ];
       const [totals, page] = await Promise.all([
         ctx.db

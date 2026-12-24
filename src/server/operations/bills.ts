@@ -44,13 +44,22 @@ function present({ amountCents, ...row }: BillRow): Bill {
   return { ...row, amount: amountCents === null ? null : fromCents(amountCents) };
 }
 
-async function findBill(ctx: ClusterContext, billId: string): Promise<BillRow> {
-  const row = await ctx.db
+function selectBill(ctx: ClusterContext, billId: string): Promise<BillRow | null> {
+  return ctx.db
     .prepare(`${SELECT_BILL} WHERE id = ? AND cluster_id = ?`)
     .bind(billId, ctx.clusterId)
     .first<BillRow>();
+}
+
+async function findBill(ctx: ClusterContext, billId: string): Promise<BillRow> {
+  const row = await selectBill(ctx, billId);
   if (!row) throw notFound('bill');
   return row;
+}
+
+export async function billIfAny(ctx: ClusterContext, billId: string): Promise<Bill | null> {
+  const row = await selectBill(ctx, billId);
+  return row && present(row);
 }
 
 const alreadyPaid = () => new AppError('conflict', 'This bill is already paid.');

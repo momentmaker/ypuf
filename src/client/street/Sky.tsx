@@ -1,10 +1,12 @@
-import { type RefObject, useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, type RefObject, useLayoutEffect, useState } from 'react';
 import { type Size, useSize } from '../ui/useSize.ts';
 import { useSky } from './SkyProvider.tsx';
-import { inkOn, type Light, mix, skyColorAt, skyGradient } from './sky.ts';
+import { inkOn, type Light, mix, readableSky, skyGradient } from './sky.ts';
 
 const PHONE_WIDTH = 760;
 const HIGHEST_SUN = 0.87;
+/** Two pale discs beside each other look like a mistake, so the moon waits for the sun to leave. */
+const SUN_IS_GONE = -4;
 
 interface SkyProps {
   /** A strip across the top of a page, not the whole home screen. */
@@ -15,10 +17,12 @@ interface SkyProps {
 export function Sky({ isStrip = false }: SkyProps) {
   const { light, sun, moon, place } = useSky();
   const [ref, size] = useSize<HTMLDivElement>();
+  const reach = useWordsReach(ref);
   const sunSpot = spotFor(sun, size, isStrip);
   const moonSpot = spotFor(moon, size, isStrip);
+  const moonlight = Math.min(1, (SUN_IS_GONE - sun.height) / 4);
   return (
-    <div className="sky" ref={ref} style={{ background: skyGradient(light) }}>
+    <div className="sky" ref={ref} style={{ background: skyGradient(readableSky(light, reach)) }}>
       <svg className="heaven" aria-hidden="true">
         {light.stars > 0 && <Stars size={size} strength={light.stars} moon={moonSpot} />}
         {sunSpot && (
@@ -27,9 +31,9 @@ export function Sky({ isStrip = false }: SkyProps) {
             <circle cx={sunSpot.x} cy={sunSpot.y} r={sunSpot.radius} fill="#fff3cf" />
           </g>
         )}
-        {moonSpot && sun.height < 4 && (
+        {moonSpot && moonlight > 0 && (
           <g className="orb">
-            <Moon spot={moonSpot} phase={moon.phase} opacity={Math.min(1, (4 - sun.height) / 6)} />
+            <Moon spot={moonSpot} phase={moon.phase} opacity={moonlight} />
           </g>
         )}
       </svg>
@@ -162,24 +166,28 @@ function AustinSkyline({ light }: { light: Light }) {
   );
 }
 
-/** Colors an element so it can be read against the part of the sky behind it. */
-export function useSkyInk<T extends HTMLElement>(): RefObject<T | null> {
-  const { light } = useSky();
-  const ref = useRef<T>(null);
+/** How far down the sky the words in front of it go. */
+function useWordsReach(sky: RefObject<HTMLElement | null>): number {
+  const [reach, setReach] = useState(1);
   useLayoutEffect(() => {
-    const element = ref.current;
-    const sky = element?.closest('[data-sky]')?.querySelector('.sky');
-    if (!element || !sky) return;
-    const paint = () => {
-      const [own, behind] = [element.getBoundingClientRect(), sky.getBoundingClientRect()];
-      const colorAt = (y: number) => skyColorAt(light, (y - behind.top) / behind.height);
-      element.style.color = inkOn(colorAt(own.top), colorAt(own.bottom));
+    const behind = sky.current;
+    const words = [...(behind?.closest('[data-sky]')?.querySelectorAll('.on-sky') ?? [])];
+    if (!behind || words.length === 0) return;
+    const measure = () => {
+      const { top, height } = behind.getBoundingClientRect();
+      const lowest = Math.max(...words.map((block) => block.getBoundingClientRect().bottom));
+      if (height > 0) setReach((lowest - top) / height);
     };
-    paint();
-    const observer = new ResizeObserver(paint);
-    observer.observe(sky);
-    observer.observe(element);
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const element of [behind, ...words]) observer.observe(element);
     return () => observer.disconnect();
-  }, [light]);
-  return ref;
+  }, [sky]);
+  return reach;
+}
+
+/** Goes around a sky and the words on it. */
+export function useSkyInk(): CSSProperties {
+  const { light } = useSky();
+  return { '--sky-ink': inkOn(light) } as CSSProperties;
 }

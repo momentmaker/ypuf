@@ -4,6 +4,7 @@ import type {
   ActivityEntry,
   Agent,
   Approval,
+  ApprovalDetail,
   Bill,
   ExpenseList,
   FileKind,
@@ -27,7 +28,7 @@ export interface Reads {
   summarize_expenses: YearSummary;
   list_bills: Bill[];
   list_files: ListedFile[];
-  get_approval: Approval;
+  get_approval: ApprovalDetail;
   list_approvals: Approval[];
   list_members: MemberList;
   list_owners: Owner[];

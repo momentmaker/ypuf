@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { auth } from '../api.ts';
 import { forgetEverything, useAction } from '../data.ts';
 import { safePath, safeReturn } from '../links.ts';
-import { Backdrop, Words } from '../street/Backdrop.tsx';
+import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { Neighbors } from './Neighbors.tsx';
@@ -70,7 +70,7 @@ export function SignInPage() {
   return (
     <Backdrop className="sign-in">
       <main>
-        <section className="say">
+        <Say>
           {link && !signIn.error ? (
             <Arrived
               email={link.email}
@@ -93,7 +93,7 @@ export function SignInPage() {
           ) : (
             <EnterEmail send={send} isForAgent={new URLSearchParams(search).has('sig')} />
           )}
-        </section>
+        </Say>
         <Neighbors />
       </main>
     </Backdrop>
@@ -103,11 +103,11 @@ export function SignInPage() {
 /** Someone could send you a link into their account, so a link this browser did not ask for needs a yes. */
 function Arrived(props: { email: string; isOwnLink: boolean; isBusy: boolean; onSignIn: () => void }) {
   const { email, isOwnLink, isBusy, onSignIn } = props;
-  if (isOwnLink) return <Words as="h1">Opening the door…</Words>;
+  if (isOwnLink) return <h1>Opening the door…</h1>;
   return (
     <>
-      <Words as="h1">Is this you?</Words>
-      <Words>This link signs you in as {email}.</Words>
+      <h1>Is this you?</h1>
+      <p>This link signs you in as {email}.</p>
       <button type="button" className="button" disabled={isBusy} onClick={onSignIn}>
         {isBusy ? 'Signing in…' : 'Yes, sign me in'}
       </button>
@@ -125,12 +125,12 @@ function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolea
   };
   return (
     <>
-      <Words as="h1">Come on in.</Words>
-      <Words>
+      <h1>Come on in.</h1>
+      <p>
         {isForAgent
           ? 'Sign in first, then you can connect your AI.'
           : 'We’ll email you a link. New here? Same link.'}
-      </Words>
+      </p>
       <form onSubmit={submit}>
         <label>
           <span className="unseen">Your email</span>
@@ -173,8 +173,8 @@ function EnterCode({ email, signIn, isSending, sendError, onSendAgain, onStartOv
   };
   return (
     <>
-      <Words as="h1">Check your email.</Words>
-      <Words>We sent a link to {email}. Tap it, or type the code from the email.</Words>
+      <h1>Check your email.</h1>
+      <p>We sent a link to {email}. Tap it, or type the code from the email.</p>
       <form onSubmit={submit}>
         <label>
           <span className="unseen">Code from the email</span>
@@ -197,14 +197,14 @@ function EnterCode({ email, signIn, isSending, sendError, onSendAgain, onStartOv
         </button>
       </form>
       <Problem error={signIn.error ?? sendError} />
-      <Words>
+      <p>
         <button type="button" disabled={isSending} onClick={onSendAgain}>
           {isSending ? 'Sending…' : 'Send it again'}
         </button>
         <button type="button" onClick={onStartOver}>
           Use another email
         </button>
-      </Words>
+      </p>
     </>
   );
 }
