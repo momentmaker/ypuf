@@ -1,3 +1,5 @@
+import { t } from './translate.ts';
+
 /** What someone walking past a rental would see today. */
 export type Outside =
   | { kind: 'visit'; who: string | null; arrival: string | null }
@@ -10,12 +12,12 @@ export type Outside =
 export function outsideWords(outside: Outside): string {
   switch (outside.kind) {
     case 'visit':
-      return [`${outside.who ?? 'A repair visit'} today`, outside.arrival].filter(Boolean).join(', ');
+      return [t`${outside.who ?? t`A repair visit`} today`, outside.arrival].filter(Boolean).join(t`, `);
     case 'sign':
-      return 'For rent';
+      return t`For rent`;
     case 'moving':
-      return outside.isIn ? 'Moving in today' : 'Moving out today';
+      return outside.isIn ? t`Moving in today` : t`Moving out today`;
     case 'bins':
-      return outside.isToday ? 'Trash day' : 'Trash goes out tonight';
+      return outside.isToday ? t`Trash day` : t`Trash goes out tonight`;
   }
 }

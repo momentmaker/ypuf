@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { asDone, dayName, dayOf, localDate } from '../../shared/format.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { ROLES, type Role } from '../../shared/roles.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -72,7 +72,7 @@ function People({ cluster, isAdmin }: { cluster: Cluster; isAdmin: boolean }) {
                 >{tx`They lose access to ${cluster.name} right away.`}</Confirm>
               </span>
             ) : (
-              <span className="soft">{userId === user.id ? t`You, ${role}` : role}</span>
+              <span className="soft">{userId === user.id ? t`You, ${say(role)}` : say(role)}</span>
             )}
           </li>
         ))}
@@ -80,7 +80,7 @@ function People({ cluster, isAdmin }: { cluster: Cluster; isAdmin: boolean }) {
           <li key={id} className="row">
             <span className="grow">
               <span className="name">{email}</span>
-              <span className="soft">{tx`Invited as ${role}. Hasn’t joined yet.`}</span>
+              <span className="soft">{tx`Invited as ${say(role)}. Hasn’t joined yet.`}</span>
             </span>
             {isAdmin && (
               <button

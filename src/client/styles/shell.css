@@ -66,6 +66,22 @@
   white-space: nowrap;
 }
 
+.language-switch {
+  min-height: 44px;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+
+.strip > .language-switch {
+  position: absolute;
+  top: 12px;
+  right: var(--side);
+  z-index: 3;
+  --focus: var(--sky-ink);
+}
+
 .places {
   display: flex;
   gap: 32px;

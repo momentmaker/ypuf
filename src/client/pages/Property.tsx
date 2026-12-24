@@ -202,7 +202,7 @@ function roomsOf({ bedrooms, bathrooms }: Pick<Unit, 'bedrooms' | 'bathrooms'>):
     bathrooms !== null && plural(bathrooms, 'bathroom'),
   ]
     .filter((words) => words !== false)
-    .join(', ');
+    .join(t`, `);
 }
 
 function Details({ property, canWrite, today }: PartProps & { today: string }) {

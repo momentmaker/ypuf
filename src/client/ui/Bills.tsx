@@ -4,7 +4,7 @@ import { dayName, isLate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import { billAmount } from '../../shared/need-words.ts';
 import type { Bill } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { known, plural, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { amountOrNull, billWords, ENTER_AMOUNT, splitWords } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
@@ -126,7 +126,7 @@ export function BillRows(props: BillRowsProps) {
                 <div className="row">
                   {dueSoon.includes(bill.id) && <LitWindow />}
                   <span className="grow">
-                    <span className="name">{bill.title}</span>
+                    <span className="name">{known(bill.title)}</span>
                     {properties && <span className="soft">{placeOf(bill)}</span>}
                     <span className={isLate(bill.dueOn, today) && !bill.paysItself ? 'late' : 'soft'}>
                       {billWords(bill, today)}
@@ -184,7 +184,7 @@ export function BillRows(props: BillRowsProps) {
             {paid.map((bill) => (
               <li key={bill.id} className="row">
                 <span className="grow">
-                  <span className="name">{bill.title}</span>
+                  <span className="name">{known(bill.title)}</span>
                   <span className="soft">
                     {tx`${properties && `${placeOf(bill)}, `}was due ${dayName(bill.dueOn, today)}`}
                   </span>

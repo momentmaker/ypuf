@@ -1,6 +1,6 @@
 import { listOf } from './format.ts';
 import { dollars } from './money.ts';
-import { t } from './translate.ts';
+import { plural, t } from './translate.ts';
 
 /** What goes ahead in one cluster without asking. ypuf sends the messages itself, and an AI may, too. */
 export interface HouseRules {
@@ -34,7 +34,7 @@ export const MOST_REMINDERS = 3;
 export const BOOKINGS_A_WEEK = 3;
 
 export const reminderRuleWords = (days: number): string =>
-  t`Rent reminders, ${days} ${days === 1 ? 'day' : 'days'} after it was due`;
+  t`Rent reminders, ${plural(days, 'day')} after it was due`;
 
 export const FREEZE_RULE_WORDS = t`Freeze warnings`;
 

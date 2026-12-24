@@ -4,7 +4,7 @@ import { ordinal } from '../../shared/dates.ts';
 import { dayName, localDate } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { FileRecord, LeaseDetail } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { plural, say, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -46,7 +46,7 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
   return (
     <Page
       title={namesOf(lease.tenants)}
-      subtitle={lease.place}
+      subtitle={say(lease.place)}
       back={{ to: '/rent', label: t`Rent` }}
       {...(home ? { house: houseOf(home) } : {})}
       isAwake={lease.isLate || lease.deadlines.length > 0}
@@ -206,7 +206,7 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
         [
           dayName(depositSettledOn, today),
           ...deductions.map(({ what, amount }) => t`kept ${dollars(amount)} for ${what}`),
-        ].join(', '),
+        ].join(t`, `),
     ],
     [t`Before this`, renewsId && <Link to={`/leases/${renewsId}`}>{t`The earlier lease`}</Link>],
     [t`After this`, renewedById && <Link to={`/leases/${renewedById}`}>{t`The new lease`}</Link>],

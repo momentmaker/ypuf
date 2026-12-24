@@ -189,7 +189,7 @@ function useIsPassed(ref: RefObject<HTMLElement | null>): boolean {
       ([entry]) => {
         if (entry) setPassed(entry.isIntersecting || entry.boundingClientRect.top < 0);
       },
-      { rootMargin: t`0px 0px -36% 0px`, threshold: 0.9 },
+      { rootMargin: '0px 0px -36% 0px', threshold: 0.9 },
     );
     observer.observe(ref.current);
     return () => observer.disconnect();

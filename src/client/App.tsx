@@ -2,9 +2,10 @@ import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { t } from '../shared/translate.ts';
 import { AccountProvider } from './account.tsx';
-import type { ApiError } from './api.ts';
+import { type ApiError, op } from './api.ts';
 import { useRead } from './data.ts';
 import { DemoAi } from './demo/DemoAi.tsx';
+import { followAccount } from './language.ts';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
 import { BankPage } from './pages/Bank.tsx';
@@ -130,6 +131,10 @@ function StartAtTop() {
 function SignedIn() {
   const { data: account, error, reload } = useRead('get_account');
   const site = useSite();
+  const language = account?.language;
+  useEffect(() => {
+    if (language !== undefined) followAccount(language, (now) => void op('set_language', { language: now }));
+  }, [language]);
   if (error?.code === 'unauthenticated') return <SignedOut />;
   if (account) {
     return (

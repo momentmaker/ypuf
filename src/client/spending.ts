@@ -76,7 +76,7 @@ function whereWords(categories: CategoryId[], isNamed: boolean): string {
       ...(categories.includes('improvement') ? [t`depreciated over years`] : []),
       ...(categories.includes('principal') ? [t`not deducted`] : []),
       ...(isNamed ? [] : [t`not named yet`]),
-    ].join(', '),
+    ].join(t`, `),
   );
 }
 

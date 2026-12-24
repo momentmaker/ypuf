@@ -2,6 +2,8 @@ export const LANGUAGES = { en: 'English', zh: '中文' } as const;
 
 export type Language = keyof typeof LANGUAGES;
 
+export const LANGUAGE_IDS = Object.keys(LANGUAGES) as [Language, ...Language[]];
+
 export const isLanguage = (value: unknown): value is Language =>
   typeof value === 'string' && Object.hasOwn(LANGUAGES, value);
 
@@ -75,6 +77,15 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** Such as "3 bills paid, 2 repairs done, and 1 lease signed". */
+function sayList(english: string): string {
+  const [last = '', ...before] = english.split(/, and | and |, /).toReversed();
+  if (before.length === 0) return english;
+  const said = before.toReversed().map(say);
+  const isKnown = [...said, say(last)].every((words) => !english.includes(words));
+  return isKnown ? `${said.join('、')}${say('and')}${say(last)}` : english;
+}
+
 const ENGLISH_DAY = /^([A-Z][a-z]{2,8}) (\d{1,2})(?:, (\d{4}))?$/;
 
 /** A day in an English sentence, such as "January 31" or "Jan 31, 2027". Null for anything else. */
@@ -127,5 +138,23 @@ export function say(english: string): string {
     const [, ...values] = rule.exec(english) ?? [];
     if (values.length > 0) return fill(translated, values.map(say));
   }
-  return english;
+  return sayList(english);
+}
+
+/** Like `say`, for a few lines with a few sentences each. */
+export function sayLines(english: string): string {
+  if (dictionary === null) return english;
+  const sayLine = (line: string): string => {
+    const whole = say(line);
+    return whole === line
+      ? line
+          .split(/(?<=[.?!:]) (?=\S)/)
+          .map(say)
+          .join('')
+      : whole;
+  };
+  return english
+    .split('\n')
+    .map((line) => (line.startsWith('• ') ? `• ${sayLine(line.slice(2))}` : sayLine(line)))
+    .join('\n');
 }

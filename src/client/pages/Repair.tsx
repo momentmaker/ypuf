@@ -553,7 +553,7 @@ function Done({ repair, property, today, canWrite }: PartProps) {
               isQuiet
               question={t`Open it again?`}
               yes={t`Open it again`}
-              no={t`Leave it`}
+              no={t`It is fixed`}
               onYes={() => op('delete_expense', { expenseId })}
             >{tx`The ${cost !== null && dollars(cost)} in your expenses goes away, with its receipts. You can enter what it cost once it’s really done.`}</Confirm>
           )}

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { type StickerWords, WEEKDAYS, type Weekday } from '../../shared/repairs.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
 import { Field, Problem } from './Field.tsx';
 
@@ -118,7 +118,9 @@ export function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
             >
               <option value="">{t`Leave it out`}</option>
               {WEEKDAYS.map((day) => (
-                <option key={day}>{day}</option>
+                <option key={day} value={day}>
+                  {say(day)}
+                </option>
               ))}
             </select>
           )}

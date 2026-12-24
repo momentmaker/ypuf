@@ -4,7 +4,7 @@ import { unitWords } from '../../shared/buildings.ts';
 import { localDate } from '../../shared/format.ts';
 import { listingWording } from '../../shared/listings.ts';
 import type { ListingDetail, ListingStatus, PropertyWithOwners } from '../../shared/records.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -38,7 +38,7 @@ function OneListing({ listing, property }: { listing: ListingDetail; property: P
   const [typed, setTyped] = useState(() => typedListing(listing));
   const preview = withTyped(listing, typed, property.units);
   const isSaved = JSON.stringify(typed) === JSON.stringify(typedListing(listing));
-  const name = [nameOf(property), listing.unit && unitWords(listing.unit)].filter(Boolean).join(', ');
+  const name = [nameOf(property), listing.unit && unitWords(listing.unit)].filter(Boolean).join(t`, `);
   return (
     <Page
       title={name}
@@ -83,7 +83,7 @@ function Gaps({ listing, propertyId }: { listing: ListingDetail; propertyId: str
       <ul className="gaps">
         {needed.map(({ field, text }) => (
           <li key={text}>
-            <a href={linkTo(field)}>{text}</a>
+            <a href={linkTo(field)}>{say(text)}</a>
           </li>
         ))}
       </ul>
@@ -95,7 +95,7 @@ function Gaps({ listing, propertyId }: { listing: ListingDetail; propertyId: str
           <ul className="gaps">
             {better.map(({ field, text }) => (
               <li key={text}>
-                <a href={linkTo(field)}>{text}</a>
+                <a href={linkTo(field)}>{say(text)}</a>
               </li>
             ))}
           </ul>

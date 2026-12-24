@@ -4,7 +4,7 @@ import { unitWords } from '../../shared/buildings.ts';
 import { localDate } from '../../shared/format.ts';
 import { MOST_REPORT_PHOTOS, type ScannedSticker } from '../../shared/repairs.ts';
 import { alsoKnows, trashNote, wifiCode } from '../../shared/sticker-words.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { plural, say, t } from '../../shared/translate.ts';
 import { ApiError, sticker as scanned } from '../api.ts';
 import { useAction } from '../data.ts';
 import { shrinkPhoto } from '../photos.ts';
@@ -123,8 +123,13 @@ function LivingHere({ sticker }: { sticker: ScannedSticker }) {
             <dt>{t`Trash day`}</dt>
             <dd>
               <p>
-                {trashDay}
-                {soon && <strong>. {soon}</strong>}
+                {soon ? (
+                  <>
+                    {t`${say(trashDay)}.`} <strong>{soon}</strong>
+                  </>
+                ) : (
+                  say(trashDay)
+                )}
               </p>
               {trashNotes && <p className="soft">{trashNotes}</p>}
             </dd>

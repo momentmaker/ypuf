@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { dayName, localDate } from '../../shared/format.ts';
 import { listingText, postingPrompt } from '../../shared/listings.ts';
 import type { ListingDetail, PostingPackage } from '../../shared/records.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
 import { CopyText } from './CopyText.tsx';
@@ -20,12 +20,12 @@ export function PostIt({ listing, isSaved }: { listing: ListingDetail; isSaved: 
     <Section id="post-it" title={t`Post it`}>
       <p>{t`ypuf doesn’t post anything itself. You sign in to the site, and nothing goes up until you say so.`}</p>
       <div className="one-line after">
-        <Field label={t`Where?`} hint={posting?.playbook.summary ?? ''}>
+        <Field label={t`Where?`} hint={say(posting?.playbook.summary ?? '')}>
           {(ids) => (
             <select {...ids} value={playbook} onChange={(event) => setPlaybook(event.target.value)}>
               {inOrder?.map(({ id, title }) => (
                 <option key={id} value={id}>
-                  {title}
+                  {say(title)}
                 </option>
               ))}
             </select>
@@ -79,7 +79,7 @@ function Ways({ posting }: { posting: PostingPackage }) {
           <summary>{t`Rules of the site`}</summary>
           <ul className="steps bulleted">
             {[...playbook.needs, ...playbook.rules].map((rule) => (
-              <li key={rule}>{rule}</li>
+              <li key={rule}>{say(rule)}</li>
             ))}
           </ul>
           <p className="hint">{tx`Last checked ${dayName(playbook.checked, localDate(new Date()))}.`}</p>

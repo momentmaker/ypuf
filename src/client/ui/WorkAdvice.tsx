@@ -102,9 +102,9 @@ function Questions({ cost, onChoose, onClose }: WorkAdviceProps & { onClose: () 
         ))}
       </ul>
       <div className="advice" role="status">
-        <p className="ask">{advice.headline}</p>
+        <p className="ask">{say(advice.headline)}</p>
         <p>
-          {advice.because}
+          {say(advice.because)}
           {advice.rule && t` The IRS’s word for it is ${say(advice.rule)}.`}
         </p>
         {advice.waysToDeductNow.length > 0 && (
@@ -113,7 +113,7 @@ function Questions({ cost, onChoose, onClose }: WorkAdviceProps & { onClose: () 
             <ul className="outcomes">
               {advice.waysToDeductNow.map(({ title, words }) => (
                 <li key={title}>
-                  <strong>{title}.</strong> {words}
+                  <strong>{t`${say(title)}.`}</strong> {say(words)}
                 </li>
               ))}
             </ul>

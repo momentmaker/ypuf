@@ -45,6 +45,7 @@ export const TABLES_IN_EXPORT = [
   'user',
   'account_limits',
   'price_sharers',
+  'account_languages',
   'clusters',
   'memberships',
   ...CLUSTER_TABLES,
@@ -664,9 +665,9 @@ export async function gatherExport(
   const [accounts, clusters] = await ctx.db.batch<Row>([
     ctx.db
       .prepare(
-        `SELECT u.id, u.name, u.email, l.property_limit, s.created_at AS shares_prices_since FROM "user" u
+        `SELECT u.id, u.name, u.email, l.property_limit, s.created_at AS shares_prices_since, a.language FROM "user" u
          LEFT JOIN account_limits l ON l.user_id = u.id LEFT JOIN price_sharers s ON s.user_id = u.id
-         WHERE u.id = ?`,
+         LEFT JOIN account_languages a ON a.user_id = u.id WHERE u.id = ?`,
       )
       .bind(userId),
     ctx.db

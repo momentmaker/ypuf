@@ -4,7 +4,7 @@ import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, deadline, isLate, localDate, recordWords } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Cluster, Expense, ListedFile } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { plural, say, t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -41,7 +41,7 @@ export function MailboxPage() {
             <li className="row">
               <span className="grow">
                 <span className="name">{t`It needs a look`}</span>
-                <span className="soft">{mailbox.backupProblem}</span>
+                <span className="soft">{say(mailbox.backupProblem)}</span>
               </span>
               <Link className="button quiet" to="/backup">{t`Fix it`}</Link>
             </li>
@@ -55,7 +55,7 @@ export function MailboxPage() {
               <li key={id} className="row">
                 <span className="grow">
                   <span className="name">{clusterName}</span>
-                  <span className="soft">{tx`${invitedBy ?? t`Someone`} invited you as ${role}`}</span>
+                  <span className="soft">{tx`${invitedBy ?? t`Someone`} invited you as ${say(role)}`}</span>
                 </span>
                 <button
                   type="button"
@@ -98,7 +98,7 @@ export function MailboxPage() {
                       clusters.length > 1 && clusters.find(({ id }) => id === drafts.clusterId)?.name,
                     ]
                       .filter(Boolean)
-                      .join(', ')}
+                      .join(t`, `)}
                   </span>
                 </span>
                 <Link className="button quiet" to={`/drafts/${drafts.clusterId}`}>{t`Check them`}</Link>

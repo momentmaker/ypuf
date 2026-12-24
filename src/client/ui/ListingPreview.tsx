@@ -1,7 +1,7 @@
 import { listOf } from '../../shared/format.ts';
 import { type ListingWording, listingAddress, listingFacts, listingWording } from '../../shared/listings.ts';
 import type { Listing } from '../../shared/records.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { WORDING_NOTE } from '../../shared/wording.ts';
 import { markFlags } from '../listings.ts';
 import { tx } from '../rich.tsx';
@@ -64,9 +64,9 @@ export function WordingNotes({ wording }: { wording: ListingWording[] }) {
                 {listOf([...new Set(flags.map(({ words }) => `“${words}”`))])}
               </p>
               <p>
-                {why} <a href={first?.source} target="_blank" rel="noreferrer">{t`See the rule`}</a>
+                {say(why)} <a href={first?.source} target="_blank" rel="noreferrer">{t`See the rule`}</a>
               </p>
-              <p className="soft">{tx`Instead: ${first?.instead}`}</p>
+              <p className="soft">{tx`Instead: ${say(first?.instead ?? '')}`}</p>
             </li>
           );
         })}

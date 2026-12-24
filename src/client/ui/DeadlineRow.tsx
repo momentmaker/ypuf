@@ -3,7 +3,7 @@ import { deadline, isLate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Lease } from '../../shared/records.ts';
 import type { Deadline } from '../../shared/state-rules.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { namesOf } from '../rent.ts';
 import { LitWindow } from './Icon.tsx';
 
@@ -31,13 +31,13 @@ export function DeadlineRow({ deadline: { kind, due, law }, lease, today, isName
         <span className="soft">
           {isNamed && (
             <>
-              <Link to={`/leases/${lease.id}`}>{namesOf(lease.tenants)}</Link>, {lease.place}
+              <Link to={`/leases/${lease.id}`}>{namesOf(lease.tenants)}</Link>, {say(lease.place)}
               {law && '. '}
             </>
           )}
           {law && (
             <a href={law.url} target="_blank" rel="noreferrer">
-              {law.cite}
+              {say(law.cite)}
             </a>
           )}
         </span>

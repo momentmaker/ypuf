@@ -26,6 +26,15 @@ export function pickBeforeSigningIn(to: Language): void {
   switchLanguage(to);
 }
 
-export const isNewlyPicked = (): boolean => localStorage.getItem(IS_NEW_KEY) !== null;
+const isNewlyPicked = (): boolean => localStorage.getItem(IS_NEW_KEY) !== null;
 
-export const forgetNewlyPicked = (): void => localStorage.removeItem(IS_NEW_KEY);
+/** What an account says goes on every device, unless this one was just told otherwise. */
+export function followAccount(theirs: Language | null, save: (language: Language) => void): void {
+  const here = languageNow();
+  if (theirs === null || isNewlyPicked()) {
+    localStorage.removeItem(IS_NEW_KEY);
+    if (theirs !== here) save(here);
+  } else if (theirs !== here) {
+    switchLanguage(theirs);
+  }
+}

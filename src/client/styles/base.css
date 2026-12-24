@@ -39,6 +39,21 @@
   --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%230c1531' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-6.5'/%3E%3C/svg%3E");
 }
 
+:root:lang(zh) {
+  --display:
+    "Marcellus", "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", "PingFang SC", "Microsoft YaHei", serif;
+  --body:
+    "Hanken Grotesk Variable", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei",
+    system-ui, sans-serif;
+  text-autospace: normal;
+}
+
+/* Chinese fills its whole square, so it needs the room that Marcellus doesn't. */
+:root:lang(zh) :is(h1, h2, h3) {
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
 *,
 *::before,
 *::after {

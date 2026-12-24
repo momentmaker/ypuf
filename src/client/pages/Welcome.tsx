@@ -11,6 +11,7 @@ import { useEvening } from '../street/useEvening.ts';
 import { AgentAddress } from '../ui/CopyText.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Icon, LitWindow } from '../ui/Icon.tsx';
+import { LanguageSwitch } from '../ui/LanguageSwitch.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { TellMe } from '../ui/TellMe.tsx';
@@ -122,6 +123,7 @@ function Hero({ door }: { door: Door }) {
         <span className="name">{t`ypuf`}</span>
         <Link to="/check" className="come-in">{t`Property tax too high?`}</Link>
         {!door.isDemo && <Link to="/sign-in" className="come-in">{t`Sign in`}</Link>}
+        <LanguageSwitch />
       </header>
       <Say>
         <h1>{NAME}</h1>

@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { useParams } from 'react-router';
 import { dayName, localDate } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -37,7 +37,7 @@ function Rooms({ lease }: { lease: LeaseDetail }) {
   return (
     <Page
       title={t`Move-in and move-out`}
-      subtitle={`${namesOf(lease.tenants)}, ${lease.place}`}
+      subtitle={`${namesOf(lease.tenants)}, ${say(lease.place)}`}
       back={{ to: `/leases/${lease.id}`, label: t`The lease` }}
     >
       <div className="toolbar">
@@ -59,7 +59,7 @@ function Rooms({ lease }: { lease: LeaseDetail }) {
         <tbody>
           {rooms.map((room) => (
             <tr key={room} className={known.includes(room) ? '' : 'untouched'}>
-              <th scope="row">{room}</th>
+              <th scope="row">{say(room)}</th>
               {(['in', 'out'] as const).map((moment) => (
                 <td key={moment}>
                   <RoomThen lease={lease} room={room} moment={moment} canWrite={canWrite} />
@@ -97,7 +97,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
   const saveIfChanged = () => {
     if (note.trim() !== saved) void save.run();
   };
-  const label = t`${room} at ${MOMENT_WORDS[moment].toLowerCase()}`;
+  const label = t`${say(room)} at ${MOMENT_WORDS[moment].toLowerCase()}`;
   return (
     <div className="room-then">
       <p className="moment">{MOMENT_WORDS[moment]}</p>

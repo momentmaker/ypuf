@@ -67,7 +67,7 @@ function RecordFound({ record }: { record: PublicHome }) {
   return (
     <p className="county-found" role="status">
       <Icon name="check" />
-      <span>{tx`${COUNTIES[county].name} County has it: ${facts.join(', ')}. We filled that in.`}</span>
+      <span>{tx`${COUNTIES[county].name} County has it: ${facts.join(t`, `)}. We filled that in.`}</span>
     </p>
   );
 }

@@ -2,7 +2,7 @@ import { asDone, dayName, dayOf } from './format.ts';
 import type { Home, Need } from './home.ts';
 import { dollars, fromCents, toCents } from './money.ts';
 import { mailLines, needPath, needWords } from './need-words.ts';
-import { t } from './translate.ts';
+import { say, t } from './translate.ts';
 
 /** Where most of Texas is. For whoever's own time zone isn't known. */
 export const HOME_TIME_ZONE = 'America/Chicago';
@@ -118,7 +118,7 @@ function openRows({ open, mailbox }: WeekReport, today: string, timeZone?: strin
       return {
         key: `${need.kind} ${need.id}`,
         what,
-        about: [place, when].filter(Boolean).join(', '),
+        about: [place, when].filter(Boolean).join(t`, `),
         amount,
         path: needPath(need, propertyId),
       };
@@ -146,7 +146,7 @@ export function reportSections(report: WeekReport, today: string, timeZone?: str
       rows: rent.lines.map(({ id, leaseId, who, place, amount, on }) => ({
         key: id,
         what: who,
-        about: `${place}, ${dayName(on, today)}`,
+        about: `${say(place)}, ${dayName(on, today)}`,
         amount: dollars(amount),
         path: `/leases/${leaseId}`,
       })),
@@ -170,7 +170,7 @@ export function reportSections(report: WeekReport, today: string, timeZone?: str
       rows: repairs.lines.map(({ id, title, place, doneOn, cost }) => ({
         key: id,
         what: title,
-        about: `${place}, ${doneOn === null ? 'new' : t`fixed ${dayName(doneOn, today)}`}`,
+        about: `${say(place)}, ${doneOn === null ? t`new` : t`fixed ${dayName(doneOn, today)}`}`,
         amount: cost === null ? null : dollars(cost),
         path: `/repairs/${id}`,
       })),

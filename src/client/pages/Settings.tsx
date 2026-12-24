@@ -2,10 +2,11 @@ import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { dayName, dayOf, fileSize, localDate } from '../../shared/format.ts';
 import type { Backup } from '../../shared/records.ts';
-import { t } from '../../shared/translate.ts';
+import { isEnglish, LANGUAGE_IDS, LANGUAGES, type Language, say, t } from '../../shared/translate.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
 import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
+import { languageNow, switchLanguage } from '../language.ts';
 import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
@@ -25,6 +26,7 @@ export function SettingsPage() {
     <Page title={t`Settings`}>
       <div className="settings">
         <You isDemo={isDemo} />
+        <LanguageChoice />
         <YourAi />
         <Clusters />
         {clusters.map(({ id, name }) => (
@@ -168,7 +170,7 @@ function Clusters() {
             <Link to={`/clusters/${id}`} className="grow name">
               {clusterName}
             </Link>
-            <span className="soft">{tx`You’re ${role === 'admin' ? t`an admin` : `a ${role}`}`}</span>
+            <span className="soft">{tx`You’re ${isEnglish() ? `${role === 'admin' ? 'an' : 'a'} ${role}` : say(role)}`}</span>
           </li>
         ))}
       </ul>
@@ -202,6 +204,35 @@ const LIGHTS: { theme: Theme; label: string }[] = [
   { theme: 'day', label: t`Always light` },
   { theme: 'night', label: t`Always dark` },
 ];
+
+function LanguageChoice() {
+  const now = languageNow();
+  const choose = useAction(async (language: Language) => {
+    await op('set_language', { language });
+    switchLanguage(language);
+  });
+  return (
+    <Section title={t`Language`}>
+      <fieldset className="options">
+        <legend className="unseen">{t`Language`}</legend>
+        {LANGUAGE_IDS.map((language) => (
+          <label key={language} lang={language}>
+            <input
+              type="radio"
+              name="language"
+              checked={now === language}
+              disabled={choose.isBusy}
+              onChange={() => choose.run(language)}
+            />
+            {LANGUAGES[language]}
+          </label>
+        ))}
+      </fieldset>
+      <p className="soft after">{t`Emails to you come in this language, too. What goes to a tenant, the county, or your tax preparer stays in English.`}</p>
+      <Problem error={choose.error} />
+    </Section>
+  );
+}
 
 function LightChoice() {
   const { theme, setTheme } = useSky();

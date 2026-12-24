@@ -212,7 +212,7 @@ function TaxRate({ taxes }: { taxes: PropertyTaxes }) {
       <dt>{t`Tax rate`}</dt>
       <dd>
         {typed === null ? (
-          tx`$${taxRate.toFixed(2)} for each $100${isUsualTaxRate && t`, which is a usual rate and not yours`}${
+          tx`${`$${taxRate.toFixed(2)}`} for each $100${isUsualTaxRate && t`, which is a usual rate and not yours`}${
             canWrite && (
               <button
                 type="button"
@@ -296,7 +296,7 @@ function Comparables({ taxCase }: { taxCase: TaxCase }) {
       <table className="sheet comparables">
         <thead>
           <tr>
-            <th scope="col">{t`Home`}</th>
+            <th scope="col">{t`Address`}</th>
             <th scope="col" className="number">{t`Size`}</th>
             <th scope="col" className="number">{t`Built`}</th>
             <th scope="col" className="number">{t`County value`}</th>

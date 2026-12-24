@@ -106,7 +106,7 @@ export function billWords({ dueOn, everyMonths, paysItself, loan }: Bill, today:
     day,
     ...(everyMonths ? [repeatWords(everyMonths)] : []),
     ...(loan ? [t`${wholeAmount(loan.balance)} to go`] : []),
-  ].join(', ');
+  ].join(t`, `);
 }
 
 /** How a loan payment of this size splits. Null for any other bill, and while the amount can't be read. */
@@ -119,14 +119,14 @@ export function splitWords({ loan }: Bill, typed: string): string | null {
     escrowCents: loan.escrow === null ? 0 : toCents(loan.escrow),
   });
   const parts: [number, string][] = [
-    [interestCents, 'interest'],
-    [principalCents, 'principal'],
-    [escrowCents, 'escrow'],
+    [interestCents, t`interest`],
+    [principalCents, t`principal`],
+    [escrowCents, t`escrow`],
   ];
   return parts
     .filter(([cents]) => cents > 0)
     .map(([cents, name]) => `${dollars(fromCents(cents))} ${name}`)
-    .join(', ');
+    .join(t`, `);
 }
 
 /** What the open bills come to in a usual month. Null when none of them repeats. */

@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { bucketIn } from '../../shared/bucket-address.ts';
 import { dayName, dayOf, localDate } from '../../shared/format.ts';
 import type { Backup, BackupProgress } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { plural, say, t } from '../../shared/translate.ts';
 import { ApiError, op } from '../api.ts';
 import { type Action, refresh, useAction, useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
@@ -195,7 +195,7 @@ function Connected({ backup, run, filesWaiting }: ConnectedProps) {
   const today = localDate(new Date());
   const day = (at: string) => dayName(dayOf(at), today);
   const { address, bucket, folder, finishedAt } = backup;
-  const problem = run.error?.message ?? (run.isBusy ? null : backup.problem);
+  const problem = run.error?.message ?? (run.isBusy ? null : say(backup.problem ?? ''));
   return (
     <>
       <p>{t`Once a week, ypuf copies whatever is new to your own storage. It never deletes anything there.`}</p>

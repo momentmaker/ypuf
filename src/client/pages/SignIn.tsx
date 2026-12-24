@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { auth, demo } from '../api.ts';
 import { forgetEverything, useAction } from '../data.ts';
 import { safePath, safeReturn } from '../links.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
+import { LanguageSwitch } from '../ui/LanguageSwitch.tsx';
 import { Agreement } from '../ui/PolicyLinks.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { Neighbors } from './Neighbors.tsx';
@@ -106,6 +107,12 @@ function EmailSignIn() {
 
   return (
     <Backdrop className="sign-in">
+      <header className="top-bar on-sky">
+        <Link to="/" className="name">
+          ypuf
+        </Link>
+        <LanguageSwitch />
+      </header>
       <main>
         <Say>
           {link && !signIn.error ? (

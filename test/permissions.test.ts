@@ -317,6 +317,7 @@ const ACCOUNT_OPERATIONS = [
   'accept_invitation',
   'export_everything',
   'list_agents',
+  'set_language',
   'create_agent_login',
   'disconnect_agent',
   'delete_account',

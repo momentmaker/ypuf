@@ -9,7 +9,7 @@ import { useMatches } from '../ui/useMatches.ts';
 import { startDemo } from './open.ts';
 import { isAsk, suggestionsFor } from './suggestions.ts';
 import './demo-ai.css';
-import { t } from '../../shared/translate.ts';
+import { say, sayLines, t } from '../../shared/translate.ts';
 import { tx } from '../rich.tsx';
 
 /** Wide enough for the page and the AI side by side. The same width is in demo-ai.css. */
@@ -165,7 +165,7 @@ function Exchange({ turn: { ask, answer }, stepsShown, onGo }: ExchangeProps) {
         {answer?.steps.slice(0, stepsShown).map(({ tool, words }, i) => (
           <li key={i} title={tool}>
             <Icon name="check" size={18} />
-            {words}
+            {say(words)}
           </li>
         ))}
         {!isDone && (
@@ -177,7 +177,7 @@ function Exchange({ turn: { ask, answer }, stepsShown, onGo }: ExchangeProps) {
       </ul>
       {isDone && (
         <>
-          <Lines text={answer.says} />
+          <Lines text={sayLines(answer.says)} />
           {answer.next && (
             <p>
               <Link
@@ -185,7 +185,7 @@ function Exchange({ turn: { ask, answer }, stepsShown, onGo }: ExchangeProps) {
                 className={answer.isWaiting ? 'button' : 'text-button'}
                 onClick={onGo}
               >
-                {answer.next.label}
+                {say(answer.next.label)}
               </Link>
             </p>
           )}

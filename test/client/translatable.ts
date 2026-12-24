@@ -56,6 +56,15 @@ function readTemplate(code: string, start: number): Template & { end: number } {
   return { parts: [...parts, text], end: at + 1 };
 }
 
+const keyOf = (parts: readonly string[]): string => parts.reduce((key, part, i) => `${key}{${i - 1}}${part}`);
+
+/** The key of the text that starts here, such as 'Save' or `Pay ${amount}`. Null when there is none. */
+function keyAt(code: string, start: number): string | null {
+  if (code[start] === '`') return keyOf(readTemplate(code, start).parts);
+  if (code[start] !== "'" && code[start] !== '"') return null;
+  return code.slice(start + 1, skipString(code, start) - 1).replace(/\\(.)/g, '$1');
+}
+
 /** The second argument of a call, when it is plain text. `start` is just after the opening parenthesis. */
 function secondText(code: string, start: number): string | null {
   let depth = 0;
@@ -64,15 +73,14 @@ function secondText(code: string, start: number): string | null {
     if (char === '(' || char === '[' || char === '{') depth += 1;
     if (char === ')' || char === ']' || char === '}') depth -= 1;
     if (depth < 0) return null;
-    if (char === ',' && depth === 0) return /^,\s*'([^']+)'/.exec(code.slice(at))?.[1] ?? null;
+    if (char === ',' && depth === 0) return keyAt(code, at + 1 + code.slice(at + 1).search(/\S/));
   }
   return null;
 }
 
 export function keysIn(code: string): string[] {
-  const templates = [...code.matchAll(/(?<![\w.$])tx?`/g)].map((match) => {
-    const { parts } = readTemplate(code, match.index + match[0].length - 1);
-    return parts.reduce((key, part, i) => `${key}{${i - 1}}${part}`);
+  const templates = [...code.matchAll(/(?<![\w.$’])tx?`/g)].map((match) => {
+    return keyOf(readTemplate(code, match.index + match[0].length - 1).parts);
   });
   const counted = [...code.matchAll(/(?<!function )\b(?:plural|some)\(/g)].flatMap((match) => {
     const noun = secondText(code, match.index + match[0].length);
@@ -80,4 +88,11 @@ export function keysIn(code: string): string[] {
   });
   const nouns = [...code.matchAll(/\bnoun: '([^']+)'/g)].map(([, noun]) => `{0} ${noun}`);
   return [...templates, ...counted, ...nouns];
+}
+
+/** What `new AppError(code, message)` says, when the message is written right there. */
+export function errorsIn(code: string): string[] {
+  return [...code.matchAll(/new AppError\(/g)].flatMap(
+    (match) => secondText(code, match.index + match[0].length) ?? [],
+  );
 }

@@ -11,6 +11,7 @@ import type { RentEntryKind } from './rent.ts';
 import type { Repair } from './repairs.ts';
 import type { Role } from './roles.ts';
 import type { Deadline } from './state-rules.ts';
+import type { Language } from './translate.ts';
 
 export const PROPERTY_KINDS = [
   'single_family',
@@ -39,6 +40,8 @@ export interface Cluster {
 
 export interface Account {
   user: { id: string; name: string; email: string };
+  /** Null until it is known. */
+  language: Language | null;
   clusters: Cluster[];
   invitations: Invitation[];
   propertyLimit: number | null;

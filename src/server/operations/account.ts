@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Invitation } from '../../shared/home.ts';
 import type { Account, Agent, Cluster } from '../../shared/records.ts';
+import { LANGUAGE_IDS, LANGUAGES } from '../../shared/translate.ts';
 import { propertyUsage } from '../accounts.ts';
 import { newAgentLogin } from '../agent-keys.ts';
 import { WRITE_SCOPE } from '../auth.ts';
@@ -15,12 +16,17 @@ export const accountOperations = [
   accountRead({
     name: 'get_account',
     description:
-      'Start here. Returns the signed-in person, their clusters (shared groups of properties) with their role in each, waiting invitations, and how many properties and how much storage they may use.',
+      'Start here. Returns the signed-in person, the language they read ypuf in, their clusters (shared groups of properties) with their role in each, waiting invitations, and how many properties and how much storage they may use.',
     input: z.strictObject({}),
     async read(ctx): Promise<Account> {
       const { userId } = ctx.actor;
       const [user, clusters, invitations, sharing] = await ctx.db.batch([
-        ctx.db.prepare('SELECT id, name, email FROM "user" WHERE id = ?').bind(userId),
+        ctx.db
+          .prepare(
+            `SELECT u.id, u.name, u.email, l.language FROM "user" u
+             LEFT JOIN account_languages l ON l.user_id = u.id WHERE u.id = ?`,
+          )
+          .bind(userId),
         ctx.db
           .prepare(
             `SELECT c.id, c.name, m.role FROM memberships m JOIN clusters c ON c.id = m.cluster_id
@@ -32,8 +38,12 @@ export const accountOperations = [
       ]);
       const { limit, used } = await propertyUsage(ctx);
       const { storageLimitBytes, contactEmail } = ctx.settings;
+      const [row] = (user?.results ?? []) as (Account['user'] & Pick<Account, 'language'>)[];
+      if (!row) throw notFound('account');
+      const { language, ...person } = row;
       return {
-        user: user?.results[0] as Account['user'],
+        user: person,
+        language,
         clusters: (clusters?.results ?? []) as Cluster[],
         invitations: (invitations?.results ?? []) as Invitation[],
         propertyLimit: limit,
@@ -76,6 +86,31 @@ export const accountOperations = [
         canWrite: canWrite === 1,
         isExpected: isExpected === 1,
       }));
+    },
+  }),
+
+  accountChange({
+    name: 'set_language',
+    description:
+      'Set the language the person reads ypuf in: en for English, or zh for Simplified Chinese. What goes to a tenant, a county, or an accountant stays in English.',
+    input: z.strictObject({ language: z.enum(LANGUAGE_IDS) }),
+    access: 'write',
+    async change(ctx, { language }) {
+      const { userId } = ctx.actor;
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `INSERT INTO account_languages (user_id, language) VALUES (?1, ?2)
+               ON CONFLICT (user_id) DO UPDATE SET language = ?2`,
+            )
+            .bind(userId, language),
+        ],
+        refused: notFound('account'),
+        summary: `Change the language to ${LANGUAGES[language]}`,
+        targetId: userId,
+        result: { language },
+      };
     },
   }),
 

@@ -8,7 +8,7 @@ import {
   sumOfAmounts,
   type TaxColumn,
 } from '../../shared/tax-time.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { expensesPath, NO_NAME } from '../links.ts';
@@ -129,7 +129,7 @@ export function Worksheet(props: WorksheetProps) {
         {factRow('1b', t`Type of property`, ({ typeCode, typeLabel }) => (
           <>
             {typeCode}
-            <span className="on-line">{typeLabel}</span>
+            <span className="on-line">{say(typeLabel)}</span>
           </>
         ))}
         {daysRow('2', t`Days rented`, 'daysRented')}

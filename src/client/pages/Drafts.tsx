@@ -272,7 +272,7 @@ function detailsOf({
     squareFeet && t`${squareFeet.toLocaleString('en-US')} sq ft`,
     yearBuilt && t`built ${yearBuilt}`,
   ].filter(Boolean);
-  return [`${city}, ${state} ${zip}`, facts.join(', ')].filter(Boolean);
+  return [`${city}, ${state} ${zip}`, facts.join(t`, `)].filter(Boolean);
 }
 
 interface DraftRowProps {

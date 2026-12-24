@@ -26,7 +26,7 @@ import { WorkAdvice } from '../ui/WorkAdvice.tsx';
 import { Worksheet } from '../ui/Worksheet.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 import './tax-time.css';
-import { plural, t } from '../../shared/translate.ts';
+import { known, plural, say, t } from '../../shared/translate.ts';
 import { tx } from '../rich.tsx';
 
 const TITLE = t`Tax time`;
@@ -105,8 +105,8 @@ function Checks({ checks, clusterId, year, canWrite }: ChecksProps) {
         {shown.map((check) => (
           <li key={`${check.kind} ${check.title}`} className="row">
             <span className="grow">
-              <span className="name">{check.title}</span>
-              <span className="soft">{check.words}</span>
+              <span className="name">{say(check.title)}</span>
+              <span className="soft">{say(check.words)}</span>
             </span>
             <span className="row-actions">
               <CheckActions check={check} clusterId={clusterId} year={year} canWrite={canWrite} />
@@ -160,7 +160,7 @@ function IrsLink({ page }: { page: IrsPage }) {
       href={page.url}
       target="_blank"
       rel="noreferrer"
-      title={page.title}
+      title={say(page.title)}
     >{t`What the IRS says`}</a>
   );
 }
@@ -311,7 +311,7 @@ function DepreciationOf({ column, year, canWrite }: { column: TaxColumn; year: n
             {items.map(({ expenseId, label, cost, inServiceOn, years, percent, amount }) => (
               <tr key={expenseId ?? 'building'}>
                 <th scope="row">
-                  {label}
+                  {known(label)}
                   <span className="on-line">{tx`over ${years} years`}</span>
                 </th>
                 <td className="number">{dollars(cost)}</td>
@@ -350,10 +350,10 @@ function Notes({ sheet, clusterId }: { sheet: TaxWorksheet; clusterId: string })
   const notes = [
     ...columns.flatMap(({ propertyId, name, filing, personalUse }) => [
       ...(filing.words
-        ? [{ key: `filing ${propertyId}`, name, words: filing.words, page: filing.page }]
+        ? [{ key: `filing ${propertyId}`, name, words: say(filing.words), page: filing.page }]
         : []),
       ...(personalUse
-        ? [{ key: `days ${propertyId}`, name, words: personalUse, page: IRS_PAGES.rentals }]
+        ? [{ key: `days ${propertyId}`, name, words: say(personalUse), page: IRS_PAGES.rentals }]
         : []),
     ]),
   ];

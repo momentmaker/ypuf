@@ -50,7 +50,7 @@ export function Vendors({ clusterId, canWrite }: { clusterId: string; canWrite: 
 
 function VendorRow({ vendor, onEdit }: { vendor: Vendor; onEdit: (() => void) | null }) {
   const { name, trade, phone, email, notes, repairCount } = vendor;
-  const about = [trade, repairCount > 0 && plural(repairCount, 'repair')].filter(Boolean).join(', ');
+  const about = [trade, repairCount > 0 && plural(repairCount, 'repair')].filter(Boolean).join(t`, `);
   return (
     <div className="row">
       <span className="grow">

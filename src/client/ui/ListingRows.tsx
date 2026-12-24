@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import { wholeDollars } from '../../shared/listings.ts';
 import type { ListingDetail } from '../../shared/records.ts';
+import { t } from '../../shared/translate.ts';
 import { statusWords } from '../listings.ts';
 import { FileThumb } from './FileThumb.tsx';
 import { Icon } from './Icon.tsx';
@@ -28,7 +29,7 @@ export function ListingRows({ listings, nameFor }: ListingRowsProps) {
             )}
             <span className="grow">
               <Link to={`/listings/${listing.id}`} className="name">
-                {[nameFor(listing), listing.unit && unitWords(listing.unit)].filter(Boolean).join(', ')}
+                {[nameFor(listing), listing.unit && unitWords(listing.unit)].filter(Boolean).join(t`, `)}
               </Link>
               <span className="soft">{statusWords(listing)}</span>
             </span>

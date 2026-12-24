@@ -303,7 +303,7 @@ function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMa
   const { homes, mailbox } = home;
   const needsNothing = homes.every(({ needs }) => needs.length === 0);
   const { sun } = useSky();
-  const resting = isDaylight(sun.height) ? 'napping' : 'asleep';
+  const resting = isDaylight(sun.height) ? t`napping` : t`asleep`;
   const line = isAsleep
     ? t`Nothing needs you. The whole street’s ${resting}.`
     : needsNothing

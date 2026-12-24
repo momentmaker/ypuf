@@ -9,7 +9,7 @@ import {
   REMINDER_GAP_DAYS,
 } from '../../shared/house-rules.ts';
 import type { Vendor } from '../../shared/repairs.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -277,7 +277,7 @@ function Lately({ clusterId }: { clusterId: string }) {
           <li key={id} className="row">
             <span className="grow">
               {asDone(summary)}
-              <span className="soft">{houseRule}</span>
+              <span className="soft">{say(houseRule ?? '')}</span>
             </span>
             <span className="soft">
               {agent}, {dayName(dayOf(createdAt), today)}

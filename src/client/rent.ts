@@ -24,9 +24,10 @@ export function standingWords(
 ): string {
   const cents = toCents(balance);
   if (cents > 0 && openSince !== null) {
-    return t`${dollars(balance)} ${isLate ? 'late' : 'open'} since ${dayName(openSince, today)}`;
+    const since = dayName(openSince, today);
+    return isLate ? t`${dollars(balance)} late since ${since}` : t`${dollars(balance)} open since ${since}`;
   }
-  const next = nextRentOn === null ? '' : `. Next rent ${dayName(nextRentOn, today)}`;
+  const next = nextRentOn === null ? '' : t`. Next rent ${dayName(nextRentOn, today)}`;
   return cents < 0 ? t`${dollars(fromCents(-cents))} ahead${next}` : t`Paid${next}`;
 }
 
@@ -69,7 +70,7 @@ export function statementOf({ ledger, entries }: Pick<LeaseDetail, 'ledger' | 'e
     .map(({ entryId, kind, on, amount, note }): StatementRow => {
       cents += isOwed(kind) ? toCents(amount) : -toCents(amount);
       return {
-        key: entryId ?? t`rent ${on}`,
+        key: entryId ?? `rent ${on}`,
         on,
         what: ENTRY_WORDS[kind],
         note,

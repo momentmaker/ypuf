@@ -14,7 +14,7 @@ import { tx } from '../rich.tsx';
 const ACCOUNT_NUMBER = /^[RMPN]?\d+$/i;
 
 export const homePlace = ({ address, city, zip }: Pick<CountyHome, 'address' | 'city' | 'zip'>): string =>
-  [readable(address), city && readable(city), zip].filter(Boolean).join(', ');
+  [readable(address), city && readable(city), zip].filter(Boolean).join(t`, `);
 
 export function homeFacts({
   building,
@@ -29,7 +29,7 @@ export function homeFacts({
     wholeDollars(marketValue),
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(t`, `);
 }
 
 /** Which home this is in the county's records, and a way to say it's another one. */

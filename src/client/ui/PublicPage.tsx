@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
+import { LanguageSwitch } from './LanguageSwitch.tsx';
 import { useDocumentTitle } from './Shell.tsx';
 
 interface PublicPageProps {
@@ -20,6 +21,7 @@ export function PublicPage({ title, subtitle, children }: PublicPageProps) {
           <h1>{title}</h1>
           {subtitle && <p>{subtitle}</p>}
         </div>
+        <LanguageSwitch />
       </div>
       <div className="work">{children}</div>
     </main>

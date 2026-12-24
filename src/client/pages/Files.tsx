@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { dayName, dayOf, fileSize, localDate } from '../../shared/format.ts';
 import { FILE_KINDS, type FileKind, type ListedFile } from '../../shared/records.ts';
-import { t } from '../../shared/translate.ts';
+import { known, t } from '../../shared/translate.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
 import { op, upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -159,7 +159,11 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
         <FileThumb file={file} />
         <span>
           <span className="name">{file.name}</span>
-          {!canMove && <span className="soft">{file.belongsTo ?? t`Not filed yet`}</span>}
+          {!canMove && (
+            <span className="soft">
+              {file.belongsTo?.split(', ').map(known).join(', ') ?? t`Not filed yet`}
+            </span>
+          )}
         </span>
       </a>
       <span className="soft file-facts">

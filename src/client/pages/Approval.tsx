@@ -4,7 +4,7 @@ import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, dayOf, deadline, fileSize, listOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { ApprovalDetail } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { plural, say, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -86,7 +86,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
       {...(home ? { house: houseOf(home) } : {})}
     >
       <div className="decide">
-        <h2 className="ask">{summary}</h2>
+        <h2 className="ask">{say(summary)}</h2>
         <About approval={approval} propertyName={home && nameOf(home)} today={today} />
         {isWaiting ? (
           <>
@@ -122,7 +122,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         ) : (
           <>
             <p role="status">
-              {answeredWords(approval, site?.isDemo ?? false)} {failure}
+              {answeredWords(approval, site?.isDemo ?? false)} {say(failure ?? '')}
             </p>
             <p>
               <Link to="/" className="button quiet">{t`Go home`}</Link>

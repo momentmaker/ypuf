@@ -4,7 +4,7 @@ import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, localDate } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { BankLineRecord, Cluster } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { plural, say, t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer } from '../bank.ts';
@@ -75,7 +75,7 @@ async function importStatements(clusterId: string, files: File[]): Promise<Impor
 function importedWords({ added, alreadyHere, skipped }: Imported): string {
   return [
     t`Added ${plural(added, 'line')}.`,
-    alreadyHere > 0 && t`${alreadyHere} ${alreadyHere === 1 ? 'was' : 'were'} already here.`,
+    alreadyHere > 0 && alreadyHere === 1 ? t`1 was already here.` : t`${alreadyHere} were already here.`,
     skipped > 0 && t`Couldn’t read ${plural(skipped, 'row')}.`,
   ]
     .filter(Boolean)
@@ -220,7 +220,7 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
           {cameIn &&
             leases?.map(({ id, tenants, place }) => (
               <option key={id} value={`rent ${id}`}>
-                {tx`Rent from ${namesOf(tenants)}, ${place}`}
+                {tx`Rent from ${namesOf(tenants)}, ${say(place)}`}
               </option>
             ))}
           {!cameIn &&

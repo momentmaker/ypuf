@@ -9,6 +9,7 @@ import { useAction } from '../data.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
+import { LanguageSwitch } from '../ui/LanguageSwitch.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
 import { TellMe } from '../ui/TellMe.tsx';
 import { homeFacts, homePlace } from './CountyRecord.tsx';
@@ -46,6 +47,7 @@ export function CheckPage() {
             {site.isDemo ? t`Open the demo` : t`Sign in`}
           </Link>
         )}
+        <LanguageSwitch />
       </header>
       <main>
         <Say isLive>
