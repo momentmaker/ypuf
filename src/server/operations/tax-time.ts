@@ -20,7 +20,7 @@ import {
   type WorkOnBuilding,
 } from '../../shared/repair-or-improvement.ts';
 import { filingFor, type OwnerShare, personalUseWords, TYPE_CODES } from '../../shared/schedule-e.ts';
-import type { TaxColumn, TaxWorksheet } from '../../shared/tax-time.ts';
+import type { ReceiptCover, TaxColumn, TaxWorksheet } from '../../shared/tax-time.ts';
 import { checkYear, type YearEndCheck, type YearExpense } from '../../shared/year-end.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -128,13 +128,12 @@ function depreciationOf(taxYear: TaxYear, property: PropertyRow): DepreciationYe
 
 const sum = (rows: { cents: number }[]) => rows.reduce((total, { cents }) => total + cents, 0);
 
-function receiptsOf(rows: YearRow[]): TaxColumn['receipts'] {
-  const spent = rows.filter(({ category }) => category !== 'principal');
-  const covered = spent.filter(({ fileCount }) => fileCount > 0);
+function receiptsOf(rows: YearRow[]): ReceiptCover {
+  const covered = rows.filter(({ fileCount }) => fileCount > 0);
   return {
     covered: fromCents(sum(covered)),
-    spent: fromCents(sum(spent)),
-    without: spent.length - covered.length,
+    spent: fromCents(sum(rows)),
+    without: rows.length - covered.length,
   };
 }
 
@@ -235,7 +234,9 @@ export const taxTimeOperations = [
         formYear: FORM_YEAR,
         columns: taxYear.properties
           .filter(({ purchasedOn }) => purchasedOn === null || Number(purchasedOn.slice(0, 4)) <= inYear)
+          .toSorted((a, b) => nameOf(a).localeCompare(nameOf(b), 'en', { numeric: true }))
           .map((property) => columnOf(taxYear, property, rent.get(property.id))),
+        receipts: receiptsOf(taxYear.expenses),
         shared: shared.length === 0 ? null : { count: shared.length, total: fromCents(sum(shared)) },
       };
     },

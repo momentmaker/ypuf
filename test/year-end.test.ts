@@ -161,7 +161,7 @@ describe('checkYear', () => {
     const checks = check([roof]);
 
     // #then
-    expect(checks.map(({ kind, expenseId }) => [kind, expenseId])).toEqual([['may_be_improvement', roof.id]]);
+    expect(checks.map(({ kind, expense }) => [kind, expense?.id])).toEqual([['may_be_improvement', roof.id]]);
   });
 
   it('asks about an improvement that sounds like a repair', () => {

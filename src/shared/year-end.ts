@@ -10,7 +10,7 @@ import {
   mileageRates,
 } from './irs.ts';
 import { dollars, fromCents } from './money.ts';
-import type { PropertyKind } from './records.ts';
+import type { Expense, PropertyKind } from './records.ts';
 import { mayBeOther, smallTaxpayerLimit } from './repair-or-improvement.ts';
 
 export interface YearProperty {
@@ -67,8 +67,8 @@ export interface YearEndCheck {
   propertyId: string | null;
   title: string;
   words: string;
-  /** The one expense it is about. */
-  expenseId: string | null;
+  /** The one expense it is about, so the owner can answer right there. */
+  expense: Pick<Expense, 'id' | 'spentOn' | 'amount' | 'category'> | null;
   /** Which expenses to look at. */
   look: { category?: CategoryId; vendor?: string; receipt?: 'missing' } | null;
   page: IrsPage | null;
@@ -81,7 +81,7 @@ const wordsOf = ({ name, vendor, description }: YearExpense) =>
   [name, vendor, description].filter(Boolean).join(' ');
 const titleOf = ({ name, description, vendor }: YearExpense) => name ?? description ?? vendor ?? 'Something';
 
-const NOTHING = { expenseId: null, look: null, page: null };
+const NOTHING = { expense: null, look: null, page: null };
 
 interface AtProperty {
   property: YearProperty;
@@ -196,7 +196,7 @@ function otherSide({ property, expenses }: AtProperty): YearEndCheck[] {
       words: isImprovement
         ? `It’s deducted all at once for ${property.name}. If it replaced a whole part or made the place better, it’s spread over years instead.`
         : `It’s spread over years for ${property.name}. If it only fixed something, you could deduct it all this year.`,
-      expenseId: expense.id,
+      expense: { id: expense.id, spentOn: expense.spentOn, amount: fromCents(cents), category },
       look: { category },
       page: IRS_PAGES.repairs,
     };

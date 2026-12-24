@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { worksheetCsv } from '../src/server/worksheet-csv.ts';
 import type { TaxColumn, TaxWorksheet } from '../src/shared/tax-time.ts';
-import { formRows, sumOfAmounts } from '../src/shared/tax-time.ts';
+import { FORM_LINES, receiptPercent, sumOfAmounts, yearToWorkOn } from '../src/shared/tax-time.ts';
 import type { YearEndCheck } from '../src/shared/year-end.ts';
 import { JPEG } from './samples.ts';
 import { asPerson, createUser, errorCode, propertyInput, sendFile } from './support.ts';
@@ -133,12 +133,11 @@ describe('the tax worksheet', () => {
     ]);
   });
 
-  it('says how much has a receipt, leaving principal out', async () => {
+  it('says how much has a receipt', async () => {
     // #given
     const { call, clusterId, spend, column } = await setUp();
     const { id: expenseId } = await spend({ amount: '60.00' });
     await spend({ amount: '40.00' });
-    await spend({ category: 'principal', amount: '500.00' });
     const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg', expenseId });
     await sendFile(link.uploadUrl, JPEG);
 
@@ -263,15 +262,10 @@ describe('repair or improvement', () => {
 });
 
 describe('the worksheet as a spreadsheet', () => {
-  it('has every line of the form in order', async () => {
-    // #given
-    const { column } = await setUp();
-
-    // #when
-    const lines = formRows([await column()]).map(({ line }) => line);
-
-    // #then
-    expect(lines.join(' ')).toBe('3 5 6 7 8 9 10 11 12 13a 13b 14 15 16 17 18 19 20 21');
+  it('has every line of the form in order', () => {
+    expect(FORM_LINES.map(({ line }) => line).join(' ')).toBe(
+      '3 5 6 7 8 9 10 11 12 13a 13b 14 15 16 17 18 19 20 21',
+    );
   });
 
   it('has a column for each property and one for all together', async () => {
@@ -284,11 +278,47 @@ describe('the worksheet as a spreadsheet', () => {
     const csv = worksheetCsv(await worksheet());
 
     // #then
-    expect(csv).toContain('Line (2026 Schedule E),Tax year 2026,Creek house,2 Other St,All together');
-    expect(csv).toContain('\r\n9,Insurance,1200.00,,1200.00\r\n');
+    expect(csv).toContain('Line (2026 Schedule E),Tax year 2026,2 Other St,Creek house,All together');
+    expect(csv).toContain('\r\n9,Insurance,,1200.00,1200.00\r\n');
   });
 
   it('adds up only what is known', () => {
     expect([sumOfAmounts([null, '1.10', '2.20']), sumOfAmounts([null])]).toEqual(['3.30', null]);
+  });
+});
+
+describe('which year to work on', () => {
+  it.each([
+    ['2027-01-05', 2026],
+    ['2027-04-30', 2026],
+    ['2027-05-01', 2027],
+    ['2026-12-24', 2026],
+  ])('on %s it is %i', (today, year) => {
+    expect(yearToWorkOn(today)).toBe(year);
+  });
+});
+
+describe('how much has a receipt', () => {
+  it.each([
+    ['999.00', '1000.00', 99],
+    ['1000.00', '1000.00', 100],
+    ['0.00', '1000.00', 0],
+    ['0.00', '0.00', null],
+  ])('says %s of %s is %s%%', (covered, spent, percent) => {
+    expect(receiptPercent({ covered, spent, without: 1 })).toBe(percent);
+  });
+
+  it('counts shared costs for the whole year, so it matches the list of expenses', async () => {
+    // #given
+    const { call, clusterId, spend, worksheet } = await setUp();
+    await spend();
+    await spend({ propertyId: null });
+
+    // #when
+    const { receipts } = await worksheet();
+
+    // #then
+    const { count } = await call('list_expenses', { clusterId, year: 2026, hasReceipt: false });
+    expect(receipts.without).toBe(count);
   });
 });

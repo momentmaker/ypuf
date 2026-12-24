@@ -1,4 +1,4 @@
-import { formRows, sumOfAmounts, type TaxWorksheet } from '../shared/tax-time.ts';
+import { FORM_LINES, sumOfAmounts, type TaxWorksheet } from '../shared/tax-time.ts';
 import { type Cell, toCsv } from './csv.ts';
 
 /** The year's worksheet for a spreadsheet, with a column for each property. */
@@ -17,7 +17,7 @@ export function worksheetCsv({ year, formYear, columns }: TaxWorksheet): string 
       ['1b', 'Type of property', ...columns.map(({ typeCode, typeLabel }) => `${typeCode} ${typeLabel}`)],
       ['2', 'Days rented', ...columns.map(({ daysRented }) => daysRented)],
       ['2', 'Days of personal use', ...columns.map(({ daysPersonal }) => daysPersonal)],
-      ...formRows(columns).map((row) => amounts(row.line, row.label, row.amounts)),
+      ...FORM_LINES.map(({ line, label, amountOf }) => amounts(line, label, columns.map(amountOf))),
       [],
       ...names.map((label) =>
         amounts(

@@ -86,6 +86,19 @@ describe('one payment with several parts', () => {
     expect((await expenses()).map(({ paymentTotal }) => paymentTotal)).toEqual(Array(4).fill('1842.10'));
   });
 
+  it('can be listed on its own', async () => {
+    // #given
+    const { pay, spend, expenses } = await setUp();
+    await spend();
+    const { paymentId } = await pay();
+
+    // #when
+    const parts = await expenses({ paymentId });
+
+    // #then
+    expect(amounts(parts)).toEqual(MORTGAGE.map(({ amount }) => amount));
+  });
+
   it('records principal without ever deducting it', async () => {
     // #given
     const { call, clusterId, pay } = await setUp();
