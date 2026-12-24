@@ -8,6 +8,11 @@ const limit = z
   .transform(String);
 
 const HostingSettings = z.strictObject({
+  /** What Cloudflare calls the Worker and its database. The bucket is this with "-files" after it. */
+  name: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,50}$/, 'Use lowercase letters, numbers, and dashes')
+    .default('ypuf'),
   address: z
     .string()
     .transform((address) => address.replace(/\/$/, ''))
@@ -30,6 +35,11 @@ const HostingSettings = z.strictObject({
       z.string().regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'Use a domain such as example.com, or leave it empty'),
     ])
     .default(''),
+  /** For showing ypuf to people. Anyone gets made-up rentals for a day, and nobody can keep an account. */
+  isDemo: z
+    .boolean()
+    .default(false)
+    .transform((isDemo) => (isDemo ? 'on' : '')),
   propertyLimit: limit.default(UNLIMITED),
   storageLimitMb: limit.default(UNLIMITED),
   /** Shared by everyone's automatic backups. Cloudflare's free plan allows 50 requests to other sites at a time. */

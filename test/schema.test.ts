@@ -10,6 +10,7 @@ it('has every table and column the sign-in library expects', async () => {
     secret: env.BETTER_AUTH_SECRET,
     sendSignInCode: async () => {},
     onUserCreated: async () => {},
+    isDemo: true,
   });
   const { toBeCreated, toBeAdded } = await getMigrations(auth.options);
   expect({ toBeCreated, toBeAdded }).toEqual({ toBeCreated: [], toBeAdded: [] });

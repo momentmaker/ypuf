@@ -87,6 +87,9 @@ export const backupOperations = [
     }),
     access: 'person',
     async change(ctx, { address, bucket, keyId, secretKey }) {
+      if (ctx.settings.isDemo) {
+        throw new AppError('forbidden', 'The demo keeps no backups, so please don’t enter a real key here.');
+      }
       const { userId } = ctx.actor;
       const isLocalAllowed = new URL(ctx.settings.appUrl).hostname === 'localhost';
       const endpoint = endpointOf(address, bucket, { isLocalAllowed });

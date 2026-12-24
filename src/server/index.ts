@@ -1,12 +1,15 @@
-import { createApp, type Env } from './app.ts';
+import { createApp } from './app.ts';
 import { backUpWhoeverIsDue } from './backup.ts';
+import { type AppDependencies, demoContext, type Env } from './base-context.ts';
+import { removeOldGuests } from './demo/guests.ts';
+import { refreshSample } from './demo/sample.ts';
 import { emailSender, senderName } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
 import { receiveEmail } from './inbox.ts';
 import { readSettings } from './settings.ts';
 import { createVault } from './vault.ts';
 
-const app = createApp({
+const dependencies: AppDependencies = {
   sendEmail: (env, message) => {
     const send = emailSender({
       resendKey: env.RESEND_API_KEY,
@@ -17,7 +20,18 @@ const app = createApp({
     });
     return send(message);
   },
-});
+  readPicture: async (env, name) => {
+    const response = await env.ASSETS.fetch(new URL(`/demo/${name}`, env.APP_URL));
+    return response.ok ? response.body : null;
+  },
+};
+
+const app = createApp(dependencies);
+
+function demoChores(env: Env, now: Date): Promise<void>[] {
+  if (!readSettings(env).isDemo) return [];
+  return [removeOldGuests(env.DB, now), refreshSample(demoContext(env, dependencies))];
+}
 
 export default {
   fetch: app.fetch,
@@ -30,6 +44,7 @@ export default {
   async scheduled(_controller, env) {
     const now = new Date();
     const chores = await Promise.allSettled([
+      ...demoChores(env, now),
       sweepDeletedFiles(env.DB, env.FILES),
       removeExpiredUploadLinks(env.DB, now),
       backUpWhoeverIsDue(

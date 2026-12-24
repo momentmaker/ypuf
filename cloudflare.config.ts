@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   const isOnOwnDomain = hostname !== 'localhost' && !hostname.endsWith('.workers.dev');
   return {
     worker: {
-      name: 'ypuf',
+      name: hosting.name,
       compatibilityDate: '2026-12-01',
       compatibilityFlags: ['nodejs_compat'],
       entrypoint: 'src/server/index.ts',
@@ -31,13 +31,15 @@ export default defineConfig(({ mode }) => {
         PEOPLE: bindings.text(hosting.people),
         CONTACT_EMAIL: bindings.text(hosting.contactEmail),
         INBOX_DOMAIN: bindings.text(hosting.inboxDomain),
+        DEMO: bindings.text(hosting.isDemo),
         PROPERTY_LIMIT: bindings.text(hosting.propertyLimit),
         STORAGE_LIMIT_MB: bindings.text(hosting.storageLimitMb),
         BACKUP_REQUESTS_PER_HOUR: bindings.text(hosting.backupRequestsPerHour),
         BETTER_AUTH_SECRET: bindings.secret(),
-        DB: bindings.d1({ name: 'ypuf', id: hosting.databaseId }),
-        FILES: bindings.r2({ name: 'ypuf-files' }),
+        DB: bindings.d1({ name: hosting.name, id: hosting.databaseId }),
+        FILES: bindings.r2({ name: `${hosting.name}-files` }),
         EMAIL: bindings.sendEmail({}),
+        ASSETS: bindings.assets(),
       },
     },
   };

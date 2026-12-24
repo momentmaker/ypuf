@@ -6,12 +6,14 @@ const FILE = join(import.meta.dirname, '..', 'hosting.json');
 
 /** While developing. The limits are the ones at ypuf.com, so that they get noticed when they're in the way. */
 export const ON_THIS_COMPUTER: Hosting = {
+  name: 'ypuf',
   address: 'http://localhost:8787',
   databaseId: '00000000-0000-4000-8000-000000000000',
   emailFrom: 'ypuf@localhost',
   people: 'anyone',
   contactEmail: 'upgrade@ypuf.com',
   inboxDomain: '',
+  isDemo: '',
   propertyLimit: '3',
   storageLimitMb: '1024',
   backupRequestsPerHour: '40',

@@ -8,6 +8,7 @@ const auth = createAuth({
   secret: 'only-used-to-print-the-schema-never-to-sign',
   sendSignInCode: async () => {},
   onUserCreated: async () => {},
+  isDemo: true,
 });
 
 const { compileMigrations } = await getMigrations(auth.options);
