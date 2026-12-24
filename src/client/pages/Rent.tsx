@@ -9,6 +9,7 @@ import { useAction, useRead } from '../data.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
 import { namesOf, standingWords, termWords } from '../rent.ts';
+import { FrontDoors } from '../street/scenes.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
@@ -80,8 +81,10 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
   const paid = sum(leases?.map(({ thisMonth }) => thisMonth.paid) ?? []);
   const vacancies = leases && properties ? vacanciesIn(properties, leases) : [];
   const deadlines = leases?.flatMap((lease) => lease.deadlines.map((one) => ({ lease, ...one }))) ?? [];
+  const porches =
+    leases?.filter(({ movedOutOn, startsOn }) => movedOutOn === null && startsOn <= today) ?? [];
   return (
-    <Page title="Rent">
+    <Page title="Rent" scene={porches.length > 0 && <FrontDoors porches={porches} />}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select

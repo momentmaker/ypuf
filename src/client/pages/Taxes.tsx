@@ -7,6 +7,7 @@ import { useAccount } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
+import { Courthouse } from '../street/scenes.tsx';
 import {
   isWorthProtesting,
   nearestSeason,
@@ -24,7 +25,11 @@ export function TaxesPage() {
   const { homes } = useHomes();
   const withHomes = clusters.filter(({ id }) => homes?.some(({ clusterId }) => clusterId === id));
   return (
-    <Page title="Property taxes" subtitle="What the county says, next to homes like yours">
+    <Page
+      title="Property taxes"
+      subtitle="What the county says, next to homes like yours"
+      scene={<Courthouse />}
+    >
       {homes?.length === 0 && (
         <p className="nothing">
           Nothing to compare yet. <Link to="/properties/new">Add a property</Link> first.

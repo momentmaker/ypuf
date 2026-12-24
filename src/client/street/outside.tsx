@@ -12,7 +12,7 @@ function Wheels({ at }: { at: number[] }) {
 }
 
 /** Whoever comes to fix something. */
-function Van() {
+export function Van() {
   return (
     <g transform="translate(70 27)">
       <path d="M-42-50H8M-42-55H8M-34-55v5M-20-55v5M-6-55v5" stroke="#a9b1c0" strokeWidth={2} fill="none" />
@@ -39,7 +39,7 @@ function MovingTruck() {
   );
 }
 
-function YardSign() {
+export function YardSign() {
   return (
     <g transform="translate(-88 20)">
       <Box x={-22} y={-58} width={4} height={58} fill="#f6f3ea" />

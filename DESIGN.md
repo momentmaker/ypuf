@@ -233,6 +233,9 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Outside a house
 `OutsideHouse` puts what happens today at the curb: a van on the day of a repair visit, a moving truck, a yard sign while an ad is up, and bins from the evening before trash day. It follows the records, so nobody turns it on. The same thing is always said in words under the house, too.
 
+### Scenes
+A page that isn't about one property can have something of its own on the horizon (`Page`'s `scene`, drawn in `scenes.tsx`). It shows a fact when there is one: the porch light is on at every door where rent is late, and the van is only on Repairs on the day of a visit.
+
 ### Many rentals
 A street that won't fit keeps whoever needs something up front, and the rest sleep on the hill (`settle`, `Hillside`). A house whose light just went out stays where it is until the page opens again.
 

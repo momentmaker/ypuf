@@ -112,9 +112,9 @@ export function MailboxAsleep() {
   );
 }
 
-export function MailboxOnLot() {
+export function MailboxWithCat() {
   return (
-    <svg viewBox="-65 -230 130 264" aria-hidden="true">
+    <>
       <Mailbox />
       <g className="flag" fill="#ff6f55">
         <Box x={-16} y={-76} width={4} height={28} />
@@ -123,6 +123,14 @@ export function MailboxOnLot() {
       <g transform="translate(18 0)">
         <Cat />
       </g>
+    </>
+  );
+}
+
+export function MailboxOnLot() {
+  return (
+    <svg viewBox="-65 -230 130 264" aria-hidden="true">
+      <MailboxWithCat />
     </svg>
   );
 }

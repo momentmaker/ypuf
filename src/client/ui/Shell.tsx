@@ -5,6 +5,7 @@ import { useWritableClusters } from '../account.tsx';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
+import { SceneOnStrip } from '../street/scenes.tsx';
 import { AddReceipt } from './AddReceipt.tsx';
 import { Icon } from './Icon.tsx';
 import { MORE, PLACES } from './places.ts';
@@ -58,10 +59,12 @@ interface PageProps {
   /** The property this page is about. Its house stands on the horizon. */
   house?: House;
   isAwake?: boolean;
+  /** What stands on the horizon of a page that isn't about one property. */
+  scene?: ReactNode;
   children: ReactNode;
 }
 
-export function Page({ title, subtitle, back, house, isAwake = false, children }: PageProps) {
+export function Page({ title, subtitle, back, house, isAwake = false, scene, children }: PageProps) {
   const { season } = useSky();
   const ink = useSkyInk();
   useDocumentTitle(title);
@@ -69,13 +72,14 @@ export function Page({ title, subtitle, back, house, isAwake = false, children }
     <div className="page" style={ink} data-sky>
       <TopBar name="ypuf" />
       <main>
-        <div className={`strip ${house ? 'with-house' : ''}`}>
+        <div className={`strip ${house ? 'with-house' : ''} ${scene ? 'with-scene' : ''}`}>
           <Sky isStrip />
           {house && (
             <div className={`strip-house ${isAwake ? '' : 'off'}`}>
               <HouseOnLot house={house} season={season} />
             </div>
           )}
+          {scene && <SceneOnStrip>{scene}</SceneOnStrip>}
           <div className="page-title on-sky">
             {back && (
               <p>

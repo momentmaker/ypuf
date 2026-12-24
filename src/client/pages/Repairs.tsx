@@ -4,8 +4,9 @@ import { localDate, plural } from '../../shared/format.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { useRead } from '../data.ts';
-import { nameOf } from '../properties.ts';
+import { nameOf, useHomes } from '../properties.ts';
 import { needsOwner } from '../repairs.ts';
+import { ToolsOnLawn } from '../street/scenes.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Prices } from '../ui/Prices.tsx';
 import { RepairForm } from '../ui/RepairForm.tsx';
@@ -18,6 +19,8 @@ export function RepairsPage() {
   const { clusters } = useAccount();
   const [params, setParams] = useSearchParams();
   const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
+  const { homes } = useHomes();
+  const hasVisit = homes?.some(({ outside }) => outside.some(({ kind }) => kind === 'visit')) ?? false;
   if (!cluster) {
     return (
       <Page title="Repairs">
@@ -26,7 +29,7 @@ export function RepairsPage() {
     );
   }
   return (
-    <Page title="Repairs">
+    <Page title="Repairs" scene={<ToolsOnLawn hasVisit={hasVisit} />}>
       {clusters.length > 1 && (
         <div className="toolbar">
           <select

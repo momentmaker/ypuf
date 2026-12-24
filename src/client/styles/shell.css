@@ -163,6 +163,19 @@
   }
 }
 
+.strip-scene {
+  position: absolute;
+  right: var(--side);
+  bottom: -11px;
+  z-index: 1;
+  width: 300px;
+  overflow: visible;
+}
+
+.with-scene .skyline {
+  left: 38%;
+}
+
 .strip-house {
   position: absolute;
   right: var(--side);
@@ -295,6 +308,16 @@
     left: auto;
     right: 14px;
     width: 104px;
+  }
+
+  .strip-scene {
+    right: 14px;
+    bottom: -5px;
+    width: 156px;
+  }
+
+  .with-scene .skyline {
+    display: none;
   }
 
   .strip .orb {

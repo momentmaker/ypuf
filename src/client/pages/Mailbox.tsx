@@ -9,6 +9,7 @@ import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, emptyDraft, findTwin, nextDraft, toFields } from '../draft.ts';
 import { usePropertyNames } from '../properties.ts';
+import { MailboxOnStrip } from '../street/scenes.tsx';
 import { isMailEmpty } from '../street/words.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
@@ -29,7 +30,7 @@ export function MailboxPage() {
   const accept = useAction((invitationId: string) => op('accept_invitation', { invitationId }));
   const mailbox = home?.mailbox;
   return (
-    <Page title="Mailbox" back={{ to: '/', label: 'Home' }}>
+    <Page title="Mailbox" back={{ to: '/', label: 'Home' }} scene={<MailboxOnStrip />}>
       <Problem error={error} />
       {mailbox && isMailEmpty(mailbox) && <p className="nothing">Empty. The cat checked.</p>}
       {mailbox && mailbox.backupProblem !== null && (

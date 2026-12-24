@@ -10,6 +10,7 @@ import { useAction, useRead } from '../data.ts';
 import { emptyDraft, SHARED } from '../draft.ts';
 import { NO_NAME } from '../links.ts';
 import { usePropertyNames } from '../properties.ts';
+import { TableOfReceipts } from '../street/scenes.tsx';
 import { lineLabel } from '../ui/ExpenseInputs.tsx';
 import { type Added, ExpenseTable, NewExpenseRow } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -100,7 +101,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   const onlyProperty = properties?.length === 1 ? properties[0]?.id : undefined;
 
   return (
-    <Page title="Expenses">
+    <Page title="Expenses" scene={<TableOfReceipts />}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
