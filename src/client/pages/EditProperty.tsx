@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { unitWords, usualUnitNames } from '../../shared/buildings.ts';
+import { landSharePercent } from '../../shared/depreciation.ts';
+import { toCents } from '../../shared/money.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
@@ -36,6 +38,8 @@ interface Typed extends Address, PlaceType {
   yearBuilt: string;
   purchasedOn: string;
   purchasePrice: string;
+  landSharePercent: string;
+  inServiceOn: string;
   notes: string;
 }
 
@@ -58,6 +62,8 @@ function typedFrom(property: PropertyWithOwners): Typed {
     yearBuilt: text(property.yearBuilt),
     purchasedOn: text(property.purchasedOn),
     purchasePrice: text(property.purchasePrice),
+    landSharePercent: text(property.landSharePercent),
+    inServiceOn: text(property.inServiceOn),
     notes: text(property.notes),
   };
 }
@@ -85,8 +91,72 @@ function toFields({ street, city, state, zip, kind, building, ...typed }: Typed)
     yearBuilt: numberOrNull(typed.yearBuilt),
     purchasedOn: textOrNull(typed.purchasedOn),
     purchasePrice,
+    landSharePercent: numberOrNull(typed.landSharePercent),
+    inServiceOn: textOrNull(typed.inServiceOn),
     notes: textOrNull(typed.notes),
   };
+}
+
+interface TypeInto {
+  value: string;
+  onChange: (event: { target: { value: string } }) => void;
+}
+
+interface LandFieldsProps {
+  landShare: TypeInto;
+  inServiceOn: TypeInto;
+  onWorkOut: (percent: string) => void;
+}
+
+/** What the building's depreciation needs, apart from the price. */
+function LandFields({ landShare, inServiceOn, onWorkOut }: LandFieldsProps) {
+  const [county, setCounty] = useState({ land: '', building: '' });
+  const type = (part: Partial<typeof county>) => {
+    const next = { ...county, ...part };
+    setCounty(next);
+    const land = readAmount(next.land);
+    const building = readAmount(next.building);
+    if (land === null || building === null) return;
+    const percent = landSharePercent(toCents(land), toCents(building));
+    if (percent !== null) onWorkOut(String(percent));
+  };
+  return (
+    <div>
+      <div className="form-row">
+        <Field label="Land’s part of the price, %" hint="Land doesn’t wear out, so it’s never depreciated.">
+          {(ids) => <input {...ids} {...landShare} type="number" min={0} max={100} step={0.01} />}
+        </Field>
+        <Field label="Ready to rent on" hint="Leave it blank if that was the day you bought it.">
+          {(ids) => <input {...ids} {...inServiceOn} type="date" />}
+        </Field>
+      </div>
+      <details className="more after">
+        <summary>Work out the land from the county’s values</summary>
+        <div className="form-row">
+          <Field label="Land value">
+            {(ids) => (
+              <input
+                {...ids}
+                inputMode="decimal"
+                value={county.land}
+                onChange={(event) => type({ land: event.target.value })}
+              />
+            )}
+          </Field>
+          <Field label="Building value" hint="Counties also say improvements.">
+            {(ids) => (
+              <input
+                {...ids}
+                inputMode="decimal"
+                value={county.building}
+                onChange={(event) => type({ building: event.target.value })}
+              />
+            )}
+          </Field>
+        </div>
+      </details>
+    </div>
+  );
 }
 
 function EditProperty({ property }: { property: PropertyWithOwners }) {
@@ -202,6 +272,11 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
                 {(ids) => <input {...ids} {...typeInto('purchasePrice')} inputMode="decimal" />}
               </Field>
             </div>
+            <LandFields
+              landShare={typeInto('landSharePercent')}
+              inServiceOn={typeInto('inServiceOn')}
+              onWorkOut={(landSharePercent) => setTyped((all) => ({ ...all, landSharePercent }))}
+            />
             <Field label="County">
               {(ids) => <input {...ids} {...typeInto('county')} maxLength={100} />}
             </Field>

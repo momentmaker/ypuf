@@ -11,6 +11,7 @@ import { ConnectPage } from './pages/Connect.tsx';
 import { DraftsPage } from './pages/Drafts.tsx';
 import { EditLeasePage } from './pages/EditLease.tsx';
 import { EditPropertyPage } from './pages/EditProperty.tsx';
+import { ExpenseNamesPage } from './pages/ExpenseNames.tsx';
 import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
@@ -30,6 +31,7 @@ import { RoomsPage } from './pages/Rooms.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
 import { StickersPage } from './pages/Stickers.tsx';
+import { TaxTimePage } from './pages/TaxTime.tsx';
 import { UnitPage } from './pages/Unit.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
@@ -61,6 +63,9 @@ export function App() {
             <Route path="expenses" element={<ExpensesPage />} />
             <Route path="listings" element={<ListingsPage />} />
             <Route path="listings/:listingId" element={<ListingPage />} />
+            <Route path="expenses/names" element={<ExpenseNamesPage />} />
+            <Route path="tax-time" element={<TaxTimePage />} />
+            <Route path="tax-time/:year" element={<TaxTimePage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />
             <Route path="bring-in" element={<BringInPage />} />

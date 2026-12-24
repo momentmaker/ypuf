@@ -94,13 +94,13 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------- |
 | Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                                                         |                     | Complete    |
 | Units         | What kind of place it is, and the units inside it                                                                                         | `0007_units.sql`    | Complete    |
-| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out                                    | `0011_rent.sql`     | In Progress |
+| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out                                    | `0011_rent.sql`     | Complete    |
 | Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account                                        | `0008_taxes.sql`    | In Progress |
-| Repairs       | Repairs, vendors, unit stickers, price book                                                                                               | `0009_repairs.sql`  | In Progress |
+| Repairs       | Repairs, vendors, unit stickers, price book                                                                                               | `0009_repairs.sql`  | Complete    |
 | Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                                                      | `0010_listings.sql` | Complete    |
-| Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | In Progress |
+| Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | Complete    |
 | Monday report | A weekly email and page with what happened and what needs a yes                                                                           | `0013_reports.sql`  | Not Started |
-| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                                                    | `0014_demo.sql`     | Not Started |
+| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                                                    | `0014_demo.sql`     | In Progress |
 | Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                                                        |                     | Not Started |
 
 **Agreed between slices**

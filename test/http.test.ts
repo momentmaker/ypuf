@@ -87,8 +87,9 @@ describe('the website API', () => {
       (await visitor.op('get_account')).status,
       (await visitor.fetch('/api/export')).status,
       (await visitor.fetch(`/api/files/${crypto.randomUUID()}`)).status,
+      (await visitor.fetch(`/api/tax-time/${crypto.randomUUID()}/2026`)).status,
     ];
-    expect(statuses).toEqual([401, 401, 401]);
+    expect(statuses).toEqual([401, 401, 401, 401]);
   });
 
   it('explains a mistake without exposing internals', async () => {
@@ -185,6 +186,19 @@ describe('files over the web', () => {
     const other = await browser().signIn('stranger@example.com');
     expect((await other.fetch(path)).status).toBe(404);
     expect((await browser().fetch(path)).status).toBe(401);
+  });
+
+  it('downloads a tax worksheet for a spreadsheet', async () => {
+    // #given
+    const { sam } = await withReceipt('worksheet@example.com');
+    const { clusters } = (await sam.op('get_account')).body;
+
+    // #when
+    const response = await sam.fetch(`/api/tax-time/${clusters[0].id}/2026`);
+
+    // #then
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="Tax worksheet 2026.csv"');
+    expect(await response.text()).toContain('Tax year 2026');
   });
 
   it('downloads an export', async () => {

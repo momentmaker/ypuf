@@ -377,6 +377,8 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--page);
+  font-weight: 400;
+  font-size: 1.0625rem;
   caret-color: var(--link);
 }
 
@@ -444,12 +446,14 @@
   padding-top: 0;
 }
 
-.entry-more div {
+.entry-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0 24px;
+  gap: 8px 24px;
+  /* Takes the room there is, so the columns above don't move when more fields show up. */
+  width: 0;
+  min-width: 100%;
 }
 
 .entry-more .problem {
@@ -550,6 +554,10 @@
   align-content: center;
   color: var(--soft);
   cursor: pointer;
+}
+
+.more .form-row {
+  padding: 10px 0 4px;
 }
 
 .steps {
@@ -1050,6 +1058,7 @@ form + .section,
   .sheet.expenses .entry-more td {
     grid-row: auto;
     width: auto;
+    padding-block: 0;
     color: var(--ink);
   }
 
@@ -1100,6 +1109,10 @@ form + .section,
     order: -1;
   }
 
+  .sheet.expenses .entry-more {
+    padding-bottom: 16px;
+  }
+
   .sheet.expenses th,
   .sheet.expenses td {
     padding-inline: 8px;
@@ -1136,7 +1149,7 @@ form + .section,
   .sheet.expenses tr {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
-    align-items: center;
+    align-items: baseline;
     gap: 1px 12px;
     padding: 12px 0;
   }
@@ -2048,4 +2061,171 @@ mark {
 
 .steps.bulleted {
   list-style: disc;
+}
+
+/* An expense's own name, and its line on the tax form */
+
+.on-line {
+  display: block;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.ways-switch {
+  display: flex;
+  gap: 22px;
+}
+
+.ways-switch a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.ways-switch a:hover,
+.ways-switch [aria-current="true"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+
+.ways-switch [aria-current="true"] {
+  font-weight: 600;
+}
+
+.toolbar .what-for {
+  max-width: 250px;
+}
+
+.work > .status {
+  max-width: none;
+}
+
+.status .elsewhere {
+  display: flex;
+  gap: 24px;
+  margin-left: auto;
+}
+
+.entry-tools .tax-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.entry-tools .tax-line label {
+  color: var(--soft);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.entry-tools .field input,
+.entry-tools .field select {
+  width: auto;
+  max-width: 330px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+.sheet .entry-more .entry-note {
+  padding-left: 4px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  vertical-align: top;
+}
+
+.entry-submit {
+  display: none;
+}
+
+.ticks {
+  margin: 12px 0 18px;
+}
+
+.ticks .check {
+  padding: 8px 0;
+  line-height: 1.35;
+}
+
+.advice {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.advice .ask {
+  font: 400 1.375rem / 1.25 var(--display);
+}
+
+.outcomes {
+  display: grid;
+  gap: 8px;
+}
+
+.dialog.roomy {
+  width: min(620px, calc(100vw - 40px));
+}
+
+@media (min-width: 1001px) {
+  /* One payment reads as one, with its parts under each other. */
+  .sheet.expenses .continued {
+    border-top-color: transparent;
+  }
+
+  .sheet.expenses .continued .date,
+  .sheet.expenses .same-place .property,
+  .sheet.expenses .continued .vendor {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 1000px) {
+  .sheet.expenses .entry .entry-actions .button {
+    display: none;
+  }
+
+  .entry-submit {
+    display: block;
+    flex-basis: 100%;
+  }
+
+  .entry-submit .button {
+    width: 100%;
+  }
+
+  .entry-note:empty {
+    display: none;
+  }
+
+  .sheet.expenses .entry:has(+ .entry-more) {
+    padding-bottom: 0;
+  }
+
+  .entry-tools .tax-line {
+    display: grid;
+    flex: 1 1 100%;
+    gap: 4px;
+  }
+
+  .entry-tools .tax-line label {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .entry-tools .field input,
+  .entry-tools .field select {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .toolbar .what-for {
+    max-width: none;
+  }
 }

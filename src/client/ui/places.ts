@@ -50,6 +50,13 @@ export const PLACES: Place[] = [
     shownIn: 'more',
   },
   {
+    to: '/tax-time',
+    label: 'Tax time',
+    icon: 'worksheet',
+    about: 'Your year laid out like Schedule E, for you or your tax preparer',
+    shownIn: 'more',
+  },
+  {
     to: '/settings',
     label: 'Settings',
     icon: 'settings',

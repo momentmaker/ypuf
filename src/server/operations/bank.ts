@@ -6,9 +6,11 @@ import type { BankLineList } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
-import { expenseColumns, expenseFields, expenseLabel } from './expenses.ts';
+import { type NamedExpense, tieNames } from './expense-names.ts';
+import { expenseColumns, expenseFields, expenseLabel, paymentPart, withCategories } from './expenses.ts';
 import { amount, date, id, line } from './fields.ts';
 import { dayFor, type LeaseRow, SELECT_LEASE, standing, tenantNames, tenantsOf } from './leases.ts';
+import { checkParts, columnsOf, MOST_PARTS, namesIn, part } from './payments.ts';
 import { countOf, insertMany, type Row } from './sql.ts';
 
 const MOST_LINES = 1000;
@@ -27,11 +29,23 @@ const decision = z.discriminatedUnion('as', [
       lineId: id,
       as: z.literal('expense'),
       propertyId: id.nullable().default(null).describe('Null for a cost shared by several rentals'),
-      category: expenseFields.category,
+      category: paymentPart.category,
+      name: paymentPart.name,
       vendor: expenseFields.vendor,
       description: expenseFields.description,
     })
     .describe('A new expense'),
+  z
+    .strictObject({
+      lineId: id,
+      as: z.literal('payment'),
+      propertyId: id.nullable().default(null).describe('Null for a cost shared by several rentals'),
+      vendor: expenseFields.vendor,
+      parts: z.array(part).min(2).max(MOST_PARTS).describe('They have to add up to the bank line'),
+    })
+    .describe(
+      'One new payment for several things, such as a mortgage with interest, principal, tax, and insurance',
+    ),
   z.strictObject({ lineId: id, as: z.literal('ignore') }).describe('Nothing to do with the rentals'),
 ]);
 
@@ -57,6 +71,10 @@ const IS_OPEN = 'b.rent_entry_id IS NULL AND b.expense_id IS NULL AND b.is_ignor
 const ALL_OPEN = `(SELECT count(*) FROM bank_lines b
   WHERE b.id IN (SELECT value FROM json_each(?2)) AND ${IS_OPEN}) = json_array_length(?2)`;
 
+/** For an expense called e. The parts of one payment share a line. */
+const IS_NOT_ON_A_LINE = `NOT EXISTS (SELECT 1 FROM bank_lines b JOIN expenses part ON part.id = b.expense_id
+  WHERE part.id = e.id OR part.payment_id = e.payment_id)`;
+
 function recordOf({ tenantsJson, category, expenseCents, vendor }: LineRow): string | null {
   if (tenantsJson !== null) return `Rent from ${tenantNames(tenantsOf({ tenantsJson }))}`;
   if (category !== null && expenseCents !== null)
@@ -81,15 +99,15 @@ async function loadBooks(ctx: ClusterContext, day: string): Promise<Books> {
       .bind(ctx.clusterId),
     ctx.db
       .prepare(
-        `SELECT id, spent_on AS spentOn, amount_cents AS cents FROM expenses e
-         WHERE cluster_id = ? AND NOT EXISTS (SELECT 1 FROM bank_lines WHERE expense_id = e.id)`,
+        `SELECT min(e.rowid), e.id, e.spent_on AS spentOn, sum(e.amount_cents) AS cents FROM expenses e
+         WHERE e.cluster_id = ? AND ${IS_NOT_ON_A_LINE} GROUP BY COALESCE(e.payment_id, e.id)`,
       )
       .bind(ctx.clusterId),
     ctx.db
       .prepare(
-        `SELECT b.description, e.property_id AS propertyId, e.category, e.vendor
-         FROM bank_lines b JOIN expenses e ON e.id = b.expense_id
-         WHERE b.cluster_id = ? ORDER BY b.posted_on DESC LIMIT ${PAST_LINES}`,
+        `SELECT b.description, e.property_id AS propertyId, e.category, n.name, e.vendor
+         FROM bank_lines b JOIN expenses e ON e.id = b.expense_id LEFT JOIN expense_names n ON n.id = e.name_id
+         WHERE b.cluster_id = ? AND e.payment_id IS NULL ORDER BY b.posted_on DESC LIMIT ${PAST_LINES}`,
       )
       .bind(ctx.clusterId),
   ]);
@@ -138,8 +156,7 @@ async function findRecords(ctx: ClusterContext, decisions: Decision[]): Promise<
       idsIn(decisions, 'billId'),
     ),
     inList(
-      `SELECT id FROM expenses e
-       WHERE cluster_id = ?1 AND NOT EXISTS (SELECT 1 FROM bank_lines WHERE expense_id = e.id)`,
+      `SELECT id FROM expenses e WHERE cluster_id = ?1 AND ${IS_NOT_ON_A_LINE}`,
       idsIn(decisions, 'expenseId'),
     ),
     inList('SELECT id FROM properties WHERE cluster_id = ?1', idsIn(decisions, 'propertyId')),
@@ -158,13 +175,14 @@ async function findRecords(ctx: ClusterContext, decisions: Decision[]): Promise<
 interface Plan {
   rentEntries: Row[];
   expenses: Row[];
+  names: NamedExpense[];
   /** Which expense pays which bill. */
   paid: { billId: string; expenseId: string }[];
   links: { lineId: string; rentEntryId: string | null; expenseId: string | null; isIgnored: number }[];
 }
 
-function planFor(ctx: ClusterContext, decisions: Decision[], found: Found): Plan {
-  const plan: Plan = { rentEntries: [], expenses: [], paid: [], links: [] };
+async function planFor(ctx: ClusterContext, decisions: Decision[], found: Found): Promise<Plan> {
+  const plan: Plan = { rentEntries: [], expenses: [], names: [], paid: [], links: [] };
   const createdAt = ctx.now.toISOString();
   const base = { cluster_id: ctx.clusterId, created_by: ctx.actor.userId, created_at: createdAt };
   const spend = (row: Row): string => {
@@ -172,6 +190,10 @@ function planFor(ctx: ClusterContext, decisions: Decision[], found: Found): Plan
     plan.expenses.push({ id: expenseId, ...base, updated_at: createdAt, ...row });
     return expenseId;
   };
+  const typed = decisions.filter((one) => one.as === 'expense');
+  const categories = new Map(
+    (await withCategories(ctx, typed)).map(({ lineId, category }) => [lineId, category]),
+  );
   for (const one of decisions) {
     const bankLine = found.lines.get(one.lineId);
     if (!bankLine) throw new AppError('conflict', 'One of these lines was already handled.');
@@ -210,10 +232,25 @@ function planFor(ctx: ClusterContext, decisions: Decision[], found: Found): Plan
         plan.links.push({ ...link, expenseId: one.expenseId });
         break;
       case 'expense': {
-        const { propertyId, category, vendor, description: what } = one;
+        const { propertyId, name, vendor, description: what } = one;
+        const category = categories.get(one.lineId);
+        if (!category) throw new Error('withCategories returns every decision');
         if (propertyId && !found.properties.has(propertyId)) throw notFound('property');
         const details = { propertyId, category, vendor, description: what ?? description };
-        plan.links.push({ ...link, expenseId: spend(expenseColumns({ ...spent, ...details })) });
+        const expenseId = spend(expenseColumns({ ...spent, ...details }));
+        if (name) plan.names.push({ expenseId, name, category });
+        plan.links.push({ ...link, expenseId });
+        break;
+      }
+      case 'payment': {
+        const parts = await checkParts(ctx, one.parts, { cents: -cents, propertyId: one.propertyId });
+        const payment = {
+          payment_id: crypto.randomUUID(),
+          ...expenseColumns({ spentOn: postedOn, vendor: one.vendor ?? null }),
+        };
+        const ids = parts.map((each) => spend({ ...columnsOf(each), ...payment }));
+        plan.names.push(...namesIn(parts, ids));
+        plan.links.push({ ...link, expenseId: ids[0] ?? null });
         break;
       }
       case 'ignore':
@@ -314,7 +351,9 @@ export const bankOperations = [
           .prepare(
             `SELECT b.id, b.posted_on AS postedOn, b.description, b.amount_cents AS cents, b.is_ignored AS isIgnored,
                     b.rent_entry_id AS rentEntryId, l.tenants_json AS tenantsJson,
-                    b.expense_id AS expenseId, e.amount_cents AS expenseCents, e.category, e.vendor
+                    b.expense_id AS expenseId, e.category, e.vendor, COALESCE(
+                      (SELECT sum(amount_cents) FROM expenses WHERE payment_id = e.payment_id),
+                      e.amount_cents) AS expenseCents
              FROM bank_lines b LEFT JOIN rent_entries r ON r.id = b.rent_entry_id
                LEFT JOIN leases l ON l.id = r.lease_id LEFT JOIN expenses e ON e.id = b.expense_id
              WHERE b.cluster_id = ? ${filter} ORDER BY b.posted_on DESC, b.rowid LIMIT ? OFFSET ?`,
@@ -351,14 +390,14 @@ export const bankOperations = [
   clusterChange({
     name: 'settle_bank_lines',
     description:
-      'Say what open bank lines are, and put them in the books: rent from a lease, payment of a bill, an expense already recorded, a new expense, or nothing to do with the rentals. All of them are saved together, or none. Settle the ones where the suggestion is sure, and ask the owner about the rest.',
+      'Say what open bank lines are, and put them in the books: rent from a lease, payment of a bill, an expense already recorded, a new expense, one payment split into parts, or nothing to do with the rentals. All of them are saved together, or none. Settle the ones where the suggestion is sure, and ask the owner about the rest.',
     input: z.strictObject({ clusterId: id, decisions: z.array(decision).min(1).max(MOST_DECISIONS) }),
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,
     access: 'write',
     async change(ctx, { decisions }) {
       refuseRepeats(decisions);
-      const plan = planFor(ctx, decisions, await findRecords(ctx, decisions));
+      const plan = await planFor(ctx, decisions, await findRecords(ctx, decisions));
       const lineIds = JSON.stringify(decisions.map(({ lineId }) => lineId));
       const add = (table: string, rows: Row[]) =>
         rows.length === 0 ? [] : [insertMany(ctx.db, table, rows, ALL_OPEN, [lineIds])];
@@ -372,6 +411,7 @@ export const bankOperations = [
             .bind(ctx.clusterId, lineIds),
           ...add('rent_entries', plan.rentEntries),
           ...add('expenses', plan.expenses),
+          ...tieNames(ctx, plan.names),
           ctx.db
             .prepare(
               `UPDATE bills SET expense_id = one.value ->> '$.expenseId', updated_at = ?3 FROM json_each(?1) AS one

@@ -1,6 +1,6 @@
 export interface Category {
   label: string;
-  /** Line on the 2026 Schedule E. Null when the cost is not deducted in the year it was paid. */
+  /** Line on the 2026 Schedule E. Null when what was paid isn't deducted that year, or ever. */
   scheduleELine: string | null;
   covers: string;
 }
@@ -41,6 +41,11 @@ export const CATEGORIES = {
   taxes: { label: 'Taxes', scheduleELine: '16', covers: 'property tax' },
   utilities: { label: 'Utilities', scheduleELine: '17', covers: 'water, power, gas, trash, internet' },
   other: { label: 'Other', scheduleELine: '19', covers: 'HOA dues, licenses, anything else' },
+  principal: {
+    label: 'Loan principal',
+    scheduleELine: null,
+    covers: 'the part of a loan payment that pays the loan down: worth recording, never deducted',
+  },
   improvement: {
     label: 'Improvement (depreciated)',
     scheduleELine: null,
@@ -52,7 +57,13 @@ export type CategoryId = keyof typeof CATEGORIES;
 
 export const CATEGORY_IDS = Object.keys(CATEGORIES) as [CategoryId, ...CategoryId[]];
 
-/** Filters expenses down to everything except improvements. */
+/** Filters expenses down to those on a line of the form, leaving out improvements and loan principal. */
 export const DEDUCTIBLE = 'deductible';
 
 export const isDeductible = (id: CategoryId): boolean => CATEGORIES[id].scheduleELine !== null;
+
+/** Such as "Line 7, Cleaning and maintenance". */
+export function taxLine(id: CategoryId): string {
+  const { label, scheduleELine } = CATEGORIES[id];
+  return scheduleELine === null ? label : `Line ${scheduleELine}, ${label}`;
+}

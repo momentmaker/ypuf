@@ -17,6 +17,7 @@ import { propertyUsage } from '../accounts.ts';
 import { type BackupRow, isRunning } from '../backup.ts';
 import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
+import { filesOf } from './expenses.ts';
 import { date } from './fields.ts';
 import { leaseNeeds } from './leases.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
@@ -64,7 +65,7 @@ const receiptNeeds: NeedSource = {
        FROM expenses e
        WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND category = 'improvement'
          AND amount_cents > 0 AND no_receipt = 0
-         AND NOT EXISTS (SELECT 1 FROM files WHERE files.expense_id = e.id)`,
+         AND NOT EXISTS (SELECT 1 FROM files WHERE ${filesOf('e')})`,
     ),
   read: (rows) =>
     (rows as ReceiptRow[]).map(({ cents, ...expense }) => ({

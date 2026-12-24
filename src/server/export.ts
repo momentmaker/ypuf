@@ -15,6 +15,8 @@ export const CLUSTER_TABLES = [
   'properties',
   'units',
   'property_owners',
+  'property_tax_years',
+  'expense_names',
   'expenses',
   'bills',
   'vendors',
@@ -143,6 +145,10 @@ const label = (property: Row) => `${property.street}, ${property.city}`;
 const dollars = (cents: Row[string] | undefined) => (typeof cents === 'number' ? fromCents(cents) : null);
 const tenantsIn = (lease: Row): Tenant[] => JSON.parse(String(lease.tenants_json));
 const category = (row: Row) => CATEGORIES[row.category as CategoryId];
+/** The parts of one payment share an id. Any other expense is a payment of its own. */
+const paymentOf = (expense: Row) => expense.payment_id ?? expense.id ?? null;
+const totalOf = (expenses: Row[]) =>
+  expenses.reduce((sum, { amount_cents }) => sum + Number(amount_cents), 0);
 
 /** Where files go, and where the ones that were sent before already are. */
 export interface FilePlaces {
@@ -164,6 +170,7 @@ class ClusterExport {
   readonly #data: ClusterData;
   readonly #properties: Map<Row[string], Row>;
   readonly #expenses: Map<Row[string], Row>;
+  readonly #payments: Map<Row[string], Row[]>;
   readonly #paths: Map<Row[string], string>;
 
   constructor(data: ClusterData, folder: string, places: FilePlaces) {
@@ -171,6 +178,7 @@ class ClusterExport {
     this.folder = folder;
     this.#properties = new Map(data.properties.map((row) => [row.id ?? null, row]));
     this.#expenses = new Map(data.expenses.map((row) => [row.id ?? null, row]));
+    this.#payments = Map.groupBy(data.expenses, paymentOf);
     const unique = uniqueNames(places.known.values());
     this.#paths = new Map(
       data.files.map((file) => [
@@ -188,7 +196,7 @@ class ClusterExport {
     const base = name.toLowerCase().endsWith(extension) ? name.slice(0, -extension.length) : name;
     const roomWords = file.room ? [file.moment === 'in' ? 'Move-in' : 'Move-out', file.room] : [];
     const details = expense
-      ? [expense.spent_on, expense.vendor, dollars(expense.amount_cents), base]
+      ? [expense.spent_on, expense.vendor, fromCents(totalOf(this.#partsWith(expense))), base]
       : [...roomWords, base];
     return unique(
       [
@@ -199,6 +207,10 @@ class ClusterExport {
       ].join('/'),
       extension,
     );
+  }
+
+  #partsWith(expense: Row): Row[] {
+    return this.#payments.get(paymentOf(expense)) ?? [expense];
   }
 
   #propertyName(id: Row[string] | undefined): string {
@@ -256,6 +268,8 @@ class ClusterExport {
         'Year built',
         'Purchased on',
         'Purchase price',
+        'Land % of the price',
+        'Ready to rent on',
         'Notes',
       ],
       this.#data.properties.map((p) => [
@@ -278,6 +292,8 @@ class ClusterExport {
         p.year_built,
         p.purchased_on,
         dollars(p.purchase_price_cents),
+        typeof p.land_share_basis_points === 'number' ? p.land_share_basis_points / 100 : null,
+        p.in_service_on,
         p.notes,
       ]),
     );
@@ -291,7 +307,11 @@ class ClusterExport {
   }
 
   #expensesCsv(): string {
-    const attached = Map.groupBy(this.#data.files, (file) => file.expense_id ?? null);
+    const attached = Map.groupBy(this.#data.files, (file) => {
+      const expense = this.#expenses.get(file.expense_id ?? null);
+      return expense ? paymentOf(expense) : null;
+    });
+    const names = new Map(this.#data.expense_names.map((row) => [row.id ?? null, row.name]));
     const byDate = this.#data.expenses.toSorted((a, b) =>
       String(a.spent_on).localeCompare(String(b.spent_on)),
     );
@@ -301,9 +321,11 @@ class ClusterExport {
         'Property',
         'Vendor',
         'Amount',
+        'Your name for it',
         'Category',
         'Schedule E line (2026 form)',
         'Description',
+        'Part of a payment of',
         'Files',
       ],
       byDate.map((expense) => [
@@ -311,10 +333,12 @@ class ClusterExport {
         this.#propertyName(expense.property_id),
         expense.vendor,
         dollars(expense.amount_cents),
+        names.get(expense.name_id ?? null),
         category(expense).label,
         category(expense).scheduleELine,
         expense.description,
-        (attached.get(expense.id ?? null) ?? []).map((file) => this.pathOf(file)).join('; '),
+        expense.payment_id ? fromCents(totalOf(this.#partsWith(expense))) : null,
+        (attached.get(paymentOf(expense)) ?? []).map((file) => this.pathOf(file)).join('; '),
       ]),
     );
   }
@@ -537,8 +561,8 @@ class ClusterExport {
     const rows = [...groups].map(([key, expenses]) => {
       const [year, property, order] = JSON.parse(key) as [string, string, number];
       const { scheduleELine, label: name } = CATEGORIES[CATEGORY_IDS[order] as CategoryId];
-      const cents = expenses.reduce((sum, expense) => sum + Number(expense.amount_cents), 0);
-      return { year, property, order, cells: [year, property, scheduleELine, name, fromCents(cents)] };
+      const total = fromCents(totalOf(expenses));
+      return { year, property, order, cells: [year, property, scheduleELine, name, total] };
     });
     rows.sort(
       (a, b) => a.year.localeCompare(b.year) || a.property.localeCompare(b.property) || a.order - b.order,

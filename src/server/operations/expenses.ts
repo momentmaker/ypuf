@@ -6,32 +6,66 @@ import {
   DEDUCTIBLE,
   isDeductible,
 } from '../../shared/categories.ts';
+import { ASSET_KINDS } from '../../shared/depreciation.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
-import type { Expense, ExpenseList, PropertySummary, YearSummary } from '../../shared/records.ts';
+import type { Expense, ExpenseList, NameTotal, PropertySummary, YearSummary } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
-import { notFound } from '../errors.ts';
+import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
-import { amount, date, id, line, paragraph, year } from './fields.ts';
+import { tieNames, usualCategories } from './expense-names.ts';
+import { amount, category, date, expenseName, id, line, paragraph, year } from './fields.ts';
 import { propertyLabel } from './properties.ts';
-import { alongWith, assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
-
-const category = z
-  .enum(CATEGORY_IDS)
-  .describe(CATEGORY_IDS.map((name) => `${name}: ${CATEGORIES[name].covers}`).join('. '));
+import {
+  alongWith,
+  assignments,
+  clusterOf,
+  countOf,
+  insertValues,
+  type Row,
+  withoutUndefined,
+} from './sql.ts';
 
 const propertyId = id
   .nullable()
   .optional()
   .describe('Leave out for a shared cost not assigned to a property');
 
-const detailFields = {
+const name = expenseName
+  .nullable()
+  .optional()
+  .describe(
+    'The owner’s own word for this kind of cost, such as "Pool guy". A new one is remembered with its tax line. See list_expense_names',
+  );
+
+/** What an improvement needs for its depreciation. */
+export const improvementFields = {
+  inServiceOn: date
+    .nullable()
+    .optional()
+    .describe('For an improvement: the day it was ready to use, when that is not the day it was paid for'),
+  depreciatesAs: z
+    .enum(ASSET_KINDS)
+    .nullable()
+    .optional()
+    .describe(
+      'For an improvement: "building" for part of the building, "five_year" for appliances, carpet, and furniture, "fifteen_year" for fences, driveways, and shrubs',
+    ),
+};
+
+const paymentFields = {
   vendor: line(200).nullable().optional(),
-  description: paragraph.nullable().optional(),
   noReceipt: z
     .boolean()
     .optional()
     .describe('True when the owner has no receipt for this and never will, so ypuf stops asking for it'),
+};
+
+const detailFields = {
+  name,
+  description: paragraph.nullable().optional(),
+  ...improvementFields,
+  ...paymentFields,
 };
 
 const requiredFields = { spentOn: date, amount, category };
@@ -39,7 +73,28 @@ const requiredFields = { spentOn: date, amount, category };
 /** Everything a new expense can say about itself, apart from which property it is for. */
 export const expenseFields = { ...requiredFields, ...detailFields };
 
-const createInput = z.strictObject({ clusterId: id, propertyId, ...expenseFields });
+/** When it was paid, to whom, and whether there is a receipt. The parts of one payment have these in common. */
+export const wholePayment = { spentOn: date, ...paymentFields };
+
+const usualCategory = category
+  .optional()
+  .describe(`Leave out when the name already has a tax line. ${category.description}`);
+
+/** One part of a payment, with what can differ between parts. */
+export const paymentPart = {
+  amount,
+  category: usualCategory,
+  name,
+  description: paragraph.nullable().optional(),
+  ...improvementFields,
+};
+
+const createInput = z.strictObject({
+  clusterId: id,
+  propertyId,
+  ...expenseFields,
+  category: usualCategory,
+});
 const updateInput = z.strictObject({
   expenseId: id,
   propertyId,
@@ -49,13 +104,34 @@ const updateInput = z.strictObject({
 
 type ExpenseFields = Omit<z.infer<typeof updateInput>, 'expenseId'>;
 
-const SELECT_EXPENSE = `
-  SELECT id, cluster_id AS clusterId, property_id AS propertyId, spent_on AS spentOn, amount_cents AS amountCents,
-         category, vendor, description, no_receipt AS noReceipt, created_at AS createdAt, updated_at AS updatedAt,
-         (SELECT count(*) FROM files WHERE files.expense_id = expenses.id) AS fileCount
-  FROM expenses`;
+/** Finds the files on an expense, or on any part of the payment it belongs to. */
+export const filesOf = (expense: string): string =>
+  `(files.expense_id = ${expense}.id OR files.expense_id IN
+     (SELECT part.id FROM expenses AS part WHERE part.payment_id = ${expense}.payment_id))`;
 
-type ExpenseRow = Omit<Expense, 'amount' | 'noReceipt'> & { amountCents: number; noReceipt: number };
+const PAYMENT_CENTS =
+  '(SELECT sum(part.amount_cents) FROM expenses AS part WHERE part.payment_id = e.payment_id)';
+
+const SELECT_EXPENSE = `
+  SELECT e.id, e.cluster_id AS clusterId, e.property_id AS propertyId, e.spent_on AS spentOn,
+         e.amount_cents AS amountCents, e.category, e.name_id AS nameId,
+         (SELECT name FROM expense_names WHERE id = e.name_id) AS name, e.vendor, e.description,
+         e.no_receipt AS noReceipt, e.payment_id AS paymentId, ${PAYMENT_CENTS} AS paymentCents,
+         e.in_service_on AS inServiceOn, e.depreciates_as AS depreciatesAs,
+         e.created_at AS createdAt, e.updated_at AS updatedAt,
+         (SELECT count(*) FROM files WHERE ${filesOf('e')}) AS fileCount
+  FROM expenses e`;
+
+/** Newest first, with the parts of a payment together and in their own order. */
+const NEWEST_FIRST = `ORDER BY e.spent_on DESC,
+  COALESCE((SELECT min(part.rowid) FROM expenses AS part WHERE part.payment_id = e.payment_id), e.rowid) DESC,
+  e.rowid`;
+
+export type ExpenseRow = Omit<Expense, 'amount' | 'noReceipt' | 'paymentTotal'> & {
+  amountCents: number;
+  noReceipt: number;
+  paymentCents: number | null;
+};
 
 export function expenseColumns(fields: ExpenseFields): Row {
   return withoutUndefined({
@@ -65,12 +141,19 @@ export function expenseColumns(fields: ExpenseFields): Row {
     category: fields.category,
     vendor: fields.vendor,
     description: fields.description,
+    in_service_on: fields.inServiceOn,
+    depreciates_as: fields.depreciatesAs,
     no_receipt: fields.noReceipt === undefined ? undefined : Number(fields.noReceipt),
   });
 }
 
-function present({ amountCents, noReceipt, ...row }: ExpenseRow): Expense {
-  return { ...row, amount: fromCents(amountCents), noReceipt: noReceipt === 1 };
+export function presentExpense({ amountCents, noReceipt, paymentCents, ...row }: ExpenseRow): Expense {
+  return {
+    ...row,
+    amount: fromCents(amountCents),
+    noReceipt: noReceipt === 1,
+    paymentTotal: paymentCents === null ? null : fromCents(paymentCents),
+  };
 }
 
 export function expenseLabel(expense: {
@@ -82,61 +165,133 @@ export function expenseLabel(expense: {
   return parts.filter(Boolean).join(', ');
 }
 
+export function paymentLabel(payment: { cents: number; vendor?: string | null }, parts: number): string {
+  const words = [dollars(fromCents(payment.cents)), payment.vendor, countOf(parts, 'part')];
+  return words.filter(Boolean).join(', ');
+}
+
 function selectExpense(ctx: ClusterContext, expenseId: string): Promise<ExpenseRow | null> {
   return ctx.db
-    .prepare(`${SELECT_EXPENSE} WHERE id = ? AND cluster_id = ?`)
+    .prepare(`${SELECT_EXPENSE} WHERE e.id = ? AND e.cluster_id = ?`)
     .bind(expenseId, ctx.clusterId)
     .first<ExpenseRow>();
 }
 
-async function findExpense(ctx: ClusterContext, expenseId: string): Promise<ExpenseRow> {
+export async function findExpense(ctx: ClusterContext, expenseId: string): Promise<ExpenseRow> {
   const row = await selectExpense(ctx, expenseId);
   if (!row) throw notFound('expense');
   return row;
 }
 
-export async function expenseIfAny(ctx: ClusterContext, expenseId: string): Promise<Expense | null> {
-  const row = await selectExpense(ctx, expenseId);
-  return row && present(row);
+/** Every part of a payment, in order. An expense that isn't split is a payment of one part. */
+export async function partsOf(ctx: ClusterContext, expense: ExpenseRow): Promise<ExpenseRow[]> {
+  if (expense.paymentId === null) return [expense];
+  const { results } = await ctx.db
+    .prepare(`${SELECT_EXPENSE} WHERE e.payment_id = ? AND e.cluster_id = ? ORDER BY e.rowid`)
+    .bind(expense.paymentId, ctx.clusterId)
+    .all<ExpenseRow>();
+  return results;
 }
 
-async function requireProperty(ctx: ClusterContext, propertyId: string | null | undefined): Promise<void> {
-  if (!propertyId) return;
-  if ((await clusterOf(ctx.db, 'properties', propertyId)) !== ctx.clusterId) throw notFound('property');
+export async function expenseIfAny(ctx: ClusterContext, expenseId: string): Promise<Expense | null> {
+  const row = await selectExpense(ctx, expenseId);
+  return row && presentExpense(row);
+}
+
+export async function requireProperties(
+  ctx: ClusterContext,
+  propertyIds: (string | null | undefined)[],
+): Promise<void> {
+  for (const one of new Set(propertyIds)) {
+    if (one && (await clusterOf(ctx.db, 'properties', one)) !== ctx.clusterId) throw notFound('property');
+  }
+}
+
+/** Fills in the tax line that a name already has. */
+export async function withCategories<Fields extends { category?: CategoryId; name?: string | null }>(
+  ctx: ClusterContext,
+  all: Fields[],
+): Promise<(Fields & { category: CategoryId })[]> {
+  const usual = all.every((fields) => fields.category) ? new Map() : await usualCategories(ctx);
+  return all.map((fields) => {
+    const known = fields.category ?? usual.get(fields.name?.toLowerCase());
+    if (known) return { ...fields, category: known };
+    throw new AppError(
+      'invalid_input',
+      fields.name
+        ? `“${fields.name}” is a new name. Give its category too, and ypuf remembers it.`
+        : 'Give a category, or a name that already has one.',
+    );
+  });
 }
 
 const categoriesIn = (filter: CategoryId | typeof DEDUCTIBLE): CategoryId[] =>
   filter === DEDUCTIBLE ? CATEGORY_IDS.filter(isDeductible) : [filter];
 
-interface SummaryRow {
+export interface SummaryRow {
   propertyId: string | null;
   street: string | null;
   city: string | null;
   category: CategoryId;
+  nameId: string | null;
+  name: string | null;
   cents: number;
 }
 
-function summarizeProperty(rows: SummaryRow[]): PropertySummary {
+const sumOf = (rows: SummaryRow[]) => rows.reduce((sum, row) => sum + row.cents, 0);
+
+function byName(rows: SummaryRow[]): NameTotal[] {
+  const groups = Map.groupBy(rows, (row) => row.nameId ?? row.category);
+  return [...groups.values()]
+    .toSorted((a, b) => sumOf(b) - sumOf(a))
+    .flatMap((group) => {
+      const [first] = group;
+      if (!first) return [];
+      return {
+        nameId: first.nameId,
+        category: first.nameId === null ? first.category : null,
+        label: first.name ?? CATEGORIES[first.category].label,
+        categories: CATEGORY_IDS.filter((one) => group.some((row) => row.category === one)),
+        total: fromCents(sumOf(group)),
+      };
+    });
+}
+
+export function summarizeProperty(rows: SummaryRow[]): PropertySummary {
   const [first] = rows;
-  const byCategory = CATEGORY_IDS.flatMap((name) => rows.filter((row) => row.category === name));
-  const deductible = byCategory.filter((row) => isDeductible(row.category));
-  const improvements = byCategory.filter((row) => !isDeductible(row.category));
-  const total = (some: SummaryRow[]) => fromCents(some.reduce((sum, row) => sum + row.cents, 0));
+  const inCategory = (one: CategoryId) => rows.filter((row) => row.category === one);
   return {
     propertyId: first?.propertyId ?? null,
     property:
       first?.street && first.city
         ? propertyLabel({ street: first.street, city: first.city })
         : 'Not assigned',
-    lines: byCategory.map((row) => ({
-      category: row.category,
-      label: CATEGORIES[row.category].label,
-      scheduleELine: CATEGORIES[row.category].scheduleELine,
-      total: fromCents(row.cents),
+    lines: CATEGORY_IDS.filter((one) => inCategory(one).length > 0).map((one) => ({
+      category: one,
+      label: CATEGORIES[one].label,
+      scheduleELine: CATEGORIES[one].scheduleELine,
+      total: fromCents(sumOf(inCategory(one))),
     })),
-    deductibleTotal: total(deductible),
-    improvementTotal: total(improvements),
+    names: byName(rows),
+    deductibleTotal: fromCents(sumOf(rows.filter((row) => isDeductible(row.category)))),
+    improvementTotal: fromCents(sumOf(inCategory('improvement'))),
+    principalTotal: fromCents(sumOf(inCategory('principal'))),
   };
+}
+
+export async function yearOfExpenses(ctx: ClusterContext, inYear: number): Promise<SummaryRow[]> {
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT e.property_id AS propertyId, p.street, p.city, e.category, e.name_id AS nameId, n.name,
+              sum(e.amount_cents) AS cents
+       FROM expenses e LEFT JOIN properties p ON p.id = e.property_id LEFT JOIN expense_names n ON n.id = e.name_id
+       WHERE e.cluster_id = ? AND substr(e.spent_on, 1, 4) = ?
+       GROUP BY e.property_id, e.category, e.name_id
+       ORDER BY p.created_at IS NULL, p.created_at, p.rowid`,
+    )
+    .bind(ctx.clusterId, String(inYear))
+    .all<SummaryRow>();
+  return results;
 }
 
 export const expenseOperations = [
@@ -151,37 +306,53 @@ export const expenseOperations = [
       category: z
         .union([category, z.literal(DEDUCTIBLE)])
         .optional()
-        .describe('One category, or "deductible" for everything except improvements'),
+        .describe('One category, or "deductible" for everything except improvements and loan principal'),
+      nameId: id
+        .nullable()
+        .optional()
+        .describe('One of the owner’s own names. Null for expenses without a name'),
+      vendor: line(200).optional().describe('Whoever was paid, however their name was capitalized'),
+      hasReceipt: z.boolean().optional(),
+      paymentId: id.optional().describe('Every part of one payment'),
       limit: z.number().int().min(1).max(500).default(100),
       offset: z.number().int().min(0).default(0),
     }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
     async read(ctx, input): Promise<ExpenseList> {
-      const atProperty = input.propertyId === null ? 'property_id IS ?2' : '(?2 IS NULL OR property_id = ?2)';
-      const matches = `cluster_id = ?1 AND ${atProperty}
-        AND (?3 IS NULL OR substr(spent_on, 1, 4) = ?3)
-        AND (?4 IS NULL OR category IN (SELECT value FROM json_each(?4)))`;
+      const isAt = (column: string, value: string | null | undefined, at: string) =>
+        value === null ? `e.${column} IS ${at}` : `(${at} IS NULL OR e.${column} = ${at})`;
+      const matches = `e.cluster_id = ?1 AND ${isAt('property_id', input.propertyId, '?2')}
+        AND (?3 IS NULL OR substr(e.spent_on, 1, 4) = ?3)
+        AND (?4 IS NULL OR e.category IN (SELECT value FROM json_each(?4)))
+        AND ${isAt('name_id', input.nameId, '?5')}
+        AND (?6 IS NULL OR trim(e.vendor) = trim(?6) COLLATE NOCASE)
+        AND (?7 IS NULL OR EXISTS (SELECT 1 FROM files WHERE ${filesOf('e')}) = ?7)
+        AND (?8 IS NULL OR e.payment_id = ?8)`;
       const values = [
         ctx.clusterId,
         input.propertyId ?? null,
         input.year === undefined ? null : String(input.year),
         input.category === undefined ? null : JSON.stringify(categoriesIn(input.category)),
+        input.nameId ?? null,
+        input.vendor ?? null,
+        input.hasReceipt === undefined ? null : Number(input.hasReceipt),
+        input.paymentId ?? null,
       ];
       const [totals, page] = await Promise.all([
         ctx.db
           .prepare(
-            `SELECT count(*) AS count, COALESCE(sum(amount_cents), 0) AS cents FROM expenses WHERE ${matches}`,
+            `SELECT count(*) AS count, COALESCE(sum(e.amount_cents), 0) AS cents FROM expenses e WHERE ${matches}`,
           )
           .bind(...values)
           .first<{ count: number; cents: number }>(),
         ctx.db
-          .prepare(`${SELECT_EXPENSE} WHERE ${matches} ORDER BY spent_on DESC, rowid DESC LIMIT ?5 OFFSET ?6`)
+          .prepare(`${SELECT_EXPENSE} WHERE ${matches} ${NEWEST_FIRST} LIMIT ?9 OFFSET ?10`)
           .bind(...values, input.limit, input.offset)
           .all<ExpenseRow>(),
       ]);
       return {
-        expenses: page.results.map(present),
+        expenses: page.results.map(presentExpense),
         count: totals?.count ?? 0,
         total: fromCents(totals?.cents ?? 0),
       };
@@ -190,13 +361,16 @@ export const expenseOperations = [
 
   clusterChange({
     name: 'create_expense',
-    description: 'Record money spent on a rental. Improvements are kept apart because they are depreciated.',
+    description:
+      'Record money spent on a rental. Improvements are kept apart because they are depreciated. When one payment covers several things, such as a mortgage, use create_payment.',
     input: createInput,
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,
     access: 'write',
-    async change(ctx, { clusterId, ...fields }) {
-      await requireProperty(ctx, fields.propertyId);
+    async change(ctx, { clusterId, ...typed }) {
+      await requireProperties(ctx, [typed.propertyId]);
+      const [fields] = await withCategories(ctx, [typed]);
+      if (!fields) throw new Error('An expense always has fields');
       const expenseId = crypto.randomUUID();
       const createdAt = ctx.now.toISOString();
       const row = insertValues({
@@ -212,6 +386,7 @@ export const expenseOperations = [
           ctx.db
             .prepare(`INSERT INTO expenses (${row.columns}) VALUES (${row.placeholders})`)
             .bind(...row.values),
+          ...tieNames(ctx, fields.name ? [{ expenseId, name: fields.name, category: fields.category }] : []),
         ],
         refused: notFound('cluster'),
         summary: `Add expense ${expenseLabel({ ...fields, cents: toCents(fields.amount) })}`,
@@ -223,25 +398,50 @@ export const expenseOperations = [
 
   clusterChange({
     name: 'update_expense',
-    description: 'Change an expense. Send only the fields to change. Null clears an optional field.',
+    description:
+      'Change an expense. Send only the fields to change. Null clears an optional field. On one part of a payment, a new date, vendor, or noReceipt counts for the whole payment.',
     input: updateInput,
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'expenses', input.expenseId),
     access: 'write',
-    async change(ctx, { expenseId, ...fields }) {
-      const { set, values } = assignments(expenseColumns(fields));
-      await requireProperty(ctx, fields.propertyId);
+    async change(ctx, { expenseId, name: newName, ...fields }) {
+      const columns = expenseColumns(fields);
+      if (Object.keys(columns).length === 0 && newName === undefined) {
+        throw new AppError('invalid_input', 'Say what to change.');
+      }
+      await requireProperties(ctx, [fields.propertyId]);
       const before = await findExpense(ctx, expenseId);
+      const now = ctx.now.toISOString();
+      const own = assignments({
+        ...columns,
+        ...(newName === null ? { name_id: null } : {}),
+        updated_at: now,
+      });
+      const { spentOn, vendor, noReceipt } = fields;
+      const common = expenseColumns({ spentOn, vendor, noReceipt });
+      const shared = assignments({ ...common, updated_at: now });
+      const isShared = before.paymentId !== null && Object.keys(common).length > 0;
       return {
         statements: [
           ctx.db
-            .prepare(`UPDATE expenses SET ${set}, updated_at = ? WHERE id = ? AND cluster_id = ?`)
-            .bind(...values, ctx.now.toISOString(), expenseId, ctx.clusterId),
+            .prepare(`UPDATE expenses SET ${own.set} WHERE id = ? AND cluster_id = ?`)
+            .bind(...own.values, expenseId, ctx.clusterId),
+          ...(isShared
+            ? [
+                ctx.db
+                  .prepare(`UPDATE expenses SET ${shared.set} WHERE payment_id = ? AND cluster_id = ?`)
+                  .bind(...shared.values, before.paymentId, ctx.clusterId),
+              ]
+            : []),
+          ...tieNames(
+            ctx,
+            newName ? [{ expenseId, name: newName, category: fields.category ?? before.category }] : [],
+          ),
         ],
         refused: notFound('expense'),
         summary: `Edit expense ${expenseLabel({ ...before, cents: before.amountCents })}`,
         targetId: expenseId,
-        before: present(before),
+        before: presentExpense(before),
         result: { id: expenseId },
       };
     },
@@ -249,23 +449,29 @@ export const expenseOperations = [
 
   clusterChange({
     name: 'delete_expense',
-    description: 'Permanently delete an expense and its receipts.',
+    description:
+      'Permanently delete an expense and its receipts. When it is one part of a payment, the whole payment goes.',
     input: z.strictObject({ expenseId: id }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'expenses', input.expenseId),
     access: 'approval',
     async change(ctx, { expenseId }) {
       const before = await findExpense(ctx, expenseId);
+      const parts = await partsOf(ctx, before);
+      const what =
+        before.paymentCents === null
+          ? `expense ${expenseLabel({ ...before, cents: before.amountCents })}`
+          : `payment ${paymentLabel({ ...before, cents: before.paymentCents }, parts.length)}`;
       return {
         statements: [
           ctx.db
-            .prepare('DELETE FROM expenses WHERE id = ? AND cluster_id = ?')
-            .bind(expenseId, ctx.clusterId),
+            .prepare('DELETE FROM expenses WHERE (id = ?1 OR payment_id = ?2) AND cluster_id = ?3')
+            .bind(expenseId, before.paymentId, ctx.clusterId),
         ],
         refused: notFound('expense'),
-        summary: `Delete expense ${expenseLabel({ ...before, cents: before.amountCents })}${alongWith([before.fileCount, 'file'])}`,
+        summary: `Delete ${what}${alongWith([before.fileCount, 'file'])}`,
         targetId: expenseId,
-        before: present(before),
+        before: parts.length === 1 ? presentExpense(before) : { parts: parts.map(presentExpense) },
         afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
         result: { deleted: true },
       };
@@ -275,22 +481,12 @@ export const expenseOperations = [
   clusterRead({
     name: 'summarize_expenses',
     description:
-      "Add up a year of expenses for each property by IRS Schedule E line. Line numbers are from the 2026 form. Improvements are totaled apart because they are depreciated, not deducted at once. This is a summary for the owner's tax preparer, not tax advice.",
+      "Add up a year of expenses for each property twice: by IRS Schedule E line, and by the owner's own names. Line numbers are from the 2026 form. Improvements are totaled apart because they are depreciated, not deducted at once, and loan principal because it is never deducted. This is a summary for the owner's tax preparer, not tax advice.",
     input: z.strictObject({ clusterId: id, year }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
     async read(ctx, input): Promise<YearSummary> {
-      const { results } = await ctx.db
-        .prepare(
-          `SELECT e.property_id AS propertyId, p.street, p.city, e.category, sum(e.amount_cents) AS cents
-           FROM expenses e LEFT JOIN properties p ON p.id = e.property_id
-           WHERE e.cluster_id = ? AND substr(e.spent_on, 1, 4) = ?
-           GROUP BY e.property_id, e.category
-           ORDER BY p.created_at IS NULL, p.created_at, p.rowid`,
-        )
-        .bind(ctx.clusterId, String(input.year))
-        .all<SummaryRow>();
-      const byProperty = Map.groupBy(results, (row) => row.propertyId);
+      const byProperty = Map.groupBy(await yearOfExpenses(ctx, input.year), (row) => row.propertyId);
       return { year: input.year, properties: [...byProperty.values()].map(summarizeProperty) };
     },
   }),

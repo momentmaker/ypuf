@@ -40,6 +40,7 @@ interface Fixture {
   entryId: string;
   messageId: string;
   lineIds: string[];
+  nameId: string;
   bystander: TestUser;
 }
 
@@ -102,6 +103,51 @@ const CLUSTER_RULES: Record<string, Rule> = {
   },
   update_expense: { role: 'manager', input: (f) => ({ expenseId: f.expenseId, amount: '11.00' }) },
   delete_expense: { role: 'manager', input: (f) => ({ expenseId: f.expenseId }) },
+  create_payment: {
+    role: 'manager',
+    input: (f) => ({
+      clusterId: f.clusterId,
+      spentOn: '2026-05-01',
+      amount: '10.00',
+      parts: [
+        { category: 'mortgage_interest', amount: '6.00' },
+        { category: 'principal', amount: '4.00' },
+      ],
+    }),
+  },
+  split_expense: {
+    role: 'manager',
+    input: (f) => ({
+      expenseId: f.expenseId,
+      parts: [
+        { category: 'repairs', amount: '15.00' },
+        { category: 'supplies', amount: '10.00' },
+      ],
+    }),
+  },
+  list_expense_names: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  create_expense_name: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, name: 'Pool guy', category: 'cleaning_maintenance' }),
+  },
+  update_expense_name: { role: 'manager', input: (f) => ({ nameId: f.nameId, name: 'Fix-it man' }) },
+  delete_expense_name: { role: 'manager', input: (f) => ({ nameId: f.nameId }) },
+  get_tax_worksheet: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
+  check_tax_year: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
+  advise_on_work: {
+    role: 'viewer',
+    input: (f) => ({
+      clusterId: f.clusterId,
+      propertyId: f.propertyId,
+      year: 2026,
+      amount: '900.00',
+      facts: ['replaced'],
+    }),
+  },
+  set_tax_days: {
+    role: 'manager',
+    input: (f) => ({ propertyId: f.propertyId, year: 2026, daysRented: 300 }),
+  },
   summarize_expenses: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
   list_bills: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   create_bill: {
@@ -270,7 +316,9 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     spentOn: '2026-04-01',
     amount: '25.00',
     category: 'repairs',
+    name: 'Handyman',
   });
+  const [name] = await call('list_expense_names', { clusterId });
   const invitation = await call('invite_member', { clusterId, email: 'pending@example.com', role: 'viewer' });
   const bill = await call('create_bill', {
     propertyId: property.id,
@@ -337,6 +385,7 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     entryId: entry.id,
     messageId: note.id,
     lineIds,
+    nameId: name.id,
     bystander,
   };
 }

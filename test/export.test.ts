@@ -97,13 +97,50 @@ describe('export', () => {
     const files = await exportFor(sam);
     const expenses = readText(files, 'My rentals/Expenses.csv').trimEnd().split('\r\n');
     expect(expenses[0]).toBe(
-      'Date,Property,Vendor,Amount,Category,Schedule E line (2026 form),Description,Files',
+      'Date,Property,Vendor,Amount,Your name for it,Category,Schedule E line (2026 form),Description,Part of a payment of,Files',
     );
-    expect(expenses).toContain('2026-06-15,"100 Test Creek Dr, Round Rock",,-5.10,Repairs,14,,');
+    expect(expenses).toContain('2026-06-15,"100 Test Creek Dr, Round Rock",,-5.10,,Repairs,14,,,');
     const summary = readText(files, 'My rentals/Schedule E summary.csv').trimEnd().split('\r\n').slice(1);
     expect(summary).toEqual([
       '2025,"100 Test Creek Dr, Round Rock",,Improvement (depreciated),900.00',
       '2026,"100 Test Creek Dr, Round Rock",14,Repairs,40.00',
+    ]);
+  });
+
+  it('writes the owner’s own names, and which parts were one payment', async () => {
+    // #given
+    const { sam, call, clusterId, property } = await setUp();
+    const { expenseIds } = await call('create_payment', {
+      clusterId,
+      propertyId: property.id,
+      spentOn: '2026-06-01',
+      vendor: 'First Bank',
+      amount: '1342.10',
+      parts: [
+        { name: 'House loan', category: 'mortgage_interest', amount: '912.40' },
+        { category: 'principal', amount: '429.70' },
+      ],
+    });
+    const link = await call('create_upload', {
+      clusterId,
+      kind: 'receipt',
+      name: 'statement.jpg',
+      expenseId: expenseIds[1],
+    });
+    await sendFile(link.uploadUrl, JPEG);
+
+    // #when
+    const rows = readText(await exportFor(sam), 'My rentals/Expenses.csv')
+      .trimEnd()
+      .split('\r\n')
+      .slice(1);
+
+    // #then
+    const receipt =
+      '"My rentals/100 Test Creek Dr, Round Rock/Receipts/2026-06-01 First Bank 1342.10 statement.jpg"';
+    expect(rows).toEqual([
+      `2026-06-01,"100 Test Creek Dr, Round Rock",First Bank,912.40,House loan,"Mortgage interest paid to banks, etc.",12,,1342.10,${receipt}`,
+      `2026-06-01,"100 Test Creek Dr, Round Rock",First Bank,429.70,,Loan principal,,,1342.10,${receipt}`,
     ]);
   });
 

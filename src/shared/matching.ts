@@ -39,6 +39,7 @@ interface PastExpense {
   description: string;
   propertyId: string | null;
   category: CategoryId;
+  name: string | null;
   vendor: string | null;
 }
 
@@ -54,7 +55,14 @@ export type Suggestion = { isSure: boolean } & (
   | { as: 'rent'; leaseId: string }
   | { as: 'bill'; billId: string }
   | { as: 'booked'; expenseId: string }
-  | { as: 'expense'; propertyId: string | null; category: CategoryId; vendor: string | null }
+  | {
+      as: 'expense';
+      propertyId: string | null;
+      category: CategoryId;
+      /** The owner's own word for it. */
+      name: string | null;
+      vendor: string | null;
+    }
 );
 
 /** Words that banks put around the name of the other side. */
@@ -132,8 +140,8 @@ function suggestCost(line: BankLine, { bills, expenses, past }: Books): Suggesti
   const before =
     seller === '' ? undefined : past.find(({ description }) => otherSide(description) === seller);
   if (!before) return null;
-  const { propertyId, category, vendor } = before;
-  return { as: 'expense', propertyId, category, vendor, isSure: false };
+  const { propertyId, category, name, vendor } = before;
+  return { as: 'expense', propertyId, category, name, vendor, isSure: false };
 }
 
 /** What a line on a bank statement most likely is. Null when it takes a person to say. */

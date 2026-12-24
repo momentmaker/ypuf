@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactElement, useRef, useState } from 'react';
+import { type FormEvent, Fragment, type ReactElement, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { dollars } from '../../shared/money.ts';
@@ -12,11 +12,13 @@ import { usePropertyNames } from '../properties.ts';
 import { isMailEmpty } from '../street/words.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
-import { ExpenseInputs, type PropertyChoice } from '../ui/ExpenseInputs.tsx';
+import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { SplitPayment } from '../ui/SplitPayment.tsx';
+import { OfferWorkAdvice } from '../ui/WorkAdvice.tsx';
 
 const MOST_ROWS = 500;
 
@@ -173,7 +175,7 @@ function ReceiptsToFile({ cluster, title, today }: { cluster: Cluster; title: st
   );
 }
 
-const inColumn = (name: keyof Draft, label: string, input: ReactElement) => (
+const inColumn = (name: InputName, label: string, input: ReactElement) => (
   <div key={name} className={`field cell-${name}`}>
     {/* biome-ignore lint/a11y/noLabelWithoutControl: the input is passed in */}
     <label>
@@ -219,11 +221,21 @@ function FileReceipt({ file, start, properties, past, today, onFiled }: FileRece
       <Preview file={file} />
       <form className="form" onSubmit={submit}>
         <ExpenseInputs
+          clusterId={file.clusterId}
           draft={draft}
           onChange={setDraft}
           properties={properties}
           past={past}
-          place={inColumn}
+          place={(name, label, input) =>
+            name === 'name' ? (
+              <Fragment key={name}>
+                {inColumn(name, label, input)}
+                <TaxLineInputs draft={draft} onChange={setDraft} />
+              </Fragment>
+            ) : (
+              inColumn(name, label, input)
+            )
+          }
         />
         {draft.category && <p className="hint">Covers {CATEGORIES[draft.category].covers}.</p>}
         {twin && !created.current && (
@@ -246,6 +258,25 @@ function FileReceipt({ file, start, properties, past, today, onFiled }: FileRece
           <button type="submit" className="button" disabled={save.isBusy || attach.isBusy}>
             {save.isBusy ? 'Filing…' : 'File it'}
           </button>
+          {!created.current && (
+            <SplitPayment
+              clusterId={file.clusterId}
+              properties={properties}
+              past={past}
+              draft={draft}
+              onDone={async ({ id, spentOn }) => {
+                created.current = id;
+                await attachTo(id);
+                onFiled(nextDraft({ ...draft, spentOn }));
+              }}
+            />
+          )}
+          <OfferWorkAdvice
+            clusterId={file.clusterId}
+            draft={draft}
+            isRecorded={created.current !== null}
+            onChange={setDraft}
+          />
           <Confirm
             label="Throw it away"
             question="Throw this receipt away?"

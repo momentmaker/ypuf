@@ -148,8 +148,8 @@ describe('answers about bank lines', () => {
     ['an expense in the books', { as: 'booked', expenseId: 'e' }, { expenseId: 'e' }],
     [
       'a new expense',
-      { as: 'expense', propertyId: null, category: 'repairs', vendor: 'Ace' },
-      { propertyId: null, category: 'repairs', vendor: 'Ace' },
+      { as: 'expense', propertyId: null, category: 'repairs', name: 'Plumber', vendor: 'Ace' },
+      { propertyId: null, category: 'repairs', name: 'Plumber', vendor: 'Ace' },
     ],
   ] as const)('send back what ypuf suggested: %s', (_, suggestion, rest) => {
     const answer = suggestedAnswer(line({ ...suggestion, isSure: true }));

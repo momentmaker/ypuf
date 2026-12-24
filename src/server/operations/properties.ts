@@ -50,6 +50,20 @@ const optionalFields = {
   yearBuilt: year.nullable().optional(),
   purchasedOn: date.nullable().optional(),
   purchasePrice: price.nullable().optional(),
+  landSharePercent: z
+    .number()
+    .min(0)
+    .max(100)
+    .multipleOf(0.01)
+    .nullable()
+    .optional()
+    .describe(
+      "The land's part of the price, which is never depreciated. Usually the county's land value divided by its total value when the place was bought",
+    ),
+  inServiceOn: date
+    .nullable()
+    .optional()
+    .describe('The day it was first ready to rent. Leave out when that is the day it was bought'),
   notes: paragraph.nullable().optional(),
   house: house.nullable().optional(),
 };
@@ -75,7 +89,8 @@ type PropertyFields = Omit<z.infer<typeof updateInput>, 'propertyId'>;
 const SELECT_PROPERTY = `
   SELECT p.id, p.cluster_id AS clusterId, p.account_id AS accountId, p.street, p.city, p.state, p.zip, p.county,
          p.kind, p.building, p.nickname, p.bedrooms, p.bathrooms, p.square_feet AS squareFeet, p.year_built AS yearBuilt,
-         p.purchased_on AS purchasedOn, p.purchase_price_cents AS purchasePriceCents, p.notes,
+         p.purchased_on AS purchasedOn, p.purchase_price_cents AS purchasePriceCents,
+         p.land_share_basis_points / 100.0 AS landSharePercent, p.in_service_on AS inServiceOn, p.notes,
          p.house_json AS houseJson, ${UNITS_OF_P} AS unitsJson,
          p.created_at AS createdAt, p.updated_at AS updatedAt
   FROM properties p`;
@@ -103,6 +118,11 @@ export function propertyColumns(fields: PropertyFields): Row {
     purchased_on: fields.purchasedOn,
     purchase_price_cents:
       typeof fields.purchasePrice === 'string' ? toCents(fields.purchasePrice) : fields.purchasePrice,
+    land_share_basis_points:
+      typeof fields.landSharePercent === 'number'
+        ? Math.round(fields.landSharePercent * 100)
+        : fields.landSharePercent,
+    in_service_on: fields.inServiceOn,
     notes: fields.notes,
     house_json: fields.house ? JSON.stringify(fields.house) : fields.house,
   });
