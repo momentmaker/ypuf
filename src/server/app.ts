@@ -315,6 +315,21 @@ export function createApp(dependencies: AppDependencies) {
 
   app.all('/mcp', (c) => handleAgentRequest(authFor(c.env), baseContext(c.env, dependencies), c.req.raw));
 
+  /**
+   * Cloudflare serves the files of the website by itself and only asks here about an address that isn't one. That's a
+   * page, or a file from a version that hasn't reached this server yet. Answering the second with a page would break
+   * the site for that person, because their browser keeps what it gets for a script.
+   */
+  app.notFound(async (c) => {
+    const { pathname } = new URL(c.req.url);
+    const isPage = c.req.method === 'GET' && !NOT_A_PAGE.test(pathname);
+    if (!isPage) return c.text('Not found', 404, { 'cache-control': 'no-store' });
+    const page = await dependencies.readWebsite(c.env, c.req.raw.headers);
+    const response = new Response(page.body, page);
+    if (pathname.startsWith('/unit/')) response.headers.set('x-robots-tag', 'noindex');
+    return response;
+  });
+
   app.onError((error, c) => {
     if (error instanceof AppError) {
       if (error.code === 'too_many_tries') c.header('X-Retry-After', String(CHECK_PERIOD_SECONDS));
@@ -326,6 +341,9 @@ export function createApp(dependencies: AppDependencies) {
 
   return app;
 }
+
+/** What the server answers itself, and files, which have an ending such as .js. */
+const NOT_A_PAGE = /^\/(api|mcp|agent|\.well-known)(\/|$)|\.\w+$/;
 
 const pretty = (result: unknown): string => JSON.stringify(result, null, 2);
 

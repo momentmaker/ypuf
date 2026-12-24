@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { browser, ORIGIN, sentEmails, UNDELIVERABLE } from './browser.ts';
+import { browser, ORIGIN, sentEmails, UNDELIVERABLE, WEBSITE } from './browser.ts';
 import { HTML, JPEG } from './samples.ts';
 import { propertyInput } from './support.ts';
 
@@ -210,5 +210,27 @@ describe('files over the web', () => {
       /^attachment; filename="ypuf-export-\d{4}-\d\d-\d\d\.zip"$/,
     );
     expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(200);
+  });
+});
+
+describe('the website', () => {
+  const open = (path: string) => browser().fetch(path);
+
+  it('is the same file for every page, and the browser works out which one', async () => {
+    const response = await open('/properties/abc/edit');
+    expect([response.status, await response.text()]).toEqual([200, WEBSITE]);
+  });
+
+  it('never takes the place of a file that is missing, which a browser would keep for a year', async () => {
+    const response = await open('/assets/App-from-the-next-version.js');
+    expect([response.status, response.headers.get('cache-control')]).toEqual([404, 'no-store']);
+  });
+
+  it('never takes the place of an answer from the server', async () => {
+    expect((await open('/api/nothing-here')).status).toBe(404);
+  });
+
+  it('keeps stickers out of search engines', async () => {
+    expect((await open('/unit/abc')).headers.get('x-robots-tag')).toBe('noindex');
   });
 });

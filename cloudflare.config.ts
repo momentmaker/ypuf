@@ -15,9 +15,9 @@ export default defineConfig(({ mode }) => {
       observability: { enabled: true },
       ...(hosting.runNear && { placement: { region: hosting.runNear } }),
       domains: isOnOwnDomain ? [hostname] : [],
-      // Only these addresses reach the server. Everything else is the website.
+      // Cloudflare serves the files of the website. These addresses, and any that isn't a file, reach the server.
       assets: {
-        notFoundHandling: 'single-page-application',
+        notFoundHandling: 'none',
         runWorkerFirst: ['/api/*', '/mcp', '/agents.md', '/agent', '/agent/*', '/.well-known/*'],
       },
       // Hourly: backs up whoever is due, and removes the bytes of deleted files and expired upload links.

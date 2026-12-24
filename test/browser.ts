@@ -7,6 +7,8 @@ export const ORIGIN = 'http://localhost:8787';
 
 export const sentEmails: EmailMessage[] = [];
 
+export const WEBSITE = '<!doctype html><title>ypuf</title>';
+
 /** Email to this address never goes out. */
 export const UNDELIVERABLE = 'undeliverable@example.com';
 
@@ -16,6 +18,7 @@ const app = createApp({
     sentEmails.push(message);
   },
   readPicture: async () => new Response(JPEG).body,
+  readWebsite: async () => new Response(WEBSITE),
   askWeather: async () => {
     throw new Error('There is no weather in the tests');
   },

@@ -11,6 +11,8 @@ export interface AppDependencies {
   sendEmail: (env: Env, message: EmailMessage) => Promise<void>;
   /** One of the pictures in public/demo. */
   readPicture: (env: Env, name: string) => Promise<ReadableStream<Uint8Array> | null>;
+  /** The one file behind every page of the website. */
+  readWebsite: (env: Env, headers: Headers) => Promise<Response>;
   askWeather: AccountContext['askWeather'];
 }
 

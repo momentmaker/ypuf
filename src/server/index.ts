@@ -32,6 +32,7 @@ const dependencies: AppDependencies = {
     const response = await env.ASSETS.fetch(new URL(`/demo/${name}`, env.APP_URL));
     return response.ok ? response.body : null;
   },
+  readWebsite: (env, headers) => env.ASSETS.fetch(new URL('/', env.APP_URL), { headers }),
   askWeather: askNationalWeatherService,
 };
 
