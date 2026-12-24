@@ -18,7 +18,7 @@ const USUAL_BILLS: Record<string, CategoryId> = {
   Utilities: 'utilities',
 };
 
-function amountOrNull(typed: string): string | null {
+export function amountOrNull(typed: string): string | null {
   if (typed.trim() === '') return null;
   const amount = readAmount(typed);
   if (amount === null) throw new ApiError('invalid_input', 'Write the amount like 45.10.');

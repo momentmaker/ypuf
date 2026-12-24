@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import {
+  contactLink,
+  needsOwner,
+  phoneLink,
+  progressOf,
+  rangeWords,
+  verdictWords,
+} from '../../src/client/repairs.ts';
+import type { Repair } from '../../src/shared/repairs.ts';
+
+const TODAY = '2026-12-23';
+
+const repair = (fields: Partial<Repair> = {}) => ({
+  status: 'new' as const,
+  urgency: 'normal' as const,
+  isUnseen: false,
+  scheduledOn: null,
+  doneOn: null,
+  vendor: null,
+  ...fields,
+});
+
+describe('needsOwner', () => {
+  it.each([
+    ['a report nobody has seen', { isUnseen: true }, true],
+    ['an urgent one with nobody coming', { urgency: 'urgent' }, true],
+    ['an urgent one with a day set', { urgency: 'urgent', status: 'scheduled' }, false],
+    ['an ordinary one', {}, false],
+    ['a finished one', { urgency: 'urgent', status: 'done' }, false],
+  ] as const)('for %s', (_, fields, expected) => {
+    expect(needsOwner(repair(fields))).toBe(expected);
+  });
+});
+
+describe('progressOf', () => {
+  it.each([
+    [{}, 'Not scheduled yet'],
+    [{ urgency: 'urgent' }, 'Nobody is coming yet'],
+    [{ scheduledOn: '2026-12-28', vendor: 'Night Owl Plumbing' }, 'Night Owl Plumbing comes Dec 28'],
+    [{ scheduledOn: TODAY }, 'Someone comes today'],
+    [{ scheduledOn: '2026-12-20', doneOn: '2026-12-21' }, 'Fixed Dec 21'],
+  ] as const)('says where %j stands', (fields, words) => {
+    expect(progressOf(repair(fields), TODAY)).toEqual({ words, isLate: false });
+  });
+
+  it('points out a visit that should have happened', () => {
+    expect(progressOf(repair({ scheduledOn: '2026-12-20' }), TODAY)).toEqual({
+      words: 'Someone was due Dec 20',
+      isLate: true,
+    });
+  });
+});
+
+describe('contactLink', () => {
+  it.each([
+    ['dana@example.com', 'mailto:dana@example.com'],
+    ['(512) 555-0142', 'tel:5125550142'],
+    ['+1 512.555.0142', 'tel:+15125550142'],
+  ])('makes %s something to tap', (contact, link) => {
+    expect(contactLink(contact)).toBe(link);
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'https://evil.example',
+    'dana@example.com?bcc=everyone@evil.example',
+    'dana@example.com,other@evil.example',
+    'the blue door, knock twice',
+    '911',
+  ])('leaves %s as plain words', (contact) => {
+    expect(contactLink(contact)).toBeNull();
+  });
+});
+
+describe('phoneLink', () => {
+  it('keeps short numbers the owner wrote', () => {
+    expect(phoneLink('3-1-1')).toBe('tel:311');
+  });
+});
+
+describe('price words', () => {
+  const range = { low: '1600.00', typical: '1800.00', high: '2000.00' };
+
+  it('leaves out cents nobody needs', () => {
+    expect(rangeWords(range)).toBe('$1,600 to $2,000');
+  });
+
+  it('gives one amount when everyone paid about the same', () => {
+    expect(rangeWords({ low: '90.00', typical: '90.00', high: '90.00' })).toBe('about $90');
+  });
+
+  it('says what to do about a high quote', () => {
+    expect(verdictWords('high', range)).toBe(
+      'That’s high. Most landlords around there paid $1,600 to $2,000. Get another quote.',
+    );
+  });
+});

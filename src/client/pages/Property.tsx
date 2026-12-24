@@ -19,6 +19,7 @@ import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { NeedAction } from '../ui/NeedAction.tsx';
+import { PropertyRepairs } from '../ui/PropertyRepairs.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
@@ -46,7 +47,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
   const { id, clusterId, street, city, state, zip } = property;
   const today = localDate(new Date());
   const { canWrite } = useRole(clusterId);
-  const looseEnds = needs.filter(({ kind }) => kind !== 'bill');
+  const looseEnds = needs.filter(({ kind }) => kind !== 'bill' && kind !== 'repair');
   useScrollToHash();
   return (
     <Page
@@ -68,6 +69,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
           {looseEnds.length > 0 && (
             <LooseEnds needs={looseEnds} property={property} today={today} canWrite={canWrite} />
           )}
+          <PropertyRepairs property={property} today={today} canWrite={canWrite} />
         </div>
         <div>
           <Year property={property} />
@@ -305,7 +307,7 @@ function Files({ property, canWrite }: PartProps) {
       ),
     ),
   );
-  const files = data?.filter(({ kind }) => kind !== 'receipt');
+  const files = data?.filter(({ kind, repairId }) => kind !== 'receipt' && repairId === null);
   return (
     <Section
       title="Photos and papers"

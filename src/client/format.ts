@@ -111,11 +111,18 @@ const DONE: Record<string, string> = {
   Discard: 'Discarded',
   Disconnect: 'Disconnected',
   Edit: 'Edited',
+  Finish: 'Finished',
   Invite: 'Invited',
   Join: 'Joined',
   Pay: 'Paid',
   Remove: 'Removed',
   Rename: 'Renamed',
+  Reopen: 'Reopened',
+  Replace: 'Replaced',
+  Schedule: 'Scheduled',
+  Set: 'Set',
+  Share: 'Shared',
+  Stop: 'Stopped',
   Transfer: 'Transferred',
 };
 
