@@ -2,7 +2,7 @@
 
 You get your own ypuf at your own address, in your own Cloudflare account. Nobody else can see your records, and there are no limits unless you set them. Plan on about half an hour, most of it making accounts.
 
-> These steps were rehearsed without an account. Nobody has followed them on a brand-new Cloudflare account yet. If a step doesn't match what you see, please open an issue.
+> [demo.ypuf.com](https://demo.ypuf.com) was put online with these steps. Nobody has followed them on a brand-new Cloudflare account yet, or tried them with real email. If a step doesn't match what you see, please open an issue.
 
 ## What it costs
 
@@ -50,6 +50,14 @@ pnpm exec cf r2 buckets create --name ypuf-files
 ```
 
 The first one prints a `uuid`. You need it next.
+
+Cloudflare picks the city the database lives in, and you can't move it afterwards. To see which one you got, run this and look for `served_by_colo`, an airport code:
+
+```sh
+pnpm exec cf d1 query <the uuid> --sql "select 1"
+```
+
+ypuf is fastest when it runs in the same city, which is what `runNear` below is for. `IAD` is Virginia, so that's `aws:us-east-1`. If yours is far from any cloud region, such as `MIA`, delete the empty database and make it again.
 
 **4. Fill in your settings**
 
@@ -150,8 +158,6 @@ If a load stops partway, run the same command again with `--resume`. Until it's 
 
 **When to load again.** Twice a year. In April, once the counties send out notices, load the new values with `--preliminary` at the end. In fall, when the final ones are out, load them without it. The deadline and the tax year follow what you loaded, so don't load spring values before the notices go out.
 
-> Only the copy on our own computer has been loaded so far. Nobody has tried `--remote` yet. If it doesn't match what you see, please open an issue.
-
 **Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file and run `pnpm counties made-up <the file> --remote`. `scripts/counties/made-up.example.json` has the demo's three rentals. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county takes its made-up homes away, so put them back afterwards. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
 
 ## Run a demo
@@ -173,7 +179,7 @@ The demo is ypuf with one setting changed. Anyone can open it without signing up
    HOSTING=demo pnpm ship
    ```
 
-For the property tax pages, make a counties database for it too, as in [Property taxes](#property-taxes), and load `scripts/counties/made-up.example.json` last. The first visitor of the day waits a few seconds while the rentals are made up. Everyone after that gets a copy at once.
+For the property tax pages, make a counties database for it too, as in [Property taxes](#property-taxes), and load `scripts/counties/made-up.example.json` last. The very first visitor waits about ten seconds while the rentals are made up. Everyone after that gets a copy in a second or two. A fresh set is made every day in the background.
 
 ## Update it
 

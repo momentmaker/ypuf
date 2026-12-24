@@ -45,7 +45,7 @@ Leaving is easy: one export holds every record, receipt, and photo in formats th
 - Agents draft. A person approves anything that deletes, contacts a tenant, invites someone, or changes access.
 - ypuf never moves money and never files a protest for the owner.
 - Terms: "cluster" (a shared group of properties), "playbook" (step-by-step instructions any agent can follow).
-- Built so far: everything in the README under "What works today". It isn't hosted anywhere yet.
+- Built so far: everything in the README under "What works today". The demo is at demo.ypuf.com. ypuf.com itself isn't open yet.
 - Undecided: the storage limit per account and future prices. Do not show prices.
 
 ## Brand Commitments

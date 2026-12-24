@@ -4,7 +4,7 @@
 
 ![A street at night with three houses. Their windows are lit because each one needs something, such as a property tax bill due January 31.](docs/street.png)
 
-> Early days. It works on your own computer, and it isn't hosted anywhere yet.
+> **Try it at [demo.ypuf.com](https://demo.ypuf.com).** Made-up rentals, no sign-up, and an AI to ask. It's early days: you can host your own, but you can't open an account at ypuf.com yet.
 
 ## What works today
 
@@ -32,7 +32,7 @@
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 - **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
 
-- **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. `pnpm demo` runs it on your computer.
+- **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. It's at [demo.ypuf.com](https://demo.ypuf.com), and `pnpm demo` runs it on your computer.
 
 What's next is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
