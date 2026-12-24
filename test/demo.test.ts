@@ -53,7 +53,14 @@ async function newestSample(): Promise<{ userId: string; clusterId: string }> {
   return row;
 }
 
-beforeAll(() => refreshSample(demoAt(new Date())), 60_000);
+async function loadMadeUpHomes(): Promise<void> {
+  const homes = madeUpHomes.homes as MadeUpHome[];
+  for (const statement of madeUpSql(madeUpHomes.taxYear, homes, new Date()).split(/;\n?/).filter(Boolean)) {
+    await env.COUNTIES?.prepare(statement).run();
+  }
+}
+
+beforeAll(() => Promise.all([refreshSample(demoAt(new Date())), loadMadeUpHomes()]), 60_000);
 
 describe('a regular install', () => {
   it('has no demo', async () => {
@@ -108,12 +115,8 @@ describe('a visitor', () => {
     expect([...mine].filter((id) => theirs.has(id))).toEqual([]);
   });
 
-  it('sees which rentals the county values too high, once the made-up homes are loaded', async () => {
+  it('sees which rentals the county values too high', async () => {
     // #given
-    const homes = madeUpHomes.homes as MadeUpHome[];
-    for (const statement of madeUpSql(madeUpHomes.taxYear, homes, new Date()).split(/;\n?/).filter(Boolean)) {
-      await env.COUNTIES?.prepare(statement).run();
-    }
     const { visitor } = await visit();
     // #when
     const { body } = await visitor.op('list_tax_cases', { clusterId: await clusterOf(visitor) });
@@ -231,6 +234,24 @@ describe('the demo’s AI', () => {
     const { body: after } = await visitor.op('list_bank_lines', { clusterId });
     // #then
     expect([before.lines.length, after.lines.length]).toEqual([5, 3]);
+  });
+
+  it('says which rentals the county charges too much for', async () => {
+    const { visitor } = await visit();
+    const { answer } = await ask(visitor, 'county');
+    expect(answer.says).toMatch(/^Yes, on 2 of 3\..*\$487,000.*Cedar townhouse looks fair/s);
+  });
+
+  it('fills in what the tax sheet is missing, and asks about the rest', async () => {
+    // #given
+    const { visitor } = await visit();
+    // #when
+    const { answer } = await ask(visitor, 'taxes');
+    // #then
+    const { body } = await visitor.op('list_properties', { clusterId: await clusterOf(visitor) });
+    const cedar = body.find(({ nickname }: { nickname: string }) => nickname === 'Cedar townhouse');
+    expect(cedar.landSharePercent).toBe(21.1);
+    expect(answer.says).toContain('repair or improvement?');
   });
 
   it('is told apart from the visitor in the log', async () => {

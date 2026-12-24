@@ -8,6 +8,8 @@ export const DEMO_ASKS = {
   listing: 'Get the ad for Unit C ready to post.',
   quote: 'Is the water heater quote fair?',
   renewal: 'Dana and Lee’s lease ends soon. Offer them another year.',
+  county: 'Is the county charging me too much?',
+  taxes: 'Get me ready for tax time.',
 } as const;
 
 export type DemoAskId = keyof typeof DEMO_ASKS;
@@ -29,6 +31,10 @@ export interface DemoAnswer {
   isWaiting: boolean;
 }
 
+/** What anyone may know about this ypuf before they sign in. */
 export interface Site {
   isDemo: boolean;
+  /** Anyone may make an account here. */
+  isOpen: boolean;
+  contactEmail: string | null;
 }

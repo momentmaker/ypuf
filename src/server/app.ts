@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
-import { DEMO_ASK_IDS } from '../shared/demo.ts';
+import { DEMO_ASK_IDS, type Site } from '../shared/demo.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
 import { type Auth, createAuth } from './auth.ts';
@@ -167,7 +167,10 @@ export function createApp(dependencies: AppDependencies) {
     c.json(await receiveReport(baseContext(c.env, dependencies), c.req.param('token'), c.req.raw.body), 201),
   );
 
-  app.get('/api/site', (c) => c.json({ isDemo: readSettings(c.env).isDemo }));
+  app.get('/api/site', (c) => {
+    const { isDemo, people, contactEmail } = readSettings(c.env);
+    return c.json({ isDemo, isOpen: people === null, contactEmail } satisfies Site);
+  });
 
   app.post('/api/demo', async (c) =>
     welcomeGuest(demoContext(c.env, dependencies), authFor(c.env), c.req.raw),

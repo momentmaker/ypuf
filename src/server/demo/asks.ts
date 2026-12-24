@@ -12,25 +12,10 @@ import type {
 } from '../../shared/records.ts';
 import type { PriceAnswer, Repair, Vendor } from '../../shared/repairs.ts';
 import { STATE_RULES } from '../../shared/state-rules.ts';
+import { type Answer, done, inLines, type Script, type Use } from './script.ts';
 import { spokenDay } from './spoken.ts';
 import type { Stage } from './stage.ts';
-
-type Answer = Omit<DemoAnswer, 'steps'>;
-
-/** Runs an operation as the AI, and notes in plain words what for. */
-type Use = <Result = { id: string }>(
-  words: string,
-  tool: string,
-  input?: Record<string, unknown>,
-) => Promise<Result>;
-
-type Script = (use: Use, stage: Stage) => Promise<Answer>;
-
-const done = (says: string, to: string, label: string): Answer => ({
-  says,
-  next: { to, label },
-  isWaiting: false,
-});
+import { county, taxes } from './tax-asks.ts';
 
 const ALREADY = 'That’s already taken care of. Start the demo over to watch me do it again.';
 
@@ -60,9 +45,7 @@ const week: Script = async (use, { day }) => {
   const first = needs.slice(0, 4).map(({ at, title }) => `• ${at}: ${title}`);
   const rest = needs.length - first.length;
   return done(
-    [`${needs.length} things. These come first:`, ...first, rest > 0 && `The other ${rest} can wait.`]
-      .filter(Boolean)
-      .join('\n'),
+    inLines(`${needs.length} things. These come first:`, ...first, rest > 0 && `The other ${rest} can wait.`),
     '/',
     'See your street',
   );
@@ -275,6 +258,8 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   listing,
   quote,
   renewal,
+  county,
+  taxes,
 };
 
 /** Plays the part of an AI. What it says is written here. What it does is real, and it can do no more than any AI. */

@@ -8,6 +8,7 @@
   "packageManager": "pnpm@10.18.2",
   "scripts": {
     "dev": "vite",
+    "demo": "DEMO=on vite",
     "build": "vite build",
     "preview": "vite preview",
     "db:local": "node scripts/migrate.ts --local",

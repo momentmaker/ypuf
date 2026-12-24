@@ -51,16 +51,16 @@ const HostingSettings = z.strictObject({
 /** What one install of ypuf needs to know about itself. */
 export type Hosting = z.output<typeof HostingSettings>;
 
-export function parseHosting(text: string): Hosting {
-  const parsed = HostingSettings.safeParse(parseJson(text));
-  if (!parsed.success) throw new Error(`hosting.json needs a fix:\n${z.prettifyError(parsed.error)}`);
+export function parseHosting(text: string, file = 'hosting.json'): Hosting {
+  const parsed = HostingSettings.safeParse(parseJson(text, file));
+  if (!parsed.success) throw new Error(`${file} needs a fix:\n${z.prettifyError(parsed.error)}`);
   return parsed.data;
 }
 
-function parseJson(text: string): unknown {
+function parseJson(text: string, file: string): unknown {
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw new Error('hosting.json is not valid JSON', { cause: error });
+    throw new Error(`${file} is not valid JSON`, { cause: error });
   }
 }

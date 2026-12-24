@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { ON_THIS_COMPUTER, readHosting } from './hosting.ts';
+import { HOSTING_FILE, ON_THIS_COMPUTER, readHosting } from './hosting.ts';
 
 /** Loading a county lists hundreds of files. */
 const MAX_OUTPUT = 64 * 1024 * 1024;
@@ -30,9 +30,9 @@ export function d1(
   database: DatabaseName = 'records',
 ): string {
   const hosting = hostingFor(where);
-  if (!hosting) throw new Error('There is no hosting.json yet. See docs/self-hosting.md.');
+  if (!hosting) throw new Error(`There is no ${HOSTING_FILE} yet. See docs/self-hosting.md.`);
   const databaseId = database === 'records' ? hosting.databaseId : hosting.countiesDatabaseId;
-  if (!databaseId) throw new Error('hosting.json has no countiesDatabaseId. See docs/self-hosting.md.');
+  if (!databaseId) throw new Error(`${HOSTING_FILE} has no countiesDatabaseId. See docs/self-hosting.md.`);
   const args = ['d1', ...command, databaseId, ...options, ...(where === '--local' ? ['--local'] : [])];
   return execFileSync('cf', args, {
     encoding: 'utf8',

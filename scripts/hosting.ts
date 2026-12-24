@@ -2,7 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Hosting, parseHosting } from './hosting-settings.ts';
 
-const FILE = join(import.meta.dirname, '..', 'hosting.json');
+/** For a second install, such as a demo: HOSTING=demo reads hosting.demo.json and secrets.demo.env. */
+const INSTALL = process.env.HOSTING ? `.${process.env.HOSTING}` : '';
+export const HOSTING_FILE = `hosting${INSTALL}.json`;
+export const SECRETS_FILE = `secrets${INSTALL}.env`;
+const FILE = join(import.meta.dirname, '..', HOSTING_FILE);
 
 /** While developing. The limits are the ones at ypuf.com, so that they get noticed when they're in the way. */
 export const ON_THIS_COMPUTER: Hosting = {
@@ -14,7 +18,7 @@ export const ON_THIS_COMPUTER: Hosting = {
   people: 'anyone',
   contactEmail: 'upgrade@ypuf.com',
   inboxDomain: '',
-  isDemo: '',
+  isDemo: process.env.DEMO === 'on' ? 'on' : '',
   propertyLimit: '3',
   storageLimitMb: '1024',
   backupRequestsPerHour: '40',
@@ -22,5 +26,5 @@ export const ON_THIS_COMPUTER: Hosting = {
 
 /** The install that this copy of ypuf puts online. Null when it only runs on this computer. */
 export function readHosting(): Hosting | null {
-  return existsSync(FILE) ? parseHosting(readFileSync(FILE, 'utf8')) : null;
+  return existsSync(FILE) ? parseHosting(readFileSync(FILE, 'utf8'), HOSTING_FILE) : null;
 }
