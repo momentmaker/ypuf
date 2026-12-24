@@ -13,7 +13,7 @@ export function safePath(path: string | null): string {
 /** Scripts and data would run here instead of taking the person back to their app. */
 const UNSAFE_PROTOCOLS = ['javascript:', 'data:', 'blob:', 'vbscript:'];
 
-export function safeReturn(url: string | undefined, here: string): string {
+export function safeReturn(url: string | null | undefined, here: string): string {
   const target = url && URL.canParse(url, here) ? new URL(url, here) : null;
   if (!target || UNSAFE_PROTOCOLS.includes(target.protocol)) {
     throw new ApiError('internal', 'That app gave an address we can’t open. Start again there.');

@@ -13,8 +13,14 @@ async function readJson<T>(response: Response): Promise<T> {
   return JSON.parse(text) as T;
 }
 
+interface ConnectOptions {
+  scope?: string;
+  /** For a person who isn't signed in yet. Takes the agent's request, and answers with where to go on. */
+  signIn?: (agentRequest: string) => Promise<string>;
+}
+
 /** Follows the steps a real agent takes: discover, register, ask the person, trade the code for a token. */
-export async function connectAgent(person: Browser, options: { scope?: string } = {}) {
+export async function connectAgent(person: Browser, options: ConnectOptions = {}) {
   const network = browser();
   const scope = options.scope ?? DEFAULT_SCOPE;
   const resource = await readJson<{ authorization_servers: [string] }>(
@@ -47,8 +53,12 @@ export async function connectAgent(person: Browser, options: { scope?: string } 
     code_challenge_method: 'S256',
     resource: `${ORIGIN}/mcp`,
   }).toString();
-  const toConsent = await person.fetch(authorizeUrl.toString());
-  const consentUrl = new URL(toConsent.headers.get('location') ?? 'missing', ORIGIN);
+  const answer = await person.fetch(authorizeUrl.toString());
+  const nextUrl = new URL(answer.headers.get('location') ?? 'missing', ORIGIN);
+  const consentUrl =
+    nextUrl.pathname === '/sign-in' && options.signIn
+      ? new URL(await options.signIn(nextUrl.search.slice(1)), ORIGIN)
+      : nextUrl;
   if (consentUrl.pathname !== '/connect') throw new Error(`Expected the consent page, got ${consentUrl}`);
 
   const consent = await readJson<{ url: string }>(

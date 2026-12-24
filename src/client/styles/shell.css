@@ -76,6 +76,7 @@
   place-items: center;
   min-height: 44px;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .places a:hover,
@@ -185,13 +186,24 @@
   background: var(--page);
 }
 
-@media (max-width: 1040px) {
+@media (max-width: 1180px) {
   .top-bar {
     gap: 22px;
   }
 
   .places {
-    gap: 20px;
+    gap: 18px;
+  }
+}
+
+@media (max-width: 1040px) {
+  .places {
+    gap: 14px;
+  }
+
+  /* It's under More as well, and the bar is full. */
+  .places a[href="/taxes"] {
+    display: none;
   }
 }
 

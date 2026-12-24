@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import type { HouseStyle } from '../../shared/house.ts';
+import { HouseOnLot } from '../street/Lot.tsx';
+import { useSky } from '../street/SkyProvider.tsx';
+import { useMatches } from '../ui/useMatches.ts';
+import { NEIGHBORS } from './Neighbors.tsx';
+
+interface Chore {
+  at: HouseStyle;
+  needs: string;
+  /** Null when the last word is the owner's. */
+  handled: string | null;
+}
+
+/** In the order the lights go out. */
+const EVENING: Chore[] = [
+  { at: 'bungalow', needs: 'The sink leaks', handled: 'Visit on the calendar' },
+  { at: 'farmhouse', needs: 'A pile of receipts', handled: 'Filed for tax time' },
+  { at: 'cottage', needs: 'The county wants more', handled: 'Protest letter ready' },
+  { at: 'ranch', needs: 'Who paid rent?', handled: 'All in the books' },
+  { at: 'two_story', needs: 'An ad to write', handled: 'Ready to post' },
+  { at: 'modern', needs: 'Needs your yes', handled: null },
+];
+
+const HANDLED = EVENING.filter(({ handled }) => handled !== null).length;
+const FIRST_MS = 1800;
+const NEXT_MS = 1100;
+
+/** The street doing what ypuf is for: one light after another goes out, until one waits for the owner. */
+export function LightsOut() {
+  const { season } = useSky();
+  const isStill = useMatches('(prefers-reduced-motion: reduce)');
+  const [count, setCount] = useState(0);
+  const out = isStill ? HANDLED : count;
+  useEffect(() => {
+    if (out >= HANDLED) return;
+    const timer = setTimeout(() => setCount(out + 1), out === 0 ? FIRST_MS : NEXT_MS);
+    return () => clearTimeout(timer);
+  }, [out]);
+  return (
+    <div className="street lights-out" aria-hidden="true">
+      {NEIGHBORS.map((house) => {
+        const place = EVENING.findIndex(({ at }) => at === house.style);
+        const chore = EVENING[place];
+        const isOut = place < out;
+        return (
+          <div className={`lot ${isOut ? 'off' : ''}`} key={house.style}>
+            <HouseOnLot house={house} season={season} />
+            <div className="info">
+              <p className="needs">{chore?.needs}</p>
+              {chore?.handled && <p className="handled">{chore.handled}</p>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

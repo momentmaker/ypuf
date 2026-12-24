@@ -40,8 +40,7 @@ export function Sky({ isStrip = false }: SkyProps) {
       <svg className="hills" aria-hidden="true" viewBox="0 0 1440 230" preserveAspectRatio="none">
         <path
           d="M0 230V120c110-26 220-46 330-30s190 40 320 16 240-52 380-24 280 30 410 6v142z"
-          fill={light.far}
-          opacity={0.62}
+          fill={hazy(light)}
         />
       </svg>
       {place.skyline === 'austin' && <AustinSkyline light={light} />}
@@ -51,6 +50,9 @@ export function Sky({ isStrip = false }: SkyProps) {
     </div>
   );
 }
+
+/** Far hills take on the sky behind them. They stay solid, so the moon can set. */
+const hazy = ({ sky, far }: Light): string => mix(sky.at(-1) ?? far, far, 0.62);
 
 interface Spot {
   x: number;

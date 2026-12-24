@@ -90,6 +90,15 @@ describe('loading made-up homes', () => {
     expect(await loadRolls(counties())).toMatchObject([{ county: 'travis', taxYear: 2027 }]);
   });
 
+  it('takes the new year when it is loaded again', async () => {
+    // #given
+    await load([OAK], 2027);
+    // #when
+    await load([OAK], 2026);
+    // #then
+    expect((await caseFor(OAK)).home.taxYear).toBe(2026);
+  });
+
   it('follows the real values when the county has them', async () => {
     // #given
     await seedCounty({ homes: [HOME], roll: { county: 'travis', taxYear: 2026 } });

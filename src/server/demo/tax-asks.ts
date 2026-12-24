@@ -25,12 +25,13 @@ export const county: Script = async (use, { clusterId, day }) => {
       'See the numbers',
     );
   }
+  const isOpen = first.season?.isOpen ?? false;
   for (const one of high) {
     const { propertyId } = one;
-    await use(`Wrote the letter for ${nameOf(one)}, with the evidence`, 'get_protest_packet', {
-      propertyId,
-      today,
-    });
+    const words = isOpen
+      ? `Wrote the letter for ${nameOf(one)}, with the evidence`
+      : `Checked the homes behind the number for ${nameOf(one)}`;
+    await use(words, 'get_protest_packet', { propertyId, today });
   }
   const lines = high.map((one) => {
     const { home, opinion, savings } = one.case;
@@ -42,7 +43,9 @@ export const county: Script = async (use, { clusterId, day }) => {
       `Yes, on ${high.length} of ${cases.length}.`,
       ...lines,
       fair.length > 0 && `${fair.map(nameOf).join(' and ')} looks fair, so I’d leave that alone.`,
-      `The letters are ready. You sign and send them, because only an owner can. The next deadline is ${spokenDay(nextSeason.deadline)}.`,
+      isOpen
+        ? `The letters are ready. You sign and send them, because only an owner can. The last day is ${spokenDay(nextSeason.deadline)}.`
+        : `It’s too late to protest ${first.case.home.taxYear}, but new values come in April. Ask me again then, and I’ll write the letters for you to sign. The last day for those is ${spokenDay(nextSeason.deadline)}.`,
     ),
     `/taxes/${first.propertyId}`,
     'See the case',
@@ -52,7 +55,8 @@ export const county: Script = async (use, { clusterId, day }) => {
 /** What the AI can't decide by itself. */
 const QUESTIONS: CheckKind[] = ['may_be_improvement', 'whole_mortgage', 'contractor'];
 
-const sumOf = (amounts: (string | null)[]) => amounts.reduce((sum, amount) => sum + Number(amount ?? 0), 0);
+const sumOf = (amounts: (string | null)[]) =>
+  Math.round(amounts.reduce((sum, amount) => sum + Number(amount ?? 0), 0));
 
 export const taxes: Script = async (use, { clusterId, day }) => {
   const year = yearToWorkOn(day(0));

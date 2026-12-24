@@ -67,12 +67,22 @@ describe('a regular install', () => {
     expect((await browser().postJson('/api/demo', {})).status).toBe(404);
   });
 
+  it('says so to strangers', async () => {
+    const site = await (await browser().fetch('/api/site')).json();
+    expect(site).toEqual({ isDemo: false, isOpen: true, contactEmail: 'more@example.com' });
+  });
+
   it('lets nobody in without an email address', async () => {
     expect((await browser().postJson('/api/auth/sign-in/anonymous', {})).status).toBe(404);
   });
 });
 
 describe('a visitor', () => {
+  it('is told it’s a demo before opening it', async () => {
+    const site = await (await browser(DEMO).fetch('/api/site')).json();
+    expect(site).toMatchObject({ isDemo: true });
+  });
+
   it('is let in with one request, and finds rentals that need something', async () => {
     // #given
     const { visitor, response } = await visit();
@@ -87,6 +97,12 @@ describe('a visitor', () => {
         ['Cedar townhouse', true],
       ]),
     );
+  });
+
+  it('has room to add a rental of their own', async () => {
+    const { visitor } = await visit();
+    const { body } = await visitor.op('get_account');
+    expect(body.propertyLimit - body.propertiesUsed).toBe(3);
   });
 
   it('gets a copy of everything in the sample', async () => {
@@ -166,6 +182,32 @@ describe('a visitor', () => {
     const agent = await connectAgent(visitor);
     const { data } = await agent.call('get_account');
     expect(data.clusters).toMatchObject([{ name: 'Rivera rentals', role: 'admin' }]);
+  });
+
+  it('can start from their own AI, before they open the demo', async () => {
+    // #given
+    const visitor = browser(DEMO);
+    const openDemo = async (agentRequest: string): Promise<string> => {
+      const response = await visitor.postJson('/api/demo', { oauth_query: agentRequest });
+      return (await response.json<{ url: string }>()).url;
+    };
+    // #when
+    const agent = await connectAgent(visitor, { signIn: openDemo });
+    // #then
+    const { data } = await agent.call('get_account');
+    expect(data.clusters).toMatchObject([{ name: 'Rivera rentals' }]);
+  });
+
+  it('can’t open the demo over and over from one place', async () => {
+    // #given
+    const { visitor } = await visit();
+    await env.DB.prepare(
+      `UPDATE "rateLimit" SET count = 40 WHERE "key" LIKE '%/sign-in/anonymous' AND count = 1`,
+    ).run();
+    // #when
+    const response = await visitor.postJson('/api/demo', {});
+    // #then
+    expect(await response.json()).toMatchObject({ error: { code: 'limit_reached' } });
   });
 
   it('is told that nobody signs in here', async () => {
@@ -252,6 +294,12 @@ describe('the demo’s AI', () => {
     const cedar = body.find(({ nickname }: { nickname: string }) => nickname === 'Cedar townhouse');
     expect(cedar.landSharePercent).toBe(21.1);
     expect(answer.says).toContain('repair or improvement?');
+  });
+
+  it('rounds the year to whole dollars', async () => {
+    const { visitor } = await visit();
+    const { answer } = await ask(visitor, 'taxes');
+    expect(answer.says.split('\n')[0]).not.toMatch(/\d\.\d/);
   });
 
   it('is told apart from the visitor in the log', async () => {

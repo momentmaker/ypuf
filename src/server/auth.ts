@@ -8,7 +8,7 @@ export const WRITE_SCOPE = 'ypuf:write';
 /** Where a visitor to a demo gets an account. */
 export const GUEST_PATH = '/sign-in/anonymous';
 /** Enough for a room full of people behind one address, and for starting over a few times. */
-const GUESTS_FROM_ONE_PLACE = { window: 60 * 60, max: 20 };
+const GUESTS_FROM_ONE_PLACE = { window: 60 * 60, max: 40 };
 const GUEST_NAME = 'Sam Rivera';
 /** Nobody can own an address at example.com, so nothing sent there reaches anyone. */
 const guestEmail = () => `sam-${crypto.randomUUID().slice(0, 8)}@example.com`;

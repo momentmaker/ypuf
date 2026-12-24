@@ -336,8 +336,9 @@
 }
 
 .expenses td.description {
+  min-width: 120px;
   max-width: 260px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .expenses td.receipt,
@@ -404,11 +405,11 @@
 }
 
 .entry .cell-spentOn {
-  width: 158px;
+  width: 154px;
 }
 
 .entry .cell-propertyId {
-  width: 206px;
+  width: 15%;
 }
 
 .entry .cell-category {
@@ -1425,6 +1426,15 @@ form + .section,
 
 .statement .date {
   color: var(--soft);
+}
+
+.statement td,
+.statement th {
+  padding-inline: 7px;
+}
+
+.statement .what {
+  width: 100%;
 }
 
 .statement .what .soft {

@@ -1,0 +1,312 @@
+import type { MouseEvent, ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { DEMO_ASKS, type DemoAskId } from '../../shared/demo.ts';
+import type { ApiError } from '../api.ts';
+import { useAction } from '../data.ts';
+import { openDemo } from '../demo/open.ts';
+import { useSite } from '../site.tsx';
+import { Backdrop, Say } from '../street/Backdrop.tsx';
+import { AgentAddress } from '../ui/CopyText.tsx';
+import { Problem } from '../ui/Field.tsx';
+import { Icon, LitWindow } from '../ui/Icon.tsx';
+import { useDocumentTitle } from '../ui/Shell.tsx';
+import { LightsOut } from './LightsOut.tsx';
+import { Neighbors } from './Neighbors.tsx';
+import './welcome.css';
+
+const NAME = 'your property, unf*ed';
+const DEMO_URL = 'https://demo.ypuf.com';
+const OWN_PATH = '/welcome';
+
+interface Door {
+  isDemo: boolean;
+  /** Where the visitor was headed when they landed here. */
+  next: string;
+  go: (to: string) => void;
+  isBusy: boolean;
+  error: ApiError | null;
+}
+
+/** The first thing a stranger sees: what ypuf is for, and a way into the demo from everywhere. */
+export function WelcomePage() {
+  const site = useSite();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  useDocumentTitle('ypuf');
+  const enter = useAction(async (to: string) => {
+    await openDemo();
+    window.scrollTo(0, 0);
+    navigate(to);
+  });
+  if (!site) return <Backdrop>{null}</Backdrop>;
+  const door: Door = {
+    isDemo: site.isDemo,
+    next: pathname === OWN_PATH ? '/' : pathname + search,
+    go: (to) => void enter.run(to),
+    isBusy: enter.isBusy,
+    error: enter.error,
+  };
+  return (
+    <div className="welcome">
+      <Hero door={door} />
+      <main className="work">
+        <OneAsk door={door} />
+        <Everything door={door} />
+        <Yours contactEmail={site.contactEmail} />
+      </main>
+      <Goodnight door={door} />
+    </div>
+  );
+}
+
+/** Leads into the demo. Opens it first when this visitor hasn't yet. */
+function DemoLink({ door, to, children }: { door: Door; to: string; children: ReactNode }) {
+  if (!door.isDemo) return <a href={DEMO_URL + to}>{children}</a>;
+  const open = (event: MouseEvent) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    if (!door.isBusy) door.go(to);
+  };
+  return (
+    <Link to={to} onClick={open}>
+      {children}
+    </Link>
+  );
+}
+
+function WayIn({ door }: { door: Door }) {
+  if (!door.isDemo) {
+    return (
+      <>
+        <Link to="/sign-in" className="button">
+          Add your first rental
+        </Link>
+        <p className="small-print">
+          Free for up to 3 rentals. Or <a href={DEMO_URL}>look around the demo</a> first.
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <button type="button" className="button" disabled={door.isBusy} onClick={() => door.go(door.next)}>
+        {door.isBusy ? 'Turning on the lights…' : 'Open the demo'}
+      </button>
+      <p className="small-print">Made-up rentals. No email, no sign-up.</p>
+      <Problem error={door.error} />
+    </>
+  );
+}
+
+function Hero({ door }: { door: Door }) {
+  return (
+    <Backdrop className="welcome-hero">
+      <header className="top-bar on-sky">
+        <span className="name">ypuf</span>
+        <Link to="/check" className="come-in">
+          Is your property tax too high?
+        </Link>
+        {!door.isDemo && (
+          <Link to="/sign-in" className="come-in">
+            Sign in
+          </Link>
+        )}
+      </header>
+      <Say>
+        <h1>{NAME}</h1>
+        <p>
+          For landlords who do it all themselves. Rent, repairs, receipts, and taxes in one place, and your
+          own AI does the busywork.
+        </p>
+        <WayIn door={door} />
+      </Say>
+      <LightsOut />
+    </Backdrop>
+  );
+}
+
+const SINK_STEPS = [
+  'Read Priya’s report and photo',
+  'Found the plumber you use',
+  'Wrote down the visit',
+  'Wrote the message to Priya',
+];
+
+const OTHER_ASKS: DemoAskId[] = ['county', 'bank', 'deposit', 'quote', 'renewal', 'taxes'];
+
+function OneAsk({ door }: { door: Door }) {
+  return (
+    <section className="one-ask">
+      <figure>
+        <img
+          src="/demo/sink-leak.jpg"
+          alt="Water under a kitchen sink, with a bucket catching the drip"
+          width={1200}
+          height={800}
+        />
+        <figcaption>
+          Priya scanned the sticker inside her cabinet, and this showed up in your repairs.
+        </figcaption>
+      </figure>
+      <div>
+        <h2>“{DEMO_ASKS.sink}”</h2>
+        <p>That’s all you have to say. Your AI does the rest right in ypuf:</p>
+        <ul className="ask-steps">
+          {SINK_STEPS.map((step) => (
+            <li key={step}>
+              <Icon name="check" />
+              {step}
+            </li>
+          ))}
+          <li className="your-turn">
+            <LitWindow />
+            Waits for your yes before it sends anything
+          </li>
+        </ul>
+        <p className="watch">
+          <DemoLink door={door} to="/?ask=sink">
+            Watch it happen
+          </DemoLink>
+        </p>
+      </div>
+      <div className="other-asks">
+        <h3>Or try one of these</h3>
+        <ul>
+          {OTHER_ASKS.map((ask) => (
+            <li key={ask}>
+              <DemoLink door={door} to={`/?ask=${ask}`}>
+                {DEMO_ASKS[ask]}
+                <Icon name="forward" />
+              </DemoLink>
+            </li>
+          ))}
+        </ul>
+        {door.isDemo && (
+          <div className="own-ai">
+            <h3>Or ask it anything, with your own AI</h3>
+            <p>
+              Add this address to Claude, ChatGPT, or any AI that takes connectors. It gets the same made-up
+              rentals to look after for a day.
+            </p>
+            <AgentAddress />
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const PARTS: { name: string; about: string; to: string }[] = [
+  {
+    name: 'Rent',
+    about:
+      'Who paid, who’s late, and a kind reminder ready to send. Drop in a bank file and it finds the payments.',
+    to: '/rent',
+  },
+  {
+    name: 'Repairs',
+    about: 'Tenants scan a sticker to report a problem, photo and all. You pick who fixes it.',
+    to: '/repairs',
+  },
+  {
+    name: 'Fair prices',
+    about: 'Hold a quote up against what other landlords nearby paid for the same job.',
+    to: '/repairs',
+  },
+  {
+    name: 'Expenses',
+    about: 'Snap a receipt and call it whatever you like. It lands on the right line of the tax form.',
+    to: '/expenses',
+  },
+  {
+    name: 'Tax time',
+    about: 'Your year laid out like Schedule E, depreciation included, with anything odd pointed out.',
+    to: '/tax-time',
+  },
+  {
+    name: 'Property tax',
+    about: 'Is the county charging you too much? See the homes that say so, and get the protest letter.',
+    to: '/taxes',
+  },
+  {
+    name: 'Listings',
+    about: 'An ad that reads well, stays clear of fair housing trouble, and is ready for Zillow.',
+    to: '/listings',
+  },
+  {
+    name: 'Leases and deadlines',
+    about: 'Deposits, renewals, and notices, with the Texas rules and how many days you have left.',
+    to: '/rent',
+  },
+  {
+    name: 'Every kind of place',
+    about:
+      'Houses, condos, townhouses, and fourplexes with a door for each unit. Owned by you, your LLC, or both.',
+    to: '/properties',
+  },
+];
+
+function Everything({ door }: { door: Door }) {
+  return (
+    <section>
+      <h2>Everything you’d pay a manager for.</h2>
+      <ul className="manager-parts">
+        {PARTS.map(({ name, about, to }) => (
+          <li key={name}>
+            <DemoLink door={door} to={to}>
+              <span className="manager-part">{name}</span>
+              <span className="manager-does">{about}</span>
+              <Icon name="forward" />
+            </DemoLink>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Yours({ contactEmail }: { contactEmail: string | null }) {
+  return (
+    <section className="yours-to-keep">
+      <h2>Yours to keep.</h2>
+      <dl>
+        <div>
+          <dt>Bring your own AI</dt>
+          <dd>Claude, ChatGPT, or any AI that takes connectors. It works in ypuf the way you do.</dd>
+        </div>
+        <div>
+          <dt>You have the last word</dt>
+          <dd>
+            It asks before it sends a letter, deletes a record, or lets anyone in. It never touches your
+            money.
+          </dd>
+        </div>
+        <div>
+          <dt>Leave whenever you like</dt>
+          <dd>One button gives you every record as spreadsheets, and every receipt and photo as it was.</dd>
+        </div>
+        <div>
+          <dt>Free and open source</dt>
+          <dd>Anyone may read the code, change it, or run a copy that’s theirs alone.</dd>
+        </div>
+      </dl>
+      {contactEmail && (
+        <p className="ask-us">
+          Want it for your own rentals? Write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Goodnight({ door }: { door: Door }) {
+  return (
+    <Backdrop className="welcome-hero goodnight">
+      <Say>
+        <h2>Then the evening is yours.</h2>
+        <WayIn door={door} />
+      </Say>
+      <Neighbors isAsleep />
+    </Backdrop>
+  );
+}

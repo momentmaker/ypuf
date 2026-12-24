@@ -127,13 +127,13 @@ const ROOMS = [
     in: 'Clean. Everything works.',
     out: 'Clean. Everything works.',
   },
-  { room: 'Bedroom', picture: 'bedroom.jpg', in: 'Clean. Window is fine.', out: 'Window pane is cracked.' },
+  { room: 'Bedroom 1', picture: 'bedroom.jpg', in: 'Clean. Window is fine.', out: 'Window pane is cracked.' },
 ];
 
 async function walkThrough({ landlord, addPicture }: Stage, { tom }: Leases): Promise<void> {
   for (const { room, picture, ...notes } of ROOMS) {
     for (const moment of ['in', 'out'] as const) {
-      const isBroken = moment === 'out' && room === 'Bedroom';
+      const isBroken = moment === 'out' && room === 'Bedroom 1';
       const daysAgo = moment === 'in' ? 58 : TOM_LEFT_DAYS_AGO;
       await landlord(daysAgo)('note_condition', { leaseId: tom, moment, room, note: notes[moment] });
       const seen = isBroken ? 'bedroom-cracked.jpg' : picture;

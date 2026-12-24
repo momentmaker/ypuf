@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
 import { AccountProvider } from './account.tsx';
 import { useRead } from './data.ts';
+import { DemoAi } from './demo/DemoAi.tsx';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
 import { BankPage } from './pages/Bank.tsx';
@@ -37,6 +38,8 @@ import { TaxCasePage } from './pages/TaxCase.tsx';
 import { TaxesPage } from './pages/Taxes.tsx';
 import { TaxTimePage } from './pages/TaxTime.tsx';
 import { UnitPage } from './pages/Unit.tsx';
+import { WelcomePage } from './pages/Welcome.tsx';
+import { SiteProvider, useSite } from './site.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
@@ -44,51 +47,54 @@ import { StreetPage } from './street/Street.tsx';
 export function App() {
   return (
     <BrowserRouter>
-      <SkyProvider>
-        <StartAtTop />
-        <Routes>
-          <Route path="sign-in" element={<SignInPage />} />
-          <Route path="check" element={<CheckPage />} />
-          <Route path="unit/:token" element={<UnitPage />} />
-          <Route element={<SignedIn />}>
-            <Route index element={<StreetPage />} />
-            <Route path="properties" element={<PropertiesPage />} />
-            <Route path="properties/new" element={<NewPropertyPage />} />
-            <Route path="properties/:propertyId" element={<PropertyPage />} />
-            <Route path="properties/:propertyId/edit" element={<EditPropertyPage />} />
-            <Route path="rent" element={<RentPage />} />
-            <Route path="rent/bank" element={<BankPage />} />
-            <Route path="leases/new" element={<NewLeasePage />} />
-            <Route path="leases/:leaseId" element={<LeasePage />} />
-            <Route path="leases/:leaseId/edit" element={<EditLeasePage />} />
-            <Route path="leases/:leaseId/rooms" element={<RoomsPage />} />
-            <Route path="properties/:propertyId/stickers" element={<StickersPage />} />
-            <Route path="repairs" element={<RepairsPage />} />
-            <Route path="repairs/:repairId" element={<RepairPage />} />
-            <Route path="expenses" element={<ExpensesPage />} />
-            <Route path="listings" element={<ListingsPage />} />
-            <Route path="listings/:listingId" element={<ListingPage />} />
-            <Route path="expenses/names" element={<ExpenseNamesPage />} />
-            <Route path="tax-time" element={<TaxTimePage />} />
-            <Route path="tax-time/:year" element={<TaxTimePage />} />
-            <Route path="mailbox" element={<MailboxPage />} />
-            <Route path="files" element={<FilesPage />} />
-            <Route path="taxes" element={<TaxesPage />} />
-            <Route path="taxes/packets" element={<PacketsPage />} />
-            <Route path="taxes/:propertyId" element={<TaxCasePage />} />
-            <Route path="taxes/:propertyId/packet" element={<PacketPage />} />
-            <Route path="bring-in" element={<BringInPage />} />
-            <Route path="drafts/:clusterId" element={<DraftsPage />} />
-            <Route path="approvals/:approvalId" element={<ApprovalPage />} />
-            <Route path="connect" element={<ConnectPage />} />
-            <Route path="settings" element={<SettingsPage />} />
-            <Route path="more" element={<MorePage />} />
-            <Route path="backup" element={<BackupPage />} />
-            <Route path="clusters/:clusterId" element={<ClusterPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
-      </SkyProvider>
+      <SiteProvider>
+        <SkyProvider>
+          <StartAtTop />
+          <Routes>
+            <Route path="welcome" element={<WelcomePage />} />
+            <Route path="sign-in" element={<SignInPage />} />
+            <Route path="check" element={<CheckPage />} />
+            <Route path="unit/:token" element={<UnitPage />} />
+            <Route element={<SignedIn />}>
+              <Route index element={<StreetPage />} />
+              <Route path="properties" element={<PropertiesPage />} />
+              <Route path="properties/new" element={<NewPropertyPage />} />
+              <Route path="properties/:propertyId" element={<PropertyPage />} />
+              <Route path="properties/:propertyId/edit" element={<EditPropertyPage />} />
+              <Route path="rent" element={<RentPage />} />
+              <Route path="rent/bank" element={<BankPage />} />
+              <Route path="leases/new" element={<NewLeasePage />} />
+              <Route path="leases/:leaseId" element={<LeasePage />} />
+              <Route path="leases/:leaseId/edit" element={<EditLeasePage />} />
+              <Route path="leases/:leaseId/rooms" element={<RoomsPage />} />
+              <Route path="properties/:propertyId/stickers" element={<StickersPage />} />
+              <Route path="repairs" element={<RepairsPage />} />
+              <Route path="repairs/:repairId" element={<RepairPage />} />
+              <Route path="expenses" element={<ExpensesPage />} />
+              <Route path="listings" element={<ListingsPage />} />
+              <Route path="listings/:listingId" element={<ListingPage />} />
+              <Route path="expenses/names" element={<ExpenseNamesPage />} />
+              <Route path="tax-time" element={<TaxTimePage />} />
+              <Route path="tax-time/:year" element={<TaxTimePage />} />
+              <Route path="mailbox" element={<MailboxPage />} />
+              <Route path="files" element={<FilesPage />} />
+              <Route path="taxes" element={<TaxesPage />} />
+              <Route path="taxes/packets" element={<PacketsPage />} />
+              <Route path="taxes/:propertyId" element={<TaxCasePage />} />
+              <Route path="taxes/:propertyId/packet" element={<PacketPage />} />
+              <Route path="bring-in" element={<BringInPage />} />
+              <Route path="drafts/:clusterId" element={<DraftsPage />} />
+              <Route path="approvals/:approvalId" element={<ApprovalPage />} />
+              <Route path="connect" element={<ConnectPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="more" element={<MorePage />} />
+              <Route path="backup" element={<BackupPage />} />
+              <Route path="clusters/:clusterId" element={<ClusterPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </SkyProvider>
+      </SiteProvider>
     </BrowserRouter>
   );
 }
@@ -103,15 +109,13 @@ function StartAtTop() {
 
 function SignedIn() {
   const { data: account, error, reload } = useRead('get_account');
-  const { pathname, search } = useLocation();
-  if (error?.code === 'unauthenticated') {
-    const next = pathname === '/' ? '' : `?${new URLSearchParams({ next: pathname + search })}`;
-    return <Navigate to={`/sign-in${next}`} replace />;
-  }
+  const site = useSite();
+  if (error?.code === 'unauthenticated') return <SignedOut />;
   if (account) {
     return (
       <AccountProvider value={account}>
         <Outlet />
+        {site?.isDemo && <DemoAi />}
       </AccountProvider>
     );
   }
@@ -130,4 +134,14 @@ function SignedIn() {
       </Say>
     </Backdrop>
   );
+}
+
+/** A demo opens from any page. Elsewhere, only the front page has something for a stranger. */
+function SignedOut() {
+  const site = useSite();
+  const { pathname, search } = useLocation();
+  const isFront = pathname === '/';
+  if (!site || site.isDemo || (site.isOpen && isFront)) return <WelcomePage />;
+  const next = isFront ? '' : `?${new URLSearchParams({ next: pathname + search })}`;
+  return <Navigate to={`/sign-in${next}`} replace />;
 }

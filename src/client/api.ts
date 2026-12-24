@@ -1,3 +1,4 @@
+import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
 import type { Home } from '../shared/home.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
 import type { PlaybookListing } from '../shared/playbook.ts';
@@ -141,6 +142,8 @@ export function op<Result = { id: string }>(name: string, input: Input = {}): Pr
   return postJson(`/api/op/${name}`, input);
 }
 
+export const readSite = (): Promise<Site> => send('/api/site', {});
+
 /** For visitors without an account. */
 export function checkAddress(
   question: { street: string; zip: string } | { county: string; account: string },
@@ -229,4 +232,12 @@ export const auth = {
 
   answerAgent: (accept: boolean, agentRequest: string) =>
     postJson<Redirect>('/api/auth/oauth2/consent', { accept, oauth_query: agentRequest }),
+};
+
+export const demo = {
+  /** `agentRequest` is the signed query an agent's connection arrived with. The answer says where to go on. */
+  open: (agentRequest: string | null) =>
+    postJson<{ url: string | null }>('/api/demo', agentRequest ? { oauth_query: agentRequest } : {}),
+
+  ask: (ask: DemoAskId) => postJson<DemoAnswer>('/api/demo/ask', { ask }),
 };

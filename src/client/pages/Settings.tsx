@@ -5,6 +5,7 @@ import { useAccount, useWritableClusters } from '../account.tsx';
 import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { dayName, dayOf, fileSize, localDate } from '../format.ts';
+import { useSite } from '../site.tsx';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
@@ -15,10 +16,11 @@ import { Page } from '../ui/Shell.tsx';
 
 export function SettingsPage() {
   const clusters = useWritableClusters();
+  const isDemo = useSite()?.isDemo ?? false;
   return (
     <Page title="Settings">
       <div className="settings">
-        <You />
+        <You isDemo={isDemo} />
         <YourAi />
         <Clusters />
         {clusters.map(({ id, name }) => (
@@ -30,13 +32,13 @@ export function SettingsPage() {
         ))}
         <LightChoice />
         <YourData />
-        <DeleteAccount />
+        {!isDemo && <DeleteAccount />}
       </div>
     </Page>
   );
 }
 
-function You() {
+function You({ isDemo }: { isDemo: boolean }) {
   const { user } = useAccount();
   const navigate = useNavigate();
   const [name, setName] = useState(user.name);
@@ -72,12 +74,16 @@ function You() {
         )}
       </form>
       <Problem error={rename.error ?? leave.error} />
-      <p className="after">
-        Signed in as {user.email}.{' '}
-        <button type="button" className="text-button" disabled={leave.isBusy} onClick={() => leave.run()}>
-          Sign out
-        </button>
-      </p>
+      {isDemo ? (
+        <p className="after">You’re trying the demo. This account is gone a day after you opened it.</p>
+      ) : (
+        <p className="after">
+          Signed in as {user.email}.{' '}
+          <button type="button" className="text-button" disabled={leave.isBusy} onClick={() => leave.run()}>
+            Sign out
+          </button>
+        </p>
+      )}
     </Section>
   );
 }

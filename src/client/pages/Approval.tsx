@@ -10,6 +10,7 @@ import { dayName, dayOf, deadline, fileSize, listOf, localDate, plural } from '.
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { progressOf } from '../repairs.ts';
+import { useSite } from '../site.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { Page } from '../ui/Shell.tsx';
@@ -54,12 +55,14 @@ export function ApprovalPage() {
 function Decide({ approval }: { approval: ApprovalDetail }) {
   const { id: approvalId, agent, person, personId, summary, status, failure, expiresAt } = approval;
   const { user } = useAccount();
+  const site = useSite();
   const { homes } = useHomes();
   const today = localDate(new Date());
   const decide = useAction((approve: boolean) => op('decide_approval', { approvalId, approve }));
   const { yes, no, look } = wordsFor(approval.operation);
   const home = homes?.find(({ id }) => id === approval.propertyId);
   const isWaiting = status === 'pending';
+  const isOnlyPretend = site?.isDemo && approval.message && status === 'approved';
   return (
     <Page
       title={`${agent} is asking`}
@@ -100,7 +103,8 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         ) : (
           <>
             <p role="status">
-              {ANSWERED[status]} {failure}
+              {isOnlyPretend ? 'You said yes. Outside the demo, it would be on its way.' : ANSWERED[status]}{' '}
+              {failure}
             </p>
             <p>
               <Link to="/" className="button quiet">

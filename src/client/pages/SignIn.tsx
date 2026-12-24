@@ -1,8 +1,9 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { auth } from '../api.ts';
+import { Navigate, useLocation, useNavigate } from 'react-router';
+import { auth, demo } from '../api.ts';
 import { forgetEverything, useAction } from '../data.ts';
 import { safePath, safeReturn } from '../links.ts';
+import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
@@ -34,6 +35,39 @@ function readLink(hash: string): { email: string; code: string } | null {
 }
 
 export function SignInPage() {
+  const site = useSite();
+  if (!site) return <Backdrop>{null}</Backdrop>;
+  return site.isDemo ? <DemoDoor /> : <EmailSignIn />;
+}
+
+/** Nobody has an address to sign in with here. Only an AI that wants in needs a stop on the way. */
+function DemoDoor() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  useDocumentTitle('Open the demo');
+  const open = useAction(async () => {
+    const { url } = await demo.open(search.slice(1));
+    window.location.assign(safeReturn(url, window.location.href));
+  });
+  if (!params.has('sig')) return <Navigate to={safePath(params.get('next'))} replace />;
+  return (
+    <Backdrop className="sign-in">
+      <main>
+        <Say>
+          <h1>Bring your AI in.</h1>
+          <p>Open the demo first, and it gets made-up rentals of its own to look after for a day.</p>
+          <button type="button" className="button" disabled={open.isBusy} onClick={() => open.run()}>
+            {open.isBusy ? 'Turning on the lights…' : 'Open the demo'}
+          </button>
+          <Problem error={open.error} />
+        </Say>
+        <Neighbors />
+      </main>
+    </Backdrop>
+  );
+}
+
+function EmailSignIn() {
   const { search, hash } = useLocation();
   const navigate = useNavigate();
   const [link] = useState(() => readLink(hash));

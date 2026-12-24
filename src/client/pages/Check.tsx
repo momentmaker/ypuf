@@ -6,6 +6,7 @@ import { COUNTIES, type PublicAnswer, type PublicCheck, type PublicHome } from '
 import { checkAddress } from '../api.ts';
 import { useAction } from '../data.ts';
 import { dayName, localDate } from '../format.ts';
+import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
@@ -16,6 +17,7 @@ import './check.css';
 
 /** For anyone, without an account: is this home valued higher than homes like it? */
 export function CheckPage() {
+  const site = useSite();
   const [result, setResult] = useState<PublicCheck | null>(null);
   const check = useAction(async (question: Parameters<typeof checkAddress>[0]) => {
     setResult(await checkAddress(question));
@@ -31,9 +33,11 @@ export function CheckPage() {
         <Link to="/" className="name">
           ypuf
         </Link>
-        <Link to="/sign-in" className="come-in">
-          Sign in
-        </Link>
+        {site && (
+          <Link to="/sign-in" className="come-in">
+            {site.isDemo ? 'Open the demo' : 'Sign in'}
+          </Link>
+        )}
       </header>
       <main>
         <Say isLive>

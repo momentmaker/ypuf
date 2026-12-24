@@ -104,6 +104,7 @@ export function madeUpSql(taxYear: number, homes: readonly MadeUpHome[], loadedA
   const counties = [...new Set(homes.map(({ county }) => county))];
   return [
     `DELETE FROM parcels WHERE account LIKE '${ACCOUNT_PREFIX}%';`,
+    'DELETE FROM rolls WHERE NOT EXISTS (SELECT 1 FROM parcels WHERE parcels.county = rolls.county);',
     ...counties.flatMap((county) => {
       const roll = {
         county,

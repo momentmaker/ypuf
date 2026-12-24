@@ -20,6 +20,8 @@ const PATHS = {
   copy: 'M9 9h10.5v10.5H9zM15 9V4.5H4.5V15H9',
   check: 'M5 12.5 10 17.5 19 7',
   back: 'M14.5 5.5 8 12l6.5 6.5',
+  forward: 'M9.5 5.5 16 12l-6.5 6.5',
+  close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
 } as const;
 
 export type IconName = keyof typeof PATHS;
