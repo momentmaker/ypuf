@@ -1,7 +1,7 @@
 import { type FormEvent, Fragment, type ReactElement, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { CATEGORIES } from '../../shared/categories.ts';
-import { dayName, deadline, localDate, plural, recordWords } from '../../shared/format.ts';
+import { dayName, deadline, isLate, localDate, plural, recordWords } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Cluster, Expense, ListedFile } from '../../shared/records.ts';
 import { useWritableClusters } from '../account.tsx';
@@ -70,6 +70,24 @@ export function MailboxPage() {
             ))}
           </ul>
           <Problem error={accept.error} />
+        </Section>
+      )}
+      {mailbox && mailbox.bills.length > 0 && (
+        <Section title="Bills for every property">
+          <ul className="rows">
+            {mailbox.bills.map(({ id, title, amount, due }) => (
+              <li key={id} className="row">
+                <span className="grow">
+                  <span className="name">{title}</span>
+                  <span className={isLate(due, today) ? 'late' : 'soft'}>{deadline(due, today)}</span>
+                </span>
+                {amount !== null && <span className="number">{dollars(amount)}</span>}
+                <Link className="button quiet" to="/bills">
+                  Pay it
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       {mailbox && mailbox.drafts.length > 0 && (

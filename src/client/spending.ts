@@ -40,7 +40,7 @@ const isUsed = ({ amounts }: SpendingRow) => amounts.some((amount) => amount !==
 
 const APART: Record<string, string> = {
   improvement: 'Improvements, depreciated over years',
-  principal: 'Loan principal, not deducted',
+  principal: 'Loan principal and escrow, not deducted',
 };
 
 /** The way Schedule E lists it: by line, with improvements and loan principal set apart. */

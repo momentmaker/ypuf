@@ -1,3 +1,4 @@
+import { monthsAfter } from '../../shared/dates.ts';
 import type { ExpenseList } from '../../shared/records.ts';
 import { buyHomes, type Homes, LATE_DAYS, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
 import { spokenDay } from './spoken.ts';
@@ -101,14 +102,22 @@ async function keepReceipts({ clusterId, landlord, addPicture }: Stage): Promise
   await addPicture('receipt-paint.jpg', 'receipt', 'Paint store', {}, 1);
 }
 
-async function billsComeIn({ day, landlord }: Stage, { properties }: Homes): Promise<void> {
+/** The loans in year.ts are paid on the 5th. */
+function nextFifth(today: string): string {
+  const fifth = `${today.slice(0, 7)}-05`;
+  return today < fifth ? fifth : monthsAfter(fifth, 1);
+}
+
+async function billsComeIn({ clusterId, day, landlord }: Stage, { properties }: Homes): Promise<void> {
   const act = landlord(10);
   await act('create_bill', {
     propertyId: properties.cedar,
     title: 'HOA dues',
     category: 'other',
+    vendor: 'Cedar Bend HOA',
     dueOn: day(8),
     amount: '285.00',
+    everyMonths: 3,
   });
   await act('create_bill', {
     propertyId: properties.oakline,
@@ -116,6 +125,26 @@ async function billsComeIn({ day, landlord }: Stage, { properties }: Homes): Pro
     category: 'insurance',
     dueOn: day(19),
     amount: '2210.00',
+    everyMonths: 12,
+  });
+  await act('create_bill', {
+    propertyId: properties.oakline,
+    title: 'Mortgage',
+    category: 'mortgage_interest',
+    vendor: 'Pecan Valley Bank',
+    dueOn: nextFifth(day(0)),
+    amount: '1574.55',
+    everyMonths: 1,
+    paysItself: true,
+    loan: { rate: '4.375', balance: '270610.00' },
+  });
+  await act('create_bill', {
+    clusterId,
+    title: 'Umbrella insurance',
+    category: 'insurance',
+    dueOn: day(75),
+    amount: '480.00',
+    everyMonths: 12,
   });
 }
 

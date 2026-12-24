@@ -100,6 +100,8 @@ export interface Home {
     drafts: WaitingDrafts[];
     unfiledReceipts: number;
     requests: RequestNeed[];
+    /** Due soon, and for every property. */
+    bills: BillNeed[];
     invitations: Invitation[];
     /** Why the automatic backup keeps failing. Null when it doesn't. */
     backupProblem: string | null;

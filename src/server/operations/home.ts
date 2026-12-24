@@ -40,20 +40,19 @@ function query(ctx: AccountContext, sql: string, ...values: string[]): D1Prepare
 }
 
 type BillRow = Omit<AtProperty<BillNeed>, 'kind' | 'amount'> & { cents: number | null };
+/** One that pays itself needs nobody. */
+const DUE_BILLS = `
+  SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
+  WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND pays_itself = 0 AND due_on <= ?2`;
+const toBillNeed = ({ cents, ...bill }: BillRow): AtProperty<BillNeed> => ({
+  kind: 'bill',
+  ...bill,
+  amount: cents === null ? null : fromCents(cents),
+});
 const billNeeds: NeedSource = {
   statement: (ctx, today) =>
-    query(
-      ctx,
-      `SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
-       WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND due_on <= ?2`,
-      daysAfter(today, DAYS_AHEAD),
-    ),
-  read: (rows) =>
-    (rows as BillRow[]).map(({ cents, ...bill }) => ({
-      kind: 'bill',
-      ...bill,
-      amount: cents === null ? null : fromCents(cents),
-    })),
+    query(ctx, `${DUE_BILLS} AND property_id IS NOT NULL`, daysAfter(today, DAYS_AHEAD)),
+  read: (rows) => (rows as BillRow[]).map(toBillNeed),
 };
 
 type ReceiptRow = Omit<AtProperty<ReceiptNeed>, 'kind' | 'due' | 'amount'> & { cents: number };
@@ -81,8 +80,8 @@ const receiptNeeds: NeedSource = {
 const NEED_SOURCES = [billNeeds, receiptNeeds, leaseNeeds, messageNeeds, repairNeeds, taxNeeds];
 
 async function loadRows(ctx: AccountContext, today: string) {
-  const [properties, spending, requests, unfiled, invitations, drafts, backup, ...needs] = await ctx.db.batch(
-    [
+  const [properties, spending, requests, unfiled, invitations, drafts, backup, shared, ...needs] =
+    await ctx.db.batch([
       query(
         ctx,
         `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.building, p.nickname,
@@ -136,9 +135,9 @@ async function loadRows(ctx: AccountContext, today: string) {
         ctx,
         `SELECT problem, failures, next_run_at AS nextAt, busy_until AS busyUntil FROM backups WHERE user_id = ?1`,
       ),
+      query(ctx, `${DUE_BILLS} AND property_id IS NULL ORDER BY due_on`, daysAfter(today, DAYS_AHEAD)),
       ...NEED_SOURCES.map((source) => source.statement(ctx, today)),
-    ],
-  );
+    ]);
   return {
     properties: (properties?.results ?? []) as PropertyRow[],
     spending: (spending?.results ?? []) as SpendingRow[],
@@ -147,6 +146,7 @@ async function loadRows(ctx: AccountContext, today: string) {
     unfiledReceipts: (unfiled?.results[0] as { count: number } | undefined)?.count ?? 0,
     invitations: (invitations?.results ?? []) as Invitation[],
     drafts: (drafts?.results ?? []) as WaitingDrafts[],
+    sharedBills: ((shared?.results ?? []) as BillRow[]).map(toBillNeed),
     backup: backup?.results[0] as BackupHealth | undefined,
   };
 }
@@ -217,6 +217,7 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
       drafts: rows.drafts,
       unfiledReceipts: rows.unfiledReceipts,
       requests: rows.requests.filter((row) => !drawn.has(row.propertyId ?? '')).map(toRequest),
+      bills: rows.sharedBills.map(({ propertyId: _, ...need }) => need),
       invitations: rows.invitations,
       backupProblem: rows.backup ? backupProblem(rows.backup, ctx.now) : null,
     },
@@ -228,7 +229,7 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
 export const homeOperation = accountRead({
   name: 'get_home',
   description:
-    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. The mailbox holds what belongs to no property, such as drafted records to check, or why the automatic backup keeps failing. Also what each property has cost this year. This is what the owner's home screen shows.",
+    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. Bills that pay themselves are left out. The mailbox holds what belongs to no property, such as a bill that covers all of them, drafted records to check, or why the automatic backup keeps failing. Also what each property has cost this year. This is what the owner's home screen shows.",
   input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
   read: (ctx, input): Promise<Home> => readHome(ctx, input.today ?? ctx.now.toISOString().slice(0, 10)),
 });

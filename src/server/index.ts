@@ -1,4 +1,5 @@
 import { createApp } from './app.ts';
+import { payDueBills } from './autopay.ts';
 import { backUpWhoeverIsDue } from './backup.ts';
 import { type AppDependencies, baseContext, demoContext, type Env } from './base-context.ts';
 import { removeOldGuests } from './demo/guests.ts';
@@ -53,6 +54,7 @@ export default {
       removeExpiredUploadLinks(env.DB, now),
       forgetOldVisits(env.DB, now),
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
+      payDueBills(baseContext(env, dependencies)),
       sendDueReports(baseContext(env, dependencies)),
       forgetUnconfirmed(env.DB, now),
       sendDueReminders(baseContext(env, dependencies)),

@@ -42,9 +42,10 @@ export const CATEGORIES = {
   utilities: { label: 'Utilities', scheduleELine: '17', covers: 'water, power, gas, trash, internet' },
   other: { label: 'Other', scheduleELine: '19', covers: 'HOA dues, licenses, anything else' },
   principal: {
-    label: 'Loan principal',
+    label: 'Loan principal or escrow',
     scheduleELine: null,
-    covers: 'the part of a loan payment that pays the loan down: worth recording, never deducted',
+    covers:
+      'the part of a loan payment that pays the loan down, or that the lender sets aside for taxes and insurance: worth recording, never deducted',
   },
   improvement: {
     label: 'Improvement (depreciated)',

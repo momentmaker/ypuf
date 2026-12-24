@@ -18,7 +18,7 @@
 - **Your old records, brought in for you.** Your AI goes through your spreadsheets, email, and folders and drafts every property and expense, with where it found each one. You tick what's right, and only that counts.
 - **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
 - **Receipts by email.** Get your own address and forward receipts to it. Their PDFs and photos wait in your mailbox. (When you host ypuf yourself, this is a setting.)
-- **Bills** with due dates. Paying one records the expense.
+- **Bills that come back on their own.** Mortgage, insurance, HOA dues, lawn care. Pay one and the next is already there. A mortgage payment splits itself into interest, principal, and escrow. What the bank pays by itself just shows up in your books.
 - **Repairs**, from "the sink leaks" to who's coming to what it cost. Marking one as done records the expense.
 - **A sticker for each home.** Print it and put it inside a cabinet door. It says where the water shuts off, and whoever lives there can scan it to report what broke, with photos and no account.
 - **A price book.** Ask whether a quote is fair. It answers with what at least five other landlords in the area paid, never with who they are, and only counts people who chose to share.
@@ -31,7 +31,6 @@
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Deleting, inviting, and changing access wait for you to approve them.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 - **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
-
 - **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. It's at [demo.ypuf.com](https://demo.ypuf.com), and `pnpm demo` runs it on your computer.
 
 What's next is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).

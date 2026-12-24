@@ -13,7 +13,7 @@ import {
   type SpentLine,
   type WeekReport,
 } from '../../shared/report.ts';
-import { type AccountContext, EMAIL_NAME, STICKER_NAME } from '../context.ts';
+import { type AccountContext, NOT_AGENTS } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { accountChange, accountRead } from '../operation.ts';
 import { isTimeZone, momentOf, nextMonday } from '../time-zones.ts';
@@ -107,12 +107,11 @@ function queries({ db, actor }: AccountContext, { from, through, timeZone: zone 
     find(
       `SELECT id, agent_name AS agent, summary, created_at AS at, count(*) OVER () AS count FROM activity_log
        WHERE agent_name IS NOT NULL AND created_at >= ?2 AND created_at < ?3
-         AND agent_name NOT IN (?4, ?5) AND (cluster_id IN (${MINE}) OR (cluster_id IS NULL AND user_id = ?1))
+         AND agent_name NOT IN (SELECT value FROM json_each(?4)) AND (cluster_id IN (${MINE}) OR (cluster_id IS NULL AND user_id = ?1))
        ORDER BY created_at DESC, rowid DESC`,
       start,
       end,
-      STICKER_NAME,
-      EMAIL_NAME,
+      JSON.stringify(NOT_AGENTS),
     ),
     db
       .prepare(

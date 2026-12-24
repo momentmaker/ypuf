@@ -56,7 +56,14 @@ const repair: PageNeed = {
   since: '2026-12-20',
 };
 const home = (id: string, needs: Need[], kind = 'single_family') => ({ id, needs, kind }) as HomeProperty;
-const EMPTY_MAIL = { drafts: [], unfiledReceipts: 0, requests: [], invitations: [], backupProblem: null };
+const EMPTY_MAIL = {
+  drafts: [],
+  unfiledReceipts: 0,
+  requests: [],
+  bills: [],
+  invitations: [],
+  backupProblem: null,
+};
 const drafts = { clusterId: 'c', agent: 'Claude', properties: 2, expenses: 211 };
 
 describe('money and dates', () => {
@@ -214,11 +221,13 @@ describe('the mailbox', () => {
       drafts: [drafts],
       unfiledReceipts: 3,
       requests: [request],
+      bills: [bill()],
       invitations: [invitation],
       backupProblem: 'That key is wrong.',
     };
     expect(mailLines(mailbox)).toEqual([
       'Your backup needs a look',
+      '1 bill to pay',
       '213 records to check',
       '3 receipts to file',
       '1 question from Claude',

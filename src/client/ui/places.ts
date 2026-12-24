@@ -42,6 +42,13 @@ export const PLACES: Place[] = [
     shownIn: 'tabs',
   },
   {
+    to: '/bills',
+    label: 'Bills',
+    icon: 'bills',
+    about: 'What goes out and when. Mortgage, insurance, and the rest fill themselves in',
+    shownIn: 'more',
+  },
+  {
     to: '/repairs',
     label: 'Repairs',
     icon: 'repairs',

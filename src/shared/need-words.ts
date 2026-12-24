@@ -79,11 +79,12 @@ export function needPath(need: Need, propertyId: string): string {
 
 /** What belongs to no property. */
 export function mailLines(mailbox: Home['mailbox']): string[] {
-  const { drafts, unfiledReceipts, requests, invitations, backupProblem } = mailbox;
+  const { drafts, unfiledReceipts, requests, bills, invitations, backupProblem } = mailbox;
   const agents = [...new Set(requests.map((request) => request.agent))];
   const drafted = drafts.reduce((sum, { properties, expenses }) => sum + properties + expenses, 0);
   return [
     backupProblem !== null && 'Your backup needs a look',
+    bills.length > 0 && `${plural(bills.length, 'bill')} to pay`,
     drafted > 0 && `${plural(drafted, 'record')} to check`,
     unfiledReceipts > 0 && `${plural(unfiledReceipts, 'receipt')} to file`,
     requests.length > 0 && `${plural(requests.length, 'question')} from ${listOf(agents)}`,

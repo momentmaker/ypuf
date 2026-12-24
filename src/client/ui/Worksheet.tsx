@@ -146,7 +146,7 @@ export function Worksheet(props: WorksheetProps) {
         })}
         {amountRow({
           key: 'principal',
-          label: 'Loan principal, not deducted',
+          label: 'Loan principal and escrow, not deducted',
           amountOf: ({ principalTotal }) => nullIfNone(principalTotal),
           pathOf: openTo({ category: 'principal' }),
         })}

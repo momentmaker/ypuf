@@ -33,7 +33,7 @@ export function worksheetCsv({ year, formYear, columns }: TaxWorksheet): string 
       ),
       amounts(
         '',
-        'Loan principal, not deducted',
+        'Loan principal and escrow, not deducted',
         columns.map(({ principalTotal }) => principalTotal),
       ),
       amounts(

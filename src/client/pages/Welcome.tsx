@@ -261,6 +261,12 @@ const PARTS: { name: string; about: string; to: string }[] = [
     to: '/expenses',
   },
   {
+    name: 'Bills',
+    about:
+      'Mortgage, insurance, and lawn care fill themselves in. Every loan payment splits into interest and principal.',
+    to: '/bills',
+  },
+  {
     name: 'Tax time',
     about: 'Your year laid out like Schedule E, depreciation included, with anything odd pointed out.',
     to: '/tax-time',

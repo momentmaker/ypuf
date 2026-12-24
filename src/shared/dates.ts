@@ -9,6 +9,13 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY);
 }
 
+/** The same day in a later month, or that month's last day when it is shorter. */
+export function monthsAfter(date: string, months: number, day = Number(date.slice(8, 10))): string {
+  const [year = 0, month = 1] = date.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
 /** Such as "1st" and "22nd". */
 export function ordinal(day: number): string {
   const isTeen = day % 100 >= 11 && day % 100 <= 13;

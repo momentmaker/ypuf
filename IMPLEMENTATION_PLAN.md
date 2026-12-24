@@ -85,7 +85,7 @@ Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this
 | Slice            | What                                                                                                                           | Migration            | Status      |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------- | ----------- |
 | Tell me in April | A stranger checks an address, leaves an email address, and hears once when the county's new values are out, or when ypuf opens | `0015_reminders.sql` | Complete    |
-| Repeating bills  | Mortgage, insurance, HOA, and lawn care fill themselves in. A bill can belong to every property, such as umbrella insurance    | `0016_repeats.sql`   | Not started |
+| Repeating bills  | Mortgage, insurance, HOA, and lawn care fill themselves in. A bill can belong to every property, such as umbrella insurance    | `0016_repeats.sql`   | Complete    |
 | House rules      | The owner writes once what an AI may do without asking. ypuf enforces it, whichever AI it is                                   | `0017_rules.sql`     | Not started |
 | Your year        | The street with every light out, what got handled, and what a manager would have cost. No addresses, so it's safe to share     |                      | Not started |
 | Better sticker   | Trash day, Wi-Fi, parking, and how to pay rent, next to the water shutoff and the repair report                                | `0018_sticker.sql`   | Not started |
@@ -96,6 +96,13 @@ Owner's yes (2026-12-24): "i like all of them. let's do them all." Built in this
 - Nothing is kept or sent before the person clicks the link in a first email. That protects people from others typing their address, and our sending address from bounces.
 - Resend's free plan sends 100 emails a day, shared with sign-ins. So at most 30 first emails a day and 2 reminders an hour.
 - The reminder goes out when a newer tax year is loaded for the county. Someone has to run `pnpm counties` in April.
+
+**How repeating bills work**
+
+- Paying one adds the next, on the same day of the month, or the last day when the month is shorter.
+- A bill the bank pays by itself goes into the books on its day, by the hourly job, under the name Autopay. It never turns a light on.
+- Given a rate, a balance, and the escrow, each mortgage payment is split. Interest goes on line 12. Principal and escrow are recorded but not deducted.
+- Paying a bill for every property records one shared expense, split the way shared expenses already are.
 
 ---
 
@@ -150,7 +157,6 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 - Moving a property to another cluster. Until then, someone who leaves a shared cluster has to transfer or delete their properties there first.
 - Receipts attached to imported expenses. An agent can attach them after the owner adds the expenses, but not to the drafts.
 - Taking back a whole import at once. Until then, its expenses are deleted one by one.
-- Bills that repeat every month or year, and bills not tied to one property, such as umbrella insurance.
 - An undo button. Edits and deletions already record what they replaced, except the bytes of deleted files.
 - Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
 - Exports and backups on Cloudflare's free plan, which stops a request after 10 ms of computing. Measured on our own computer on 2026-12-24, with the simulated database included: pages and agent requests 3 to 7 ms, one backup step 30 to 50 ms, an export of 53 files 40 ms. So everyday use fits, and those two probably don't.

@@ -1,4 +1,5 @@
 import { downloadZip } from 'client-zip';
+import { type EveryMonths, repeatWords } from '../shared/bills.ts';
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../shared/categories.ts';
 import { fromCents } from '../shared/money.ts';
 import type { Tenant } from '../shared/records.ts';
@@ -352,7 +353,17 @@ class ClusterExport {
   #billsCsv(): string {
     const byDueDate = this.#data.bills.toSorted((a, b) => String(a.due_on).localeCompare(String(b.due_on)));
     return toCsv(
-      ['Due', 'Property', 'Bill', 'Amount', 'Category', 'Paid on'],
+      [
+        'Due',
+        'Property',
+        'Bill',
+        'Amount',
+        'Category',
+        'Paid on',
+        'Comes again',
+        'Pays itself',
+        'Still owed',
+      ],
       byDueDate.map((bill) => [
         bill.due_on,
         this.#propertyName(bill.property_id),
@@ -360,6 +371,9 @@ class ClusterExport {
         dollars(bill.amount_cents),
         category(bill).label,
         this.#expenses.get(bill.expense_id ?? null)?.spent_on ?? null,
+        bill.every_months ? repeatWords(bill.every_months as EveryMonths) : null,
+        bill.pays_itself ? 'yes' : null,
+        dollars(bill.loan_balance_cents),
       ]),
     );
   }

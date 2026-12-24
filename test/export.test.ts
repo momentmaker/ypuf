@@ -140,7 +140,7 @@ describe('export', () => {
       '"My rentals/100 Test Creek Dr, Round Rock/Receipts/2026-06-01 First Bank 1342.10 statement.jpg"';
     expect(rows).toEqual([
       `2026-06-01,"100 Test Creek Dr, Round Rock",First Bank,912.40,House loan,"Mortgage interest paid to banks, etc.",12,,1342.10,${receipt}`,
-      `2026-06-01,"100 Test Creek Dr, Round Rock",First Bank,429.70,,Loan principal,,,1342.10,${receipt}`,
+      `2026-06-01,"100 Test Creek Dr, Round Rock",First Bank,429.70,,Loan principal or escrow,,,1342.10,${receipt}`,
     ]);
   });
 
@@ -155,8 +155,8 @@ describe('export', () => {
       .split('\r\n')
       .slice(1);
     expect(bills).toEqual([
-      '2027-01-31,"100 Test Creek Dr, Round Rock",County tax,6214.80,Taxes,2026-12-23',
-      '2027-02-15,"100 Test Creek Dr, Round Rock",City tax,,Taxes,',
+      '2027-01-31,"100 Test Creek Dr, Round Rock",County tax,6214.80,Taxes,2026-12-23,,,',
+      '2027-02-15,"100 Test Creek Dr, Round Rock",City tax,,Taxes,,,,',
     ]);
   });
 

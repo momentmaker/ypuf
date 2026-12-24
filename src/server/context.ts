@@ -6,6 +6,10 @@ import type { Vault } from './vault.ts';
 /** What the log calls records that came in on their own. They aren't an AI's work. */
 export const STICKER_NAME = 'Unit sticker';
 export const EMAIL_NAME = 'Email';
+export const AUTOPAY_NAME = 'Autopay';
+
+/** Names in the log that are nobody's AI. */
+export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME];
 
 export interface Actor {
   userId: string;

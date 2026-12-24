@@ -6,6 +6,7 @@ import { DemoAi } from './demo/DemoAi.tsx';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
 import { BankPage } from './pages/Bank.tsx';
+import { BillsPage } from './pages/Bills.tsx';
 import { BringInPage } from './pages/BringIn.tsx';
 import { CheckPage } from './pages/Check.tsx';
 import { ClusterPage } from './pages/ClusterPage.tsx';
@@ -78,6 +79,7 @@ export function App() {
               <Route path="repairs" element={<RepairsPage />} />
               <Route path="repairs/:repairId" element={<RepairPage />} />
               <Route path="expenses" element={<ExpensesPage />} />
+              <Route path="bills" element={<BillsPage />} />
               <Route path="listings" element={<ListingsPage />} />
               <Route path="listings/:listingId" element={<ListingPage />} />
               <Route path="expenses/names" element={<ExpenseNamesPage />} />

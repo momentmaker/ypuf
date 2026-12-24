@@ -66,7 +66,7 @@ describe('the IRS way', () => {
   it('keeps loan principal out of what is deducted', () => {
     expect(totals.map(({ label, amounts }) => [label, amounts])).toEqual([
       ['To deduct', ['165.00', null, '900.00']],
-      ['Loan principal, not deducted', ['430.00', null, null]],
+      ['Loan principal and escrow, not deducted', ['430.00', null, null]],
     ]);
   });
 });

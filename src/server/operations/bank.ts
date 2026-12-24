@@ -6,6 +6,7 @@ import type { BankLineList } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
+import { type BillRow, NEXT_IS_MISSING, payBill, SELECT_BILL, tieToTitle } from './bill-payment.ts';
 import { type NamedExpense, tieNames } from './expense-names.ts';
 import {
   expenseColumns,
@@ -140,7 +141,7 @@ async function loadBooks(ctx: ClusterContext, day: string): Promise<Books> {
 interface Found {
   lines: Map<string, { postedOn: string; description: string; cents: number }>;
   leases: Set<string>;
-  bills: Map<string, { propertyId: string; category: CategoryId; title: string }>;
+  bills: Map<string, BillRow>;
   expenses: Set<string>;
   properties: Set<string>;
 }
@@ -159,10 +160,7 @@ async function findRecords(ctx: ClusterContext, decisions: Decision[]): Promise<
       JSON.stringify(decisions.map(({ lineId }) => lineId)),
     ),
     inList('SELECT id FROM leases WHERE cluster_id = ?1', idsIn(decisions, 'leaseId')),
-    inList(
-      `SELECT id, property_id AS propertyId, category, title FROM bills WHERE cluster_id = ?1 AND expense_id IS NULL`,
-      idsIn(decisions, 'billId'),
-    ),
+    inList(`${SELECT_BILL} WHERE cluster_id = ?1 AND expense_id IS NULL`, idsIn(decisions, 'billId')),
     inList(
       `SELECT id FROM expenses e WHERE cluster_id = ?1 AND ${IS_NOT_ON_A_LINE}`,
       idsIn(decisions, 'expenseId'),
@@ -186,11 +184,12 @@ interface Plan {
   names: NamedExpense[];
   /** Which expense pays which bill. */
   paid: { billId: string; expenseId: string }[];
+  nextBills: Row[];
   links: { lineId: string; rentEntryId: string | null; expenseId: string | null; isIgnored: number }[];
 }
 
 async function planFor(ctx: ClusterContext, decisions: Decision[], found: Found): Promise<Plan> {
-  const plan: Plan = { rentEntries: [], expenses: [], names: [], paid: [], links: [] };
+  const plan: Plan = { rentEntries: [], expenses: [], names: [], paid: [], nextBills: [], links: [] };
   const createdAt = ctx.now.toISOString();
   const base = { cluster_id: ctx.clusterId, created_by: ctx.actor.userId, created_at: createdAt };
   const spend = (row: Row): string => {
@@ -229,9 +228,12 @@ async function planFor(ctx: ClusterContext, decisions: Decision[], found: Found)
         const bill = found.bills.get(one.billId);
         if (!bill) throw notFound('bill');
         if (cents > 0) throw new AppError('invalid_input', 'Money that came in can’t pay a bill.');
-        const { propertyId, category, title } = bill;
-        const expenseId = spend(expenseColumns({ ...spent, propertyId, category, description: title }));
+        const payment = { cents: -cents, paidOn: postedOn, userId: ctx.actor.userId, now: createdAt };
+        const { expenseId, expenses, names, next } = payBill(bill, payment);
+        plan.expenses.push(...expenses);
+        plan.names.push(...names);
         plan.paid.push({ billId: one.billId, expenseId });
+        if (next) plan.nextBills.push(next);
         plan.links.push({ ...link, expenseId });
         break;
       }
@@ -433,6 +435,13 @@ export const bankOperations = [
                WHERE bills.id = one.value ->> '$.billId' AND ${ALL_OPEN}`,
             )
             .bind(JSON.stringify(plan.paid), lineIds, ctx.now.toISOString()),
+          tieToTitle(
+            ctx.db,
+            plan.paid.map(({ expenseId }) => expenseId),
+          ),
+          ...(plan.nextBills.length > 0
+            ? [insertMany(ctx.db, 'bills', plan.nextBills, NEXT_IS_MISSING)]
+            : []),
           ctx.db
             .prepare(
               `UPDATE bank_lines SET rent_entry_id = one.value ->> '$.rentEntryId',

@@ -1,3 +1,4 @@
+import type { EveryMonths } from './bills.ts';
 import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { AssetKind } from './depreciation.ts';
@@ -182,14 +183,30 @@ export interface YearSummary {
   properties: PropertySummary[];
 }
 
+/** What ypuf needs to split each payment. Leave the rate as the lender writes it, such as "6.625". */
+export interface BillLoan {
+  rate: string;
+  /** What is still owed before this payment. */
+  balance: string;
+  /** What the lender sets aside out of each payment for property tax and insurance. */
+  escrow: string | null;
+}
+
 export interface Bill {
   id: string;
   clusterId: string;
-  propertyId: string;
+  /** Null when it is for every property. */
+  propertyId: string | null;
   title: string;
+  vendor: string | null;
   category: CategoryId;
   amount: string | null;
   dueOn: string;
+  /** Null for a bill that comes once. */
+  everyMonths: EveryMonths | null;
+  /** The bank pays it on the due date, so ypuf records it then. */
+  paysItself: boolean;
+  loan: BillLoan | null;
   /** Set once the bill is paid. */
   expenseId: string | null;
   createdAt: string;
