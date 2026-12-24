@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BUILDING_IDS } from '../../shared/buildings.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import {
   PROPERTY_KINDS,
@@ -12,7 +13,16 @@ import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { date, house, id, line, paragraph, price, userId, year } from './fields.ts';
-import { alongWith, assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
+import {
+  alongWith,
+  assignments,
+  clusterOf,
+  insertMany,
+  insertValues,
+  type Row,
+  withoutUndefined,
+} from './sql.ts';
+import { newUnits, UNITS_OF_P, unitRows } from './units.ts';
 
 const requiredFields = {
   street: line(200).describe('Street address, with unit number if there is one'),
@@ -21,10 +31,17 @@ const requiredFields = {
   zip: z.string().regex(/^\d{5}(-\d{4})?$/, 'Use a ZIP code such as 78664'),
   kind: z
     .enum(PROPERTY_KINDS)
-    .describe('A duplex or larger building on one deed is a single multi_family property'),
+    .describe('A duplex or larger building on one deed is a single multi_family property with units'),
 };
 
 const optionalFields = {
+  building: z
+    .enum(BUILDING_IDS)
+    .nullable()
+    .optional()
+    .describe(
+      'What people call it. Listings and property tax comparisons go by it. "manufactured" is a mobile home',
+    ),
   county: line(100).nullable().optional().describe('County name without the word County'),
   nickname: line(100).nullable().optional(),
   bedrooms: z.number().min(0).max(1000).nullable().optional(),
@@ -38,7 +55,13 @@ const optionalFields = {
 };
 
 /** Everything a new property can say about itself. */
-export const propertyFields = { ...requiredFields, ...optionalFields };
+export const propertyFields = {
+  ...requiredFields,
+  ...optionalFields,
+  units: newUnits
+    .optional()
+    .describe('The separate rentals in it, such as the two sides of a duplex. Leave out for a single home'),
+};
 
 const createInput = z.strictObject({ clusterId: id, ...propertyFields });
 const updateInput = z.strictObject({
@@ -51,15 +74,16 @@ type PropertyFields = Omit<z.infer<typeof updateInput>, 'propertyId'>;
 
 const SELECT_PROPERTY = `
   SELECT p.id, p.cluster_id AS clusterId, p.account_id AS accountId, p.street, p.city, p.state, p.zip, p.county,
-         p.kind, p.nickname, p.bedrooms, p.bathrooms, p.square_feet AS squareFeet, p.year_built AS yearBuilt,
+         p.kind, p.building, p.nickname, p.bedrooms, p.bathrooms, p.square_feet AS squareFeet, p.year_built AS yearBuilt,
          p.purchased_on AS purchasedOn, p.purchase_price_cents AS purchasePriceCents, p.notes,
-         p.house_json AS houseJson,
+         p.house_json AS houseJson, ${UNITS_OF_P} AS unitsJson,
          p.created_at AS createdAt, p.updated_at AS updatedAt
   FROM properties p`;
 
-type PropertyRow = Omit<Property, 'purchasePrice' | 'house'> & {
+type PropertyRow = Omit<Property, 'purchasePrice' | 'house' | 'units'> & {
   purchasePriceCents: number | null;
   houseJson: string | null;
+  unitsJson: string;
 };
 
 export function propertyColumns(fields: PropertyFields): Row {
@@ -69,6 +93,7 @@ export function propertyColumns(fields: PropertyFields): Row {
     state: fields.state,
     zip: fields.zip,
     kind: fields.kind,
+    building: fields.building,
     county: fields.county,
     nickname: fields.nickname,
     bedrooms: fields.bedrooms,
@@ -83,11 +108,12 @@ export function propertyColumns(fields: PropertyFields): Row {
   });
 }
 
-function present({ purchasePriceCents, houseJson, ...row }: PropertyRow): Property {
+function present({ purchasePriceCents, houseJson, unitsJson, ...row }: PropertyRow): Property {
   return {
     ...row,
     purchasePrice: purchasePriceCents === null ? null : fromCents(purchasePriceCents),
     house: houseJson === null ? null : JSON.parse(houseJson),
+    units: JSON.parse(unitsJson),
   };
 }
 
@@ -151,7 +177,7 @@ export const propertyOperations = [
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,
     access: 'write',
-    async change(ctx, { clusterId, ...fields }) {
+    async change(ctx, { clusterId, units = [], ...fields }) {
       const propertyId = crypto.randomUUID();
       const { userId: accountId } = ctx.actor;
       const createdAt = ctx.now.toISOString();
@@ -170,6 +196,16 @@ export const propertyOperations = [
               `INSERT INTO properties (${row.columns}) SELECT ${row.placeholders} WHERE ${hasRoomForProperties('?', '1', '?')}`,
             )
             .bind(...row.values, accountId, accountId, ctx.settings.propertyLimit),
+          ...(units.length > 0
+            ? [
+                insertMany(
+                  ctx.db,
+                  'units',
+                  unitRows({ clusterId, propertyId }, units),
+                  "EXISTS (SELECT 1 FROM properties WHERE id = value ->> '$.property_id')",
+                ),
+              ]
+            : []),
         ],
         refused: propertyLimitReached(ctx, 'This account is at the property limit.'),
         summary: `Add ${propertyLabel(fields)}`,

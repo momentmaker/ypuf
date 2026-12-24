@@ -10,6 +10,7 @@ import { expenseColumns, expenseFields } from './expenses.ts';
 import { id, line } from './fields.ts';
 import { propertyColumns, propertyFields } from './properties.ts';
 import { countOf, insertMany } from './sql.ts';
+import { unitRows } from './units.ts';
 
 const MOST_WAITING = 1000;
 const MOST_PROPERTIES = 50;
@@ -338,6 +339,9 @@ export const draftOperations = [
         created_by: userId,
         ...stamps,
       }));
+      const newUnitRows = newProperties.flatMap((property) =>
+        unitRows({ clusterId: ctx.clusterId, propertyId: property.id }, property.units ?? []),
+      );
       const names = taken.map((property) => ({
         name: property.name,
         id: property.propertyId ?? property.id,
@@ -357,6 +361,16 @@ export const draftOperations = [
             )
             .bind(ctx.clusterId, ids, newProperties.length, userId, ctx.settings.propertyLimit),
           ...(propertyRows.length > 0 ? [insertMany(ctx.db, 'properties', propertyRows, stillThere)] : []),
+          ...(newUnitRows.length > 0
+            ? [
+                insertMany(
+                  ctx.db,
+                  'units',
+                  newUnitRows,
+                  "EXISTS (SELECT 1 FROM drafts WHERE drafts.id = value ->> '$.property_id' AND is_taken = 1)",
+                ),
+              ]
+            : []),
           ...(expenseRows.length > 0 ? [insertMany(ctx.db, 'expenses', expenseRows, stillThere)] : []),
           ctx.db
             .prepare(

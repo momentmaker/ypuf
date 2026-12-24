@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
+import { placeType, unitWords } from '../../shared/buildings.ts';
 import { type CategoryId, DEDUCTIBLE, isDeductible } from '../../shared/categories.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
-import type { PropertySummary, PropertyWithOwners } from '../../shared/records.ts';
+import type { PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
 import { useRole } from '../account.tsx';
 import { upload } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -189,13 +190,17 @@ interface PartProps {
   canWrite: boolean;
 }
 
-function Details({ property, canWrite, today }: PartProps & { today: string }) {
-  const { bedrooms, bathrooms, squareFeet, yearBuilt, purchasedOn, purchasePrice, county, notes, owners } =
-    property;
-  const rooms = [
+function roomsOf({ bedrooms, bathrooms }: Pick<Unit, 'bedrooms' | 'bathrooms'>): string {
+  return [
     bedrooms !== null && plural(bedrooms, 'bedroom'),
     bathrooms !== null && plural(bathrooms, 'bathroom'),
-  ].filter((words) => words !== false);
+  ]
+    .filter((words) => words !== false)
+    .join(', ');
+}
+
+function Details({ property, canWrite, today }: PartProps & { today: string }) {
+  const { squareFeet, yearBuilt, purchasedOn, purchasePrice, county, notes, owners, units } = property;
   const bought = [
     purchasedOn && dayName(purchasedOn, today),
     purchasePrice && `for ${dollars(purchasePrice)}`,
@@ -203,8 +208,15 @@ function Details({ property, canWrite, today }: PartProps & { today: string }) {
     .filter(Boolean)
     .join(' ');
   const facts: [string, string][] = [
+    ['What it is', placeType(property)],
+    [
+      'Units',
+      units
+        .map(({ name, ...unit }) => [unitWords(name), roomsOf(unit)].filter(Boolean).join(': '))
+        .join('; '),
+    ],
     ['Owned by', listOf(owners.map(({ name, percent }) => (percent === 100 ? name : `${name} ${percent}%`)))],
-    ['Rooms', rooms.join(', ')],
+    ['Rooms', roomsOf(property)],
     ['Size', squareFeet === null ? '' : `${squareFeet.toLocaleString('en-US')} square feet`],
     ['Built', yearBuilt === null ? '' : String(yearBuilt)],
     ['Bought', bought],

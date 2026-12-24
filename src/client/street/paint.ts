@@ -1,3 +1,4 @@
+import type { Building } from '../../shared/buildings.ts';
 import type { House, HouseStyle, Trees } from '../../shared/house.ts';
 import type { PropertyKind } from '../../shared/records.ts';
 
@@ -49,6 +50,8 @@ export const STYLE_NAMES: Record<HouseStyle, string> = {
   cottage: 'Cottage',
   modern: 'Modern',
   duplex: 'Duplex',
+  triplex: 'Triplex',
+  fourplex: 'Fourplex',
   townhouse: 'Townhouse',
   apartments: 'Apartments',
   shop: 'Shop',
@@ -63,7 +66,15 @@ export const TREE_NAMES: Record<Trees, string> = {
   none: 'No trees',
 };
 
-const LIKELY_STYLES: Record<PropertyKind, HouseStyle[]> = {
+const LIKELY_STYLES: Record<Building | PropertyKind, HouseStyle[]> = {
+  house: ['two_story', 'ranch', 'bungalow', 'farmhouse', 'cottage'],
+  townhouse: ['townhouse'],
+  condo: ['apartments'],
+  manufactured: ['ranch'],
+  duplex: ['duplex'],
+  triplex: ['triplex'],
+  fourplex: ['fourplex'],
+  apartments: ['apartments'],
   single_family: ['two_story', 'ranch', 'bungalow', 'farmhouse', 'cottage'],
   multi_family: ['duplex'],
   short_term: ['cottage', 'modern'],
@@ -79,11 +90,10 @@ function pick<T>(options: readonly T[], seed: number): T {
 }
 
 /** A house nobody has described yet. The same property always gets the same one. */
-export function guessHouse(kind: string, id: string): House {
+export function guessHouse(type: Building | PropertyKind, id: string): House {
   const seed = [...id].reduce((sum, character) => (sum * 31 + character.charCodeAt(0)) >>> 0, 7);
-  const styles = LIKELY_STYLES[kind as PropertyKind] ?? LIKELY_STYLES.other;
   return {
-    style: pick(styles, seed),
+    style: pick(LIKELY_STYLES[type], seed),
     walls: pick(WALL_PAINTS, seed >>> 3).color,
     roof: pick(ROOF_PAINTS, seed >>> 7).color,
     door: pick(DOOR_PAINTS, seed >>> 11).color,

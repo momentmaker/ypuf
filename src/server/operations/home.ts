@@ -80,8 +80,8 @@ async function loadRows(ctx: AccountContext, today: string) {
     [
       query(
         ctx,
-        `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.nickname,
-              p.house_json AS houseJson
+        `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.building, p.nickname,
+              p.house_json AS houseJson, (SELECT count(*) FROM units WHERE property_id = p.id) AS unitCount
        FROM properties p JOIN memberships m ON m.cluster_id = p.cluster_id AND m.user_id = ?1
        ORDER BY p.created_at, p.rowid`,
       ),

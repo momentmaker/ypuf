@@ -88,16 +88,16 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 
 **Build order**
 
-| Slice         | What                                                                                                    | Migration          | Status      |
-| ------------- | ------------------------------------------------------------------------------------------------------- | ------------------ | ----------- |
-| Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                       |                    | Complete    |
-| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out | `0007_rent.sql`    | In Progress |
-| Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account      | `0008_taxes.sql`   | In Progress |
-| Repairs       | Repairs, vendors, unit stickers, price book                                                             | `0009_repairs.sql` | In Progress |
-| Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                    | `0010_listings.sql` | In Progress |
-| Monday report | A weekly email and page with what happened and what needs a yes                                         | `0011_reports.sql` | Not Started |
-| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                  | `0012_demo.sql`    | Not Started |
-| Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                      |                    | Not Started |
+| Slice         | What                                                                                                   | Migration           | Status      |
+| ------------- | ------------------------------------------------------------------------------------------------------ | ------------------- | ----------- |
+| Shared pieces | `NeedSource` (what lights a window), `PLACES` (navigation), the "Everything" page                      |                     | Complete    |
+| Rent          | Leases, tenants, rent ledger, bank statement matching, messages, deadline keeper, move-in and move-out | `0007_rent.sql`     | In Progress |
+| Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account     | `0008_taxes.sql`    | In Progress |
+| Repairs       | Repairs, vendors, unit stickers, price book                                                            | `0009_repairs.sql`  | In Progress |
+| Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                   | `0010_listings.sql` | In Progress |
+| Monday report | A weekly email and page with what happened and what needs a yes                                        | `0011_reports.sql`  | Not Started |
+| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                 | `0012_demo.sql`     | Not Started |
+| Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                     |                     | Not Started |
 
 **Agreed between slices**
 

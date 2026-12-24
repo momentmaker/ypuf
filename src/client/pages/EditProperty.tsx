@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { unitWords, usualUnitNames } from '../../shared/buildings.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
@@ -14,6 +15,9 @@ import { HousePicker } from '../ui/HousePicker.tsx';
 import { OwnerShares } from '../ui/OwnerShares.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { type PlaceType, TypeFields } from '../ui/TypeFields.tsx';
+import { UnitsEditor } from '../ui/UnitsEditor.tsx';
+import { emptyUnit, typedUnit, unitFields } from '../units.ts';
 import { Failed } from './Failed.tsx';
 
 export function EditPropertyPage() {
@@ -23,7 +27,7 @@ export function EditPropertyPage() {
   return error ? <Failed error={error} onRetry={reload} /> : <Page title="Property">{null}</Page>;
 }
 
-interface Typed extends Address {
+interface Typed extends Address, PlaceType {
   nickname: string;
   county: string;
   bedrooms: string;
@@ -38,13 +42,14 @@ interface Typed extends Address {
 const text = (value: string | number | null) => (value === null ? '' : String(value));
 
 function typedFrom(property: PropertyWithOwners): Typed {
-  const { street, city, state, zip, kind } = property;
+  const { street, city, state, zip, kind, building } = property;
   return {
     street,
     city,
     state,
     zip,
     kind,
+    building,
     nickname: text(property.nickname),
     county: text(property.county),
     bedrooms: text(property.bedrooms),
@@ -60,7 +65,7 @@ function typedFrom(property: PropertyWithOwners): Typed {
 const textOrNull = (typed: string) => typed.trim() || null;
 const numberOrNull = (typed: string) => (typed.trim() === '' ? null : Number(typed));
 
-function toFields({ street, city, state, zip, kind, ...typed }: Typed) {
+function toFields({ street, city, state, zip, kind, building, ...typed }: Typed) {
   const purchasePrice = readAmount(typed.purchasePrice);
   if (typed.purchasePrice.trim() && purchasePrice === null) {
     throw new ApiError('invalid_input', 'Write the price like 285000.');
@@ -71,6 +76,7 @@ function toFields({ street, city, state, zip, kind, ...typed }: Typed) {
     state,
     zip,
     kind,
+    building,
     nickname: textOrNull(typed.nickname),
     county: textOrNull(typed.county),
     bedrooms: numberOrNull(typed.bedrooms),
@@ -89,16 +95,26 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
   const navigate = useNavigate();
   const [typed, setTyped] = useState(() => typedFrom(property));
   const [house, setHouse] = useState(() => houseOf(property));
+  const [units, setUnits] = useState(() => property.units.map(typedUnit));
   const here = `/properties/${propertyId}`;
   const save = useAction(async () => {
     await op('update_property', { propertyId, ...toFields(typed), house });
+    if (units.length > 0) {
+      await op('set_units', {
+        propertyId,
+        units: units.map((unit) => ({
+          ...unitFields(unit),
+          ...(unit.unitId === null ? {} : { unitId: unit.unitId }),
+        })),
+      });
+    }
     navigate(here);
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void save.run();
   };
-  const typeInto = (part: Exclude<keyof Typed, keyof Address>) => ({
+  const typeInto = (part: Exclude<keyof Typed, keyof Address | keyof PlaceType>) => ({
     value: typed[part],
     onChange: (event: { target: { value: string } }) =>
       setTyped((all) => ({ ...all, [part]: event.target.value })),
@@ -122,23 +138,56 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
         <div className="form split">
           <div className="form">
             <AddressFields value={typed} onChange={setTyped} />
+            <TypeFields value={typed} onChange={(type) => setTyped((all) => ({ ...all, ...type }))} />
+            {units.length === 0 ? (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => setUnits(usualUnitNames(2).map(emptyUnit))}
+              >
+                It has more than one rental
+              </button>
+            ) : (
+              <UnitsEditor
+                units={units}
+                onChange={setUnits}
+                removeSaved={(unit) =>
+                  isAdmin && (
+                    <Confirm
+                      label="Remove"
+                      isQuiet
+                      question={`Remove ${unitWords(unit.name)}?`}
+                      yes="Remove it"
+                      onYes={async () => {
+                        await op('delete_unit', { unitId: unit.unitId });
+                        setUnits((all) => all.filter((one) => one.key !== unit.key));
+                      }}
+                    >
+                      Its records stay with the property, but no longer say which unit they were for.
+                    </Confirm>
+                  )
+                }
+              />
+            )}
             <Field label="Nickname" hint="Shown instead of the address.">
               {(ids) => <input {...ids} {...typeInto('nickname')} maxLength={100} />}
             </Field>
+            {units.length === 0 && (
+              <div className="form-row">
+                <Field label="Bedrooms">
+                  {(ids) => (
+                    <input {...ids} {...typeInto('bedrooms')} type="number" min={0} max={1000} step="any" />
+                  )}
+                </Field>
+                <Field label="Bathrooms">
+                  {(ids) => (
+                    <input {...ids} {...typeInto('bathrooms')} type="number" min={0} max={1000} step={0.25} />
+                  )}
+                </Field>
+              </div>
+            )}
             <div className="form-row">
-              <Field label="Bedrooms">
-                {(ids) => (
-                  <input {...ids} {...typeInto('bedrooms')} type="number" min={0} max={1000} step="any" />
-                )}
-              </Field>
-              <Field label="Bathrooms">
-                {(ids) => (
-                  <input {...ids} {...typeInto('bathrooms')} type="number" min={0} max={1000} step={0.25} />
-                )}
-              </Field>
-            </div>
-            <div className="form-row">
-              <Field label="Square feet">
+              <Field label={units.length === 0 ? 'Square feet' : 'Square feet in all'}>
                 {(ids) => <input {...ids} {...typeInto('squareFeet')} type="number" min={1} />}
               </Field>
               <Field label="Year built">

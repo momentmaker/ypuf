@@ -25,6 +25,7 @@ interface Fixture {
   approvalId: string;
   billId: string;
   draftId: string;
+  unitId: string;
   bystander: TestUser;
 }
 
@@ -68,6 +69,14 @@ const CLUSTER_RULES: Record<string, Rule> = {
     input: (f) => ({ propertyId: f.propertyId, toUserId: f.bystander.id }),
   },
   delete_property: { role: 'admin', input: (f) => ({ propertyId: f.propertyId }) },
+  set_units: {
+    role: 'manager',
+    input: (f) => ({
+      propertyId: f.propertyId,
+      units: [{ unitId: f.unitId, name: 'Front' }, { name: 'Back' }],
+    }),
+  },
+  delete_unit: { role: 'admin', input: (f) => ({ unitId: f.unitId }) },
   list_expenses: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   create_expense: {
     role: 'manager',
@@ -139,6 +148,10 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
   if (member) await addMember(clusterId, member.user, member.role);
   const call = asPerson(admin);
   const property = await call('create_property', propertyInput(clusterId));
+  const { units } = await call('set_units', {
+    propertyId: property.id,
+    units: [{ name: 'A' }],
+  });
   const owner = await call('create_owner', { clusterId, name: 'Fixture LLC', kind: 'llc' });
   const expense = await call('create_expense', {
     clusterId,
@@ -173,6 +186,7 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     approvalId: parked.approvalId,
     billId: bill.id,
     draftId: drafts.expenses[0].id,
+    unitId: units[0].id,
     bystander,
   };
 }
