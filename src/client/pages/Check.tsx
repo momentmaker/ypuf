@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
 import { wholeDollars } from '../../shared/packet.ts';
+import { readable } from '../../shared/street.ts';
 import { COUNTIES, type PublicAnswer, type PublicCheck, type PublicHome } from '../../shared/taxes.ts';
 import { checkAddress } from '../api.ts';
 import { useAction } from '../data.ts';
@@ -8,7 +9,7 @@ import { dayName, localDate } from '../format.ts';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
-import { homeFacts } from './CountyRecord.tsx';
+import { homeFacts, homePlace } from './CountyRecord.tsx';
 import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
 import './check.css';
@@ -74,6 +75,7 @@ function Ask({ onAsk, isBusy }: { onAsk: OnAsk; isBusy: boolean }) {
       <h1>Is your property tax too high?</h1>
       <p>
         We’ll hold your home up against ones just like it, with the county’s own numbers. Free, no account.
+        Travis and Williamson counties, Texas, for now.
       </p>
       <form onSubmit={submit}>
         <label className="street-field">
@@ -108,7 +110,6 @@ function Ask({ onAsk, isBusy }: { onAsk: OnAsk; isBusy: boolean }) {
           {isBusy ? 'Looking…' : 'Check it'}
         </button>
       </form>
-      <p className="small">Travis and Williamson counties, Texas, for now.</p>
     </>
   );
 }
@@ -142,7 +143,12 @@ function whatItMeans(
 
 /** Takes the address along, so nobody has to type it twice. */
 function signUpPath({ address, city, zip }: PublicHome): string {
-  const known = new URLSearchParams({ street: address, city: city ?? '', state: 'TX', zip: zip ?? '' });
+  const known = new URLSearchParams({
+    street: readable(address),
+    city: readable(city ?? ''),
+    state: 'TX',
+    zip: zip ?? '',
+  });
   return `/sign-in?${new URLSearchParams({ next: `/properties/new?${known}` })}`;
 }
 
@@ -153,8 +159,8 @@ function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void
     <>
       <h1>{headlineOf(answer)}</h1>
       <p>
-        {COUNTIES[home.county].name} County values {home.address} at {wholeDollars(home.marketValue)} for{' '}
-        {taxYear}.
+        {COUNTIES[home.county].name} County values {readable(home.address)} at{' '}
+        {wholeDollars(home.marketValue)} for {taxYear}.
         {opinion !== null &&
           range &&
           ` The middle of ${comparedWith} homes like it is ${wholeDollars(opinion)}, and they run from ${wholeDollars(range[0])} to ${wholeDollars(range[1])}.`}
@@ -168,9 +174,9 @@ function Answer({ answer, onAgain }: { answer: PublicAnswer; onAgain: () => void
           Check another
         </button>
       </p>
-      <p className="small">
-        {verdict === 'protest' ? 'It’s free. ' : ''}Savings are estimates at $2 for each $100 of value.
-      </p>
+      {verdict === 'protest' && (
+        <p className="small">It’s free. Savings are estimates at $2 for each $100 of value.</p>
+      )}
     </>
   );
 }
@@ -194,7 +200,7 @@ function Choose({ homes, onChoose, isBusy, onAgain }: ChooseProps) {
               disabled={isBusy}
               onClick={() => onChoose({ county: home.county, account: home.account })}
             >
-              {[home.address, home.city, home.zip].filter(Boolean).join(', ')}
+              {homePlace(home)}
               <span>{homeFacts(home)}</span>
             </button>
           </li>

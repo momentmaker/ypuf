@@ -1,12 +1,10 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { dollars, toCents } from '../../shared/money.ts';
-import { wholeDollars } from '../../shared/packet.ts';
-import type { PropertyTaxes, Protest, TaxCase } from '../../shared/taxes.ts';
+import type { PropertyTaxes, Protest, Season, TaxCase } from '../../shared/taxes.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, type Input, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { deadline, readAmount } from '../format.ts';
+import { readAmount, wholeAmount } from '../format.ts';
 import { protestWords, seasonWords, thisYearsProtest } from '../tax-words.ts';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -25,8 +23,6 @@ function amountOrNull(typed: string): string | null {
   if (amount === null) throw new ApiError('invalid_input', 'Write the value like 412,000.');
   return amount;
 }
-
-const shortDollars = (amount: string) => dollars(amount).replace(/\.00$/, '');
 
 /** Where this year's protest is, and the next thing to do about it. */
 export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
@@ -53,11 +49,10 @@ export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
 
   return (
     <Section title={`Your ${season.taxYear} protest`}>
-      <p>{sayWhereItStands(protest, taxCase, today)}</p>
+      <p>{sayWhereItStands(protest, taxCase, season, today)}</p>
       {!isWaiting && protest?.status !== 'decided' && (
         <p className={season.isOpen ? '' : 'soft'}>
           {overview && seasonWords(season, overview.nextSeason, today)}
-          {season.isOpen && hasPacket && ` Send it ${deadline(season.deadline, today)}.`}
         </p>
       )}
       <Problem error={change.error} />
@@ -99,6 +94,11 @@ export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
             </button>
           </>
         )}
+        {canWrite && protest?.status === 'decided' && (
+          <button type="button" className="text-button" onClick={() => setForm('result')}>
+            Change the result
+          </button>
+        )}
         {canWrite && protest?.status === 'dropped' && (
           <button
             type="button"
@@ -134,7 +134,10 @@ export function ProtestSection({ taxes, taxCase, today }: ProtestSectionProps) {
   );
 }
 
-function sayWhereItStands(protest: Protest | null, taxCase: TaxCase, today: string): string {
+function sayWhereItStands(protest: Protest | null, taxCase: TaxCase, season: Season, today: string): string {
+  if (!protest && !season.isOpen && taxCase.verdict === 'protest') {
+    return 'This one was worth protesting. We’ll look again as soon as the new values are out.';
+  }
   if (!protest) {
     return {
       protest:
@@ -152,18 +155,9 @@ function sayWhereItStands(protest: Protest | null, taxCase: TaxCase, today: stri
       return `${words} Next comes an offer, or a letter with a hearing date. Write it down here when it does.`;
     case 'hearing':
       return `${words} Bring the packet on paper, and don’t miss it. In Williamson County in 2026, about 1 in 4 owners didn’t show up, and almost none of them got anything.`;
-    case 'decided':
-      return protest.resultValue ? `${words} ${sayTheDifference(protest.resultValue, taxCase)}` : words;
     default:
       return words;
   }
-}
-
-function sayTheDifference(resultValue: string, { home }: TaxCase): string {
-  const less = home.marketValue - toCents(resultValue) / 100;
-  return less > 0
-    ? `That’s ${wholeDollars(Math.round(less))} less than the county wanted.`
-    : 'It stayed where it was.';
 }
 
 function OtherYears({ protests, thisYear, today }: { protests: Protest[]; thisYear: number; today: string }) {
@@ -216,8 +210,8 @@ function InlineForm({
 
 function NoticeForm({ protest, change, onClose }: FormProps) {
   const [noticeDate, setNoticeDate] = useState(protest?.noticeDate ?? '');
-  const [value, setValue] = useState(protest?.noticeValue ? shortDollars(protest.noticeValue) : '');
-  const [asking, setAsking] = useState(protest?.opinionValue ? shortDollars(protest.opinionValue) : '');
+  const [value, setValue] = useState(protest?.noticeValue ? wholeAmount(protest.noticeValue) : '');
+  const [asking, setAsking] = useState(protest?.opinionValue ? wholeAmount(protest.opinionValue) : '');
   const fields = () => ({
     noticeDate: noticeDate || null,
     noticeValue: amountOrNull(value),
@@ -296,7 +290,7 @@ function HearingForm({ protest, change, onClose }: FormProps) {
 }
 
 function ResultForm({ protest, change, onClose }: FormProps) {
-  const [value, setValue] = useState(protest?.resultValue ? shortDollars(protest.resultValue) : '');
+  const [value, setValue] = useState(protest?.resultValue ? wholeAmount(protest.resultValue) : '');
   return (
     <InlineForm
       fields={() => ({ status: 'decided', resultValue: amountOrNull(value) })}

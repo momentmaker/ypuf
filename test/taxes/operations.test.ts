@@ -400,7 +400,7 @@ describe('the home screen', () => {
     await call('update_protest', { protestId, status: 'hearing', hearingAt: '2026-06-15T09:30' });
     // #then
     expect(await needsOf(call, '2026-06-01')).toMatchObject([
-      { title: 'Tax protest hearing', due: '2026-06-15' },
+      { kind: 'hearing', title: 'Tax protest hearing', due: '2026-06-15' },
     ]);
   });
 });

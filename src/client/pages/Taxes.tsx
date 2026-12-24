@@ -7,7 +7,14 @@ import { useRead } from '../data.ts';
 import { localDate } from '../format.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
-import { needsFiling, seasonWords, standingWords } from '../tax-words.ts';
+import {
+  isWorthProtesting,
+  nearestSeason,
+  needsFiling,
+  seasonWords,
+  standingWords,
+  valueTakenOff,
+} from '../tax-words.ts';
 import { Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
 import './taxes.css';
@@ -47,9 +54,6 @@ function ClusterTaxes({ cluster, hasTitle }: { cluster: Cluster; hasTitle: boole
   );
 }
 
-const hasCase = ({ case: taxCase }: PropertyTaxes<TaxCaseSummary>) =>
-  taxCase?.verdict === 'protest' || taxCase?.verdict === 'small';
-
 interface SummaryProps {
   overview: TaxOverview;
   clusterId: string;
@@ -57,23 +61,25 @@ interface SummaryProps {
 }
 
 function Summary({ overview: { properties, nextSeason }, clusterId, today }: SummaryProps) {
-  const season = properties.find((one) => one.season)?.season;
-  const worth = properties.filter(({ case: taxCase }) => taxCase?.verdict === 'protest');
+  const season = nearestSeason(properties);
+  const worth = properties.filter(isWorthProtesting);
+  const takenOff = properties.reduce((sum, taxes) => sum + valueTakenOff(taxes), 0);
   const saving = worth.reduce((sum, { case: taxCase }) => sum + (taxCase?.savings?.usually ?? 0), 0);
   if (!season) return null;
   return (
     <div className="tax-summary">
       <div>
         <p className="ask">
+          {takenOff > 0 && `You got ${wholeDollars(takenOff)} taken off your values. `}
           {worth.length === 0
-            ? 'Nothing here is worth protesting.'
-            : `${worth.length} of ${properties.length} ${worth.length === 1 ? 'looks' : 'look'} too high. Together that’s about ${wholeDollars(saving)} a year.`}
+            ? takenOff === 0 && 'Nothing here is worth protesting.'
+            : `${worth.length} of ${properties.length} ${worth.length === 1 ? 'looks' : 'look'} too high. Protesting could save about ${wholeDollars(saving)} a year.`}
         </p>
         <p className="soft">{seasonWords(season, nextSeason, today)}</p>
       </div>
-      {properties.some(hasCase) && (
+      {worth.length > 0 && (
         <Link to={`/taxes/packets?${new URLSearchParams({ cluster: clusterId })}`} className="button quiet">
-          Print every packet
+          {worth.length === 1 ? 'Print the packet' : 'Print every packet'}
         </Link>
       )}
     </div>
@@ -105,12 +111,12 @@ function TaxRow({ taxes, today }: { taxes: PropertyTaxes<TaxCaseSummary>; today:
             <dt>Similar homes</dt>
             <dd>{taxCase.opinion === null ? '—' : wholeDollars(taxCase.opinion)}</dd>
           </div>
-          <div>
-            <dt>Could save</dt>
-            <dd>
-              {taxCase.verdict === 'protest' ? `${wholeDollars(taxCase.savings?.usually ?? 0)} a year` : '—'}
-            </dd>
-          </div>
+          {isWorthProtesting(taxes) && (
+            <div>
+              <dt>Could save</dt>
+              <dd>{wholeDollars(taxCase.savings?.usually ?? 0)} a year</dd>
+            </div>
+          )}
         </dl>
       )}
     </li>

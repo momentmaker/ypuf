@@ -26,6 +26,10 @@ export const perSquareFoot = (rate: number): string => `$${rate.toFixed(2)}`;
 
 const squareFeet = (area: number): string => `${area.toLocaleString('en-US')} sq ft`;
 
+/** Written as the district writes it, so they can find it. */
+export const placeOf = ({ address, city, zip }: CountyHome): string =>
+  [address, city, ['TX', zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+
 interface PacketFacts {
   home: CountyHome;
   owners: string[];
@@ -54,11 +58,11 @@ export function buildPacket(facts: PacketFacts): Packet {
     asking,
     reasons: [
       `I protest the ${home.taxYear} value of this property. It is unequal compared with other properties, under Texas Tax Code sections 41.41(a)(2) and 41.43(b)(3).`,
-      `The district's market value is ${wholeDollars(home.marketValue)}. The median value of ${comparables.length} comparable properties, adjusted for land and size with the district's own numbers, is ${wholeDollars(opinion)}. I ask for ${asking === opinion ? 'that value' : wholeDollars(asking)}.`,
+      `The district’s market value is ${wholeDollars(home.marketValue)}. The median value of ${comparables.length} comparable properties, adjusted for land and size with the district’s own numbers, is ${wholeDollars(opinion)}. I ask for ${asking === opinion ? 'that value' : wholeDollars(asking)}.`,
       'Please send me the evidence the district plans to use at least 14 days before the hearing, under section 41.461.',
     ],
     method: [
-      `Every number here comes from the district's own ${home.taxYear} records.`,
+      `Every number here comes from the district’s own ${home.taxYear} records.`,
       `The homes were chosen by rules, not by their values: the same kind of building (${kind}), the same neighborhood code (${home.neighborhood}), the same building class (${home.class || 'none given'}), living area within ${closeness.sizePercent}%, and built within ${closeness.years} years. ${chosen}`,
       `To compare each one with mine, I took what the district puts on a square foot of its building, multiplied it by my ${squareFeet(home.livingArea)}, and added my own land value of ${wholeDollars(home.landValue)}. That makes up for the difference in land and size.`,
       'The median is the one in the middle, or the average of the two in the middle.',
@@ -81,11 +85,11 @@ export function packetText(packet: Packet): string {
     `NOTICE OF PROTEST, TAX YEAR ${packet.taxYear}`,
     `To:\n${sendTo.join('\n')}`,
     [
-      `Property: ${[home.address, home.city, home.zip].filter(Boolean).join(', ')}`,
+      `Property: ${placeOf(home)}`,
       `Account: ${home.account}`,
       `Owner: ${owners.join(', ') || '____________________'}`,
-      `District's market value: ${wholeDollars(home.marketValue)}`,
-      `Owner's opinion of value: ${wholeDollars(packet.asking)}`,
+      `District’s market value: ${wholeDollars(home.marketValue)}`,
+      `Owner’s opinion of value: ${wholeDollars(packet.asking)}`,
     ].join('\n'),
     ...packet.reasons,
     'Signature: ____________________   Date: __________\nPhone: ____________________   Mailing address: ____________________',

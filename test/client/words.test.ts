@@ -133,6 +133,40 @@ describe('what a house needs', () => {
     });
   });
 
+  it('says what a tax protest could save, and by when', () => {
+    // #given
+    const protest: Need = {
+      kind: 'protest',
+      id: 'p1 2027',
+      recordId: 'p1',
+      title: 'Your county value looks high',
+      amount: '310.00',
+      due: '2027-05-17',
+      since: null,
+    };
+    // #then
+    expect(needWords(protest, '2027-05-01')).toEqual({
+      what: 'Your county value looks high',
+      amount: 'About $310 a year',
+      when: 'by May 17',
+    });
+  });
+
+  it('gives a hearing its day, which is no deadline', () => {
+    // #given
+    const hearing: Need = {
+      kind: 'hearing',
+      id: 'p1 hearing',
+      recordId: 'p1',
+      title: 'Tax protest hearing',
+      amount: null,
+      due: '2027-06-10',
+      since: null,
+    };
+    // #then
+    expect(needWords(hearing, '2027-06-01').when).toBe('Jun 10');
+  });
+
   it('says what finishing did', () => {
     expect([bill(), receipt].map(finishedWords)).toEqual(['Paid', 'Receipt added']);
   });
@@ -232,6 +266,9 @@ describe('the change log', () => {
     ['Take down 9 Elm St, Austin on Zillow', 'Took down 9 Elm St, Austin on Zillow'],
     ['Turn off emailed receipts', 'Turned off emailed receipts'],
     ['Back up everything to my-rentals', 'Backed up everything to my-rentals'],
+    ['Start the 2027 tax protest for 9 Elm St', 'Started the 2027 tax protest for 9 Elm St'],
+    ['Match a property to the county by its address', 'Matched a property to the county by its address'],
+    ['Go back to the usual tax rate', 'Went back to the usual tax rate'],
   ])('says what happened: %s', (summary, words) => {
     expect(asDone(summary)).toBe(words);
   });

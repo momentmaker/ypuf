@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readStreet, streetKey } from '../src/shared/street.ts';
+import { readable, readStreet, streetKey } from '../src/shared/street.ts';
 
 const keyOf = (text: string) => streetKey(readStreet(text));
 
@@ -41,5 +41,19 @@ describe('streetKey', () => {
 
   it('tells house numbers and street names apart', () => {
     expect(new Set(['1107 Sample St', '1109 Sample St', '1107 Simple St'].map(keyOf)).size).toBe(3);
+  });
+});
+
+describe('writing an address the way a person would', () => {
+  it.each([
+    ['1204 IMAGINARY OAK LN', '1204 Imaginary Oak Ln'],
+    ['4200 W 5TH ST', '4200 W 5th St'],
+    ['12 N FM 620', '12 N FM 620'],
+    ['9 MCNEIL DR # 9-D', '9 McNeil Dr # 9-D'],
+    ["31 O'MADEUP CV", "31 O'Madeup Cv"],
+    ['77 Pretend Creek Dr', '77 Pretend Creek Dr'],
+    ['ROUND ROCK', 'Round Rock'],
+  ])('%s', (capitals, words) => {
+    expect(readable(capitals)).toBe(words);
   });
 });

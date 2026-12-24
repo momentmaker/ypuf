@@ -154,6 +154,7 @@
   width: 18px;
   height: 18px;
   border: 3px solid var(--page);
+  border-radius: 99px;
   outline: 2px solid var(--ink);
   background: var(--ink);
 }
@@ -174,6 +175,10 @@
 
 .tax-case .facts {
   max-width: none;
+}
+
+.tax-case .facts > div {
+  grid-template-columns: 7.5em 1fr;
 }
 
 .facts .text-button.in-line {
@@ -198,6 +203,10 @@
 
 .under {
   display: block;
+}
+
+.tax-case a[href^="tel:"] {
+  white-space: nowrap;
 }
 
 .steps.filing {
@@ -395,7 +404,7 @@
     padding: 0;
   }
 
-  .sheet.comparables .yours > * {
+  .sheet.comparables .yours > :is(:first-child, :last-child) {
     padding: 0;
   }
 
@@ -444,8 +453,12 @@
     content: " a sq ft";
   }
 
-  .paper {
+  .paper .evidence {
     overflow-x: auto;
+  }
+
+  .paper table {
+    min-width: 640px;
   }
 }
 

@@ -39,7 +39,7 @@ export const FILING: Record<CountyId, FilingGuide> = {
       },
       {
         title: 'No deal? Go to the hearing',
-        text: "A letter with the date comes at least 15 days before. You can go by phone or video, send a sworn statement, or ask to come in person with 5 copies of the packet. If you don't show up, the protest is dismissed.",
+        text: 'A letter with the date comes at least 15 days before. You can go by phone or video, send a sworn statement, or ask to come in person with 5 copies of the packet. If you don’t show up, the protest is dismissed.',
         link: { label: 'Hearings in Travis', url: 'https://traviscad.org/arbhearings' },
       },
     ],
@@ -50,12 +50,12 @@ export const FILING: Record<CountyId, FilingGuide> = {
     steps: [
       {
         title: 'File it online, which is the easiest',
-        text: "Make a login, then add your home with the Online Protest Passcode on this year's notice. Choose the reason about being unequal compared with other properties, because they only talk about the reasons you give. The site closes at 11:59 PM on the May deadline.",
+        text: 'Make a login, then add your home with the Online Protest Passcode on this year’s notice. Choose the reason about being unequal compared with other properties, because they only talk about the reasons you give. The site closes at 11:59 PM on the May deadline.',
         link: { label: 'File online with Williamson', url: 'https://onlineappeals.wcad.org/User/Login' },
       },
       {
         title: 'Or send the packet',
-        text: "Sign the first page. Mail or take it to 625 FM 1460, Georgetown TX 78626. It has to be postmarked by the deadline, and dropping it in a mailbox doesn't promise that, so ask at the counter.",
+        text: 'Sign the first page. Mail or take it to 625 FM 1460, Georgetown TX 78626. It has to be postmarked by the deadline, and dropping it in a mailbox doesn’t promise that, so ask at the counter.',
         link: {
           label: 'How protests work in Williamson',
           url: 'https://www.wcad.org/online-protest-filing/',
@@ -75,7 +75,7 @@ export const FILING: Record<CountyId, FilingGuide> = {
       },
       {
         title: 'Go to the hearing, with the packet on paper',
-        text: "The talk with their staff and the hearing are on the same day, about 15 minutes each. They won't look at evidence on a phone or a laptop. If you don't show up, you may lose the right to a hearing.",
+        text: 'The talk with their staff and the hearing are on the same day, about 15 minutes each. They won’t look at evidence on a phone or a laptop. If you don’t show up, you may lose the right to a hearing.',
       },
     ],
   },

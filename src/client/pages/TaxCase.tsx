@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { useParams } from 'react-router';
 import { FILING } from '../../shared/filing.ts';
 import { perSquareFoot, wholeDollars } from '../../shared/packet.ts';
+import { readable } from '../../shared/street.ts';
 import {
   COUNTIES,
   type Comparable,
@@ -15,7 +16,13 @@ import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { dayName, localDate } from '../format.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
-import { needsFiling, standingWords, verdictWords } from '../tax-words.ts';
+import {
+  isWorthProtesting,
+  needsFiling,
+  standingWords,
+  thisYearsProtest,
+  verdictWords,
+} from '../tax-words.ts';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
@@ -71,20 +78,21 @@ interface CaseProps {
 
 function Case({ taxes, taxCase, today }: CaseProps) {
   const { home, opinion, comparables, verdict } = taxCase;
-  const { title, text } = verdictWords(taxCase);
+  const isSettled = thisYearsProtest(taxes)?.status === 'decided';
+  const { title, text } = isSettled ? standingWords(taxes, today) : verdictWords(taxCase);
   return (
     <>
       <p className="ask">{title}.</p>
       <p className="verdict">
-        {COUNTIES[home.county].name} County values this home at {wholeDollars(home.marketValue)} for{' '}
-        {home.taxYear}. {text}
+        {COUNTIES[home.county].name} County {isSettled ? 'wanted' : 'values this home at'}{' '}
+        {wholeDollars(home.marketValue)} for {home.taxYear}. {text}
       </p>
       {opinion !== null && (
         <Spread
           values={comparables.map((other) => other.adjustedValue)}
           middle={opinion}
           yours={home.marketValue}
-          isTooHigh={verdict === 'protest'}
+          needsOwner={needsFiling(taxes)}
         />
       )}
       {taxes.hasHomestead && (
@@ -96,7 +104,9 @@ function Case({ taxes, taxCase, today }: CaseProps) {
       <div className="columns tax-case">
         <div>
           <ProtestSection taxes={taxes} taxCase={taxCase} today={today} />
-          {(verdict === 'protest' || verdict === 'small') && <HowToFile home={home} />}
+          {!isSettled && (verdict === 'protest' || verdict === 'small') && (
+            <HowToFile home={home} isOpen={taxes.season?.isOpen ?? false} />
+          )}
         </div>
         <div>
           <Numbers taxes={taxes} taxCase={taxCase} today={today} />
@@ -109,7 +119,7 @@ function Case({ taxes, taxCase, today }: CaseProps) {
 }
 
 function Numbers({ taxes, taxCase, today }: CaseProps) {
-  const { home, opinion, savings, odds, verdict } = taxCase;
+  const { home, opinion, savings, odds } = taxCase;
   const isCapped = home.appraisedValue < home.marketValue;
   const facts: [string, ReactNode][] = [
     ['County value', wholeDollars(home.marketValue)],
@@ -119,7 +129,7 @@ function Numbers({ taxes, taxCase, today }: CaseProps) {
     ...(home.lastYearValue ? [['Last year', wholeDollars(home.lastYearValue)] as [string, string]] : []),
     ...(opinion === null ? [] : [['Similar homes', wholeDollars(opinion)] as [string, string]]),
   ];
-  if (verdict === 'protest' && savings && odds) {
+  if (isWorthProtesting(taxes) && savings && odds) {
     facts.push(
       [
         'Could save',
@@ -219,10 +229,10 @@ function TaxRate({ taxes }: { taxes: PropertyTaxes }) {
   );
 }
 
-function HowToFile({ home }: { home: CountyHome }) {
+function HowToFile({ home, isOpen }: { home: CountyHome; isOpen: boolean }) {
   const { steps, phone } = FILING[home.county];
   return (
-    <Section title="How to file it">
+    <Section title={isOpen ? 'How to file it' : 'How to file, when it’s time'}>
       <p>
         You send it, not ypuf. Questions? The {COUNTIES[home.county].district} is at{' '}
         <a href={`tel:${phone}`}>{phone}</a>.
@@ -316,8 +326,8 @@ function HomeRow({ home, isYours = false }: { home: Comparable; isYours?: boolea
   return (
     <tr className={isYours ? 'yours' : ''}>
       <th scope="row">
-        {isYours ? 'Yours' : home.address}
-        <span className="soft">{isYours ? home.address : home.account}</span>
+        {isYours ? 'Yours' : readable(home.address)}
+        <span className="soft">{isYours ? readable(home.address) : home.account}</span>
       </th>
       <td className="number size">{home.livingArea.toLocaleString('en-US')} sq ft</td>
       <td className="number built">{home.yearBuilt}</td>

@@ -1,6 +1,6 @@
 import type { BillNeed, Home, HomeProperty, Need, PageNeed, ReceiptNeed } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
-import { capitalize, dayName, dayOf, deadline, listOf, plural } from '../format.ts';
+import { capitalize, dayName, dayOf, deadline, listOf, plural, wholeAmount } from '../format.ts';
 
 type Mailbox = Home['mailbox'];
 
@@ -36,6 +36,14 @@ export function needWords(need: Need, today: string): NeedWords {
         amount: null,
         when: `answer ${deadline(dayOf(need.due), today)}`,
       };
+    case 'protest':
+      return {
+        what: need.title,
+        amount: need.amount === null ? null : `About ${wholeAmount(need.amount)} a year`,
+        when: pageNeedTime(need, today),
+      };
+    case 'hearing':
+      return { what: need.title, amount: null, when: need.due === null ? '' : dayName(need.due, today) };
     default:
       return {
         what: need.title,
@@ -64,6 +72,7 @@ export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
   message: { noun: 'message to send', action: 'Read it', path: (id) => `/leases/${id}#messages` },
   repair: { noun: 'repair', action: 'Look at it', path: (id) => `/repairs/${id}` },
   protest: { noun: 'tax protest', action: 'See the case', path: (id) => `/taxes/${id}` },
+  hearing: { noun: 'tax hearing', action: 'See the case', path: (id) => `/taxes/${id}` },
 };
 
 export function finishedWords(need: BillNeed | ReceiptNeed): string {

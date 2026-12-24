@@ -1,4 +1,5 @@
 import { daysBetween } from '../shared/dates.ts';
+import { dollars } from '../shared/money.ts';
 
 const MONTHS = [
   'January',
@@ -71,6 +72,9 @@ export function isLate(due: string | null, today: string): boolean {
   return due !== null && due < today;
 }
 
+/** For amounts that are only ever about right, such as a home's value. */
+export const wholeAmount = (amount: string): string => dollars(amount).replace(/\.00$/, '');
+
 export function fileSize(bytes: number): string {
   const units: [number, string][] = [
     [1024 ** 3, 'GB'],
@@ -116,11 +120,13 @@ const DONE: Record<string, string> = {
   Email: 'Emailed',
   Finish: 'Finished',
   Get: 'Got',
+  Go: 'Went',
   Invite: 'Invited',
   Import: 'Imported',
   Join: 'Joined',
   Leave: 'Left',
   Mark: 'Marked',
+  Match: 'Matched',
   Note: 'Noted',
   Pay: 'Paid',
   Post: 'Posted',
@@ -134,6 +140,7 @@ const DONE: Record<string, string> = {
   Set: 'Set',
   Settle: 'Settled',
   Share: 'Shared',
+  Start: 'Started',
   Stop: 'Stopped',
   Take: 'Took',
   Transfer: 'Transferred',

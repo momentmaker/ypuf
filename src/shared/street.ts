@@ -125,6 +125,25 @@ export function readStreet(text: string): StreetParts {
   return { number, direction, name: rest.map(withoutOrdinal).join(''), suffix, unit };
 }
 
+const ROAD_LETTERS = new Set(['cr', 'fm', 'ih', 'rm', 'rr', 'sh', 'us']);
+
+function readableWord(word: string): string {
+  const small = word.toLowerCase();
+  if (isDirection(small) || ROAD_LETTERS.has(small)) return word;
+  if (/^\d+(st|nd|rd|th)$/.test(small)) return small;
+  if (/\d/.test(word)) return word;
+  return small.replace(/^(mc|\w['’])?\w/, (start) =>
+    start.length > 1
+      ? start.charAt(0).toUpperCase() + start.slice(1, -1) + start.slice(-1).toUpperCase()
+      : start.toUpperCase(),
+  );
+}
+
+/** Appraisal districts write addresses and cities in capitals. This is how a person would write one. */
+export function readable(text: string): string {
+  return text.split(' ').map(readableWord).join(' ');
+}
+
 /** What two ways of writing one address have in common. Several homes can share it. */
 export function streetKey({ number, name }: StreetParts): string {
   return `${number} ${name}`;

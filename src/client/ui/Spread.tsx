@@ -7,13 +7,14 @@ interface SpreadProps {
   values: number[];
   middle: number;
   yours: number;
-  isTooHigh: boolean;
+  /** Lights the window: there is something to file, and still time. */
+  needsOwner: boolean;
 }
 
 const ROOM_AT_THE_ENDS = 0.04;
 
 /** Every similar home on one line of dollars, with the middle one and the owner's own. */
-export function Spread({ values, middle, yours, isTooHigh }: SpreadProps) {
+export function Spread({ values, middle, yours, needsOwner }: SpreadProps) {
   const lowest = Math.min(...values, yours);
   const width = Math.max(...values, yours) - lowest || 1;
   const at = (value: number) =>
@@ -35,12 +36,12 @@ export function Spread({ values, middle, yours, isTooHigh }: SpreadProps) {
             <span key={i} className="spread-dot" style={place(value)} />
           ))}
           <span className="spread-middle" style={place(middle)} />
-          <span className={`spread-yours ${isTooHigh ? '' : 'plain'}`} style={place(yours)}>
-            {isTooHigh && <LitWindow />}
+          <span className={`spread-yours ${needsOwner ? '' : 'plain'}`} style={place(yours)}>
+            {needsOwner && <LitWindow />}
           </span>
         </div>
         <span className="spread-label" style={place(middle)}>
-          The middle one says <strong>{wholeDollars(middle)}</strong>
+          The middle of {values.length} like it is <strong>{wholeDollars(middle)}</strong>
         </span>
       </div>
     </figure>

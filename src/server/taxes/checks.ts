@@ -91,7 +91,7 @@ function hearingNeed({ propertyId, hearingAt }: TaxNeedRow): TaxNeed[] {
   if (hearingAt === null) return [];
   return [
     {
-      kind: 'protest',
+      kind: 'hearing',
       id: `${propertyId} hearing`,
       recordId: propertyId,
       propertyId,

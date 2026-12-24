@@ -1,4 +1,4 @@
-import { dollars } from '../shared/money.ts';
+import { toCents } from '../shared/money.ts';
 import { wholeDollars } from '../shared/packet.ts';
 import {
   COUNTIES,
@@ -7,7 +7,7 @@ import {
   type Season,
   type TaxCaseSummary,
 } from '../shared/taxes.ts';
-import { dayName } from './format.ts';
+import { dayName, wholeAmount } from './format.ts';
 
 type Taxes = PropertyTaxes<TaxCaseSummary>;
 
@@ -60,7 +60,7 @@ export function protestWords({ status, filedOn, hearingAt, resultValue }: Protes
     case 'hearing':
       return hearingAt ? `Hearing ${momentName(hearingAt, today)}` : 'Waiting for the hearing';
     case 'decided':
-      return resultValue ? `Settled at ${dollars(resultValue).replace(/\.00$/, '')}` : 'Settled';
+      return resultValue ? `Settled at ${wholeAmount(resultValue)}` : 'Settled';
     case 'dropped':
       return 'You let this one go';
   }
@@ -68,6 +68,26 @@ export function protestWords({ status, filedOn, hearingAt, resultValue }: Protes
 
 export function thisYearsProtest({ protests, roll }: Pick<Taxes, 'protests' | 'roll'>): Protest | null {
   return protests.find(({ taxYear }) => taxYear === roll?.taxYear) ?? null;
+}
+
+/** How far a settled protest brought the value down, in whole dollars. */
+export function valueTakenOff(taxes: Taxes): number {
+  const protest = thisYearsProtest(taxes);
+  if (!taxes.case || protest?.status !== 'decided' || !protest.resultValue) return 0;
+  return Math.max(0, Math.round(taxes.case.home.marketValue - toCents(protest.resultValue) / 100));
+}
+
+/** Worth protesting, and the owner hasn't settled it or let it go. */
+export function isWorthProtesting(taxes: Taxes): boolean {
+  const status = thisYearsProtest(taxes)?.status;
+  return taxes.case?.verdict === 'protest' && status !== 'decided' && status !== 'dropped';
+}
+
+/** Which one runs out first, among those still to file. A late notice gives its home more time. */
+export function nearestSeason(all: Taxes[]): Season | null {
+  const seasons = (some: Taxes[]) =>
+    some.flatMap(({ season }) => season ?? []).sort((a, b) => a.deadline.localeCompare(b.deadline));
+  return seasons(all.filter(needsFiling))[0] ?? seasons(all)[0] ?? null;
 }
 
 /** What a light in the window means here: there is something to file, and still time to do it. */
@@ -92,12 +112,21 @@ const NOT_MATCHED: Record<Exclude<PropertyTaxes['match'], 'chosen' | 'matched'>,
   no_data: { title: 'No county data', text: 'Whoever runs this ypuf hasn’t loaded any county records yet.' },
 };
 
+function sayTheDifference(taxes: Taxes): string {
+  const less = valueTakenOff(taxes);
+  return less > 0 ? `That’s ${wholeDollars(less)} less than the county wanted.` : 'It stayed where it was.';
+}
+
 export function standingWords(taxes: Taxes, today: string): Words {
   const protest = thisYearsProtest(taxes);
   if (taxes.match === 'chosen' || taxes.match === 'matched') {
     if (!taxes.case) return NOT_MATCHED.not_found;
     const words = verdictWords(taxes.case);
-    return protest ? { title: protestWords(protest, today), text: words.text } : words;
+    if (!protest) return words;
+    return {
+      title: protestWords(protest, today),
+      text: protest.status === 'decided' ? sayTheDifference(taxes) : words.text,
+    };
   }
   return NOT_MATCHED[taxes.match];
 }

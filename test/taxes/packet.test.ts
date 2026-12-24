@@ -25,9 +25,9 @@ describe('the packet', () => {
     expect(packetText(packetFor([]))).toContain('Owner: ____');
   });
 
-  it("asks for the median, and shows the district's value next to it", () => {
+  it('asks for the median, and shows the district’s value next to it', () => {
     expect(packetText(packetFor())).toContain(
-      "District's market value: $400,000\nOwner's opinion of value: $360,000",
+      'District’s market value: $400,000\nOwner’s opinion of value: $360,000',
     );
   });
 

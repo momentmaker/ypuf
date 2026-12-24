@@ -1,8 +1,9 @@
 import { Link, useParams, useSearchParams } from 'react-router';
-import { type Packet, perSquareFoot, wholeDollars } from '../../shared/packet.ts';
+import { type Packet, perSquareFoot, placeOf, wholeDollars } from '../../shared/packet.ts';
 import { useRead } from '../data.ts';
 import { localDate } from '../format.ts';
 import { nameOf, useHomes } from '../properties.ts';
+import { isWorthProtesting } from '../tax-words.ts';
 import { Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
 import './taxes.css';
@@ -51,7 +52,7 @@ export function PacketsPage() {
   const clusterId = params.get('cluster');
   const today = localDate(new Date());
   const { data, error } = useRead('list_tax_cases', clusterId === null ? null : { clusterId, today });
-  const worth = data?.properties.filter(({ case: taxCase }) => taxCase?.verdict === 'protest') ?? [];
+  const worth = data?.properties.filter(isWorthProtesting) ?? [];
   const isOpen = worth.some(({ season }) => season?.isOpen);
   return (
     <Page title="Every packet" back={{ to: '/taxes', label: 'Property taxes' }}>
@@ -84,7 +85,6 @@ function OnePacket({ propertyId, today }: { propertyId: string; today: string })
 
 function PacketPaper({ packet }: { packet: Packet }) {
   const { home, owners, sendTo, comparables } = packet;
-  const place = [home.address, home.city, home.zip].filter(Boolean).join(', ');
   return (
     <article className="paper">
       <section>
@@ -95,7 +95,7 @@ function PacketPaper({ packet }: { packet: Packet }) {
           ))}
         </address>
         <dl className="facts">
-          <PaperFact label="Property" value={place} />
+          <PaperFact label="Property" value={placeOf(home)} />
           <PaperFact label="Account" value={home.account} />
           <PaperFact label="Owner" value={owners.join(', ')} />
           <PaperFact label="District’s value" value={wholeDollars(home.marketValue)} />

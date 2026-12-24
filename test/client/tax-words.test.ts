@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isWorthProtesting,
   momentName,
+  nearestSeason,
   needsFiling,
   protestWords,
   seasonWords,
   standingWords,
+  valueTakenOff,
   verdictWords,
 } from '../../src/client/tax-words.ts';
 import type { PropertyTaxes, Protest, TaxCaseSummary } from '../../src/shared/taxes.ts';
@@ -125,12 +128,51 @@ describe('where a property stands', () => {
     expect(standingWords({ ...TAXES, protests: [PROTEST] }, TODAY).title).toBe('Ready to sign and send');
   });
 
+  it.each([
+    ['380000.00', 'That’s $20,000 less than the county wanted.'],
+    ['400000.00', 'It stayed where it was.'],
+  ])('says what came of it when it settled at %s', (resultValue, words) => {
+    const settled = { ...PROTEST, status: 'decided' as const, resultValue };
+    expect(standingWords({ ...TAXES, protests: [settled] }, TODAY).text).toBe(words);
+  });
+
   it.each(['choose', 'not_found', 'not_covered', 'no_data'] as const)(
     'says what is missing when it is %s',
     (match) => {
       expect(standingWords({ ...TAXES, match, case: null }, TODAY).title).not.toBe('Worth protesting');
     },
   );
+});
+
+describe('every rental together', () => {
+  const withProtest = (changes: Partial<Protest>) => ({ ...TAXES, protests: [{ ...PROTEST, ...changes }] });
+  const LATE = { ...TAXES, season: { taxYear: 2026, deadline: '2026-05-26', isOpen: true } };
+
+  it.each<[string, PropertyTaxes<TaxCaseSummary>, boolean]>([
+    ['nobody started it', TAXES, true],
+    ['it was sent', withProtest({ status: 'filed' }), true],
+    ['it is settled', withProtest({ status: 'decided', resultValue: '380000.00' }), false],
+    ['the owner let it go', withProtest({ status: 'dropped' }), false],
+    ['the value is fair', { ...TAXES, case: { ...CASE, verdict: 'fair' } }, false],
+  ])('knows whether one is worth protesting when %s', (_when, taxes, isWorth) => {
+    expect(isWorthProtesting(taxes)).toBe(isWorth);
+  });
+
+  it.each([
+    ['decided', '380000.00', 20_000],
+    ['decided', '410000.00', 0],
+    ['filed', null, 0],
+  ] as const)('counts what a protest that is %s at %s won', (status, resultValue, less) => {
+    expect(valueTakenOff(withProtest({ status, resultValue }))).toBe(less);
+  });
+
+  it('goes by the deadline that comes first', () => {
+    expect(nearestSeason([LATE, TAXES])?.deadline).toBe('2026-05-15');
+  });
+
+  it('leaves out a deadline that was met already', () => {
+    expect(nearestSeason([withProtest({ status: 'filed' }), LATE])?.deadline).toBe('2026-05-26');
+  });
 });
 
 describe('the season in words', () => {

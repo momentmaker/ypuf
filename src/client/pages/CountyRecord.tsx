@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { wholeDollars } from '../../shared/packet.ts';
+import { readable } from '../../shared/street.ts';
 import { COUNTIES, type CountyHome, PARCEL_BUILDINGS, type PropertyTaxes } from '../../shared/taxes.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
@@ -8,6 +9,9 @@ import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 
 const ACCOUNT_NUMBER = /^[RMPN]?\d+$/i;
+
+export const homePlace = ({ address, city, zip }: Pick<CountyHome, 'address' | 'city' | 'zip'>): string =>
+  [readable(address), city && readable(city), zip].filter(Boolean).join(', ');
 
 export function homeFacts({
   building,
@@ -56,7 +60,7 @@ export function CountyRecord({ taxes, isOpen = false }: { taxes: PropertyTaxes; 
     >
       {home && (
         <p>
-          {home.address}
+          {readable(home.address)}
           <span className="soft under">
             {COUNTIES[home.county].name} County account {home.account}. {homeFacts(home)}
           </span>
@@ -74,16 +78,14 @@ export function CountyRecord({ taxes, isOpen = false }: { taxes: PropertyTaxes; 
               {found.map((one) => (
                 <li key={`${one.county} ${one.account}`} className="row">
                   <span className="grow">
-                    <span className="name">
-                      {[one.address, one.city, one.zip].filter(Boolean).join(', ')}
-                    </span>
+                    <span className="name">{homePlace(one)}</span>
                     <span className="soft">{homeFacts(one)}</span>
                   </span>
                   <button
                     type="button"
                     className="text-button"
                     disabled={choose.isBusy}
-                    aria-label={`This is mine: ${one.address}`}
+                    aria-label={`This is mine: ${readable(one.address)}`}
                     onClick={() => choose.run({ county: one.county, account: one.account })}
                   >
                     This is mine
