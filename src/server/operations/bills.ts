@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
-import { fromCents, toCents } from '../../shared/money.ts';
+import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { Bill } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -171,7 +171,7 @@ export const billOperations = [
             .bind(expenseId, now, billId),
         ],
         refused: alreadyPaid(),
-        summary: `Pay bill ${bill.title}, $${fromCents(cents)}`,
+        summary: `Pay bill ${bill.title}, ${dollars(fromCents(cents))}`,
         targetId: billId,
         before: present(bill),
         result: { expenseId },

@@ -4,6 +4,7 @@ import { notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { accountChange, clusterChange } from '../operation.ts';
 import { id, line } from './fields.ts';
+import { alongWith } from './sql.ts';
 
 export async function clusterName(ctx: ClusterContext): Promise<string> {
   const row = await ctx.db
@@ -80,7 +81,7 @@ export const clusterOperations = [
       return {
         statements: [ctx.db.prepare('DELETE FROM clusters WHERE id = ?').bind(ctx.clusterId)],
         refused: notFound('cluster'),
-        summary: `Delete cluster ${name}, with ${properties?.count ?? 0} properties and all their records and files`,
+        summary: `Delete cluster ${name}${alongWith([properties?.count ?? 0, 'property', 'properties'])} and all records and files`,
         targetId: ctx.clusterId,
         logClusterId: null,
         afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),

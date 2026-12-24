@@ -151,6 +151,30 @@ describe('uploading', () => {
   });
 });
 
+describe('listing', () => {
+  it('says what each file belongs to', async () => {
+    const { sam, call, property, expense, upload } = await setUp();
+    await upload({ name: 'loose.jpg' });
+    await upload({ name: 'front.jpg', kind: 'photo', propertyId: property.id });
+    await upload({ name: 'pipe.jpg', expenseId: expense.id });
+    const files = await call('list_files', { clusterId: sam.clusterId });
+    expect(files.map((file: { name: string; belongsTo: string }) => [file.name, file.belongsTo])).toEqual([
+      ['pipe.jpg', '$45.10, Home Depot, Repairs'],
+      ['front.jpg', '100 Test Creek Dr, Round Rock'],
+      ['loose.jpg', null],
+    ]);
+  });
+
+  it('can list only the ones waiting to be filed', async () => {
+    const { sam, call, property, expense, upload } = await setUp();
+    await upload({ propertyId: property.id });
+    await upload({ expenseId: expense.id });
+    const loose = await upload();
+    const files = await call('list_files', { clusterId: sam.clusterId, isUnfiled: true });
+    expect(files).toMatchObject([{ id: loose.id }]);
+  });
+});
+
 describe('deleting', () => {
   it('removes the bytes along with the file', async () => {
     const { call, upload, stored } = await setUp();

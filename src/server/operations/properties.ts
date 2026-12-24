@@ -12,7 +12,7 @@ import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { date, house, id, line, paragraph, price, userId, year } from './fields.ts';
-import { assignments, clusterOf, countOf, insertValues, type Row, withoutUndefined } from './sql.ts';
+import { alongWith, assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 
 const requiredFields = {
   street: line(200).describe('Street address, with unit number if there is one'),
@@ -305,7 +305,7 @@ export const propertyOperations = [
         )
         .bind(propertyId)
         .first<{ expenses: number; files: number }>();
-      const contents = `${countOf(counts?.expenses ?? 0, 'expense')} and ${countOf(counts?.files ?? 0, 'file')}`;
+      const contents = alongWith([counts?.expenses ?? 0, 'expense'], [counts?.files ?? 0, 'file']);
       return {
         statements: [
           ctx.db
@@ -313,7 +313,7 @@ export const propertyOperations = [
             .bind(propertyId, ctx.clusterId),
         ],
         refused: notFound('property'),
-        summary: `Delete ${propertyLabel(property)}, with ${contents}`,
+        summary: `Delete ${propertyLabel(property)}${contents}`,
         targetId: propertyId,
         before: present(property),
         afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),

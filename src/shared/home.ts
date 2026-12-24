@@ -27,6 +27,7 @@ export interface RequestNeed {
   id: string;
   title: string;
   amount: null;
+  /** A moment, not a day: which day that is depends on where the person is. */
   due: string;
   agent: string;
 }

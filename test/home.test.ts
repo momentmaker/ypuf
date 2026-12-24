@@ -223,9 +223,17 @@ describe('looking at one request', () => {
       id: approvalId,
       agent: 'Claude',
       person: 'Sam',
+      personId: sam.id,
       status: 'pending',
-      summary: 'Delete 1 Request St, Round Rock, with 0 expenses and 0 files',
+      summary: 'Delete 1 Request St, Round Rock',
     });
+  });
+
+  it('runs out at the same moment on the home screen', async () => {
+    const { sam, call, first } = await streetWith('1 Request St');
+    const { approvalId } = await asAgent(sam)('delete_property', { propertyId: first });
+    const { expiresAt } = await call('get_approval', { approvalId });
+    expect((await homeOf(call)).homes[0].needs[0].due).toBe(expiresAt);
   });
 });
 

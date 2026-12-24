@@ -7,7 +7,7 @@
   --display: "Marcellus", Georgia, serif;
   --body: "Hanken Grotesk Variable", system-ui, sans-serif;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --side: 60px;
+  --side: max(60px, calc((100vw - 1320px) / 2));
 
   color-scheme: light;
   --page: #ffffff;
@@ -19,6 +19,7 @@
   --link: #1f4a86;
   --danger: #a32c1b;
   --selected: #fff2d6;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%234c5875' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
 }
 
 :root[data-theme="night"] {
@@ -29,9 +30,10 @@
   --soft: #b4c1e0;
   --line: #28355c;
   --border: #7385b4;
-  --link: #ffd27a;
+  --link: #b3c8ff;
   --danger: #ffa08d;
   --selected: #2b2f45;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b4c1e0' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
 }
 
 *,
@@ -83,6 +85,11 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+select {
+  appearance: none;
+  text-overflow: ellipsis;
 }
 
 button {
@@ -183,6 +190,8 @@ img {
 }
 
 .text-button {
+  display: inline-flex;
+  align-items: center;
   min-height: 44px;
   color: var(--link);
   font-weight: 500;
@@ -232,6 +241,12 @@ fieldset legend {
   caret-color: var(--link);
 }
 
+.field select,
+select.input {
+  padding-right: 36px;
+  background: var(--page) var(--chevron) no-repeat right 14px center;
+}
+
 .field textarea {
   min-height: 110px;
   padding: 11px 14px;
@@ -269,7 +284,7 @@ fieldset legend {
 .form-row {
   display: grid;
   gap: 22px 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
 }
 
 .form-actions {

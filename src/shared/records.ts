@@ -140,12 +140,16 @@ export interface FileRecord {
   createdAt: string;
 }
 
+/** Says which expense or property the file is for. Null when it is waiting to be filed. */
+export type ListedFile = FileRecord & { belongsTo: string | null };
+
 export interface Approval {
   id: string;
   operation: string;
   summary: string;
   agent: string;
   person: string;
+  personId: string;
   status: 'pending' | 'approved' | 'rejected' | 'failed' | 'expired';
   failure: string | null;
   createdAt: string;

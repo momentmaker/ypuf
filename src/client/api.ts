@@ -8,6 +8,7 @@ import type {
   ExpenseList,
   FileKind,
   FileRecord,
+  ListedFile,
   MemberList,
   Owner,
   Property,
@@ -25,7 +26,7 @@ export interface Reads {
   list_expenses: ExpenseList;
   summarize_expenses: YearSummary;
   list_bills: Bill[];
-  list_files: FileRecord[];
+  list_files: ListedFile[];
   get_approval: Approval;
   list_approvals: Approval[];
   list_members: MemberList;
@@ -48,13 +49,30 @@ export class ApiError extends Error {
 
 const UNREACHABLE = new ApiError('unreachable', 'Can’t reach ypuf. Check your connection and try again.');
 
+interface ProblemReport {
+  code?: string;
+  message?: string;
+}
+
+/** Our own answers wrap the problem in `error`. The sign-in library's don't. */
+function readProblem(body: unknown): ProblemReport {
+  const report = (body ?? {}) as ProblemReport & { error?: ProblemReport };
+  return report.error ?? report;
+}
+
+function tooManyTries(seconds: string | null): ApiError {
+  const wait = Number(seconds) > 0 ? `${seconds} second${seconds === '1' ? '' : 's'}` : 'a minute';
+  return new ApiError('too_many_tries', `Too many tries. Wait ${wait}, then try again.`);
+}
+
 async function send<Result>(url: string, init: RequestInit): Promise<Result> {
   const response = await fetch(url, init).catch(() => {
     throw UNREACHABLE;
   });
-  const body = await response.json().catch(() => null);
+  const body: unknown = await response.json().catch(() => null);
   if (response.ok) return body as Result;
-  const { code, message } = body?.error ?? body ?? {};
+  if (response.status === 429) throw tooManyTries(response.headers.get('X-Retry-After'));
+  const { code, message } = readProblem(body);
   throw new ApiError(
     code ?? 'internal',
     message ?? 'Something went wrong on our side. Try again in a minute.',

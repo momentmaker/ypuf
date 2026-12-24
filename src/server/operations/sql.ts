@@ -23,8 +23,14 @@ export function withoutUndefined(row: Record<string, string | number | null | un
   return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as Row;
 }
 
-export function countOf(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+export function countOf(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Ends a sentence about deleting something with what goes along with it, if anything does. */
+export function alongWith(...contents: [count: number, one: string, many?: string][]): string {
+  const some = contents.filter(([count]) => count > 0).map((content) => countOf(...content));
+  return some.length === 0 ? '' : `, with ${some.join(' and ')}`;
 }
 
 type ScopedTable = 'properties' | 'expenses' | 'bills' | 'owners' | 'invitations' | 'approvals' | 'files';

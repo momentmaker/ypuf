@@ -19,6 +19,7 @@ interface ApprovalRow {
 /** ?1 is the current time. */
 const SELECT_APPROVAL = `
   SELECT a.id, a.operation, a.summary, a.agent_name AS agent, COALESCE(NULLIF(u.name, ''), u.email) AS person,
+         a.requested_by AS personId,
          CASE WHEN a.status = 'pending' AND a.expires_at <= ?1 THEN 'expired' ELSE a.status END AS status,
          a.failure, a.created_at AS createdAt, a.expires_at AS expiresAt, a.decided_at AS decidedAt
   FROM approvals a JOIN "user" u ON u.id = a.requested_by`;

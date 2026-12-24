@@ -1,13 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import type { House } from '../../shared/house.ts';
 import { auth } from '../api.ts';
 import { forgetEverything, useAction } from '../data.ts';
+import { safePath, safeReturn } from '../links.ts';
 import { Backdrop, Words } from '../street/Backdrop.tsx';
-import { HouseOnLot } from '../street/Lot.tsx';
-import { useSky } from '../street/SkyProvider.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { useDocumentTitle } from '../ui/Shell.tsx';
+import { Neighbors } from './Neighbors.tsx';
 import './sign-in.css';
 
 const PENDING_KEY = 'ypuf.signing-in';
@@ -18,22 +17,6 @@ interface Pending {
   next: string;
   /** Set when an AI agent sent the person here to connect it. */
   agentRequest: string | null;
-}
-
-const NEIGHBORS: House[] = [
-  { style: 'ranch', walls: '#e2cfa8', roof: '#75594c', door: '#2f7f86', trees: 'oak' },
-  { style: 'farmhouse', walls: '#f4f0e6', roof: '#4a5868', door: '#c5533c', trees: 'oak' },
-  { style: 'bungalow', walls: '#9fba9a', roof: '#5f4c46', door: '#e0a63a', trees: 'oak' },
-  { style: 'modern', walls: '#ece4d6', roof: '#4b423d', door: '#28333f', trees: 'oak' },
-  { style: 'cottage', walls: '#d98d78', roof: '#4f4a55', door: '#3f6f5f', trees: 'cypress' },
-  { style: 'two_story', walls: '#b5654a', roof: '#4b423d', door: '#28333f', trees: 'oak' },
-];
-
-const WAITING_UP = 'cottage';
-
-/** Only a path on this site, so a crafted link cannot send someone elsewhere after they sign in. */
-export function safePath(path: string | null): string {
-  return path && /^\/(?![/\\])/.test(path) ? path : '/';
 }
 
 function readPending(): Pending | null {
@@ -52,7 +35,6 @@ function readLink(hash: string): { email: string; code: string } | null {
 
 export function SignInPage() {
   const { search, hash } = useLocation();
-  const { season } = useSky();
   const navigate = useNavigate();
   const [link] = useState(() => readLink(hash));
   const [pending, setPending] = useState(() => (link ? readPending() : null));
@@ -63,7 +45,7 @@ export function SignInPage() {
     const { redirect, url } = await auth.signIn(email, code, pending?.agentRequest ?? null);
     localStorage.removeItem(PENDING_KEY);
     forgetEverything();
-    if (redirect && url) window.location.assign(url);
+    if (redirect) window.location.assign(safeReturn(url, window.location.href));
     else navigate(safePath(pending?.next ?? null), { replace: true });
   });
   const send = useAction(async (email: string) => {
@@ -112,14 +94,7 @@ export function SignInPage() {
             <EnterEmail send={send} isForAgent={new URLSearchParams(search).has('sig')} />
           )}
         </section>
-        <div className="street" aria-hidden="true">
-          {NEIGHBORS.map((house) => (
-            <div className={`lot ${house.style === WAITING_UP ? '' : 'off'}`} key={house.style}>
-              <HouseOnLot house={house} season={season} />
-              <div className="info" />
-            </div>
-          ))}
-        </div>
+        <Neighbors />
       </main>
     </Backdrop>
   );

@@ -1,5 +1,6 @@
 import type { Home, HomeProperty, Need } from '../../shared/home.ts';
-import { capitalize, dayName, deadline, dollars, listOf, plural } from '../format.ts';
+import { dollars } from '../../shared/money.ts';
+import { capitalize, dayName, dayOf, deadline, listOf, plural } from '../format.ts';
 
 type Mailbox = Home['mailbox'];
 
@@ -33,7 +34,7 @@ export function needWords(need: Need, today: string): NeedWords {
       return {
         what: `${need.agent} asks: ${need.title.charAt(0).toLowerCase()}${need.title.slice(1)}`,
         amount: null,
-        when: `answer ${deadline(need.due, today)}`,
+        when: `answer ${deadline(dayOf(need.due), today)}`,
       };
   }
 }
@@ -93,6 +94,13 @@ export function mailLines({ unfiledReceipts, requests, invitations }: Mailbox): 
     requests.length > 0 && `${plural(requests.length, 'question')} from ${listOf(agents)}`,
     invitations.length > 0 && plural(invitations.length, 'invitation'),
   ].filter((line) => line !== false);
+}
+
+export function invitationLine(invitations: Mailbox['invitations']): string {
+  const [first] = invitations;
+  if (!first || invitations.length > 1)
+    return `You have ${count(invitations.length)} invitations to share rentals.`;
+  return `${first.invitedBy ?? 'Someone'} wants to share “${first.clusterName}” with you.`;
 }
 
 /** Houses don't trade places while the owner is looking at them. */

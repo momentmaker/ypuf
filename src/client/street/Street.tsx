@@ -1,10 +1,11 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { Home, HomeProperty } from '../../shared/home.ts';
+import { dollars } from '../../shared/money.ts';
 import { roleAllows } from '../../shared/roles.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
-import { dollars, localDate, plural } from '../format.ts';
+import { localDate, plural } from '../format.ts';
 import { Problem } from '../ui/Field.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
@@ -13,7 +14,17 @@ import { Backdrop, Words } from './Backdrop.tsx';
 import { EmptyLot, HouseOnLot, MailboxOnLot } from './Lot.tsx';
 import { guessHouse } from './paint.ts';
 import { useSky } from './SkyProvider.tsx';
-import { count, headline, isMailEmpty, keepOrder, mailLines, needSummary, needWords } from './words.ts';
+import { isDaylight } from './sky.ts';
+import {
+  count,
+  headline,
+  invitationLine,
+  isMailEmpty,
+  keepOrder,
+  mailLines,
+  needSummary,
+  needWords,
+} from './words.ts';
 
 const NAME = 'your property, unf*ed';
 const LOT_WIDTH = 270;
@@ -112,7 +123,7 @@ function Street({ home, today }: { home: Home; today: string }) {
     <Scene className={isAsleep ? 'asleep' : ''} style={style}>
       <section className="say" aria-live="polite">
         {homes.length === 0 ? (
-          <NoHousesYet canAdd={canAdd} />
+          <NoHousesYet canAdd={canAdd} invitations={home.mailbox.invitations} />
         ) : (
           <Greeting
             home={home}
@@ -198,7 +209,23 @@ function UndoButton({ isBusy, onUndo, children }: UndoButtonProps) {
   );
 }
 
-function NoHousesYet({ canAdd }: { canAdd: boolean }) {
+interface NoHousesYetProps {
+  canAdd: boolean;
+  invitations: Home['mailbox']['invitations'];
+}
+
+function NoHousesYet({ canAdd, invitations }: NoHousesYetProps) {
+  if (invitations.length > 0) {
+    return (
+      <>
+        <Words as="h1">You’re invited.</Words>
+        <Words>{invitationLine(invitations)}</Words>
+        <Link to="/mailbox" className="button">
+          Open the mailbox
+        </Link>
+      </>
+    );
+  }
   return (
     <>
       <Words as="h1">Quiet street.</Words>
@@ -228,10 +255,12 @@ interface GreetingProps {
 function Greeting({ home, isAsleep, lastDone, onUndo, isUndoing, onOpenMail }: GreetingProps) {
   const { homes, mailbox } = home;
   const needsNothing = homes.every(({ needs }) => needs.length === 0);
+  const { sun } = useSky();
+  const resting = isDaylight(sun.height) ? 'napping' : 'asleep';
   const line = isAsleep
-    ? 'Nothing needs you. The whole street’s asleep.'
+    ? `Nothing needs you. The whole street’s ${resting}.`
     : needsNothing
-      ? 'The houses are asleep. Just the mail left.'
+      ? `The houses are ${resting}. Just the mail left.`
       : needSummary(homes);
   return (
     <>

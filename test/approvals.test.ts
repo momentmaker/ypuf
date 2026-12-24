@@ -46,7 +46,7 @@ describe('approvals', () => {
     const { sam, parked, propertyExists } = await parkedDeletion();
     expect(parked).toMatchObject({
       status: 'needs_approval',
-      summary: 'Delete 100 Test Creek Dr, Round Rock, with 0 expenses and 0 files',
+      summary: 'Delete 100 Test Creek Dr, Round Rock',
       approveAt: `http://localhost:8787/approvals/${parked.approvalId}`,
     });
     expect(await propertyExists()).toBe(true);

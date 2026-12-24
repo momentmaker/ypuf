@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { FILE_KINDS, type FileRecord, type UploadLink } from '../../shared/records.ts';
+import type { CategoryId } from '../../shared/categories.ts';
+import { FILE_KINDS, type FileRecord, type ListedFile, type UploadLink } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import {
@@ -11,7 +12,9 @@ import {
   sweepDeletedFiles,
 } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
+import { expenseLabel } from './expenses.ts';
 import { id, line } from './fields.ts';
+import { propertyLabel } from './properties.ts';
 import { assignments, clusterOf, withoutUndefined } from './sql.ts';
 
 const LINK_LIFETIME_MS = 60 * 60 * 1000;
@@ -24,6 +27,21 @@ const SELECT_FILE = `
   FROM files`;
 
 type FileRow = FileRecord & StoredFile;
+
+interface ListedRow extends FileRecord {
+  cents: number | null;
+  category: CategoryId | null;
+  vendor: string | null;
+  street: string | null;
+  city: string | null;
+}
+
+function presentListed({ cents, category, vendor, street, city, ...file }: ListedRow): ListedFile {
+  let belongsTo: string | null = null;
+  if (cents !== null && category) belongsTo = expenseLabel({ cents, category, vendor });
+  else if (street && city) belongsTo = propertyLabel({ street, city });
+  return { ...file, belongsTo };
+}
 
 interface Attachment {
   propertyId?: string | null | undefined;
@@ -115,30 +133,35 @@ export const fileOperations = [
       propertyId: id.optional().describe('Includes receipts for expenses on this property'),
       expenseId: id.optional(),
       kind: kind.optional(),
+      isUnfiled: z.literal(true).optional().describe('Only files with no expense and no property yet'),
       limit: z.number().int().min(1).max(500).default(100),
       offset: z.number().int().min(0).default(0),
     }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx, input): Promise<FileRecord[]> {
+    async read(ctx, input): Promise<ListedFile[]> {
       const { results } = await ctx.db
         .prepare(
-          `${SELECT_FILE}
-           WHERE cluster_id = ?1 AND (?2 IS NULL OR expense_id = ?2) AND (?3 IS NULL OR kind = ?3)
-             AND (?4 IS NULL OR property_id = ?4
-                  OR expense_id IN (SELECT id FROM expenses WHERE cluster_id = ?1 AND property_id = ?4))
-           ORDER BY created_at DESC, rowid DESC LIMIT ?5 OFFSET ?6`,
+          `SELECT f.id, f.cluster_id AS clusterId, f.property_id AS propertyId, f.expense_id AS expenseId, f.kind,
+                  f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes, f.created_at AS createdAt,
+                  e.amount_cents AS cents, e.category, e.vendor, p.street, p.city
+           FROM files f LEFT JOIN expenses e ON e.id = f.expense_id LEFT JOIN properties p ON p.id = f.property_id
+           WHERE f.cluster_id = ?1 AND (?2 IS NULL OR f.expense_id = ?2) AND (?3 IS NULL OR f.kind = ?3)
+             AND (?4 IS NULL OR f.property_id = ?4 OR e.property_id = ?4)
+             AND (?5 = 0 OR (f.expense_id IS NULL AND f.property_id IS NULL))
+           ORDER BY f.created_at DESC, f.rowid DESC LIMIT ?6 OFFSET ?7`,
         )
         .bind(
           ctx.clusterId,
           input.expenseId ?? null,
           input.kind ?? null,
           input.propertyId ?? null,
+          Number(input.isUnfiled ?? false),
           input.limit,
           input.offset,
         )
-        .all<FileRecord>();
-      return results;
+        .all<ListedRow>();
+      return results.map(presentListed);
     },
   }),
 

@@ -1,0 +1,27 @@
+import type { HomeProperty } from '../shared/home.ts';
+import type { House } from '../shared/house.ts';
+import { useRead } from './data.ts';
+import { localDate } from './format.ts';
+import { guessHouse } from './street/paint.ts';
+
+type Named = Pick<HomeProperty, 'street' | 'nickname'>;
+
+export const nameOf = ({ nickname, street }: Named): string => nickname ?? street;
+
+export function houseOf({ house, kind, id }: Pick<HomeProperty, 'house' | 'kind' | 'id'>): House {
+  return house ?? guessHouse(kind, id);
+}
+
+/** The same request as the home screen makes, so coming from there it is already loaded. */
+export function useHomes() {
+  const { data, error, reload } = useRead('get_home', { today: localDate(new Date()) });
+  return { homes: data?.homes, error, reload };
+}
+
+export function usePropertyNames(clusterId: string): { id: string; name: string }[] | undefined {
+  const { homes } = useHomes();
+  return homes
+    ?.filter((home) => home.clusterId === clusterId)
+    .map((home) => ({ id: home.id, name: nameOf(home) }))
+    .toSorted((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+}

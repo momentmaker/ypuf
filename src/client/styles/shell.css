@@ -165,8 +165,6 @@
 .work {
   position: relative;
   z-index: 2;
-  max-width: 1320px;
-  margin: 0 auto;
   padding: 40px var(--side) 96px;
   background: var(--page);
 }

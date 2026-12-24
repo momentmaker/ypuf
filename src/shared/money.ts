@@ -16,3 +16,9 @@ export function fromCents(cents: number): string {
   const remainder = String(absolute % 100).padStart(2, '0');
   return `${cents < 0 ? '-' : ''}${dollars}.${remainder}`;
 }
+
+/** Works on the text, because money never goes through a floating-point number. */
+export function dollars(amount: string): string {
+  const [whole = '0', cents = '00'] = amount.replace('-', '').split('.');
+  return `${amount.startsWith('-') ? '−' : ''}$${whole.replace(/\B(?=(\d{3})+$)/g, ',')}.${cents}`;
+}

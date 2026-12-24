@@ -14,10 +14,18 @@ const MONTHS = [
 ];
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** Works on the text, because money never goes through a floating-point number. */
-export function dollars(amount: string): string {
-  const [whole = '0', cents = '00'] = amount.replace('-', '').split('.');
-  return `${amount.startsWith('-') ? '−' : ''}$${whole.replace(/\B(?=(\d{3})+$)/g, ',')}.${cents}`;
+const TYPED_AMOUNT = /^(-?)(\d{1,3}(?:,\d{3})+|\d*)(\.\d{1,2})?$/;
+
+/** Reads what a person types, such as $1,284.50 or (35.00). Null when it is unclear. */
+export function readAmount(typed: string): string | null {
+  const text = typed
+    .trim()
+    .replace('−', '-')
+    .replace(/^\((.+)\)$/, '-$1')
+    .replace('$', '');
+  const [, sign = '', whole = '', cents = ''] = TYPED_AMOUNT.exec(text) ?? [];
+  if (!whole && !cents) return null;
+  return `${sign}${whole.replaceAll(',', '') || '0'}${cents}`;
 }
 
 function parts(date: string): { year: string; month: string; day: number } {
@@ -29,6 +37,11 @@ function parts(date: string): { year: string; month: string; day: number } {
 export function localDate(at: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
+
+/** The day something happened where the person is, from a time in UTC. */
+export function dayOf(timestamp: string): string {
+  return localDate(new Date(timestamp));
 }
 
 export function dayName(date: string, today: string): string {

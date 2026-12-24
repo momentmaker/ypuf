@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { dayName, deadline, dollars, fileSize, listOf } from '../../src/client/format.ts';
+import { dayName, deadline, fileSize, listOf } from '../../src/client/format.ts';
 import {
   count,
   finishedWords,
   headline,
+  invitationLine,
   keepOrder,
   mailLines,
   needSummary,
   needWords,
 } from '../../src/client/street/words.ts';
 import type { BillNeed, HomeProperty, Need, ReceiptNeed, RequestNeed } from '../../src/shared/home.ts';
+import { dollars } from '../../src/shared/money.ts';
 
 const TODAY = '2026-12-23';
 
@@ -35,7 +37,7 @@ const request: RequestNeed = {
   id: 'q',
   title: 'Delete expense $212.40, Repairs, with 0 files',
   amount: null,
-  due: '2026-12-30',
+  due: '2026-12-30T18:00:00.000Z',
   agent: 'Claude',
 };
 const home = (id: string, needs: Need[], kind = 'single_family') => ({ id, needs, kind }) as HomeProperty;
@@ -148,6 +150,21 @@ describe('the mailbox', () => {
       '1 invitation',
     ]);
     expect(mailLines(EMPTY_MAIL)).toEqual([]);
+  });
+});
+
+describe('being invited', () => {
+  const ana = { id: 'i', role: 'viewer', clusterName: 'Ana’s rentals', invitedBy: 'Ana' } as const;
+
+  it('says who wants to share what', () => {
+    expect(invitationLine([ana])).toBe('Ana wants to share “Ana’s rentals” with you.');
+    expect(invitationLine([{ ...ana, invitedBy: null }])).toBe(
+      'Someone wants to share “Ana’s rentals” with you.',
+    );
+  });
+
+  it('counts them when there are more', () => {
+    expect(invitationLine([ana, { ...ana, id: 'j' }])).toBe('You have two invitations to share rentals.');
   });
 });
 

@@ -57,6 +57,14 @@
   font-size: 1.0625rem;
 }
 
+.sign-in .answer {
+  margin-top: 24px;
+}
+
+.sign-in .answer > * {
+  margin: 0;
+}
+
 .sign-in .say p button:not(.button) {
   margin-right: 28px;
   font-size: 1.125rem;

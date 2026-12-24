@@ -69,7 +69,7 @@ async function loadRows(ctx: AccountContext, today: string) {
     ),
     query(
       ctx,
-      `SELECT a.id, a.summary AS title, a.agent_name AS agent, substr(a.expires_at, 1, 10) AS due,
+      `SELECT a.id, a.summary AS title, a.agent_name AS agent, a.expires_at AS due,
               COALESCE(
                 a.input_json ->> 'propertyId',
                 (SELECT property_id FROM bills WHERE id = a.input_json ->> 'billId'),

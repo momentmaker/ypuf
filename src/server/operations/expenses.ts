@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
-import { fromCents, toCents } from '../../shared/money.ts';
+import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { Expense, ExpenseList, PropertySummary, YearSummary } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { notFound } from '../errors.ts';
@@ -8,7 +8,7 @@ import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { amount, date, id, line, paragraph, year } from './fields.ts';
 import { propertyLabel } from './properties.ts';
-import { assignments, clusterOf, countOf, insertValues, type Row, withoutUndefined } from './sql.ts';
+import { alongWith, assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 
 const category = z
   .enum(CATEGORY_IDS)
@@ -59,8 +59,12 @@ function present({ amountCents, noReceipt, ...row }: ExpenseRow): Expense {
   return { ...row, amount: fromCents(amountCents), noReceipt: noReceipt === 1 };
 }
 
-function expenseLabel(expense: { cents: number; category: CategoryId; vendor?: string | null }): string {
-  const parts = [`$${fromCents(expense.cents)}`, expense.vendor, CATEGORIES[expense.category].label];
+export function expenseLabel(expense: {
+  cents: number;
+  category: CategoryId;
+  vendor?: string | null;
+}): string {
+  const parts = [dollars(fromCents(expense.cents)), expense.vendor, CATEGORIES[expense.category].label];
   return parts.filter(Boolean).join(', ');
 }
 
@@ -229,7 +233,7 @@ export const expenseOperations = [
             .bind(expenseId, ctx.clusterId),
         ],
         refused: notFound('expense'),
-        summary: `Delete expense ${expenseLabel({ ...before, cents: before.amountCents })}, with ${countOf(before.fileCount, 'file')}`,
+        summary: `Delete expense ${expenseLabel({ ...before, cents: before.amountCents })}${alongWith([before.fileCount, 'file'])}`,
         targetId: expenseId,
         before: present(before),
         afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
