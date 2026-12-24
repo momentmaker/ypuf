@@ -20,6 +20,7 @@ import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
+import { TaxTimePage } from './pages/TaxTime.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
@@ -39,6 +40,8 @@ export function App() {
             <Route path="properties/:propertyId/edit" element={<EditPropertyPage />} />
             <Route path="expenses" element={<ExpensesPage />} />
             <Route path="expenses/names" element={<ExpenseNamesPage />} />
+            <Route path="tax-time" element={<TaxTimePage />} />
+            <Route path="tax-time/:year" element={<TaxTimePage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />
             <Route path="bring-in" element={<BringInPage />} />

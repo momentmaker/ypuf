@@ -98,7 +98,7 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 | Property tax  | County values, comparable homes, protest packets, results, the address check that needs no account                                        | `0008_taxes.sql`    | In Progress |
 | Repairs       | Repairs, vendors, unit stickers, price book                                                                                               | `0009_repairs.sql`  | In Progress |
 | Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                                                      | `0010_listings.sql` | In Progress |
-| Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | In Progress |
+| Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | Complete    |
 | Monday report | A weekly email and page with what happened and what needs a yes                                                                           | `0013_reports.sql`  | Not Started |
 | Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                                                    | `0014_demo.sql`     | Not Started |
 | Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                                                        |                     | Not Started |

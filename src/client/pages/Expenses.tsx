@@ -206,6 +206,9 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           <Link className="text-button" to={`/expenses/names?cluster=${cluster.id}`}>
             Your names
           </Link>
+          <Link className="text-button" to={`/tax-time?cluster=${cluster.id}`}>
+            Tax time
+          </Link>
         </span>
       </p>
       <Problem error={undo.error ?? error} />

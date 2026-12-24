@@ -198,7 +198,7 @@ Houses are SVG in `street/buildings.tsx`, `nature.tsx`, and `shapes.tsx`: flat s
 - **Need action (`.do`):** finishes one need. Solid gold on work pages; on the street, gold words on a 14% gold tint that fill on hover.
 
 ### Inputs
-Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for errors. Focus is a 3px `--link` ring. On the sky the ring takes `--sky-ink`, like the words. On the street's ground it is gold.
+Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for errors. The owner's own word for a cost comes first, and its tax line sits under it in small `--soft` type (`.on-line`), changeable but never in the way. Focus is a 3px `--link` ring. On the sky the ring takes `--sky-ink`, like the words. On the street's ground it is gold.
 
 ### Navigation
 Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons. The bar's one gold action is "Add expense" on computers and "Add receipt" on phones.
@@ -208,6 +208,15 @@ Text links in the top bar; the current one is heavier (600) with a 2px underline
 
 ### Confirm
 `Confirm` opens a dialog that says what is lost. Use it only for what can't be undone; otherwise finish the action and offer Undo.
+
+### Dialog
+`DialogButton` is a small action whose form opens over the page: splitting a payment, or asking whether a cost is a repair. It gives the focus back when it closes. Offer it beside the work, and never make anyone go through it.
+
+### Two ways to read the same money
+`WaySwitch` turns totals between the owner's names and the tax form's lines. The current one is heavier with a 2px underline, like the navigation. Both ways must add up to the same money.
+
+### Paper
+Tax time prints. `.paper` holds the copy made for print, three properties to a page, and `.no-print` hides what paper can't use. Words that only make sense as a link don't print.
 
 ### House on its lot
 `HouseOnLot` draws every house in daylight colors. The shared `#daylight` filter tints it for the hour; lamps sit outside the filter. A parent with `.off` turns the lights out over 0.7s, window by window. The house picker removes the filter, because paint is chosen by daylight.

@@ -3,6 +3,7 @@ const PATHS = {
   properties: 'M4 19V9l5-4 5 4v10M14 19v-7h6v7M2.5 19h19M8 12h2M8 15.5h2',
   expenses: 'M6 3.5h12v17l-2.4-1.6-2.4 1.6-2.4-1.6-2.4 1.6L6 20.5zM9 8.5h6M9 12.5h6',
   files: 'M3.5 6.5h6l2 2.5h9v10h-17z',
+  worksheet: 'M6 3.5h12v17H6zM9 7.5h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   settings:
     'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   more: 'M5 12h.01M12 12h.01M19 12h.01',

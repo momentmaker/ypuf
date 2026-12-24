@@ -1,0 +1,249 @@
+/* The worksheet, on the screen and on paper */
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.tax-part {
+  margin-top: 52px;
+}
+
+.checks .grow {
+  max-width: 78ch;
+}
+
+.checks .row-actions {
+  margin-left: auto;
+}
+
+.worksheet .on-line {
+  max-width: 190px;
+  margin-left: auto;
+  white-space: normal;
+}
+
+.worksheet tbody th,
+.worksheet tfoot th {
+  padding-block: 9px;
+}
+
+.worksheet td {
+  padding-block: 7px;
+}
+
+.worksheet .listed {
+  border-top: 0;
+}
+
+.worksheet .listed th,
+.worksheet .listed td {
+  padding-block: 0 9px;
+  color: var(--soft);
+}
+
+.worksheet .sum + .sum {
+  border-top-width: 1px;
+  border-top-color: var(--line);
+}
+
+.worksheet tfoot {
+  border-top: 2px solid var(--ink);
+}
+
+.worksheet .days {
+  width: 84px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--page);
+  text-align: right;
+  appearance: textfield;
+}
+
+.worksheet .days::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+.worksheet .days:focus-visible {
+  outline-offset: 0;
+  border-radius: 8px;
+}
+
+.worksheet .problem {
+  max-width: 190px;
+  margin-left: auto;
+  white-space: normal;
+}
+
+.one-sheet,
+.paper {
+  display: none;
+}
+
+.depreciation {
+  margin-top: 26px;
+  scroll-margin-top: 20px;
+}
+
+.depreciation h3 {
+  font-size: 1.25rem;
+}
+
+.depreciation .sheet {
+  table-layout: fixed;
+}
+
+.depreciation .sheet th:first-child {
+  width: 40%;
+}
+
+.depreciation .ready {
+  white-space: nowrap;
+}
+
+.depreciation .missing {
+  padding: 8px 0;
+}
+
+@media (max-width: 1000px) {
+  .one-sheet {
+    display: block;
+  }
+}
+
+@media (max-width: 760px) {
+  .sheet-actions {
+    flex: 1 1 100%;
+  }
+
+  .sheet-actions > * {
+    flex: 1;
+  }
+
+  .checks .row-actions {
+    margin-left: 0;
+  }
+
+  .depreciation .ready,
+  .depreciation .rate {
+    display: none;
+  }
+
+  .worksheet th,
+  .depreciation th {
+    overflow-wrap: anywhere;
+  }
+
+  .depreciation .sheet th,
+  .depreciation .sheet td {
+    padding-inline: 6px;
+  }
+
+  .depreciation .sheet tr > :first-child {
+    padding-left: 0;
+  }
+
+  .depreciation .sheet tr > :last-child {
+    padding-right: 0;
+  }
+
+  .depreciation .sheet th:first-child {
+    width: 36%;
+  }
+}
+
+@media print {
+  :root,
+  :root[data-theme="night"] {
+    color-scheme: light;
+    --page: #fff;
+    --ink: #000;
+    --soft: #444;
+    --line: #bbb;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+
+  body {
+    font-size: 9.5pt;
+  }
+
+  .on-line,
+  .soft,
+  .sheet thead th {
+    font-size: 8.5pt;
+  }
+
+  .section-head,
+  h3 {
+    break-after: avoid;
+  }
+
+  .tax-part {
+    margin-top: 28px;
+  }
+
+  .top-bar,
+  .tabs,
+  .strip,
+  .no-print {
+    display: none;
+  }
+
+  .work {
+    padding: 0;
+  }
+
+  .paper {
+    display: block;
+  }
+
+  .paper .sheet {
+    margin: 14px 0;
+  }
+
+  .paper .sheet + .sheet {
+    break-before: page;
+  }
+
+  /* A footer would come back at the bottom of every page. */
+  .paper tfoot {
+    display: table-row-group;
+  }
+
+  .paper .sheet td,
+  .paper .sheet th {
+    padding-block: 4px;
+  }
+
+  .paper tbody th {
+    width: 34%;
+  }
+
+  .depreciation .ready,
+  .depreciation .rate {
+    display: table-cell;
+  }
+
+  .depreciation .sheet td,
+  .depreciation .sheet th {
+    padding-block: 5px;
+  }
+
+  .depreciation,
+  .row {
+    break-inside: avoid;
+  }
+
+  .work a,
+  .work .sheet a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
