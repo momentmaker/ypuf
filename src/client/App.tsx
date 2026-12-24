@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { AccountProvider } from './account.tsx';
 import { useRead } from './data.ts';
 import { ApprovalPage } from './pages/Approval.tsx';
+import { BackupPage } from './pages/Backup.tsx';
 import { BringInPage } from './pages/BringIn.tsx';
 import { ClusterPage } from './pages/ClusterPage.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
@@ -42,6 +43,7 @@ export function App() {
             <Route path="approvals/:approvalId" element={<ApprovalPage />} />
             <Route path="connect" element={<ConnectPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="backup" element={<BackupPage />} />
             <Route path="clusters/:clusterId" element={<ClusterPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

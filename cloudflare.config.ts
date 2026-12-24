@@ -15,7 +15,7 @@ export default defineConfig({
       notFoundHandling: 'single-page-application',
       runWorkerFirst: ['/api/*', '/mcp', '/.well-known/*'],
     },
-    // Hourly: removes the bytes of deleted files and expired upload links.
+    // Hourly: backs up whoever is due, and removes the bytes of deleted files and expired upload links.
     triggers: [triggers.scheduled({ schedule: '17 * * * *' })],
     env: {
       APP_URL: bindings.text('http://localhost:8787'),
@@ -23,6 +23,8 @@ export default defineConfig({
       // Properties each account may hold. "unlimited" suits a self-hosted install.
       PROPERTY_LIMIT: bindings.text('3'),
       STORAGE_LIMIT_MB: bindings.text('1024'),
+      // Shared by everyone's automatic backups. Cloudflare's free plan allows 50 requests to other sites at a time.
+      BACKUP_REQUESTS_PER_HOUR: bindings.text('40'),
       // Shown to people who reach a limit. Change it to your own if you host ypuf yourself.
       CONTACT_EMAIL: bindings.text('upgrade@ypuf.com'),
       EMAIL_FROM: bindings.text('ypuf@localhost'),

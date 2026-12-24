@@ -14,6 +14,7 @@ Hosted at ypuf.com, or deployed by anyone to their own Cloudflare account.
 | Price            | Free for up to 3 properties. More on request by email, raised by hand. Paid plans later. Users bring their own agent | Keeps early costs and support small. Storage is the main cost, so each account also gets a storage limit       |
 | Limit applies to | The person who created the property. Self-hosters set their own limit, or none                                       | Being invited to someone's cluster never uses up your 3                                                        |
 | Leaving          | One button exports everything: spreadsheets, a complete data file, and every receipt and photo                       | Owner's request. Never blocked by a limit, a bill, or an approval                                              |
+| Backup           | Weekly, to a storage bucket the owner has (R2, B2, S3). We only add to it. Only a person can connect one             | Survives ypuf itself. The owner's choice over Google Drive, which needs Google's approval (2026-12-24)         |
 | Name             | "your property, unf*ed" on the landing page and home screen; plain "ypuf" everywhere else                            | Nothing sent to a county, tenant, or accountant swears                                                         |
 | Stack            | TypeScript, Hono, React, Vite, D1, R2 on Cloudflare Workers                                                          | Matches OpenProperty and the owner's other Cloudflare projects                                                 |
 | Sign-in          | Better Auth, for people and for agents (its MCP plugin)                                                              | One permission system instead of two; it supports D1                                                           |
@@ -85,7 +86,7 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 3. [x] Sign-in for people (email with a link and a code, sent by Resend with Cloudflare as the backup) and agents (`/mcp`)
 4. [x] Home screen and the everyday screens, designed with the owner through Impeccable (`DESIGN.md`)
 5. [x] Shoebox import: the owner's agent reads their email, folders, and spreadsheets, and drafts every property and expense for one bulk approval
-6. [ ] Automatic backup: a scheduled full export to storage the user controls
+6. [x] Automatic backup: every week, to a storage bucket the owner controls
 7. [ ] First deploy (CI and README are done; `NOTICE.md` comes with the first borrowed code)
 
 **Found along the way, not built yet**:
@@ -96,7 +97,10 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 - Bills that repeat every month or year, and bills not tied to one property, such as umbrella insurance.
 - An undo button. Edits and deletions already record what they replaced, except the bytes of deleted files.
 - Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
-- Self-hosting on Cloudflare's free plan: check that large exports fit its processing limit.
+- Self-hosting on Cloudflare's free plan: check that large exports and backups fit its processing limit (10 ms per run).
+- Backups to a real R2, B2, or S3 bucket. So far they ran against Cloudflare's local S3 server, which checks signatures.
+- Loading a backup or export back into ypuf.
+- Backup to Google Drive or by email, for owners who don't want a bucket.
 
 **Success Criteria**:
 
@@ -106,6 +110,7 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 - An agent drafts a spreadsheet's worth of expenses, nothing counts until a person adds them, and a second import doesn't add them twice unnoticed.
 - A fourth property is refused with how to ask for more, and raising the limit by hand lets it through.
 - An account exports completely, and the export opens in a spreadsheet without ypuf.
+- A weekly backup reaches the owner's own bucket, sends each file once, and says so when it fails.
 
 **Tests**: role matrix for every operation; cross-cluster access attempts; web and agent operation parity; approval required for each risky action; receipt file limits and types; export totals match the ledger.
 **Status**: In Progress

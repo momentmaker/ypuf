@@ -6,12 +6,18 @@ export interface Settings {
   appUrl: string;
   propertyLimit: number;
   storageLimitBytes: number;
+  backupRequestsPerHour: number;
   contactEmail: string | null;
   emailFrom: string;
 }
 
 type SettingVars = Record<
-  'APP_URL' | 'PROPERTY_LIMIT' | 'STORAGE_LIMIT_MB' | 'CONTACT_EMAIL' | 'EMAIL_FROM',
+  | 'APP_URL'
+  | 'PROPERTY_LIMIT'
+  | 'STORAGE_LIMIT_MB'
+  | 'BACKUP_REQUESTS_PER_HOUR'
+  | 'CONTACT_EMAIL'
+  | 'EMAIL_FROM',
   string
 >;
 
@@ -29,6 +35,7 @@ export function readSettings(vars: SettingVars): Settings {
     appUrl: vars.APP_URL,
     propertyLimit: readLimit('PROPERTY_LIMIT', vars.PROPERTY_LIMIT),
     storageLimitBytes: storageLimitMb === UNLIMITED ? UNLIMITED : storageLimitMb * BYTES_PER_MB,
+    backupRequestsPerHour: readLimit('BACKUP_REQUESTS_PER_HOUR', vars.BACKUP_REQUESTS_PER_HOUR),
     contactEmail: vars.CONTACT_EMAIL || null,
     emailFrom: vars.EMAIL_FROM,
   };

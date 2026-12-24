@@ -5,6 +5,7 @@ import { AppError, type ErrorCode } from '../src/server/errors.ts';
 import { execute } from '../src/server/execute.ts';
 import { receiveUpload, type StoredFile } from '../src/server/files.ts';
 import { readSettings } from '../src/server/settings.ts';
+import { createVault } from '../src/server/vault.ts';
 
 export const NOW = new Date('2026-12-23T18:00:00.000Z');
 
@@ -42,6 +43,13 @@ export type Caller = (operation: string, input?: Record<string, unknown>) => Pro
 
 type Vars = Partial<Cloudflare.Env>;
 
+interface CallOptions {
+  now?: Date;
+  vars?: Vars;
+  /** Stand-ins for what a test wants to watch or break. */
+  tools?: Partial<AccountContext>;
+}
+
 export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountContext {
   return {
     db: env.DB,
@@ -51,6 +59,10 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
     now,
     sendEmail: async (message) => {
       sentEmails.push(message);
+    },
+    vault: createVault('a test secret that is long enough'),
+    sendToBucket: async () => {
+      throw new Error('This test did not set up a bucket');
     },
   };
 }
@@ -70,23 +82,16 @@ export function sendFile(
   return receiveUpload(base, token, new Response(bytes).body);
 }
 
-function callAs(actor: Actor, now: Date, vars: Vars): Caller {
-  return (operation, input = {}) => execute(contextFor(actor, now, vars), operation, input);
+function callAs(actor: Actor, { now, vars, tools }: CallOptions): Caller {
+  return (operation, input = {}) => execute({ ...contextFor(actor, now, vars), ...tools }, operation, input);
 }
 
-export function asPerson(
-  user: TestUser,
-  options: { now?: Date; vars?: Partial<Cloudflare.Env> } = {},
-): Caller {
-  return callAs({ userId: user.id, agentName: null, canWrite: true }, options.now ?? NOW, options.vars ?? {});
+export function asPerson(user: TestUser, options: CallOptions = {}): Caller {
+  return callAs({ userId: user.id, agentName: null, canWrite: true }, options);
 }
 
-export function asAgent(user: TestUser, options: { canWrite?: boolean; now?: Date } = {}): Caller {
-  return callAs(
-    { userId: user.id, agentName: 'Claude', canWrite: options.canWrite ?? true },
-    options.now ?? NOW,
-    {},
-  );
+export function asAgent(user: TestUser, options: CallOptions & { canWrite?: boolean } = {}): Caller {
+  return callAs({ userId: user.id, agentName: 'Claude', canWrite: options.canWrite ?? true }, options);
 }
 
 export async function addMember(clusterId: string, user: TestUser, role: string): Promise<void> {

@@ -105,8 +105,10 @@ export function recordWords({ properties, expenses }: { properties: number; expe
 
 const DONE: Record<string, string> = {
   Add: 'Added',
+  Back: 'Backed',
   Cancel: 'Canceled',
   Change: 'Changed',
+  Connect: 'Connected',
   Create: 'Created',
   Delete: 'Deleted',
   Discard: 'Discarded',

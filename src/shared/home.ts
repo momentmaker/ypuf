@@ -83,6 +83,8 @@ export interface Home {
     unfiledReceipts: number;
     requests: RequestNeed[];
     invitations: Invitation[];
+    /** Why the automatic backup keeps failing. Null when it doesn't. */
+    backupProblem: string | null;
   };
   propertyLimit: number | null;
   propertiesUsed: number;

@@ -26,6 +26,7 @@
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@fontsource/marcellus": "^5.3.1",
     "@modelcontextprotocol/server": "^2.6.0",
+    "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.32",
     "client-zip": "^2.6.0",
     "hono": "^5.0.5",

@@ -29,6 +29,21 @@ export function MailboxPage() {
     <Page title="Mailbox" back={{ to: '/', label: 'Home' }}>
       <Problem error={error} />
       {mailbox && isMailEmpty(mailbox) && <p className="nothing">Empty. The cat checked.</p>}
+      {mailbox && mailbox.backupProblem !== null && (
+        <Section title="Your backup">
+          <ul className="rows">
+            <li className="row">
+              <span className="grow">
+                <span className="name">It needs a look</span>
+                <span className="soft">{mailbox.backupProblem}</span>
+              </span>
+              <Link className="button quiet" to="/backup">
+                Fix it
+              </Link>
+            </li>
+          </ul>
+        </Section>
+      )}
       {mailbox && mailbox.invitations.length > 0 && (
         <Section title="Invitations">
           <ul className="rows">

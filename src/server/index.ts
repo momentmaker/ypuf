@@ -1,6 +1,9 @@
 import { createApp, type Env } from './app.ts';
+import { backUpWhoeverIsDue } from './backup.ts';
 import { emailSender } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
+import { readSettings } from './settings.ts';
+import { createVault } from './vault.ts';
 
 const app = createApp({
   sendEmail: (env, message) => {
@@ -18,7 +21,22 @@ const app = createApp({
 export default {
   fetch: app.fetch,
   async scheduled(_controller, env) {
-    await sweepDeletedFiles(env.DB, env.FILES);
-    await removeExpiredUploadLinks(env.DB, new Date());
+    const now = new Date();
+    const chores = await Promise.allSettled([
+      sweepDeletedFiles(env.DB, env.FILES),
+      removeExpiredUploadLinks(env.DB, now),
+      backUpWhoeverIsDue(
+        {
+          db: env.DB,
+          files: env.FILES,
+          now,
+          vault: createVault(env.BETTER_AUTH_SECRET),
+          sendToBucket: (request) => fetch(request),
+        },
+        readSettings(env).backupRequestsPerHour,
+      ),
+    ]);
+    const failures = chores.flatMap((chore) => (chore.status === 'rejected' ? [chore.reason] : []));
+    if (failures.length > 0) throw new AggregateError(failures, 'Some hourly chores failed');
   },
 } satisfies ExportedHandler<Env>;

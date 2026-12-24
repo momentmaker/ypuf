@@ -116,13 +116,19 @@ const ACCOUNT_OPERATIONS = [
   'list_agents',
   'disconnect_agent',
   'delete_account',
+  'get_backup',
+  'connect_backup',
+  'run_backup',
+  'disconnect_backup',
 ];
 const PERSON_ONLY = [
   'accept_invitation',
+  'connect_backup',
   'decide_approval',
   'decide_drafts',
   'delete_account',
   'disconnect_agent',
+  'disconnect_backup',
 ];
 
 async function buildFixture(member: { user: TestUser; role: Role } | null): Promise<Fixture> {
@@ -177,7 +183,7 @@ describe('permissions', () => {
     expect([...operations.keys()].sort()).toEqual(listed);
   });
 
-  it('keeps only identity and approval decisions away from agents', () => {
+  it('keeps identity, approval decisions, and where backups go away from agents', () => {
     const personOnly = [...operations.values()].filter((o) => o.access === 'person').map((o) => o.name);
     expect(personOnly.sort()).toEqual(PERSON_ONLY);
   });

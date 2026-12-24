@@ -5,6 +5,7 @@ import type {
   Agent,
   Approval,
   ApprovalDetail,
+  Backup,
   Bill,
   DraftList,
   ExpenseList,
@@ -36,6 +37,7 @@ export interface Reads {
   list_agents: Agent[];
   list_activity: ActivityEntry[];
   list_drafts: DraftList;
+  get_backup: { backup: Backup | null };
 }
 
 export type Input = Record<string, unknown>;

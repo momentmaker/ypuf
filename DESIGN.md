@@ -204,7 +204,7 @@ Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for error
 Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons. The bar's one gold action is "Add expense" on computers and "Add receipt" on phones.
 
 ### Tables and lists
-`.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner.
+`.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner. Use `.steps` for numbered instructions, inside `<details className="more">` when there is more than one way to do it.
 
 ### Confirm
 `Confirm` opens a dialog that says what is lost. Use it only for what can't be undone; otherwise finish the action and offer Undo.

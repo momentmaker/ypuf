@@ -10,6 +10,7 @@ import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
 import { handleAgentRequest } from './mcp.ts';
 import { readSettings } from './settings.ts';
+import { createVault } from './vault.ts';
 
 export type Env = Cloudflare.Env;
 
@@ -51,6 +52,8 @@ export function createApp({ sendEmail }: AppDependencies) {
       settings: readSettings(env),
       now: new Date(),
       sendEmail: (message) => sendEmail(env, message),
+      vault: createVault(env.BETTER_AUTH_SECRET),
+      sendToBucket: (request) => fetch(request),
     };
   }
 

@@ -13,6 +13,7 @@ import type {
 } from '../../shared/home.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import { propertyUsage } from '../accounts.ts';
+import { type BackupRow, isRunning } from '../backup.ts';
 import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
 import { date } from './fields.ts';
@@ -20,6 +21,8 @@ import { INVITATIONS_FOR_PERSON } from './members.ts';
 
 /** Texas tax bills arrive by December and are due January 31. This leaves time to plan for one. */
 const DAYS_AHEAD = 45;
+/** Storage companies have bad days. One failed backup fixes itself the next day. */
+const FAILURES_BEFORE_TELLING = 2;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** ?1 is the person. Every query starts here, so nobody sees a cluster they are not in. */
@@ -30,6 +33,7 @@ type PropertyRow = Omit<HomeProperty, 'house' | 'needs' | 'spent'> & { houseJson
 type BillRow = AtProperty<Omit<BillNeed, 'kind' | 'amount'> & { cents: number | null }>;
 type ReceiptRow = AtProperty<Omit<ReceiptNeed, 'kind' | 'due' | 'amount'> & { cents: number }>;
 type RequestRow = Omit<RequestNeed, 'kind' | 'amount'> & { propertyId: string | null };
+type BackupHealth = Pick<BackupRow, 'problem' | 'failures' | 'nextAt' | 'busyUntil'>;
 type SpendingRow = AtProperty<{ category: CategoryId; cents: number }>;
 
 function query(ctx: AccountContext, sql: string, ...values: string[]): D1PreparedStatement {
@@ -38,39 +42,40 @@ function query(ctx: AccountContext, sql: string, ...values: string[]): D1Prepare
 
 async function loadRows(ctx: AccountContext, today: string) {
   const lastDueDate = new Date(Date.parse(today) + DAYS_AHEAD * MS_PER_DAY).toISOString().slice(0, 10);
-  const [properties, spending, bills, receipts, requests, unfiled, invitations, drafts] = await ctx.db.batch([
-    query(
-      ctx,
-      `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.nickname,
+  const [properties, spending, bills, receipts, requests, unfiled, invitations, drafts, backup] =
+    await ctx.db.batch([
+      query(
+        ctx,
+        `SELECT p.id, p.cluster_id AS clusterId, m.role, p.street, p.city, p.state, p.zip, p.kind, p.nickname,
               p.house_json AS houseJson
        FROM properties p JOIN memberships m ON m.cluster_id = p.cluster_id AND m.user_id = ?1
        ORDER BY p.created_at, p.rowid`,
-    ),
-    query(
-      ctx,
-      `SELECT property_id AS propertyId, category, sum(amount_cents) AS cents FROM expenses
+      ),
+      query(
+        ctx,
+        `SELECT property_id AS propertyId, category, sum(amount_cents) AS cents FROM expenses
        WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND substr(spent_on, 1, 4) = ?2
        GROUP BY property_id, category`,
-      today.slice(0, 4),
-    ),
-    query(
-      ctx,
-      `SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
+        today.slice(0, 4),
+      ),
+      query(
+        ctx,
+        `SELECT id, property_id AS propertyId, title, category, amount_cents AS cents, due_on AS due FROM bills
        WHERE cluster_id IN (${MINE}) AND expense_id IS NULL AND due_on <= ?2`,
-      lastDueDate,
-    ),
-    query(
-      ctx,
-      `SELECT id, property_id AS propertyId, COALESCE(description, vendor, 'An improvement') AS title,
+        lastDueDate,
+      ),
+      query(
+        ctx,
+        `SELECT id, property_id AS propertyId, COALESCE(description, vendor, 'An improvement') AS title,
               amount_cents AS cents, spent_on AS spentOn
        FROM expenses e
        WHERE cluster_id IN (${MINE}) AND property_id IS NOT NULL AND category = 'improvement'
          AND amount_cents > 0 AND no_receipt = 0
          AND NOT EXISTS (SELECT 1 FROM files WHERE files.expense_id = e.id)`,
-    ),
-    query(
-      ctx,
-      `SELECT a.id, a.summary AS title, a.agent_name AS agent, a.expires_at AS due,
+      ),
+      query(
+        ctx,
+        `SELECT a.id, a.summary AS title, a.agent_name AS agent, a.expires_at AS due,
               COALESCE(
                 a.input_json ->> 'propertyId',
                 (SELECT property_id FROM bills WHERE id = a.input_json ->> 'billId'),
@@ -80,22 +85,26 @@ async function loadRows(ctx: AccountContext, today: string) {
        FROM approvals a LEFT JOIN files f ON f.id = a.input_json ->> 'fileId'
        WHERE a.cluster_id IN (${MINE}) AND a.status = 'pending' AND a.expires_at > ?2
        ORDER BY a.created_at, a.rowid`,
-      ctx.now.toISOString(),
-    ),
-    query(
-      ctx,
-      `SELECT count(*) AS count FROM files
+        ctx.now.toISOString(),
+      ),
+      query(
+        ctx,
+        `SELECT count(*) AS count FROM files
        WHERE cluster_id IN (${MINE}) AND kind = 'receipt' AND expense_id IS NULL AND property_id IS NULL`,
-    ),
-    query(ctx, INVITATIONS_FOR_PERSON),
-    query(
-      ctx,
-      `SELECT cluster_id AS clusterId, CASE WHEN count(DISTINCT agent_name) = 1 THEN min(agent_name) END AS agent,
+      ),
+      query(ctx, INVITATIONS_FOR_PERSON),
+      query(
+        ctx,
+        `SELECT cluster_id AS clusterId, CASE WHEN count(DISTINCT agent_name) = 1 THEN min(agent_name) END AS agent,
               sum(kind = 'property') AS properties, sum(kind = 'expense') AS expenses
        FROM drafts WHERE cluster_id IN (${MINE} AND role <> 'viewer')
        GROUP BY cluster_id ORDER BY min(created_at)`,
-    ),
-  ]);
+      ),
+      query(
+        ctx,
+        `SELECT problem, failures, next_run_at AS nextAt, busy_until AS busyUntil FROM backups WHERE user_id = ?1`,
+      ),
+    ]);
   return {
     properties: (properties?.results ?? []) as PropertyRow[],
     spending: (spending?.results ?? []) as SpendingRow[],
@@ -105,7 +114,15 @@ async function loadRows(ctx: AccountContext, today: string) {
     unfiledReceipts: (unfiled?.results[0] as { count: number } | undefined)?.count ?? 0,
     invitations: (invitations?.results ?? []) as Invitation[],
     drafts: (drafts?.results ?? []) as WaitingDrafts[],
+    backup: backup?.results[0] as BackupHealth | undefined,
   };
+}
+
+function backupProblem(backup: BackupHealth, now: Date): string | null {
+  if (isRunning(backup, now)) return null;
+  if (backup.failures >= FAILURES_BEFORE_TELLING) return backup.problem;
+  const isLate = now.getTime() - Date.parse(backup.nextAt) > MS_PER_DAY;
+  return isLate ? "It's more than a day late. You can start it yourself." : null;
 }
 
 function yearSoFar(rows: SpendingRow[]): YearSoFar {
@@ -141,7 +158,7 @@ function toRequest({ propertyId: _, ...row }: RequestRow): RequestNeed {
 export const homeOperation = accountRead({
   name: 'get_home',
   description:
-    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, and requests from agents, in the order to handle them. The mailbox holds what belongs to no property, such as drafted records to check. Also what each property has cost this year. This is what the owner's home screen shows.",
+    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, and requests from agents, in the order to handle them. The mailbox holds what belongs to no property, such as drafted records to check, or why the automatic backup keeps failing. Also what each property has cost this year. This is what the owner's home screen shows.",
   input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
   async read(ctx, input): Promise<Home> {
     const today = input.today ?? ctx.now.toISOString().slice(0, 10);
@@ -184,6 +201,7 @@ export const homeOperation = accountRead({
         unfiledReceipts: rows.unfiledReceipts,
         requests: rows.requests.filter((row) => !drawn.has(row.propertyId ?? '')).map(toRequest),
         invitations: rows.invitations,
+        backupProblem: rows.backup ? backupProblem(rows.backup, ctx.now) : null,
       },
       propertyLimit: limit,
       propertiesUsed: used,

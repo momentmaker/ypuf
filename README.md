@@ -18,6 +18,7 @@
 - **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Deleting, inviting, and changing access wait for you to approve them.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
+- **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
 
 What's next is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
@@ -47,6 +48,8 @@ Then open http://localhost:8787. Emails aren't sent while developing. The sign-i
 `PROPERTY_LIMIT` in `cloudflare.config.ts` sets how many properties each account gets. Self-hosting? Set it to `"unlimited"`, and change `CONTACT_EMAIL` to your own address.
 
 A step-by-step guide to hosting your own comes with the first public release. The settings are all in `cloudflare.config.ts`. Sign-in emails go through [Resend](https://resend.com) when you set a `RESEND_API_KEY` secret, with Cloudflare's own email as the backup.
+
+Backups run from the hourly trigger. Everyone's backups share 40 requests each time, to stay within Cloudflare's free plan. On a paid plan you can raise `BACKUP_REQUESTS_PER_HOUR`. The keys to people's buckets are encrypted with your `BETTER_AUTH_SECRET`. If you change it, everyone has to connect their bucket again.
 
 ## How it fits together
 

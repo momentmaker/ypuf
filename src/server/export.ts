@@ -3,7 +3,7 @@ import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../shared/categories.
 import { fromCents } from '../shared/money.ts';
 import type { AccountContext } from './context.ts';
 import { toCsv } from './csv.ts';
-import { FILE_TYPES } from './files.ts';
+import { type ContentType, FILE_TYPES } from './files.ts';
 
 /** Each of these has a cluster_id column and is exported whole. */
 const CLUSTER_TABLES = [
@@ -21,7 +21,7 @@ const CLUSTER_TABLES = [
 
 export const TABLES_IN_EXPORT = ['user', 'account_limits', 'clusters', 'memberships', ...CLUSTER_TABLES];
 
-/** Sign-in secrets, short-lived links, and cleanup work. None of it is the person's own records. */
+/** Secrets, short-lived links, and what ypuf keeps for its own chores. None of it is the person's own records. */
 export const NOT_EXPORTED = [
   'session',
   'account',
@@ -37,6 +37,8 @@ export const NOT_EXPORTED = [
   'oauthClientAssertion',
   'upload_links',
   'deleted_files',
+  'backups',
+  'backed_up_files',
 ];
 
 type Row = Record<string, string | number | null>;
@@ -62,8 +64,10 @@ everything.json holds the complete records, for moving to another program.
 Schedule E line numbers come from the 2026 form. This is a summary for your tax preparer, not tax advice.
 `;
 
+type Source = Pick<AccountContext, 'db' | 'now'>;
+
 async function loadCluster(
-  ctx: AccountContext,
+  ctx: Source,
   cluster: { id: string; name: string; role: string },
 ): Promise<ClusterData> {
   const [memberships, ...tables] = await ctx.db.batch<Row>([
@@ -81,17 +85,18 @@ async function loadCluster(
   return { ...cluster, memberships: memberships?.results ?? [], ...rows } as ClusterData;
 }
 
-function safeName(name: string): string {
+export function safeName(name: string): string {
   const cleaned = name
     .replace(/[\\/:*?"<>|\p{Cc}]/gu, '-')
     .replace(/^[.\s]+|[.\s]+$/g, '')
-    .slice(0, MAX_NAME_LENGTH);
+    .slice(0, MAX_NAME_LENGTH)
+    .toWellFormed();
   return cleaned || 'Untitled';
 }
 
 /** Adds "(2)" and so on, ignoring case because many computers do. */
-function uniqueNames(): (path: string, extension?: string) => string {
-  const taken = new Set<string>();
+function uniqueNames(used: Iterable<string> = []): (path: string, extension?: string) => string {
+  const taken = new Set([...used].map((path) => path.toLowerCase()));
   return (path, extension = '') => {
     let candidate = `${path}${extension}`;
     for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${path} (${n})${extension}`;
@@ -104,6 +109,21 @@ const label = (property: Row) => `${property.street}, ${property.city}`;
 const dollars = (cents: Row[string] | undefined) => (typeof cents === 'number' ? fromCents(cents) : null);
 const category = (row: Row) => CATEGORIES[row.category as CategoryId];
 
+/** Where files go, and where the ones that were sent before already are. */
+export interface FilePlaces {
+  prefix: string;
+  known: ReadonlyMap<string, string>;
+}
+
+const IN_THIS_EXPORT: FilePlaces = { prefix: '', known: new Map() };
+
+export interface ExportedFile {
+  id: string;
+  path: string;
+  contentType: ContentType;
+  addedAt: string;
+}
+
 class ClusterExport {
   readonly folder: string;
   readonly #data: ClusterData;
@@ -111,16 +131,21 @@ class ClusterExport {
   readonly #expenses: Map<Row[string], Row>;
   readonly #paths: Map<Row[string], string>;
 
-  constructor(data: ClusterData, folder: string) {
+  constructor(data: ClusterData, folder: string, places: FilePlaces) {
     this.#data = data;
     this.folder = folder;
     this.#properties = new Map(data.properties.map((row) => [row.id ?? null, row]));
     this.#expenses = new Map(data.expenses.map((row) => [row.id ?? null, row]));
-    const unique = uniqueNames();
-    this.#paths = new Map(data.files.map((file) => [file.id ?? null, this.#pathFor(file, unique)]));
+    const unique = uniqueNames(places.known.values());
+    this.#paths = new Map(
+      data.files.map((file) => [
+        file.id ?? null,
+        places.known.get(String(file.id)) ?? this.#pathFor(file, places.prefix, unique),
+      ]),
+    );
   }
 
-  #pathFor(file: Row, unique: ReturnType<typeof uniqueNames>): string {
+  #pathFor(file: Row, prefix: string, unique: ReturnType<typeof uniqueNames>): string {
     const expense = this.#expenses.get(file.expense_id ?? null);
     const property = this.#properties.get(file.property_id ?? expense?.property_id ?? null);
     const extension = `.${FILE_TYPES[file.content_type as keyof typeof FILE_TYPES]}`;
@@ -131,7 +156,7 @@ class ClusterExport {
       : [base];
     return unique(
       [
-        this.folder,
+        prefix + this.folder,
         property ? safeName(label(property)) : 'Shared',
         FOLDERS[String(file.kind)],
         safeName(details.filter(Boolean).join(' ')),
@@ -303,22 +328,27 @@ class ClusterExport {
     return { ...this.#data, files };
   }
 
-  async *storedFiles(bucket: R2Bucket) {
-    for (const file of this.#data.files) {
-      const path = this.pathOf(file);
-      const object = await bucket.get(String(file.id));
-      if (object) {
-        yield { name: path, input: object.body, size: object.size, lastModified: String(file.created_at) };
-      } else {
-        console.error(`File ${file.id} is in the database but not in storage`);
-        yield { name: `${path} - MISSING.txt`, input: 'This file could not be found in storage.\n' };
-      }
-    }
+  files(): ExportedFile[] {
+    return this.#data.files.map((file) => ({
+      id: String(file.id),
+      path: this.pathOf(file),
+      contentType: file.content_type as ContentType,
+      addedAt: String(file.created_at),
+    }));
   }
 }
 
-export async function exportEverything(ctx: AccountContext): Promise<Response> {
-  const { userId } = ctx.actor;
+export interface Export {
+  files: ExportedFile[];
+  /** Everything but the files: one complete data file, and the spreadsheets. */
+  records: { name: string; input: string; lastModified: Date }[];
+}
+
+export async function gatherExport(
+  ctx: Source,
+  userId: string,
+  places: FilePlaces = IN_THIS_EXPORT,
+): Promise<Export> {
   const [accounts, clusters] = await ctx.db.batch<Row>([
     ctx.db
       .prepare(
@@ -334,25 +364,59 @@ export async function exportEverything(ctx: AccountContext): Promise<Response> {
       .bind(userId),
   ]);
 
+  const [account] = accounts?.results ?? [];
+  if (!account) throw new Error(`There is no account ${userId} to export`);
+
   const uniqueFolder = uniqueNames();
   const exports: ClusterExport[] = [];
   for (const cluster of (clusters?.results ?? []) as { id: string; name: string; role: string }[]) {
-    exports.push(new ClusterExport(await loadCluster(ctx, cluster), uniqueFolder(safeName(cluster.name))));
+    const data = await loadCluster(ctx, cluster);
+    exports.push(new ClusterExport(data, uniqueFolder(safeName(cluster.name)), places));
   }
   const everything = {
     format: 'ypuf-export',
     version: 1,
     exportedAt: ctx.now.toISOString(),
-    account: accounts?.results[0],
+    account,
     clusters: exports.map((one) => one.records()),
   };
+  const records = [
+    { name: 'everything.json', input: JSON.stringify(everything, null, 2) },
+    ...exports.flatMap((one) => one.spreadsheets()),
+  ];
+  return {
+    files: exports.flatMap((one) => one.files()),
+    records: records.map((record) => ({ ...record, lastModified: ctx.now })),
+  };
+}
+
+/** The stored bytes, or a note in their place, so that one lost file never stops an export. */
+export async function openStored(
+  storage: R2Bucket,
+  file: ExportedFile,
+): Promise<{ path: string; stored: R2ObjectBody } | { path: string; note: string }> {
+  const stored = await storage.get(file.id);
+  if (stored) return { path: file.path, stored };
+  console.error(`File ${file.id} is in the database but not in storage`);
+  return { path: `${file.path} - MISSING.txt`, note: 'This file could not be found in storage.\n' };
+}
+
+export async function exportEverything(ctx: AccountContext): Promise<Response> {
+  const { files, records } = await gatherExport(ctx, ctx.actor.userId);
 
   async function* contents() {
     yield { name: 'READ ME.txt', input: READ_ME, lastModified: ctx.now };
-    yield { name: 'everything.json', input: JSON.stringify(everything, null, 2), lastModified: ctx.now };
-    for (const one of exports) {
-      for (const sheet of one.spreadsheets()) yield { ...sheet, lastModified: ctx.now };
-      yield* one.storedFiles(ctx.files);
+    yield* records;
+    for (const file of files) {
+      const opened = await openStored(ctx.files, file);
+      yield 'note' in opened
+        ? { name: opened.path, input: opened.note, lastModified: ctx.now }
+        : {
+            name: opened.path,
+            input: opened.stored.body,
+            size: opened.stored.size,
+            lastModified: file.addedAt,
+          };
     }
   }
 

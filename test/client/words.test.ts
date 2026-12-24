@@ -41,7 +41,7 @@ const request: RequestNeed = {
   agent: 'Claude',
 };
 const home = (id: string, needs: Need[], kind = 'single_family') => ({ id, needs, kind }) as HomeProperty;
-const EMPTY_MAIL = { drafts: [], unfiledReceipts: 0, requests: [], invitations: [] };
+const EMPTY_MAIL = { drafts: [], unfiledReceipts: 0, requests: [], invitations: [], backupProblem: null };
 const drafts = { clusterId: 'c', agent: 'Claude', properties: 2, expenses: 211 };
 
 describe('money and dates', () => {
@@ -121,6 +121,7 @@ describe('the headline', () => {
     [[home('1', [bill()]), home('2', [bill()], 'land')], EMPTY_MAIL, 'Two places need you'],
     [[home('1', [])], { ...EMPTY_MAIL, unfiledReceipts: 2 }, 'You’ve got mail'],
     [[home('1', [])], { ...EMPTY_MAIL, drafts: [drafts] }, 'You’ve got mail'],
+    [[home('1', [])], { ...EMPTY_MAIL, backupProblem: 'That key is wrong.' }, 'You’ve got mail'],
     [[home('1', [])], EMPTY_MAIL, 'All unf*ed.'],
   ])('counts what needs the owner', (homes, mailbox, words) => {
     expect(headline(homes, mailbox)).toBe(words);
@@ -146,8 +147,15 @@ describe('the headline', () => {
 describe('the mailbox', () => {
   it('lists what is inside', () => {
     const invitation = { id: 'i', role: 'viewer', clusterName: 'Ana’s rentals', invitedBy: 'Ana' } as const;
-    const mailbox = { drafts: [drafts], unfiledReceipts: 3, requests: [request], invitations: [invitation] };
+    const mailbox = {
+      drafts: [drafts],
+      unfiledReceipts: 3,
+      requests: [request],
+      invitations: [invitation],
+      backupProblem: 'That key is wrong.',
+    };
     expect(mailLines(mailbox)).toEqual([
+      'Your backup needs a look',
       '213 records to check',
       '3 receipts to file',
       '1 question from Claude',
@@ -194,6 +202,8 @@ describe('the change log', () => {
     ['Pay bill Property tax, $6,412.08', 'Paid bill Property tax, $6,412.08'],
     ['Cancel the invitation for ana@example.com', 'Canceled the invitation for ana@example.com'],
     ['Set the owners of 9 Elm St, Austin', 'Set the owners of 9 Elm St, Austin'],
+    ['Connect the backup bucket my-rentals', 'Connected the backup bucket my-rentals'],
+    ['Back up everything to my-rentals', 'Backed up everything to my-rentals'],
   ])('says what happened: %s', (summary, words) => {
     expect(asDone(summary)).toBe(words);
   });

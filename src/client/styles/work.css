@@ -546,6 +546,18 @@
   cursor: pointer;
 }
 
+.steps {
+  display: grid;
+  gap: 8px;
+  max-width: 62ch;
+  padding: 4px 0 18px 24px;
+  list-style: decimal;
+}
+
+.steps li {
+  padding-left: 6px;
+}
+
 .facts {
   max-width: 560px;
 }
@@ -622,6 +634,7 @@
 
 .save-bar + .section,
 form + .section,
+.form-actions + .section,
 .settings > p + .section {
   margin-top: 52px;
 }

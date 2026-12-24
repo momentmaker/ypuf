@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import type { Backup } from '../../shared/records.ts';
 import { useAccount } from '../account.tsx';
 import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
@@ -209,6 +210,7 @@ function LightChoice() {
 
 function YourData() {
   const { propertiesUsed, propertyLimit, storageUsedBytes, storageLimitBytes, contactEmail } = useAccount();
+  const { data, error } = useRead('get_backup');
   return (
     <Section title="Your records">
       <p>
@@ -221,6 +223,14 @@ function YourData() {
         </a>
       </p>
       <dl className="facts">
+        {data && (
+          <div>
+            <dt>Weekly backup</dt>
+            <dd>
+              {backupWords(data.backup)} <Link to="/backup">{data.backup ? 'See it' : 'Set it up'}</Link>
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Properties</dt>
           <dd>{propertyLimit === null ? propertiesUsed : `${propertiesUsed} of ${propertyLimit}`}</dd>
@@ -239,8 +249,17 @@ function YourData() {
           <a href={`mailto:${contactEmail}?subject=More%20properties`}>{contactEmail}</a>.
         </p>
       )}
+      <Problem error={error} />
     </Section>
   );
+}
+
+function backupWords(backup: Backup | null): string {
+  if (!backup) return 'Off.';
+  if (backup.isRunning) return `To ${backup.bucket}. It’s running now.`;
+  if (backup.problem) return `To ${backup.bucket}. It needs a look.`;
+  if (!backup.finishedAt) return `To ${backup.bucket}. The first one isn’t finished.`;
+  return `To ${backup.bucket}. Last one ${dayName(dayOf(backup.finishedAt), localDate(new Date()))}.`;
 }
 
 function DeleteAccount() {

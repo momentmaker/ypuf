@@ -245,3 +245,24 @@ export interface DraftList {
   /** How many more properties the person looking can add. Null for no limit. */
   room: number | null;
 }
+
+/** Where a person's automatic backup goes, and how it is doing. The keys are never shown again. */
+export interface Backup {
+  /** The storage company's address, such as https://s3.us-east-2.amazonaws.com. */
+  address: string;
+  bucket: string;
+  folder: string;
+  finishedAt: string | null;
+  nextAt: string;
+  isRunning: boolean;
+  filesSent: number;
+  filesWaiting: number;
+  /** Why the last try failed. Null when it didn't. */
+  problem: string | null;
+}
+
+export interface BackupProgress {
+  isDone: boolean;
+  filesWaiting: number;
+  problem: string | null;
+}

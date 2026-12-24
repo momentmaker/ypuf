@@ -1,5 +1,7 @@
 import type { Role } from '../shared/roles.ts';
+import type { SendToBucket } from './bucket.ts';
 import type { Settings } from './settings.ts';
+import type { Vault } from './vault.ts';
 
 export interface Actor {
   userId: string;
@@ -22,6 +24,8 @@ export interface AccountContext {
   actor: Actor;
   now: Date;
   sendEmail: (message: EmailMessage) => Promise<void>;
+  vault: Vault;
+  sendToBucket: SendToBucket;
 }
 
 export interface ClusterContext extends AccountContext {

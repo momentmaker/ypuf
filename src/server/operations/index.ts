@@ -2,6 +2,7 @@ import type { Operation } from '../operation.ts';
 import { accountOperations } from './account.ts';
 import { activityOperations } from './activity.ts';
 import { decideApproval, getApproval, listApprovals } from './approvals.ts';
+import { backupOperations } from './backups.ts';
 import { billOperations } from './bills.ts';
 import { clusterOperations } from './clusters.ts';
 import { draftOperations } from './drafts.ts';
@@ -15,6 +16,7 @@ import { propertyOperations } from './properties.ts';
 const all: Operation[] = [
   ...accountOperations,
   homeOperation,
+  ...backupOperations,
   ...clusterOperations,
   ...memberOperations,
   ...ownerOperations,
