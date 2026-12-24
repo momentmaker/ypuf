@@ -396,6 +396,8 @@ export interface ApprovalDetail extends Approval {
   message: Message | null;
   /** A house rule can answer the same question next time. */
   couldBeRule: boolean;
+  /** Tenants a text won't reach. Empty for anything that isn't a text. */
+  noPhone: string[];
 }
 
 export interface Member {

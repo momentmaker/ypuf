@@ -121,6 +121,7 @@ function Home({ home }: { home: ToWarn }) {
   const email = useAction(() => send(leaseId, 'send_message'));
   const text = useAction(() => send(leaseId, 'text_message'));
   const phones = tenants.flatMap(({ name, phone }) => (phone ? [{ name, phone }] : []));
+  const noPhone = phones.length > 0 ? tenants.filter(({ phone }) => !phone).map(({ name }) => name) : [];
   return (
     <li className="freeze-home">
       <div className="grow">
@@ -128,6 +129,9 @@ function Home({ home }: { home: ToWarn }) {
           {listOf(tenants.map(({ name }) => name))}
         </Link>
         <span className="soft">{place}</span>
+        {toldAt === null && noPhone.length > 0 && (
+          <span className="soft">No phone number for {listOf(noPhone)}</span>
+        )}
         <details className="more">
           <summary>What it says</summary>
           <p className="letter">{letter.body}</p>

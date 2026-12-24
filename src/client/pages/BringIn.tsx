@@ -6,6 +6,7 @@ import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { TextYourAi } from '../ui/TextYourAi.tsx';
 
 const REQUEST =
   'Look through my spreadsheets, email, and folders for my rental properties and everything I’ve spent on them. Draft each property and expense in ypuf, and say where you found it. Don’t guess: if something is unclear, ask me. When you’re done, give me the link to check it all.';
@@ -33,6 +34,7 @@ export function BringInPage() {
             <>
               <p>In Claude, ChatGPT, Muse, or any AI that takes connectors, add this address.</p>
               <AgentAddress />
+              <TextYourAi />
             </>
           )}
         </Section>

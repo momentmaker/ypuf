@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { DEMO_ASK_IDS, type Site } from '../shared/demo.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
+import { agentGuide } from './agent-guide.ts';
+import { agentWithKey, pairAgent } from './agent-keys.ts';
 import { type Auth, createAuth } from './auth.ts';
 import { type AppDependencies, baseContext, demoContext, type Env } from './base-context.ts';
 import type { AccountContext, Actor } from './context.ts';
@@ -18,7 +20,8 @@ import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
 import { FileContent, receiveUpload } from './files.ts';
 import { downloadListingPhotos } from './listing-photos.ts';
-import { handleAgentRequest } from './mcp.ts';
+import { handleAgentRequest, inputForAgents, isOffered } from './mcp.ts';
+import { operations } from './operations/index.ts';
 import { askForReminder, confirmReminder, dropReminder } from './reminders.ts';
 import { readSettings } from './settings.ts';
 import { readSticker, receiveReport } from './sticker.ts';
@@ -119,15 +122,50 @@ export function createApp(dependencies: AppDependencies) {
     const ctx = await signedInContext(c.env, c.req.raw.headers);
     const content = await execute(ctx, 'read_file', { fileId: c.req.param('id') });
     if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
-    return new Response(content.body.body, {
-      headers: {
-        'content-type': content.file.contentType,
-        'content-length': String(content.file.sizeBytes),
-        'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(content.file.name)}`,
-        'cache-control': 'private, max-age=3600',
-        'x-content-type-options': 'nosniff',
-      },
+    return sendFile(content);
+  });
+
+  /** For an AI that can make web requests, but can't add a connector. */
+  app.get('/agents.md', (c) =>
+    c.body(agentGuide(new URL(c.env.APP_URL).origin), 200, {
+      'content-type': 'text/markdown; charset=utf-8',
+      'cache-control': 'public, max-age=300',
+    }),
+  );
+
+  /** Anyone may try a code, so each network address gets a few tries a minute. */
+  app.post('/api/agent/pair', async (c) => {
+    await slowDown(c);
+    return c.json(await pairAgent(baseContext(c.env, dependencies), await readJson(c.req.raw)), 201);
+  });
+
+  async function agentContext(env: Env, headers: Headers): Promise<AccountContext> {
+    return { ...baseContext(env, dependencies), actor: await agentWithKey(env.DB, headers) };
+  }
+
+  app.get('/api/agent/tools', async (c) => {
+    const { actor } = await agentContext(c.env, c.req.raw.headers);
+    const offered = [...operations.values()].filter((one) => isOffered(one, actor.canWrite));
+    return c.json({
+      tools: offered.map(({ name, description, access }) => ({
+        name,
+        does: firstSentence(description),
+        ...(access === 'approval' && { asksFirst: true }),
+      })),
     });
+  });
+
+  app.get('/api/agent/tools/:name', async (c) => {
+    const { actor } = await agentContext(c.env, c.req.raw.headers);
+    const tool = operations.get(c.req.param('name'));
+    if (!tool || !isOffered(tool, actor.canWrite)) throw new AppError('not_found', 'You have no such tool.');
+    return c.json({ name: tool.name, does: tool.description, input: inputForAgents(tool.input) });
+  });
+
+  app.post('/api/agent/tools/:name', async (c) => {
+    const ctx = await agentContext(c.env, c.req.raw.headers);
+    const result = await execute(ctx, c.req.param('name'), await readJson(c.req.raw));
+    return result instanceof FileContent ? sendFile(result) : c.json(result);
   });
 
   app.get('/api/export', async (c) => exportEverything(await signedInContext(c.env, c.req.raw.headers)));
@@ -223,6 +261,20 @@ export function createApp(dependencies: AppDependencies) {
 
   return app;
 }
+
+function sendFile({ file, body }: FileContent): Response {
+  return new Response(body.body, {
+    headers: {
+      'content-type': file.contentType,
+      'content-length': String(file.sizeBytes),
+      'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+      'cache-control': 'private, max-age=3600',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+const firstSentence = (text: string): string => /^.+?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text;
 
 /** For what anyone may do without an account. */
 async function slowDown(c: Context<{ Bindings: Env }>): Promise<void> {

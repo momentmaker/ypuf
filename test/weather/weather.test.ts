@@ -216,6 +216,7 @@ describe('texting through the owner’s own agent', () => {
     expect(result).toEqual({
       id: messageId,
       texts: [{ name: 'Dana Ruiz', phone: '(512) 555-0147', body: message.body }],
+      noPhone: [],
       houseRule: 'Freeze warnings',
     });
     expect(message).toMatchObject({ sentAt: NOW.toISOString(), sentBy: 'self', isText: true });
@@ -235,6 +236,20 @@ describe('texting through the owner’s own agent', () => {
       'approved',
       [{ name: 'Dana Ruiz', phone: '(512) 555-0147' }],
     ]);
+  });
+
+  it('says who it won’t reach, to the agent and to the person who is asked', async () => {
+    // #given
+    const { agent, call, leaseId } = await setUp();
+    const tenants = [{ name: 'Dana Ruiz', phone: '(512) 555-0147' }, { name: 'Lee Ruiz' }];
+    await call('update_lease', { leaseId, tenants });
+    const { id: messageId } = await agent('draft_message', { leaseId, subject: 'Hi', body: 'Hello' });
+    // #when
+    const { approvalId } = await agent('text_message', { messageId });
+    // #then
+    const asked = await call('get_approval', { approvalId });
+    const { noPhone } = await call('text_message', { messageId });
+    expect([asked.noPhone, noPhone]).toEqual([['Lee Ruiz'], ['Lee Ruiz']]);
   });
 
   it('needs a phone number', async () => {

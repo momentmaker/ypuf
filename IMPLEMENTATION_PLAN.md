@@ -78,7 +78,24 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Now: the street does more
+## Now: an AI you text
+
+Owner (2026-12-24): "let's find a way to make instinct work since it has a number with it."
+
+| Slice             | What                                                                                                           | Migration             | Status      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------- | --------------------- | ----------- |
+| Connect by text   | Settings writes a message with a one-time code. The AI trades it for a key of its own, over plain web requests | `0020_agent_keys.sql` | Complete    |
+| A stranger's try  | An AI that knows nothing but the message connects, and texts every tenant about a freeze, on a local demo      |                       | Complete    |
+| The real Instinct | The owner sends the message to their own Instinct, on the live site                                            |                       | Not started |
+
+**Why this way**
+
+- Instinct publishes no way to add a connector (checked 2026-12-24). One vendor says it added theirs with streamable HTTP and OAuth, which `/mcp` speaks too, so that may work as it is.
+- What it does have is a computer of its own that can make web requests. So `/agents.md` explains ypuf to an AI that has never heard of it, and `/api/agent/tools` has the same operations as the connector, with the same approvals, house rules, and log.
+- A password in a chat is there for good. A code that works once, for 15 minutes, is worthless by the time anyone finds it. Only fingerprints of codes and keys are stored.
+- Cloudflare turns away Python's own `urllib` by its name. The guide says so, instead of us lowering that protection.
+
+## Done: the street does more
 
 Owner's yes (2026-12-24): "yeah fix it and then do those", to these five, in this order, live on ypuf.com and the demo.
 

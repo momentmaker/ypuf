@@ -18,7 +18,7 @@ export default defineConfig(({ mode }) => {
       // Only these addresses reach the server. Everything else is the website.
       assets: {
         notFoundHandling: 'single-page-application',
-        runWorkerFirst: ['/api/*', '/mcp', '/.well-known/*'],
+        runWorkerFirst: ['/api/*', '/mcp', '/agents.md', '/.well-known/*'],
       },
       // Hourly: backs up whoever is due, and removes the bytes of deleted files and expired upload links.
       triggers: [

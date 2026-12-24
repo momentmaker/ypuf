@@ -14,6 +14,7 @@ import { Field, Problem } from '../ui/Field.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { TextYourAi } from '../ui/TextYourAi.tsx';
 
 export function SettingsPage() {
   const clusters = useWritableClusters();
@@ -101,6 +102,7 @@ function YourAi() {
         anyone in. <Link to="/rules">Your house rules</Link> say what it can go ahead with.
       </p>
       <AgentAddress />
+      <TextYourAi />
       {agents && agents.length > 0 ? (
         <ul className="rows">
           {agents.map(({ id, name, canWrite, connectedAt }) => (

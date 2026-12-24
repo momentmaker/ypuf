@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import type { AgentCode } from '../../shared/agent-codes.ts';
 import type { Invitation } from '../../shared/home.ts';
 import type { Account, Agent, Cluster } from '../../shared/records.ts';
 import { propertyUsage } from '../accounts.ts';
+import { newAgentCode } from '../agent-keys.ts';
 import { WRITE_SCOPE } from '../auth.ts';
 import { AppError, notFound } from '../errors.ts';
 import { storageUsed, sweepDeletedFiles } from '../files.ts';
@@ -59,13 +61,35 @@ export const accountOperations = [
     async read(ctx): Promise<Agent[]> {
       const { results } = await ctx.db
         .prepare(
-          `SELECT consent.id, c.name, consent.scopes, consent.createdAt AS connectedAt
+          `SELECT consent.id, c.name, instr(consent.scopes, ?2) > 0 AS canWrite, consent.createdAt AS connectedAt
            FROM oauthConsent consent JOIN oauthClient c ON c.clientId = consent.clientId
-           WHERE consent.userId = ? ORDER BY consent.createdAt`,
+           WHERE consent.userId = ?1
+           UNION ALL
+           SELECT id, name, can_write, created_at FROM agent_keys WHERE user_id = ?1
+           ORDER BY connectedAt`,
         )
-        .bind(ctx.actor.userId)
-        .all<Omit<Agent, 'canWrite'> & { scopes: string }>();
-      return results.map(({ scopes, ...agent }) => ({ ...agent, canWrite: scopes.includes(WRITE_SCOPE) }));
+        .bind(ctx.actor.userId, WRITE_SCOPE)
+        .all<Omit<Agent, 'canWrite'> & { canWrite: number }>();
+      return results.map(({ canWrite, ...agent }) => ({ ...agent, canWrite: canWrite === 1 }));
+    },
+  }),
+
+  accountChange({
+    name: 'create_agent_code',
+    description:
+      'Make a code that lets an AI in without a connector. It works once, for 15 minutes, and replaces the last one.',
+    input: z.strictObject({ canWrite: z.boolean().describe('False: it can only look') }),
+    access: 'person',
+    async change(ctx, { canWrite }) {
+      const { code, expiresAt, statement } = await newAgentCode(ctx, { userId: ctx.actor.userId, canWrite });
+      const result: AgentCode = { code, expiresAt };
+      return {
+        statements: [statement],
+        refused: notFound('account'),
+        summary: null,
+        targetId: ctx.actor.userId,
+        result,
+      };
     },
   }),
 
@@ -76,6 +100,21 @@ export const accountOperations = [
     access: 'person',
     async change(ctx, { agentId }) {
       const { userId } = ctx.actor;
+      const keyName = await ctx.db
+        .prepare('SELECT name FROM agent_keys WHERE id = ? AND user_id = ?')
+        .bind(agentId, userId)
+        .first<string>('name');
+      if (keyName !== null) {
+        return {
+          statements: [
+            ctx.db.prepare('DELETE FROM agent_keys WHERE id = ? AND user_id = ?').bind(agentId, userId),
+          ],
+          refused: notFound('agent'),
+          summary: `Disconnect ${keyName}`,
+          targetId: agentId,
+          result: { disconnected: true },
+        };
+      }
       const agent = await ctx.db
         .prepare(
           `SELECT c.clientId, c.name FROM oauthConsent consent JOIN oauthClient c ON c.clientId = consent.clientId

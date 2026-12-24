@@ -8,7 +8,7 @@ import { billIfAny } from './bills.ts';
 import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
 import { fileIfAny } from './files.ts';
-import { propertyOfLease } from './leases.ts';
+import { findLease, propertyOfLease, tenantsOf, withoutPhone } from './leases.ts';
 import { propertyOfListing } from './listings.ts';
 import { messageIfAny } from './messages.ts';
 import { repairIfAny } from './repairs.ts';
@@ -111,7 +111,13 @@ export const getApproval = clusterRead({
       ['send_message', 'text_message'].includes(approval.operation) &&
       message !== null &&
       (await isUsual(ctx, message));
-    return { ...approval, ...records, couldBeRule: approval.operation === 'book_repair' || isUsualMessage };
+    const isText = approval.operation === 'text_message' && message !== null;
+    return {
+      ...approval,
+      ...records,
+      couldBeRule: approval.operation === 'book_repair' || isUsualMessage,
+      noPhone: isText ? withoutPhone(tenantsOf(await findLease(ctx, message.leaseId))) : [],
+    };
   },
 });
 

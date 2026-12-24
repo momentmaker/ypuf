@@ -82,6 +82,9 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         {isWaiting ? (
           <>
             {WARNINGS[approval.operation] && <p>{WARNINGS[approval.operation]}</p>}
+            {approval.noPhone.length > 0 && (
+              <p>There’s no phone number for {listOf(approval.noPhone)}, so this won’t reach them.</p>
+            )}
             <p className="soft">
               {agent} asked this for {personId === user.id ? 'you' : person}. Nothing happens unless you say
               yes. Answer {deadline(dayOf(expiresAt), today)}.

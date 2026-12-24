@@ -172,6 +172,10 @@ export const addressesOf = (tenants: Tenant[]): string[] => [
 export const phonesOf = (tenants: Tenant[]): Message['phones'] =>
   tenants.flatMap(({ name, phone }) => (phone ? [{ name, phone }] : []));
 
+/** Who a text to these tenants won't reach. */
+export const withoutPhone = (tenants: Tenant[]): string[] =>
+  tenants.flatMap(({ name, phone }) => (phone ? [] : [name]));
+
 export const tenantsOf = (row: { tenantsJson: string }): Tenant[] => JSON.parse(row.tenantsJson);
 
 export function tenantNames(tenants: Tenant[]): string {

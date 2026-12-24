@@ -20,6 +20,7 @@ import {
   SELECT_MESSAGE,
   tenantNames,
   tenantsOf,
+  withoutPhone,
 } from './leases.ts';
 import { MINE, type NeedSource } from './needs.ts';
 import { assignments, clusterOf, withoutUndefined } from './sql.ts';
@@ -249,14 +250,14 @@ export const messageOperations = [
   clusterChange({
     name: 'text_message',
     description:
-      'Get the names, phone numbers, and exact words to text a message to the tenants yourself. ypuf has no phone, so only use this when you can send texts, and call it right before you do. Send each person exactly these words. ypuf notes it as sent. The owner has to approve it, unless their house rules cover it. Once they said yes, get_approval has the words in message.body and the numbers in message.phones.',
+      'Get the names, phone numbers, and exact words to text a message to the tenants yourself. ypuf has no phone, so only use this when you can send texts, and call it right before you do. Send each person exactly these words. ypuf notes it as sent. noPhone names the tenants without a number, who get nothing. The owner has to approve it, unless their house rules cover it. Once they said yes, get_approval has the words in message.body and the numbers in message.phones.',
     input: z.strictObject({ messageId: id }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'messages', input.messageId),
     access: 'approval',
     houseRule: async (ctx, { messageId }) => ruleForMessage(ctx, await findMessage(ctx, messageId)),
     async change(ctx, { messageId }) {
-      const { subject, body, phones } = await findMessage(ctx, messageId);
+      const { subject, body, phones, leaseId } = await findMessage(ctx, messageId);
       if (phones.length === 0) {
         throw new AppError('invalid_input', 'No tenant on this lease has a phone number yet.');
       }
@@ -272,7 +273,11 @@ export const messageOperations = [
         refused: alreadySent(),
         summary: `Text “${subject}” to ${phones.map(({ name, phone }) => `${name} at ${phone}`).join(' and ')}`,
         targetId: messageId,
-        result: { id: messageId, texts: phones.map((one) => ({ ...one, body })) },
+        result: {
+          id: messageId,
+          texts: phones.map((one) => ({ ...one, body })),
+          noPhone: withoutPhone(tenantsOf(await findLease(ctx, leaseId))),
+        },
       };
     },
   }),
