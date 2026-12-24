@@ -170,6 +170,12 @@
   color: var(--soft);
 }
 
+.just-done {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .info .problem {
   color: #ffb3a4;
 }
