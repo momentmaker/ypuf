@@ -31,7 +31,7 @@ Either way, you need a domain to send from.
 **1. Get ypuf**
 
 ```sh
-git clone <the address of this repository> ypuf
+git clone https://github.com/momentmaker/ypuf.git
 cd ypuf
 pnpm install
 ```
