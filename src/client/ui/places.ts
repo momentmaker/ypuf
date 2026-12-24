@@ -27,6 +27,13 @@ export const PLACES: Place[] = [
     about: 'What you spent, laid out like Schedule E',
     shownIn: 'tabs',
   },
+  {
+    to: '/taxes',
+    label: 'Taxes',
+    icon: 'taxes',
+    about: 'Is the county charging you too much? Your case, and the letter to send',
+    shownIn: 'bar',
+  },
   { to: '/files', label: 'Files', icon: 'files', about: 'Receipts, photos, and papers', shownIn: 'tabs' },
   {
     to: '/settings',

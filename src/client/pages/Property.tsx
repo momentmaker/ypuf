@@ -12,6 +12,7 @@ import { dayName, listOf, localDate, plural } from '../format.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
 import { needWords } from '../street/words.ts';
+import { standingWords } from '../tax-words.ts';
 import { Bills } from '../ui/Bills.tsx';
 import { ExpenseTable } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -72,6 +73,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
         <div>
           <Year property={property} />
           <Details property={property} canWrite={canWrite} today={today} />
+          <CountyValue propertyId={id} today={today} />
         </div>
       </div>
       <Latest property={property} today={today} canWrite={canWrite} />
@@ -247,6 +249,26 @@ function Details({ property, canWrite, today }: PartProps & { today: string }) {
           ))}
         </dl>
       )}
+    </Section>
+  );
+}
+
+function CountyValue({ propertyId, today }: { propertyId: string; today: string }) {
+  const { data: taxes } = useRead('get_tax_case', { propertyId, today });
+  if (!taxes || taxes.match === 'no_data' || taxes.match === 'not_covered') return null;
+  const { title, text } = standingWords(taxes, today);
+  return (
+    <Section
+      title="Property tax"
+      action={
+        <Link className="text-button" to={`/taxes/${propertyId}`}>
+          See the case
+        </Link>
+      }
+    >
+      <p>
+        <strong>{title}.</strong> {text}
+      </p>
     </Section>
   );
 }

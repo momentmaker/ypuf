@@ -1,0 +1,500 @@
+.tax-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px 40px;
+  margin-bottom: 28px;
+}
+
+.tax-summary > :first-child {
+  flex: 1 1 420px;
+  max-width: 62ch;
+}
+
+.work .ask {
+  max-width: 30em;
+  font: 400 1.75rem / 1.3 var(--display);
+}
+
+.ask + .soft,
+.ask + p {
+  margin-top: 6px;
+}
+
+/* One rental in a row: its house, what to do, and the three numbers */
+
+.tax-rows > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 24px;
+  padding: 14px 0;
+  line-height: 1.35;
+}
+
+.tax-rows > li:hover {
+  background: var(--panel);
+}
+
+.tax-rows svg {
+  align-self: end;
+  width: 104px;
+  height: 102px;
+  margin: -12px 0 -14px;
+}
+
+.tax-rows .grow {
+  display: grid;
+  grid-column: 2;
+  gap: 1px;
+}
+
+.tax-rows .name {
+  font: 400 1.375rem / 1.25 var(--display);
+  text-decoration: none;
+}
+
+.tax-rows .name:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.tax-rows .name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.tax-rows strong {
+  font-weight: 600;
+}
+
+.tax-rows dl {
+  display: grid;
+  grid-template-columns: 116px 116px 128px;
+  gap: 20px;
+  text-align: right;
+}
+
+.tax-rows dt,
+.spread-label {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.tax-rows dd {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The case */
+
+.verdict {
+  margin-top: 6px;
+}
+
+.heads-up {
+  margin-bottom: 28px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--selected);
+}
+
+.spread {
+  max-width: 860px;
+  margin: 26px 0 36px;
+}
+
+.spread-line {
+  position: relative;
+  height: 44px;
+  margin: 4px 0;
+}
+
+.spread-line::before {
+  content: "";
+  position: absolute;
+  inset: 21px 0 auto;
+  border-top: 2px solid var(--line);
+}
+
+.spread-dot,
+.spread-middle,
+.spread-yours {
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  translate: -50% -50%;
+}
+
+.spread-dot {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--page);
+  border-radius: 99px;
+  background: var(--border);
+}
+
+.spread-middle {
+  width: 3px;
+  height: 34px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+.spread-yours .lit-window {
+  display: block;
+  width: 24px;
+  height: 27px;
+}
+
+.spread-yours.plain {
+  width: 18px;
+  height: 18px;
+  border: 3px solid var(--page);
+  outline: 2px solid var(--ink);
+  background: var(--ink);
+}
+
+/* A label sits over its mark, and stays on the page near either end. */
+.spread-label {
+  position: relative;
+  left: var(--at);
+  display: inline-block;
+  translate: calc(-1 * var(--at));
+}
+
+.spread-label strong {
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.tax-case .facts {
+  max-width: none;
+}
+
+.facts .text-button.in-line {
+  min-height: 0;
+  margin: 0 0 0 8px;
+  padding: 0;
+}
+
+.facts .text-button.in-line::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.facts .text-button.in-line {
+  position: relative;
+}
+
+.facts .inline-form {
+  padding: 4px 0 8px;
+}
+
+.under {
+  display: block;
+}
+
+.steps.filing {
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.steps.filing .text-button {
+  margin-left: -6px;
+}
+
+.comparables {
+  margin-top: 14px;
+}
+
+.comparables th .soft {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.comparables .adjusted {
+  font-weight: 600;
+}
+
+.comparables .yours {
+  background: var(--selected);
+}
+
+.sheet.comparables .yours > :first-child {
+  padding-left: 12px;
+}
+
+.sheet.comparables .yours > :last-child {
+  padding-right: 12px;
+}
+
+.comparables + .more {
+  margin-top: 12px;
+}
+
+.comparables + .more p {
+  max-width: 66ch;
+  padding-bottom: 12px;
+}
+
+/* The packet. On paper it is only the packet, in black on white. */
+
+.packet-name {
+  margin: 36px 0 12px;
+}
+
+.paper {
+  max-width: 7.5in;
+  padding: 26px 0 40px;
+  border-top: 1px solid var(--line);
+  line-height: 1.45;
+}
+
+.paper h3 {
+  margin-bottom: 14px;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.paper section + section {
+  margin-top: 44px;
+}
+
+.paper address {
+  display: grid;
+  margin-bottom: 20px;
+  font-style: normal;
+}
+
+.paper p {
+  margin-top: 12px;
+}
+
+.paper .facts > div {
+  grid-template-columns: 11em 1fr;
+}
+
+.paper .facts dd {
+  font-weight: 600;
+}
+
+.write-here {
+  display: block;
+  height: 1.4em;
+  border-bottom: 1px solid var(--ink);
+}
+
+.signature {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 52px 28px;
+  margin-top: 60px;
+}
+
+.signature span {
+  padding-top: 4px;
+  border-top: 1px solid var(--ink);
+  font-size: 0.9375rem;
+}
+
+.paper table {
+  width: 100%;
+  margin-top: 18px;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.paper table :is(th, td) {
+  padding: 6px 0 6px 10px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.paper table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.paper tbody th {
+  font-weight: 400;
+}
+
+.paper thead th {
+  border-top: 0;
+  font-weight: 600;
+}
+
+.paper tfoot :is(th, td) {
+  font-weight: 600;
+}
+
+.paper tfoot tr:first-child > * {
+  border-top: 2px solid var(--ink);
+}
+
+@media (max-width: 1000px) {
+  .tax-rows > li {
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .tax-rows svg {
+    grid-row: 1 / span 2;
+    align-self: start;
+    width: 88px;
+    height: 86px;
+    margin: -6px 0 0;
+  }
+
+  .tax-rows dl {
+    grid-column: 2;
+    grid-template-columns: repeat(auto-fit, minmax(92px, auto));
+    justify-content: start;
+    gap: 6px 22px;
+    margin-top: 6px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 760px) {
+  .comparables,
+  .comparables :is(tbody, tfoot) {
+    display: block;
+  }
+
+  .comparables thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sheet.comparables tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 1px 12px;
+    padding: 12px 0;
+  }
+
+  .sheet.comparables .yours {
+    margin: 0 -12px;
+    padding-inline: 12px;
+  }
+
+  .sheet.comparables tr > * {
+    padding: 0;
+  }
+
+  .sheet.comparables .yours > * {
+    padding: 0;
+  }
+
+  .sheet.comparables th {
+    grid-row: 1 / span 2;
+  }
+
+  .sheet.comparables tfoot th {
+    grid-row: 1;
+  }
+
+  .sheet.comparables .adjusted {
+    grid-area: 1 / 2;
+  }
+
+  .sheet.comparables .value {
+    grid-area: 2 / 2;
+    color: var(--soft);
+    font-size: 0.9375rem;
+  }
+
+  .sheet.comparables .value::before {
+    content: "county ";
+  }
+
+  .sheet.comparables :is(.size, .built, .rate) {
+    grid-row: 3;
+    color: var(--soft);
+    font-size: 0.9375rem;
+  }
+
+  .sheet.comparables .size {
+    grid-column: 1;
+    text-align: left;
+  }
+
+  .sheet.comparables .built {
+    display: none;
+  }
+
+  .sheet.comparables .rate {
+    grid-column: 2;
+  }
+
+  .sheet.comparables .rate::after {
+    content: " a sq ft";
+  }
+
+  .paper {
+    overflow-x: auto;
+  }
+}
+
+@media print {
+  @page {
+    size: letter;
+    margin: 0.7in;
+  }
+
+  :root,
+  :root[data-theme="night"] {
+    --page: #fff;
+    --ink: #000;
+    --soft: #333;
+    --line: #999;
+    color-scheme: light;
+  }
+
+  .page:has(.paper) :is(.top-bar, .strip, .tabs),
+  .screen-only {
+    display: none;
+  }
+
+  .page:has(.paper) .work {
+    padding: 0;
+  }
+
+  .paper {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    font-size: 11pt;
+  }
+
+  .paper + :is(.paper, .screen-only),
+  .screen-only + .paper {
+    break-before: page;
+  }
+
+  .paper .evidence {
+    break-before: page;
+    margin-top: 0;
+  }
+
+  .paper tr {
+    break-inside: avoid;
+  }
+
+  .paper table {
+    font-size: 8.5pt;
+  }
+}

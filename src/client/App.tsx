@@ -5,6 +5,7 @@ import { useRead } from './data.ts';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
 import { BringInPage } from './pages/BringIn.tsx';
+import { CheckPage } from './pages/Check.tsx';
 import { ClusterPage } from './pages/ClusterPage.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
 import { DraftsPage } from './pages/Drafts.tsx';
@@ -15,10 +16,13 @@ import { FilesPage } from './pages/Files.tsx';
 import { MailboxPage } from './pages/Mailbox.tsx';
 import { MorePage } from './pages/More.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
+import { PacketPage, PacketsPage } from './pages/Packet.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
+import { TaxCasePage } from './pages/TaxCase.tsx';
+import { TaxesPage } from './pages/Taxes.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
@@ -30,6 +34,7 @@ export function App() {
         <StartAtTop />
         <Routes>
           <Route path="sign-in" element={<SignInPage />} />
+          <Route path="check" element={<CheckPage />} />
           <Route element={<SignedIn />}>
             <Route index element={<StreetPage />} />
             <Route path="properties" element={<PropertiesPage />} />
@@ -39,6 +44,10 @@ export function App() {
             <Route path="expenses" element={<ExpensesPage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />
+            <Route path="taxes" element={<TaxesPage />} />
+            <Route path="taxes/packets" element={<PacketsPage />} />
+            <Route path="taxes/:propertyId" element={<TaxCasePage />} />
+            <Route path="taxes/:propertyId/packet" element={<PacketPage />} />
             <Route path="bring-in" element={<BringInPage />} />
             <Route path="drafts/:clusterId" element={<DraftsPage />} />
             <Route path="approvals/:approvalId" element={<ApprovalPage />} />

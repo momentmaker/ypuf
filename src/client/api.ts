@@ -1,4 +1,5 @@
 import type { Home } from '../shared/home.ts';
+import type { PreparedPacket } from '../shared/packet.ts';
 import type {
   Account,
   ActivityEntry,
@@ -19,6 +20,7 @@ import type {
   UploadLink,
   YearSummary,
 } from '../shared/records.ts';
+import type { CountyHome, PropertyTaxes, PublicCheck, TaxOverview } from '../shared/taxes.ts';
 
 /** What each read returns. Every other operation is a change. */
 export interface Reads {
@@ -37,6 +39,10 @@ export interface Reads {
   list_agents: Agent[];
   list_activity: ActivityEntry[];
   list_drafts: DraftList;
+  list_tax_cases: TaxOverview;
+  get_tax_case: PropertyTaxes;
+  get_protest_packet: PreparedPacket;
+  find_county_record: CountyHome[];
   get_backup: { backup: Backup | null };
 }
 
@@ -94,6 +100,13 @@ function postJson<Result>(url: string, body: unknown): Promise<Result> {
 
 export function op<Result = { id: string }>(name: string, input: Input = {}): Promise<Result> {
   return postJson(`/api/op/${name}`, input);
+}
+
+/** For visitors without an account. */
+export function checkAddress(
+  question: { street: string; zip: string } | { county: string; account: string },
+): Promise<PublicCheck> {
+  return postJson('/api/check', question);
 }
 
 interface UploadOptions {

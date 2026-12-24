@@ -1,0 +1,118 @@
+import { Link } from 'react-router';
+import { wholeDollars } from '../../shared/packet.ts';
+import type { Cluster } from '../../shared/records.ts';
+import type { PropertyTaxes, TaxCaseSummary, TaxOverview } from '../../shared/taxes.ts';
+import { useAccount } from '../account.tsx';
+import { useRead } from '../data.ts';
+import { localDate } from '../format.ts';
+import { houseOf, nameOf, useHomes } from '../properties.ts';
+import { HouseOnLot } from '../street/Lot.tsx';
+import { needsFiling, seasonWords, standingWords } from '../tax-words.ts';
+import { Problem } from '../ui/Field.tsx';
+import { Page } from '../ui/Shell.tsx';
+import './taxes.css';
+
+export function TaxesPage() {
+  const { clusters } = useAccount();
+  const { homes } = useHomes();
+  const withHomes = clusters.filter(({ id }) => homes?.some(({ clusterId }) => clusterId === id));
+  return (
+    <Page title="Property taxes" subtitle="What the county says, next to homes like yours">
+      {homes?.length === 0 && (
+        <p className="nothing">
+          Nothing to compare yet. <Link to="/properties/new">Add a property</Link> first.
+        </p>
+      )}
+      {withHomes.map((cluster) => (
+        <ClusterTaxes key={cluster.id} cluster={cluster} hasTitle={withHomes.length > 1} />
+      ))}
+    </Page>
+  );
+}
+
+function ClusterTaxes({ cluster, hasTitle }: { cluster: Cluster; hasTitle: boolean }) {
+  const today = localDate(new Date());
+  const { data, error } = useRead('list_tax_cases', { clusterId: cluster.id, today });
+  return (
+    <section className="section">
+      {hasTitle && <h2 className="cluster-name">{cluster.name}</h2>}
+      <Problem error={error} />
+      {data && <Summary overview={data} clusterId={cluster.id} today={today} />}
+      <ul className="rows tax-rows">
+        {data?.properties.map((taxes) => (
+          <TaxRow key={taxes.propertyId} taxes={taxes} today={today} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const hasCase = ({ case: taxCase }: PropertyTaxes<TaxCaseSummary>) =>
+  taxCase?.verdict === 'protest' || taxCase?.verdict === 'small';
+
+interface SummaryProps {
+  overview: TaxOverview;
+  clusterId: string;
+  today: string;
+}
+
+function Summary({ overview: { properties, nextSeason }, clusterId, today }: SummaryProps) {
+  const season = properties.find((one) => one.season)?.season;
+  const worth = properties.filter(({ case: taxCase }) => taxCase?.verdict === 'protest');
+  const saving = worth.reduce((sum, { case: taxCase }) => sum + (taxCase?.savings?.usually ?? 0), 0);
+  if (!season) return null;
+  return (
+    <div className="tax-summary">
+      <div>
+        <p className="ask">
+          {worth.length === 0
+            ? 'Nothing here is worth protesting.'
+            : `${worth.length} of ${properties.length} ${worth.length === 1 ? 'looks' : 'look'} too high. Together that’s about ${wholeDollars(saving)} a year.`}
+        </p>
+        <p className="soft">{seasonWords(season, nextSeason, today)}</p>
+      </div>
+      {properties.some(hasCase) && (
+        <Link to={`/taxes/packets?${new URLSearchParams({ cluster: clusterId })}`} className="button quiet">
+          Print every packet
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function TaxRow({ taxes, today }: { taxes: PropertyTaxes<TaxCaseSummary>; today: string }) {
+  const { homes } = useHomes();
+  const home = homes?.find(({ id }) => id === taxes.propertyId);
+  const { title, text } = standingWords(taxes, today);
+  const { case: taxCase } = taxes;
+  return (
+    <li className={needsFiling(taxes) ? '' : 'off'}>
+      {home && <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />}
+      <span className="grow">
+        <Link to={`/taxes/${taxes.propertyId}`} className="name">
+          {nameOf(taxes)}
+        </Link>
+        <strong>{title}</strong>
+        <span className="soft">{text}</span>
+      </span>
+      {taxCase && (
+        <dl>
+          <div>
+            <dt>County says</dt>
+            <dd>{wholeDollars(taxCase.home.marketValue)}</dd>
+          </div>
+          <div>
+            <dt>Similar homes</dt>
+            <dd>{taxCase.opinion === null ? '—' : wholeDollars(taxCase.opinion)}</dd>
+          </div>
+          <div>
+            <dt>Could save</dt>
+            <dd>
+              {taxCase.verdict === 'protest' ? `${wholeDollars(taxCase.savings?.usually ?? 0)} a year` : '—'}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </li>
+  );
+}

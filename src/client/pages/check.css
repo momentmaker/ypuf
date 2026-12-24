@@ -1,0 +1,76 @@
+.check-page {
+  --info: 64px;
+}
+
+.check-page .top-bar {
+  justify-content: space-between;
+}
+
+.check-page .come-in {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+}
+
+.check-page .say h1 {
+  max-width: 11em;
+}
+
+.check-page .small {
+  font-size: 1.0625rem;
+}
+
+.check-page .street-field {
+  flex: 1 1 300px;
+}
+
+.check-page .zip-field {
+  flex: 0 1 170px;
+}
+
+.check-page .next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin-top: 24px;
+}
+
+.check-page .next .button {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.which {
+  max-width: 620px;
+  max-height: 44svh;
+  margin-top: 18px;
+  overflow: auto;
+}
+
+.say .which button {
+  width: 100%;
+  padding: 10px 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  text-align: left;
+  text-decoration: none;
+}
+
+.say .which button:hover {
+  text-decoration: underline;
+}
+
+.which span {
+  display: block;
+  font-weight: 400;
+}
+
+@media (max-width: 760px) {
+  .check-page .zip-field {
+    flex: 1 1 100%;
+  }
+
+  .check-page .say h1 {
+    max-width: none;
+  }
+}

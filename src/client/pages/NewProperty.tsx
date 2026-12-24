@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import type { House } from '../../shared/house.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
@@ -35,12 +35,14 @@ function NewProperty() {
   const { place, standAt } = useSky();
   const navigate = useNavigate();
   const clusters = useWritableClusters();
+  /** What someone typed on the page that checks an address without an account. */
+  const [known] = useSearchParams();
   const [clusterId, setClusterId] = useState(clusters[0]?.id ?? '');
   const [address, setAddress] = useState<Address>({
-    street: '',
-    city: '',
-    state: place.state,
-    zip: '',
+    street: known.get('street') ?? '',
+    city: known.get('city') ?? '',
+    state: known.get('state') ?? place.state,
+    zip: known.get('zip') ?? '',
   });
   const [type, setType] = useState<PlaceType>({ kind: 'single_family', building: 'house' });
   const [units, setUnits] = useState<TypedUnit[]>([]);
