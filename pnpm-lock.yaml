@@ -32,6 +32,9 @@ importers:
       hono:
         specifier: ^5.0.5
         version: 5.0.5
+      postal-mime:
+        specifier: ^4.3.0
+        version: 4.3.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1222,6 +1225,10 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
+  postal-mime@4.3.0:
+    resolution: {integrity: sha512-RWFFAuKoC0VT8o13xIEwZSUO96xF3/H0Ig1rZ9hJX/RVU4BTWihTYrSR7zGbZHzIfEJPutFb6ideC7n+w3oA+A==}
+    engines: {node: '>=20'}
+
   postcss@8.5.35:
     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
     engines: {node: ^10 || ^12 || >=14}
@@ -2239,6 +2246,8 @@ snapshots:
   picocolors@1.1.1: {}
 
   picomatch@4.0.7: {}
+
+  postal-mime@4.3.0: {}
 
   postcss@8.5.35:
     dependencies:
