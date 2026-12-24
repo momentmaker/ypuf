@@ -1,23 +1,26 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { CategoryId } from '../../shared/categories.ts';
-import { localDate, plural, recordWords } from '../../shared/format.ts';
+import { capitalize, localDate, plural, recordWords } from '../../shared/format.ts';
 import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { mailLines, needWords } from '../../shared/need-words.ts';
+import { outsideWords } from '../../shared/outside.ts';
 import { roleAllows } from '../../shared/roles.ts';
 import { isYearEnd } from '../../shared/year.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
-import { houseOf } from '../properties.ts';
+import { houseOf, nameOf } from '../properties.ts';
 import { Problem } from '../ui/Field.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
 import { useSize } from '../ui/useSize.ts';
 import { Backdrop, Say } from './Backdrop.tsx';
+import { Hillside } from './Hillside.tsx';
 import { EmptyLot, HouseOnLot, MailboxOnLot } from './Lot.tsx';
-import { layOut } from './layout.ts';
+import { HILL_LOTS, layOut, roomUpFront } from './layout.ts';
+import { settle } from './neighborhood.ts';
 import { useSky } from './SkyProvider.tsx';
 import { isDaylight } from './sky.ts';
 import { count, headline, invitationLine, isMailEmpty, keepOrder, needSummary } from './words.ts';
@@ -71,6 +74,8 @@ function Scene({ children, className, style }: SceneProps) {
   );
 }
 
+const MOST_HILL_NEWS = 3;
+
 function Street({ home, today }: { home: Home; today: string }) {
   const account = useAccount();
   const canAdd = useWritableClusters().length > 0;
@@ -88,6 +93,10 @@ function Street({ home, today }: { home: Home; today: string }) {
   const idsText = ids.join();
   useEffect(() => setOrder(idsText ? idsText.split(',') : []), [idsText]);
   const homes = ids.flatMap((id) => home.homes.find((one) => one.id === id) ?? []);
+  const { front, behind } = settle(homes, {
+    room: roomUpFront(size.width),
+    stay: new Set(done.map(({ propertyId }) => propertyId)),
+  });
 
   const undo = useAction(async (last: Done) => {
     await last.undo();
@@ -96,7 +105,10 @@ function Street({ home, today }: { home: Home; today: string }) {
   const isMailDone = isMailEmpty(home.mailbox);
   const isAsleep = isMailDone && homes.every(({ needs }) => needs.length === 0);
   const smallLots = 1 + Number(canAdd);
-  const { scale, lot, smallLot, gap, below } = layOut(size, wordsBottom, { houses: homes.length, smallLots });
+  const { scale, lot, smallLot, gap, below } = layOut(size, wordsBottom, {
+    houses: front.length + (behind.length > 0 ? HILL_LOTS : 0),
+    smallLots,
+  });
   const style = {
     '--scale': scale,
     '--lot': `${lot}px`,
@@ -124,16 +136,16 @@ function Street({ home, today }: { home: Home; today: string }) {
         <Problem error={undo.error} />
       </Say>
       <ul className="street" ref={ref}>
-        {homes.map((one, i) => {
+        {front.map((one, i) => {
           const lastHere = done.findLast(({ propertyId }) => propertyId === one.id);
           return (
             <li
               key={one.id}
               className={`lot ${one.needs.length === 0 ? 'off' : ''}`}
-              style={{ zIndex: homes.length - i }}
+              style={{ zIndex: front.length + 1 - i }}
             >
               <Link to={`/properties/${one.id}`} tabIndex={-1} aria-hidden="true">
-                <HouseOnLot house={houseOf(one)} season={season} />
+                <HouseOnLot house={houseOf(one)} season={season} outside={one.outside} />
               </Link>
               <div className="info">
                 <HouseWords home={one} year={home.year} isAsleep={isAsleep}>
@@ -155,6 +167,23 @@ function Street({ home, today }: { home: Home; today: string }) {
             </li>
           );
         })}
+        {behind.length > 0 && (
+          <li className="lot behind">
+            <Hillside homes={behind} />
+            <div className="info">
+              <h2>
+                <Link to="/properties">{capitalize(count(behind.length))} more</Link>
+              </h2>
+              <p className="what">Asleep. Nothing needed.</p>
+              {behind
+                .flatMap((one) => one.outside.map((what) => `${nameOf(one)}: ${outsideWords(what)}`))
+                .slice(0, MOST_HILL_NEWS)
+                .map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
+            </div>
+          </li>
+        )}
         <li className={`lot small ${isMailDone ? 'off' : ''}`} ref={mailbox}>
           <MailboxOnLot />
           <div className="info">
@@ -305,6 +334,12 @@ function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean
       <Link to={`/properties/${home.id}`}>{label}</Link>
     </h2>
   );
+  const newsWords = home.outside.map(outsideWords).join('. ');
+  const news = newsWords !== '' && (
+    <p className="outside-words" title={newsWords}>
+      {newsWords}
+    </p>
+  );
   if (isAsleep) {
     const lines = [
       ['Taxes', spent.taxes, rowsOf('taxes')],
@@ -315,6 +350,7 @@ function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean
     return (
       <>
         {name}
+        {news}
         <p>Spent in {year}</p>
         <strong>
           <Link to={rowsOf()}>{dollars(spent.total)}</Link>
@@ -335,6 +371,7 @@ function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean
   return (
     <>
       {name}
+      {news}
       {children}
       {home.needs.length === 0 && (
         <>

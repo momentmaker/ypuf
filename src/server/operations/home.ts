@@ -24,13 +24,14 @@ import { leaseNeeds } from './leases.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
 import { messageNeeds } from './messages.ts';
 import { type AtProperty, MINE, type NeedSource } from './needs.ts';
+import { outsideStatement, readOutside } from './outside.ts';
 import { repairNeeds } from './repairs.ts';
 
 /** Texas tax bills arrive by December and are due January 31. This leaves time to plan for one. */
 const DAYS_AHEAD = 45;
 /** Storage companies have bad days. One failed backup fixes itself the next day. */
 const FAILURES_BEFORE_TELLING = 2;
-type PropertyRow = Omit<HomeProperty, 'house' | 'needs' | 'spent'> & { houseJson: string | null };
+type PropertyRow = Omit<HomeProperty, 'house' | 'needs' | 'outside' | 'spent'> & { houseJson: string | null };
 type RequestRow = Omit<RequestNeed, 'kind' | 'amount'> & { propertyId: string | null };
 type BackupHealth = Pick<BackupRow, 'problem' | 'failures' | 'nextAt' | 'busyUntil'>;
 type SpendingRow = AtProperty<{ category: CategoryId; cents: number }>;
@@ -80,7 +81,7 @@ const receiptNeeds: NeedSource = {
 const NEED_SOURCES = [billNeeds, receiptNeeds, leaseNeeds, messageNeeds, repairNeeds, taxNeeds];
 
 async function loadRows(ctx: AccountContext, today: string) {
-  const [properties, spending, requests, unfiled, invitations, drafts, backup, shared, ...needs] =
+  const [properties, spending, requests, unfiled, invitations, drafts, backup, shared, outside, ...needs] =
     await ctx.db.batch([
       query(
         ctx,
@@ -136,12 +137,14 @@ async function loadRows(ctx: AccountContext, today: string) {
         `SELECT problem, failures, next_run_at AS nextAt, busy_until AS busyUntil FROM backups WHERE user_id = ?1`,
       ),
       query(ctx, `${DUE_BILLS} AND property_id IS NULL ORDER BY due_on`, daysAfter(today, DAYS_AHEAD)),
+      outsideStatement(ctx, today),
       ...NEED_SOURCES.map((source) => source.statement(ctx, today)),
     ]);
   return {
     properties: (properties?.results ?? []) as PropertyRow[],
     spending: (spending?.results ?? []) as SpendingRow[],
     needs: NEED_SOURCES.flatMap((source, i) => source.read(needs[i]?.results ?? [], today)),
+    outside: readOutside(outside?.results ?? []),
     requests: (requests?.results ?? []) as RequestRow[],
     unfiledReceipts: (unfiled?.results[0] as { count: number } | undefined)?.count ?? 0,
     invitations: (invitations?.results ?? []) as Invitation[],
@@ -205,6 +208,7 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
       ...property,
       house: houseJson === null ? null : JSON.parse(houseJson),
       needs: [...needs, ...requests].sort(byUrgency),
+      outside: rows.outside.filter(here).map(({ outside }) => outside),
       spent: yearSoFar(rows.spending.filter(here)),
     };
   });
@@ -229,7 +233,7 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
 export const homeOperation = accountRead({
   name: 'get_home',
   description:
-    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. Bills that pay themselves are left out. The mailbox holds what belongs to no property, such as a bill that covers all of them, drafted records to check, or why the automatic backup keeps failing. Also what each property has cost this year. This is what the owner's home screen shows.",
+    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. Bills that pay themselves are left out. The mailbox holds what belongs to no property, such as a bill that covers all of them, drafted records to check, or why the automatic backup keeps failing. Also what someone would see outside each one today, such as a repair visit or moving day, and what it has cost this year. This is what the owner's home screen shows.",
   input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
   read: (ctx, input): Promise<Home> => readHome(ctx, input.today ?? ctx.now.toISOString().slice(0, 10)),
 });

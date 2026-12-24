@@ -1,6 +1,7 @@
 import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { House } from './house.ts';
+import type { Outside } from './outside.ts';
 import type { PropertyKind } from './records.ts';
 import type { Role } from './roles.ts';
 
@@ -73,6 +74,7 @@ export interface HomeProperty {
   unitCount: number;
   /** Nearest deadline first, then the largest amount. */
   needs: Need[];
+  outside: Outside[];
   spent: YearSoFar;
 }
 

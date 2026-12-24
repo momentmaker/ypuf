@@ -104,6 +104,52 @@
   width: calc(130px * var(--scale, 1));
 }
 
+.lot.behind {
+  width: calc(var(--lot) * 1.6);
+}
+
+.hillside {
+  overflow: visible;
+}
+
+.lot.behind svg {
+  width: 100%;
+  height: calc(264px * var(--scale, 1));
+}
+
+.hillside a:hover g {
+  filter: brightness(1.25);
+}
+
+.yard-sign {
+  font: 800 10px var(--body);
+  letter-spacing: 0.04em;
+}
+
+.outside.visit,
+.outside.moving {
+  animation: pull-up 1.4s var(--ease-out);
+}
+
+.outside.sign,
+.outside.bins {
+  animation: put-out 0.7s var(--ease-out);
+}
+
+@keyframes pull-up {
+  from {
+    opacity: 0;
+    transform: translateX(70px);
+  }
+}
+
+@keyframes put-out {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
 .info {
   height: var(--info);
   padding: 14px 14px 0 calc(11px * var(--scale, 1) + 6px);
@@ -223,6 +269,13 @@ a.do:hover {
   color: var(--on-gold);
 }
 
+.outside-words {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .info .year {
   margin-top: 10px;
   font-size: 1rem;
@@ -325,6 +378,10 @@ a.do:hover {
   .say p {
     margin-top: 8px;
     font-size: 1.1875rem;
+  }
+
+  .lot.behind {
+    width: calc(var(--lot) * 1.2);
   }
 
   .street {

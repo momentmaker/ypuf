@@ -1,4 +1,5 @@
-import type { Sticker } from '../../shared/repairs.ts';
+import { weekday } from '../../shared/format.ts';
+import type { Sticker, Weekday } from '../../shared/repairs.ts';
 import type { Stage } from './stage.ts';
 
 /** Every person, street, and company in here is made up. */
@@ -129,7 +130,7 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
       breaker: 'Garage, left wall',
       gasShutoff: 'Meter on the east side, needs a wrench',
       emergencyPhone: '(512) 555-0100',
-      trashDay: 'Thursday',
+      trashDay: weekday(day(0)) as Weekday,
       parking: 'The garage and the driveway.',
       howToPay: 'Zelle to rent@example.com by the 1st.',
     }),

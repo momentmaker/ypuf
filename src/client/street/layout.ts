@@ -29,6 +29,17 @@ interface Contents {
   smallLots: number;
 }
 
+/** How many lots the sleeping houses on the hill take. */
+export const HILL_LOTS = 1.6;
+
+/** How many houses fit up front, next to a hill of sleeping ones. */
+export function roomUpFront(width: number): number {
+  return Math.min(
+    5,
+    Math.max(1, Math.floor((width - EDGES - 2 * NARROWEST_SMALL_LOT) / NARROWEST_LOT - HILL_LOTS)),
+  );
+}
+
 /** Houses are as large as the street allows without a roof running into the words above it. */
 export function layOut(
   { width, height }: { width: number; height: number },
@@ -68,3 +79,28 @@ export function layOut(
 
 const lotFor = (scale: number) => Math.max(NARROWEST_LOT, scale * HOUSE_WIDTH);
 const smallLotFor = (scale: number) => Math.max(NARROWEST_SMALL_LOT, scale * SMALL_WIDTH + SMALL_PADDING);
+
+export interface Hill {
+  /** From the back to the front. */
+  rows: { y: number; spots: number[] }[];
+  scale: number;
+}
+
+const ROW_HEIGHT = 58;
+const LARGEST_ON_HILL = 0.4;
+
+/** Where small houses stand on a hill of this width. Each row fills the gaps of the one behind it. */
+export function hillSpots(count: number, width: number): Hill {
+  const rowCount = count > 12 ? 3 : count > 4 ? 2 : 1;
+  const perRow = Math.ceil(count / rowCount);
+  const step = width / (perRow + 0.5);
+  const rows = Array.from({ length: rowCount }, (_, row) => {
+    const isLast = row === rowCount - 1;
+    const here = isLast ? count - perRow * row : perRow;
+    return {
+      y: (row - rowCount + 1) * ROW_HEIGHT,
+      spots: Array.from({ length: here }, (_, i) => step * (i + 0.5 + (row % 2) * 0.5)),
+    };
+  });
+  return { rows, scale: Math.min(LARGEST_ON_HILL, (step * 1.12) / HOUSE_WIDTH) };
+}

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import type { House } from '../../shared/house.ts';
-import { HouseAsleep, MailboxAsleep, Paints } from '../street/Lot.tsx';
+import { HouseDrawing, MailboxAsleep, Paints } from '../street/Lot.tsx';
 import { scatter } from '../street/scatter.ts';
 import { lightAt, naturalSky } from '../street/sky.ts';
 import { HEIGHT, placeHouses, WIDTH } from './picture-layout.ts';
@@ -54,7 +54,7 @@ export function YearScene({ houses, ref }: YearSceneProps) {
         if (!house) return null;
         return (
           <g key={`${spot.x},${spot.y}`} transform={`translate(${spot.x} ${spot.y}) scale(${scale})`}>
-            <HouseAsleep house={house} season="lights" />
+            <HouseDrawing house={house} season="lights" />
           </g>
         );
       })}

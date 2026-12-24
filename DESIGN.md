@@ -230,8 +230,14 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Your week
 `/report` and the Monday email say the same things in the same order, from one list of sections (`shared/report.ts`). Money comes first as a sentence, not as a row of big numbers. Only what's still open gets a lit window. The email uses the light colors with everything written inline, because mail apps drop stylesheets.
 
+### Outside a house
+`OutsideHouse` puts what happens today at the curb: a van on the day of a repair visit, a moving truck, a yard sign while an ad is up, and bins from the evening before trash day. It follows the records, so nobody turns it on. The same thing is always said in words under the house, too.
+
+### Many rentals
+A street that won't fit keeps whoever needs something up front, and the rest sleep on the hill (`settle`, `Hillside`). A house whose light just went out stays where it is until the page opens again.
+
 ### Your year
-`/year` makes a picture to save or share, 1080 by 1350. The street is the same `HouseAsleep` as on the home screen, at midnight, whatever the hour is. It says three numbers and nothing that tells where the houses are. The money comes off with one checkbox.
+`/year` makes a picture to save or share, 1080 by 1350. The street is the same `HouseDrawing` as on the home screen, at midnight, whatever the hour is. It says three numbers and nothing that tells where the houses are. The money comes off with one checkbox.
 
 ### The landing page
 `Welcome` is where the personality goes: the full name, and one evening from top to bottom, whatever the hour is outside (`useEvening`). The sun sets while the windows go dark one by one until a single one needs your yes (`LightsOut`). Its features are houses along a street (`Walk`), and each light goes out as someone scrolls past. At the bottom it's midnight. Its class names carry their own prefixes, because every stylesheet is global.

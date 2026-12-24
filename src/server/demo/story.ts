@@ -69,6 +69,14 @@ async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }:
     scheduledOn: day(3),
     arrival: 'between 9 and noon',
   });
+  await landlord(6)('create_repair', {
+    propertyId: properties.cedar,
+    title: 'Heat tune-up before the cold',
+    job: 'ac_repair',
+    vendorId: vendors.air,
+    scheduledOn: day(0),
+    arrival: 'between 1 and 3',
+  });
   await reportFromSticker(
     tokenInB,
     {

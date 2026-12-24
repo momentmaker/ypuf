@@ -85,7 +85,7 @@ Owner's yes (2026-12-24): "yeah fix it and then do those", to these five, in thi
 | Slice              | What                                                                                                                                                   | Status      |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
 | One evening        | The front page starts at sunset and ends at midnight. Every feature is a house whose light goes out                                                    | Complete    |
-| Street life        | A van on the day of a visit, a sign while a listing is up, a truck on move-in day, bins the night before trash day. Many rentals fit as a neighborhood | Not started |
+| Street life        | A van on the day of a visit, a sign while a listing is up, a truck on move-in day, bins the night before trash day. Many rentals fit as a neighborhood | Complete    |
 | A scene for a page | Rent, Repairs, Expenses, and Property tax each get a drawing of their own                                                                              | Not started |
 | Your actual house  | More to choose from, drawn from county records or from the owner's own photo by their AI. Zillow and Google don't allow using their pictures           | Not started |
 | Real weather       | Rain on the street when it rains there. Before a hard freeze, a message ready for every tenant, to send by email or as a text                          | Not started |

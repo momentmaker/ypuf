@@ -1,7 +1,9 @@
 import { memo } from 'react';
 import type { House } from '../../shared/house.ts';
+import type { Outside } from '../../shared/outside.ts';
 import { BUILDINGS } from './buildings.tsx';
 import { Bush, SeasonGlow, SeasonOnGround, Tree } from './nature.tsx';
+import { OutsideHouse } from './outside.tsx';
 import { Box, PaneByDay, PaneLit } from './shapes.tsx';
 import type { Season } from './sky.ts';
 
@@ -9,6 +11,7 @@ interface HouseOnLotProps {
   house: House;
   season?: Season;
   className?: string;
+  outside?: Outside[];
 }
 
 /** Drawn in daylight colors. The filter then follows the real light. */
@@ -33,8 +36,8 @@ function Unlit({ house, season }: { house: House; season: Season }) {
   );
 }
 
-/** A house where nothing needs anyone, for a picture that has no stylesheet. */
-export function HouseAsleep({ house, season }: { house: House; season: Season }) {
+/** A house where nothing needs anyone, to put in a larger picture. */
+export function HouseDrawing({ house, season }: { house: House; season: Season }) {
   return (
     <>
       <Unlit house={house} season={season} />
@@ -43,7 +46,14 @@ export function HouseAsleep({ house, season }: { house: House; season: Season })
   );
 }
 
-export const HouseOnLot = memo(function HouseOnLot({ house, season = null, className }: HouseOnLotProps) {
+const NOTHING: Outside[] = [];
+
+export const HouseOnLot = memo(function HouseOnLot({
+  house,
+  season = null,
+  className,
+  outside = NOTHING,
+}: HouseOnLotProps) {
   const { panes, pools, eaves } = BUILDINGS[house.style](house);
   return (
     <svg viewBox="-135 -230 270 264" className={className} aria-hidden="true">
@@ -60,6 +70,11 @@ export const HouseOnLot = memo(function HouseOnLot({ house, season = null, class
         <PaneLit key={`${pane.x},${pane.y}`} pane={pane} order={i} />
       ))}
       <SeasonGlow season={season} eaves={eaves} />
+      {outside.length > 0 && (
+        <g filter="url(#daylight)">
+          <OutsideHouse outside={outside} />
+        </g>
+      )}
     </svg>
   );
 });

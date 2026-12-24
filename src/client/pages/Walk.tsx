@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { House } from '../../shared/house.ts';
+import type { Outside } from '../../shared/outside.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { DemoLink, type Door } from './DemoLink.tsx';
@@ -13,6 +14,8 @@ interface Stop {
   needs: string;
   /** Null when the last word is the owner's, so the light stays on. */
   handled: string | null;
+  /** What it leaves outside. */
+  outside?: Outside[];
 }
 
 /** Everything ypuf does, as houses along a street. The lights go out from the first to the last. */
@@ -33,7 +36,8 @@ const STOPS: Stop[] = [
     to: '/repairs',
     house: { style: 'bungalow', walls: '#9fba9a', roof: '#5f4c46', door: '#e0a63a', trees: 'oak' },
     needs: 'The sink leaks',
-    handled: 'Visit on the calendar',
+    handled: 'The plumber’s here',
+    outside: [{ kind: 'visit', who: null, arrival: null }],
   },
   {
     name: 'Fair prices',
@@ -82,15 +86,17 @@ const STOPS: Stop[] = [
     to: '/listings',
     house: { style: 'two_story', walls: '#b5654a', roof: '#4b423d', door: '#28333f', trees: 'oak' },
     needs: 'An ad to write',
-    handled: 'Ready to post',
+    handled: 'The ad is up',
+    outside: [{ kind: 'sign' }],
   },
   {
     name: 'Leases and deadlines',
     about: 'Deposits, renewals, and notices, with the Texas rules and how many days you have left.',
     to: '/rent',
     house: { style: 'triplex', walls: '#b9c4b1', roof: '#4a4f5c', door: '#c5533c', trees: 'oak' },
-    needs: 'A lease runs out',
-    handled: 'Renewal written',
+    needs: 'A lease to sign',
+    handled: 'Moving day',
+    outside: [{ kind: 'moving', isIn: true }],
   },
   {
     name: 'Every kind of place',
@@ -151,14 +157,20 @@ export function Walk({ door }: { door: Door }) {
   );
 }
 
-function OneStop({ stop: { name, about, to, house, needs, handled }, door }: { stop: Stop; door: Door }) {
+function OneStop({
+  stop: { name, about, to, house, needs, handled, outside },
+  door,
+}: {
+  stop: Stop;
+  door: Door;
+}) {
   const ref = useRef<HTMLLIElement>(null);
   const { season } = useSky();
   const isOff = useIsPassed(ref) && handled !== null;
   return (
     <li ref={ref} className={isOff ? 'off' : ''}>
       <DemoLink door={door} to={to}>
-        <HouseOnLot house={house} season={season} />
+        <HouseOnLot house={house} season={season} {...(isOff && outside && { outside })} />
         <span className="walk-words">
           <span className="walk-name">{name}</span>
           <span className="walk-about">{about}</span>

@@ -1,24 +1,30 @@
 import { useEffect, useState } from 'react';
 import type { HouseStyle } from '../../shared/house.ts';
+import type { Outside } from '../../shared/outside.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { useMatches } from '../ui/useMatches.ts';
 import { NEIGHBORS } from './Neighbors.tsx';
+
+const VISIT: Outside[] = [{ kind: 'visit', who: null, arrival: null }];
+const SIGN: Outside[] = [{ kind: 'sign' }];
 
 interface Chore {
   at: HouseStyle;
   needs: string;
   /** Null when the last word is the owner's. */
   handled: string | null;
+  /** What it leaves outside. */
+  outside?: Outside[];
 }
 
 /** In the order the lights go out. */
 const EVENING: Chore[] = [
-  { at: 'bungalow', needs: 'The sink leaks', handled: 'Visit on the calendar' },
+  { at: 'bungalow', needs: 'The sink leaks', handled: 'The plumber’s here', outside: VISIT },
   { at: 'farmhouse', needs: 'A pile of receipts', handled: 'Filed for tax time' },
   { at: 'cottage', needs: 'The county wants more', handled: 'Protest letter ready' },
   { at: 'ranch', needs: 'Who paid rent?', handled: 'All in the books' },
-  { at: 'two_story', needs: 'An ad to write', handled: 'Ready to post' },
+  { at: 'two_story', needs: 'An ad to write', handled: 'The ad is up', outside: SIGN },
   { at: 'modern', needs: 'Needs your yes', handled: null },
 ];
 
@@ -45,7 +51,11 @@ export function LightsOut() {
         const isOut = place < out;
         return (
           <div className={`lot ${isOut ? 'off' : ''}`} key={house.style}>
-            <HouseOnLot house={house} season={season} />
+            <HouseOnLot
+              house={house}
+              season={season}
+              {...(isOut && chore?.outside && { outside: chore.outside })}
+            />
             <div className="info">
               <p className="needs">{chore?.needs}</p>
               {chore?.handled && <p className="handled">{chore.handled}</p>}
