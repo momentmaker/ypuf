@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { setPropertyLimit } from '../src/server/accounts.ts';
+import { limitSql } from '../scripts/limit-sql.ts';
 import { addMember, asPerson, createUser, errorCode, errorMessage, NOW, propertyInput } from './support.ts';
 
 describe('property limit', () => {
@@ -48,10 +48,16 @@ describe('property limit', () => {
   it('can be raised by hand for one account', async () => {
     const sam = await createUser();
     const call = asPerson(sam);
-    await setPropertyLimit(env.DB, sam.email, 5, NOW);
+    await env.DB.prepare(limitSql(sam.email, '5', NOW)).run();
     for (let i = 0; i < 5; i++) await call('create_property', propertyInput(sam.clusterId));
     expect(await errorCode(call('create_property', propertyInput(sam.clusterId)))).toBe('limit_reached');
     expect(await call('get_account')).toMatchObject({ propertyLimit: 5, propertiesUsed: 5 });
+  });
+
+  it('refuses to put anything but an email and a number into the command', () => {
+    expect(() => limitSql("x'; DROP TABLE properties; --", '5', NOW)).toThrow('Not an email');
+    expect(() => limitSql('sam@example.com', '5; DROP TABLE properties', NOW)).toThrow('Not a whole number');
+    expect(limitSql("o'neil@example.com", '5', NOW)).toContain("'o''neil@example.com'");
   });
 
   it('can be switched off by a self-hosted install', async () => {

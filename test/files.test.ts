@@ -86,12 +86,14 @@ describe('uploading', () => {
       kind: 'photo',
       name: 'a.jpg',
     });
+    const storedBefore = (await env.FILES.list()).objects.length;
     const codes = await Promise.all([
       errorCode(sendFile(uploadUrl, JPEG)),
       errorCode(sendFile(uploadUrl, JPEG)),
     ]);
     expect(codes.sort()).toEqual(['no error', 'not_found']);
     expect(await call('list_files', { clusterId: sam.clusterId })).toHaveLength(1);
+    expect((await env.FILES.list()).objects).toHaveLength(storedBefore + 1);
   });
 
   it('stops working after an hour', async () => {

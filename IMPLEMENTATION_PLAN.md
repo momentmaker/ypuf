@@ -80,14 +80,22 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 **Goal**: A landlord signs in, adds properties to a cluster, invites people, and logs expenses with receipts, in the browser or through their agent.
 **Slices**:
 
-1. [ ] Core: operations, clusters, roles, invitations, owners and LLC shares, properties with the 3-property limit, expenses in Schedule E categories, approvals, activity log
-2. [ ] Files and leaving: receipt and photo upload, full export, delete everything
-3. [ ] Sign-in for people (email code) and agents (`/mcp`)
+1. [x] Core: operations, clusters, roles, invitations, owners and LLC shares, properties with the 3-property limit, expenses in Schedule E categories, approvals, activity log
+2. [x] Files and leaving: receipt and photo upload, full export, delete everything
+3. [x] Sign-in for people (email code) and agents (`/mcp`)
 4. [ ] Home screen and the everyday screens, designed with the owner through Impeccable
 5. [ ] Shoebox import: the owner's agent reads their email, folders, and spreadsheets, and drafts every property and expense for one bulk approval
 6. [ ] Automatic backup: a scheduled full export to storage the user controls
-7. [ ] CI, `NOTICE.md`, README, first deploy
-       **Success Criteria**:
+7. [ ] First deploy (CI and README are done; `NOTICE.md` comes with the first borrowed code)
+
+**Found along the way, not built yet**:
+
+- Moving a property to another cluster. Until then, someone who leaves a shared cluster has to transfer or delete their properties there first.
+- An undo button. Edits and deletions already record what they replaced, except the bytes of deleted files.
+- Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
+- Self-hosting on Cloudflare's free plan: check that large exports fit its processing limit.
+
+      **Success Criteria**:
 
 - Claude, connected to `/mcp`, adds a property and files a receipt photo as a categorized expense.
 - A viewer cannot change anything, by browser or by agent.

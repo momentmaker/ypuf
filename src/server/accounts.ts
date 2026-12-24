@@ -21,23 +21,6 @@ export async function onUserCreated(db: D1Database, userId: string, now: Date): 
   ]);
 }
 
-export async function setPropertyLimit(
-  db: D1Database,
-  email: string,
-  limit: number,
-  now: Date,
-): Promise<void> {
-  const { meta } = await db
-    .prepare(
-      `INSERT INTO account_limits (user_id, property_limit, updated_at)
-       SELECT id, ?, ? FROM "user" WHERE email = ?
-       ON CONFLICT (user_id) DO UPDATE SET property_limit = excluded.property_limit, updated_at = excluded.updated_at`,
-    )
-    .bind(limit, now.toISOString(), email.toLowerCase())
-    .run();
-  if (meta.changes === 0) throw new AppError('not_found', `No account uses ${email}.`);
-}
-
 export async function propertyUsage(ctx: AccountContext): Promise<{ limit: number | null; used: number }> {
   const row = await ctx.db
     .prepare(

@@ -14,7 +14,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "set-limit": "node scripts/set-limit.ts"
   },
   "dependencies": {
     "@better-auth/mcp": "^1.7.32",
