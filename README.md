@@ -9,6 +9,9 @@
 ## What works today
 
 - **Your street.** Each rental is a house drawn in its real colors under the real sky of its town. A lit window means that house needs you: a bill, a missing receipt, or a question from your AI. Handle it and the light goes out.
+- **Rent.** Who lives where, who paid, and who's late. Drop in your bank's CSV and ypuf finds the payments. What it isn't sure about, it asks. It writes the reminder, and nothing goes to a tenant until you say so. It never moves money.
+- **Deadlines you'd rather not miss.** Deposits, new locks, late fees, and leases that end, by Texas law, with how many days are left. Move-in and move-out photos sit side by side, room by room.
+- **Your week.** What came in, what went out, what your AI did, and what's still open. By email on Monday at 7, if you like.
 - **Expenses you can type like a spreadsheet**, in your own words. Say "pool guy" once and ypuf remembers which tax line that is. See the totals your way or the IRS way; both open to the same rows.
 - **One payment, several lines.** Split a mortgage payment into interest, principal, taxes, and insurance, and it's still one payment with one receipt.
 - **Tax time.** Your year laid out like Schedule E, with depreciation worked out, a list of what to check before you file, and plain answers to "is this a repair or an improvement?" Print it or download the spreadsheet. It's a worksheet for you and your tax preparer: not tax advice, and nothing gets filed.
@@ -28,6 +31,8 @@
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Deleting, inviting, and changing access wait for you to approve them.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 - **A weekly backup to storage you own**, such as Cloudflare R2, Backblaze B2, or Amazon S3. Each file is sent once, into folders you can browse, and ypuf never deletes anything there. If it keeps failing, falls behind, or a file doesn't make it, your mailbox says so.
+
+- **A demo.** Anyone can look around in made-up rentals without signing up, next to an AI that shows what yours could do. `pnpm demo` runs it on your computer.
 
 What's next is in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
@@ -49,6 +54,7 @@ Then open http://localhost:8787. Emails aren't sent while developing. The sign-i
 
 | Command                                      | What it does                         |
 | -------------------------------------------- | ------------------------------------ |
+| `pnpm demo`                                  | Run the demo on your computer        |
 | `pnpm check`                                 | Lint, types, tests, and build        |
 | `pnpm db:local`                              | Update the database on your computer |
 | `pnpm db:remote`                             | Update the hosted database           |

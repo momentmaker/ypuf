@@ -99,8 +99,8 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 | Repairs       | Repairs, vendors, unit stickers, price book                                                                                               | `0009_repairs.sql`  | Complete    |
 | Listings      | Listing builder, playbooks, fair housing check, emailing in receipts                                                                      | `0010_listings.sql` | Complete    |
 | Tax time      | The owner's own names for expenses, repair or improvement, depreciation, split payments, a filled-in Schedule E worksheet, year-end check | `0012_tax_time.sql` | Complete    |
-| Monday report | A weekly email and page with what happened and what needs a yes                                                                           | `0013_reports.sql`  | Not Started |
-| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                                                    | `0014_demo.sql`     | In Progress |
+| Monday report | The week on one page, and by email on Mondays: money in and out, repairs, what the AI did, and what's still open                          | `0013_reports.sql`  | Complete    |
+| Demo          | Throwaway accounts, sample rentals, the scripted AI, the showcase page                                                                    | `0014_demo.sql`     | Complete    |
 | Online        | demo.ypuf.com, then a look at every page on a phone and a computer                                                                        |                     | Not Started |
 
 **Agreed between slices**
@@ -176,7 +176,7 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 
 **Success Criteria**: a real bank CSV matches a month of rent with every uncertain match held for review; no message reaches a tenant without approval.
 **Tests**: matching cases ported from OpenProperty; partial, late, and combined payments; duplicate imports; reminder timing; hostile text in an inbound email changes nothing.
-**Status**: Not Started
+**Status**: In Progress. Built and tested. Left: a real bank's CSV, and a Monday email that really arrives.
 
 ## Stage 4: Fill the vacancy
 
@@ -190,10 +190,10 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 ## Stage 5: Open it up
 
 **Goal**: Anyone can self-host, and anyone can add a county.
-**Includes**: one-click Cloudflare deploy; county pack template and validator; a playbook that lets an agent draft a new county pack; opt-in, anonymous repair price book by area; paid plans above the free limit; security review; landing page.
+**Includes**: one-click Cloudflare deploy; county pack template and validator; a playbook that lets an agent draft a new county pack; opt-in, anonymous repair price book by area; paid plans above the free limit; security review; landing page (done with the demo).
 **Success Criteria**: a fresh Cloudflare account reaches a working install by following only the guide; a third county ships using only the template.
 **Tests**: clean-account deploy; pack validator on good and broken packs.
-**Status**: Not Started
+**Status**: In Progress. The landing page and the price book are done.
 
 ---
 

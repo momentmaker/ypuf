@@ -152,6 +152,27 @@ If a load stops partway, run the same command again with `--resume`. Until it's 
 
 **Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file and run `pnpm counties made-up <the file> --remote`. `scripts/counties/made-up.example.json` has the demo's three rentals. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county takes its made-up homes away, so put them back afterwards. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
 
+## Run a demo
+
+The demo is ypuf with one setting changed. Anyone can open it without signing up and gets made-up rentals, which are deleted a day later. No email goes out, and nobody can keep an account. Keep it apart from your own ypuf: it needs its own name, address, database, and storage.
+
+1. Make its database and storage:
+
+   ```sh
+   pnpm exec cf d1 create --name ypuf-demo
+   pnpm exec cf r2 buckets create --name ypuf-demo-files
+   ```
+
+2. Copy `hosting.example.json` to `hosting.demo.json`. Fill it in, and add two lines: `"name": "ypuf-demo"` and `"isDemo": true`. Set `people` to `"anyone"`.
+3. Make its secret: `echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > secrets.demo.env`
+4. Put it online. `HOSTING=demo` makes every command use the demo's files instead of yours:
+
+   ```sh
+   HOSTING=demo pnpm ship
+   ```
+
+For the property tax pages, make a counties database for it too, as in [Property taxes](#property-taxes), and load `scripts/counties/made-up.example.json` last. The first visitor of the day waits a few seconds while the rentals are made up. Everyone after that gets a copy at once.
+
 ## Update it
 
 ```sh
@@ -160,7 +181,7 @@ pnpm install
 pnpm ship
 ```
 
-Your `hosting.json` and `secrets.env` stay as they are.
+Your `hosting.json` and `secrets.env` stay as they are. If you also run a demo, update it with `HOSTING=demo pnpm ship`.
 
 ## If something goes wrong
 

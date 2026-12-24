@@ -227,6 +227,18 @@ A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wid
 ### Paper
 Tax time prints. `.paper` holds the copy made for print, three properties to a page, and `.no-print` hides what paper can't use. Words that only make sense as a link don't print.
 
+### Your week
+`/report` and the Monday email say the same things in the same order, from one list of sections (`shared/report.ts`). Money comes first as a sentence, not as a row of big numbers. Only what's still open gets a lit window. The email uses the light colors with everything written inline, because mail apps drop stylesheets.
+
+### The landing page
+`Welcome` is where the personality goes: the full name, and an evening in which the windows go dark one by one until a single one needs your yes (`LightsOut`). Its features are a list of links into the demo, not cards. Its class names carry their own prefixes, because every stylesheet is global.
+
+### The demo's AI
+`DemoAi` sits beside the page from 1440px, over it below that, and in a bottom sheet on phones. From 1440px the page makes room for it instead of hiding behind it. It says that it follows a script. What it did is a list of steps with checks, then its answer, then one link to where it shows.
+
+### Link preview
+`public/preview.jpg` (1200 by 630) is what messages show under a link. It says only "ypuf", because a tenant may get a link too. Keep it free of seasons.
+
 ### House on its lot
 `HouseOnLot` draws every house in daylight colors. The shared `#daylight` filter tints it for the hour; lamps sit outside the filter. A parent with `.off` turns the lights out over 0.7s, window by window. The house picker removes the filter, because paint is chosen by daylight.
 
@@ -244,4 +256,4 @@ Ambient motion is small and slow: stars, the cat's tail, and summer fireflies. R
 - **Don't** put records or totals in cards. Use hairline rows.
 - **Don't** set fixed colors for words on the sky, or put `--soft`, `--link`, or `--danger` text straight on it.
 - **Don't** light a window for something that doesn't need the owner.
-- **Don't** swear outside the home screen and the future landing page. Elsewhere the name is "ypuf".
+- **Don't** swear outside the home screen and the landing page. Elsewhere the name is "ypuf".
