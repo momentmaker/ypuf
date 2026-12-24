@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
+import type { Bill } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
@@ -23,13 +24,7 @@ type BillFields = {
   amount?: string | null | undefined;
 };
 
-interface BillRow extends Record<string, unknown> {
-  propertyId: string;
-  title: string;
-  category: CategoryId;
-  amountCents: number | null;
-  expenseId: string | null;
-}
+type BillRow = Omit<Bill, 'amount'> & { amountCents: number | null };
 
 const SELECT_BILL = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, title, category, amount_cents AS amountCents,
@@ -45,7 +40,7 @@ function toColumns({ title, category, dueOn, amount }: BillFields): Row {
   });
 }
 
-function present({ amountCents, ...row }: BillRow) {
+function present({ amountCents, ...row }: BillRow): Bill {
   return { ...row, amount: amountCents === null ? null : fromCents(amountCents) };
 }
 
@@ -68,7 +63,7 @@ export const billOperations = [
     input: z.strictObject({ clusterId: id, propertyId: id.optional() }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx, { propertyId }) {
+    async read(ctx, { propertyId }): Promise<Bill[]> {
       const { results } = await ctx.db
         .prepare(
           `${SELECT_BILL} WHERE cluster_id = ?1 AND (?2 IS NULL OR property_id = ?2) ORDER BY due_on, rowid`,

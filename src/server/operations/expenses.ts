@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
+import type { Expense, ExpenseList, PropertySummary, YearSummary } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
@@ -40,13 +41,7 @@ const SELECT_EXPENSE = `
          (SELECT count(*) FROM files WHERE files.expense_id = expenses.id) AS fileCount
   FROM expenses`;
 
-interface ExpenseRow extends Record<string, unknown> {
-  amountCents: number;
-  category: CategoryId;
-  vendor: string | null;
-  fileCount: number;
-  noReceipt: number;
-}
+type ExpenseRow = Omit<Expense, 'amount' | 'noReceipt'> & { amountCents: number; noReceipt: number };
 
 function toColumns(fields: ExpenseFields): Row {
   return withoutUndefined({
@@ -60,7 +55,7 @@ function toColumns(fields: ExpenseFields): Row {
   });
 }
 
-function present({ amountCents, noReceipt, ...row }: ExpenseRow) {
+function present({ amountCents, noReceipt, ...row }: ExpenseRow): Expense {
   return { ...row, amount: fromCents(amountCents), noReceipt: noReceipt === 1 };
 }
 
@@ -91,7 +86,7 @@ interface SummaryRow {
   cents: number;
 }
 
-function summarizeProperty(rows: SummaryRow[]) {
+function summarizeProperty(rows: SummaryRow[]): PropertySummary {
   const [first] = rows;
   const byCategory = CATEGORY_IDS.flatMap((name) => rows.filter((row) => row.category === name));
   const deductible = byCategory.filter((row) => CATEGORIES[row.category].scheduleELine !== null);
@@ -121,7 +116,7 @@ export const expenseOperations = [
       'List expenses, newest first. The count and total cover everything that matches, even when only part is returned.',
     input: z.strictObject({
       clusterId: id,
-      propertyId: id.optional(),
+      propertyId: id.nullable().optional().describe('Null for shared costs not assigned to a property'),
       year: year.optional(),
       category: category.optional(),
       limit: z.number().int().min(1).max(500).default(100),
@@ -129,8 +124,9 @@ export const expenseOperations = [
     }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx, input) {
-      const matches = `cluster_id = ?1 AND (?2 IS NULL OR property_id = ?2)
+    async read(ctx, input): Promise<ExpenseList> {
+      const atProperty = input.propertyId === null ? 'property_id IS ?2' : '(?2 IS NULL OR property_id = ?2)';
+      const matches = `cluster_id = ?1 AND ${atProperty}
         AND (?3 IS NULL OR substr(spent_on, 1, 4) = ?3) AND (?4 IS NULL OR category = ?4)`;
       const values = [
         ctx.clusterId,
@@ -249,7 +245,7 @@ export const expenseOperations = [
     input: z.strictObject({ clusterId: id, year }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx, input) {
+    async read(ctx, input): Promise<YearSummary> {
       const { results } = await ctx.db
         .prepare(
           `SELECT e.property_id AS propertyId, p.street, p.city, e.category, sum(e.amount_cents) AS cents

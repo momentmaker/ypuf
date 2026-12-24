@@ -1,10 +1,9 @@
 import { z } from 'zod';
+import type { ActivityEntry } from '../../shared/records.ts';
 import { clusterRead } from '../operation.ts';
 import { id } from './fields.ts';
 
-interface ActivityRow extends Record<string, unknown> {
-  beforeJson: string | null;
-}
+type ActivityRow = Omit<ActivityEntry, 'before'> & { beforeJson: string | null };
 
 export const activityOperations = [
   clusterRead({
@@ -18,7 +17,7 @@ export const activityOperations = [
     }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx, { limit, offset }) {
+    async read(ctx, { limit, offset }): Promise<ActivityEntry[]> {
       const { results } = await ctx.db
         .prepare(
           `SELECT a.id, COALESCE(NULLIF(u.name, ''), u.email) AS person, a.agent_name AS agent, a.operation,

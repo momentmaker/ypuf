@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { dayName, deadline, dollars, fileSize, listOf } from '../../src/client/format.ts';
+import {
+  count,
+  finishedWords,
+  headline,
+  keepOrder,
+  mailLines,
+  needSummary,
+  needWords,
+} from '../../src/client/street/words.ts';
+import type { BillNeed, HomeProperty, Need, ReceiptNeed, RequestNeed } from '../../src/shared/home.ts';
+
+const TODAY = '2026-12-23';
+
+const bill = (fields: Partial<BillNeed> = {}): BillNeed => ({
+  kind: 'bill',
+  id: 'b',
+  title: 'Property tax',
+  amount: '6214.80',
+  due: '2027-01-31',
+  category: 'taxes',
+  ...fields,
+});
+const receipt: ReceiptNeed = {
+  kind: 'receipt',
+  id: 'r',
+  title: 'Water heater',
+  amount: '1890.00',
+  due: null,
+  spentOn: '2026-12-09',
+};
+const request: RequestNeed = {
+  kind: 'request',
+  id: 'q',
+  title: 'Delete expense $212.40, Repairs, with 0 files',
+  amount: null,
+  due: '2026-12-30',
+  agent: 'Claude',
+};
+const home = (id: string, needs: Need[], kind = 'single_family') => ({ id, needs, kind }) as HomeProperty;
+const EMPTY_MAIL = { unfiledReceipts: 0, requests: [], invitations: [] };
+
+describe('money and dates', () => {
+  it.each([
+    ['6214.80', '$6,214.80'],
+    ['1234567.00', '$1,234,567.00'],
+    ['0.00', '$0.00'],
+    ['-45.10', '−$45.10'],
+  ])('writes %s as %s', (amount, words) => {
+    expect(dollars(amount)).toBe(words);
+  });
+
+  it.each([
+    ['2027-01-31', 'by January 31'],
+    ['2026-12-24', 'by tomorrow'],
+    ['2026-12-23', 'due today'],
+    ['2026-12-22', '1 day late'],
+    ['2026-11-23', '30 days late'],
+    ['2028-01-31', 'by January 31, 2028'],
+  ])('says when %s is', (due, words) => {
+    expect(deadline(due, TODAY)).toBe(words);
+  });
+
+  it('names days without shifting them across time zones', () => {
+    expect(dayName('2026-12-09', TODAY)).toBe('Dec 9');
+    expect(dayName('2025-01-01', TODAY)).toBe('Jan 1, 2025');
+  });
+
+  it('writes sizes and lists the way people do', () => {
+    expect([fileSize(900), fileSize(2_400_000), fileSize(1_073_741_824)]).toEqual(['1 KB', '2.3 MB', '1 GB']);
+    expect([listOf(['a']), listOf(['a', 'b']), listOf(['a', 'b', 'c'])]).toEqual([
+      'a',
+      'a and b',
+      'a, b, and c',
+    ]);
+  });
+});
+
+describe('what a house needs', () => {
+  it('says what a bill is, how much, and by when', () => {
+    expect(needWords(bill(), TODAY)).toEqual({
+      what: 'Property tax',
+      amount: '$6,214.80',
+      when: 'by January 31',
+    });
+  });
+
+  it('says so when a bill has no amount yet', () => {
+    expect(needWords(bill({ amount: null }), TODAY).amount).toBe('Amount not in yet');
+  });
+
+  it('asks for a receipt by what was bought and when', () => {
+    expect(needWords(receipt, TODAY)).toEqual({
+      what: 'Receipt for “Water heater”',
+      amount: '$1,890.00',
+      when: 'spent Dec 9',
+    });
+  });
+
+  it("puts an agent's request in its own words", () => {
+    expect(needWords(request, TODAY)).toEqual({
+      what: 'Claude asks: delete expense $212.40, Repairs, with 0 files',
+      amount: null,
+      when: 'answer by December 30',
+    });
+  });
+
+  it('says what finishing did', () => {
+    expect([bill(), receipt].map((need) => finishedWords(need))).toEqual(['Paid', 'Receipt added']);
+  });
+});
+
+describe('the headline', () => {
+  it.each([
+    [[home('1', [bill()]), home('2', [receipt])], EMPTY_MAIL, 'Two houses need you'],
+    [[home('1', [bill()]), home('2', [])], EMPTY_MAIL, 'One house needs you'],
+    [[home('1', [bill()]), home('2', [bill()], 'land')], EMPTY_MAIL, 'Two places need you'],
+    [[home('1', [])], { ...EMPTY_MAIL, unfiledReceipts: 2 }, 'You’ve got mail'],
+    [[home('1', [])], EMPTY_MAIL, 'All unf*ed.'],
+  ])('counts what needs the owner', (homes, mailbox, words) => {
+    expect(headline(homes, mailbox)).toBe(words);
+  });
+
+  it('counts past ten in digits', () => {
+    expect([count(3), count(10), count(14)]).toEqual(['three', 'ten', '14']);
+  });
+
+  it('sums up the kinds of work under it', () => {
+    const homes = [
+      home('1', [bill(), bill({ category: 'insurance' })]),
+      home('2', [bill(), receipt]),
+      home('3', [request, bill({ category: 'utilities' })]),
+    ];
+    expect(needSummary(homes)).toBe(
+      'Two tax bills, an insurance bill, another bill, a missing receipt, and a question from Claude.',
+    );
+    expect(needSummary([home('1', [bill({ category: 'other' })])])).toBe('A bill.');
+  });
+});
+
+describe('the mailbox', () => {
+  it('lists what is inside', () => {
+    const invitation = { id: 'i', role: 'viewer', clusterName: 'Ana’s rentals', invitedBy: 'Ana' } as const;
+    expect(mailLines({ unfiledReceipts: 3, requests: [request], invitations: [invitation] })).toEqual([
+      '3 receipts to file',
+      '1 question from Claude',
+      '1 invitation',
+    ]);
+    expect(mailLines(EMPTY_MAIL)).toEqual([]);
+  });
+});
+
+describe('houses stay where they are', () => {
+  it('keeps the order from when the owner arrived, and adds new ones at the end', () => {
+    expect(keepOrder(['c', 'a', 'b'], ['a', 'b', 'c', 'd'])).toEqual(['c', 'a', 'b', 'd']);
+    expect(keepOrder(['c', 'a', 'b'], ['b', 'c'])).toEqual(['c', 'b']);
+    expect(keepOrder([], ['b', 'a'])).toEqual(['b', 'a']);
+  });
+});

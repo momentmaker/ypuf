@@ -80,6 +80,15 @@ describe('expenses', () => {
     expect({ count, total }).toEqual({ count: 2, total: '200.00' });
   });
 
+  it('can show only the shared costs that are not assigned to a property', async () => {
+    const { call, sam, spend } = await setUp();
+    await spend({ vendor: 'At the house' });
+    await spend({ propertyId: undefined, vendor: 'Shared' });
+    const { expenses, total } = await call('list_expenses', { clusterId: sam.clusterId, propertyId: null });
+    expect(expenses.map((e: { vendor: string }) => e.vendor)).toEqual(['Shared']);
+    expect(total).toBe('100.00');
+  });
+
   it('reports the full total when only one page is shown', async () => {
     const { call, sam, spend } = await setUp();
     for (let i = 0; i < 3; i++) await spend();

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MemberList, Member as MemberRecord } from '../../shared/records.ts';
 import { ROLES, type Role } from '../../shared/roles.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -82,7 +83,7 @@ export const memberOperations = [
     input: z.strictObject({ clusterId: id }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx) {
+    async read(ctx): Promise<MemberList> {
       const members = await ctx.db
         .prepare(
           `SELECT u.id AS userId, u.name, u.email, m.role, m.created_at AS joinedAt
@@ -90,14 +91,14 @@ export const memberOperations = [
            WHERE m.cluster_id = ? ORDER BY m.created_at, m.rowid`,
         )
         .bind(ctx.clusterId)
-        .all();
+        .all<MemberRecord>();
       const invitations = await ctx.db
         .prepare(
           `SELECT id, email, role, created_at AS createdAt FROM invitations
            WHERE cluster_id = ? AND status = 'pending' ORDER BY created_at`,
         )
         .bind(ctx.clusterId)
-        .all();
+        .all<MemberList['invitations'][number]>();
       return { members: members.results, invitations: invitations.results };
     },
   }),

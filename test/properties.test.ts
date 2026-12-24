@@ -17,6 +17,7 @@ describe('property limit', () => {
     const call = asPerson(sam, { vars: { PROPERTY_LIMIT: '0' } as never });
     const message = await errorMessage(call('create_property', propertyInput(sam.clusterId)));
     expect(message).toContain('more@example.com');
+    expect((await call('get_account')).contactEmail).toBe('more@example.com');
   });
 
   it('holds when properties are added at the same moment', async () => {

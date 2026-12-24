@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { fromCents, toCents } from '../../shared/money.ts';
+import {
+  PROPERTY_KINDS,
+  type Property,
+  type PropertyOwner,
+  type PropertyWithOwners,
+} from '../../shared/records.ts';
 import { HAS_ROOM_FOR_PROPERTY, propertyLimitReached } from '../accounts.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -8,14 +14,14 @@ import { clusterChange, clusterRead } from '../operation.ts';
 import { date, house, id, line, paragraph, price, userId, year } from './fields.ts';
 import { assignments, clusterOf, countOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 
-const KINDS = ['single_family', 'multi_family', 'short_term', 'commercial', 'land', 'other'] as const;
-
 const requiredFields = {
   street: line(200).describe('Street address, with unit number if there is one'),
   city: line(100),
   state: z.string().regex(/^[A-Z]{2}$/, 'Use a two-letter state such as TX'),
   zip: z.string().regex(/^\d{5}(-\d{4})?$/, 'Use a ZIP code such as 78664'),
-  kind: z.enum(KINDS).describe('A duplex or larger building on one deed is a single multi_family property'),
+  kind: z
+    .enum(PROPERTY_KINDS)
+    .describe('A duplex or larger building on one deed is a single multi_family property'),
 };
 
 const optionalFields = {
@@ -48,14 +54,10 @@ const SELECT_PROPERTY = `
          p.created_at AS createdAt, p.updated_at AS updatedAt
   FROM properties p`;
 
-interface PropertyRow extends Record<string, unknown> {
-  id: string;
-  street: string;
-  city: string;
-  accountId: string | null;
+type PropertyRow = Omit<Property, 'purchasePrice' | 'house'> & {
   purchasePriceCents: number | null;
   houseJson: string | null;
-}
+};
 
 function toColumns(fields: PropertyFields): Row {
   return withoutUndefined({
@@ -78,7 +80,7 @@ function toColumns(fields: PropertyFields): Row {
   });
 }
 
-function present({ purchasePriceCents, houseJson, ...row }: PropertyRow) {
+function present({ purchasePriceCents, houseJson, ...row }: PropertyRow): Property {
   return {
     ...row,
     purchasePrice: purchasePriceCents === null ? null : fromCents(purchasePriceCents),
@@ -99,7 +101,7 @@ async function findProperty(ctx: ClusterContext, propertyId: string): Promise<Pr
   return row;
 }
 
-async function findOwners(ctx: ClusterContext, propertyId: string) {
+async function findOwners(ctx: ClusterContext, propertyId: string): Promise<PropertyOwner[]> {
   const { results } = await ctx.db
     .prepare(
       `SELECT o.id AS ownerId, o.name, o.kind, po.share_basis_points / 100.0 AS percent
@@ -107,7 +109,7 @@ async function findOwners(ctx: ClusterContext, propertyId: string) {
        WHERE po.property_id = ? ORDER BY po.share_basis_points DESC, o.name`,
     )
     .bind(propertyId)
-    .all();
+    .all<PropertyOwner>();
   return results;
 }
 
@@ -118,7 +120,7 @@ export const propertyOperations = [
     input: z.strictObject({ clusterId: id }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx) {
+    async read(ctx): Promise<Property[]> {
       const { results } = await ctx.db
         .prepare(`${SELECT_PROPERTY} WHERE p.cluster_id = ? ORDER BY p.created_at, p.rowid`)
         .bind(ctx.clusterId)
@@ -133,7 +135,7 @@ export const propertyOperations = [
     input: z.strictObject({ propertyId: id }),
     role: 'viewer',
     findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),
-    async read(ctx, { propertyId }) {
+    async read(ctx, { propertyId }): Promise<PropertyWithOwners> {
       const property = await findProperty(ctx, propertyId);
       return { ...present(property), owners: await findOwners(ctx, propertyId) };
     },

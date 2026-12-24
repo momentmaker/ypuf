@@ -1,0 +1,200 @@
+import type { CategoryId } from './categories.ts';
+import type { Invitation } from './home.ts';
+import type { House } from './house.ts';
+import type { Role } from './roles.ts';
+
+export const PROPERTY_KINDS = [
+  'single_family',
+  'multi_family',
+  'short_term',
+  'commercial',
+  'land',
+  'other',
+] as const;
+
+export type PropertyKind = (typeof PROPERTY_KINDS)[number];
+
+export const OWNER_KINDS = ['person', 'llc', 'partnership', 'corporation', 'trust'] as const;
+
+export type OwnerKind = (typeof OWNER_KINDS)[number];
+
+export const FILE_KINDS = ['receipt', 'photo', 'document'] as const;
+
+export type FileKind = (typeof FILE_KINDS)[number];
+
+export interface Cluster {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface Account {
+  user: { id: string; name: string; email: string };
+  clusters: Cluster[];
+  invitations: Invitation[];
+  propertyLimit: number | null;
+  propertiesUsed: number;
+  storageLimitBytes: number | null;
+  storageUsedBytes: number;
+  /** Who to write to for more room. Null when nobody runs a help address. */
+  contactEmail: string | null;
+}
+
+export interface PropertyOwner {
+  ownerId: string;
+  name: string;
+  kind: OwnerKind;
+  percent: number;
+}
+
+export interface Property {
+  id: string;
+  clusterId: string;
+  accountId: string | null;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  county: string | null;
+  kind: PropertyKind;
+  nickname: string | null;
+  bedrooms: number | null;
+  bathrooms: number | null;
+  squareFeet: number | null;
+  yearBuilt: number | null;
+  purchasedOn: string | null;
+  purchasePrice: string | null;
+  notes: string | null;
+  house: House | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PropertyWithOwners = Property & { owners: PropertyOwner[] };
+
+export interface Expense {
+  id: string;
+  clusterId: string;
+  propertyId: string | null;
+  spentOn: string;
+  amount: string;
+  category: CategoryId;
+  vendor: string | null;
+  description: string | null;
+  noReceipt: boolean;
+  fileCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExpenseList {
+  expenses: Expense[];
+  /** The count and total cover everything that matches, not only the rows returned. */
+  count: number;
+  total: string;
+}
+
+export interface SummaryLine {
+  category: CategoryId;
+  label: string;
+  scheduleELine: string | null;
+  total: string;
+}
+
+export interface PropertySummary {
+  propertyId: string | null;
+  property: string;
+  lines: SummaryLine[];
+  deductibleTotal: string;
+  improvementTotal: string;
+}
+
+export interface YearSummary {
+  year: number;
+  properties: PropertySummary[];
+}
+
+export interface Bill {
+  id: string;
+  clusterId: string;
+  propertyId: string;
+  title: string;
+  category: CategoryId;
+  amount: string | null;
+  dueOn: string;
+  /** Set once the bill is paid. */
+  expenseId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FileRecord {
+  id: string;
+  clusterId: string;
+  propertyId: string | null;
+  expenseId: string | null;
+  kind: FileKind;
+  name: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface Approval {
+  id: string;
+  operation: string;
+  summary: string;
+  agent: string;
+  person: string;
+  status: 'pending' | 'approved' | 'rejected' | 'failed' | 'expired';
+  failure: string | null;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+}
+
+export interface Member {
+  userId: string;
+  name: string;
+  email: string;
+  role: Role;
+  joinedAt: string;
+}
+
+export interface MemberList {
+  members: Member[];
+  invitations: { id: string; email: string; role: Role; createdAt: string }[];
+}
+
+export interface Owner {
+  id: string;
+  name: string;
+  kind: OwnerKind;
+  propertyCount: number;
+}
+
+export interface Agent {
+  id: string;
+  name: string | null;
+  canWrite: boolean;
+  connectedAt: string;
+}
+
+export interface ActivityEntry {
+  id: string;
+  person: string | null;
+  agent: string | null;
+  operation: string;
+  summary: string;
+  targetId: string;
+  before: unknown;
+  createdAt: string;
+}
+
+export interface UploadLink {
+  uploadUrl: string;
+  method: 'PUT';
+  expiresAt: string;
+  maxBytes: number;
+  accepts: string[];
+}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FILE_KINDS, type FileRecord, type UploadLink } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import {
@@ -15,19 +16,14 @@ import { assignments, clusterOf, withoutUndefined } from './sql.ts';
 
 const LINK_LIFETIME_MS = 60 * 60 * 1000;
 
-const kind = z.enum(['receipt', 'photo', 'document']);
+const kind = z.enum(FILE_KINDS);
 
 const SELECT_FILE = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, kind, name,
          content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt
   FROM files`;
 
-type FileRow = StoredFile & {
-  clusterId: string;
-  kind: string;
-  propertyId: string | null;
-  expenseId: string | null;
-};
+type FileRow = FileRecord & StoredFile;
 
 interface Attachment {
   propertyId?: string | null | undefined;
@@ -106,7 +102,7 @@ export const fileOperations = [
           expiresAt,
           maxBytes: MAX_FILE_BYTES,
           accepts: Object.keys(FILE_TYPES),
-        },
+        } satisfies UploadLink,
       };
     },
   }),
@@ -124,7 +120,7 @@ export const fileOperations = [
     }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx, input) {
+    async read(ctx, input): Promise<FileRecord[]> {
       const { results } = await ctx.db
         .prepare(
           `${SELECT_FILE}
@@ -141,7 +137,7 @@ export const fileOperations = [
           input.limit,
           input.offset,
         )
-        .all();
+        .all<FileRecord>();
       return results;
     },
   }),

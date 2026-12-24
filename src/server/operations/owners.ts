@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { OWNER_KINDS, type Owner } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { id, line } from './fields.ts';
 import { assignments, clusterOf, withoutUndefined } from './sql.ts';
 
-const kind = z.enum(['person', 'llc', 'partnership', 'corporation', 'trust']);
+const kind = z.enum(OWNER_KINDS);
 
 async function findOwner(ctx: ClusterContext, ownerId: string): Promise<{ name: string; kind: string }> {
   const owner = await ctx.db
@@ -23,7 +24,7 @@ export const ownerOperations = [
     input: z.strictObject({ clusterId: id }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
-    async read(ctx) {
+    async read(ctx): Promise<Owner[]> {
       const { results } = await ctx.db
         .prepare(
           `SELECT o.id, o.name, o.kind, count(po.property_id) AS propertyCount
@@ -31,7 +32,7 @@ export const ownerOperations = [
            WHERE o.cluster_id = ? GROUP BY o.id ORDER BY o.name`,
         )
         .bind(ctx.clusterId)
-        .all();
+        .all<Owner>();
       return results;
     },
   }),

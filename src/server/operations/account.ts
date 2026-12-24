@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { Invitation } from '../../shared/home.ts';
+import type { Account, Agent, Cluster } from '../../shared/records.ts';
 import { propertyUsage } from '../accounts.ts';
 import { WRITE_SCOPE } from '../auth.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -13,7 +15,7 @@ export const accountOperations = [
     description:
       'Start here. Returns the signed-in person, their clusters (shared groups of properties) with their role in each, waiting invitations, and how many properties and how much storage they may use.',
     input: z.strictObject({}),
-    async read(ctx) {
+    async read(ctx): Promise<Account> {
       const { userId } = ctx.actor;
       const [user, clusters, invitations] = await ctx.db.batch([
         ctx.db.prepare('SELECT id, name, email FROM "user" WHERE id = ?').bind(userId),
@@ -26,15 +28,16 @@ export const accountOperations = [
         ctx.db.prepare(INVITATIONS_FOR_PERSON).bind(userId),
       ]);
       const { limit, used } = await propertyUsage(ctx);
-      const { storageLimitBytes } = ctx.settings;
+      const { storageLimitBytes, contactEmail } = ctx.settings;
       return {
-        user: user?.results[0],
-        clusters: clusters?.results,
-        invitations: invitations?.results,
+        user: user?.results[0] as Account['user'],
+        clusters: (clusters?.results ?? []) as Cluster[],
+        invitations: (invitations?.results ?? []) as Invitation[],
         propertyLimit: limit,
         propertiesUsed: used,
         storageLimitBytes: storageLimitBytes === UNLIMITED ? null : storageLimitBytes,
         storageUsedBytes: await storageUsed(ctx.db, userId),
+        contactEmail,
       };
     },
   }),
@@ -51,7 +54,7 @@ export const accountOperations = [
     name: 'list_agents',
     description: 'List the AI agents this person has connected.',
     input: z.strictObject({}),
-    async read(ctx) {
+    async read(ctx): Promise<Agent[]> {
       const { results } = await ctx.db
         .prepare(
           `SELECT consent.id, c.name, consent.scopes, consent.createdAt AS connectedAt
@@ -59,7 +62,7 @@ export const accountOperations = [
            WHERE consent.userId = ? ORDER BY consent.createdAt`,
         )
         .bind(ctx.actor.userId)
-        .all<{ id: string; name: string | null; scopes: string; connectedAt: string }>();
+        .all<Omit<Agent, 'canWrite'> & { scopes: string }>();
       return results.map(({ scopes, ...agent }) => ({ ...agent, canWrite: scopes.includes(WRITE_SCOPE) }));
     },
   }),

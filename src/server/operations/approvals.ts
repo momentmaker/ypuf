@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Approval } from '../../shared/records.ts';
 import { AppError, notFound } from '../errors.ts';
 import { type ClusterOperation, clusterRead, type Operation } from '../operation.ts';
 import { requireRole, runOperation } from '../run.ts';
@@ -28,13 +29,13 @@ export const listApprovals = clusterRead({
   input: z.strictObject({ clusterId: id }),
   role: 'viewer',
   findCluster: async (_db, input) => input.clusterId,
-  async read(ctx) {
+  async read(ctx): Promise<Approval[]> {
     const { results } = await ctx.db
       .prepare(
         `${SELECT_APPROVAL} WHERE a.cluster_id = ?2 ORDER BY a.created_at DESC, a.rowid DESC LIMIT ${PAGE_SIZE}`,
       )
       .bind(ctx.now.toISOString(), ctx.clusterId)
-      .all();
+      .all<Approval>();
     return results;
   },
 });
@@ -45,11 +46,11 @@ export const getApproval = clusterRead({
   input: z.strictObject({ approvalId: id }),
   role: 'viewer',
   findCluster: (db, input) => clusterOf(db, 'approvals', input.approvalId),
-  async read(ctx, { approvalId }) {
+  async read(ctx, { approvalId }): Promise<Approval> {
     const approval = await ctx.db
       .prepare(`${SELECT_APPROVAL} WHERE a.id = ?2 AND a.cluster_id = ?3`)
       .bind(ctx.now.toISOString(), approvalId, ctx.clusterId)
-      .first();
+      .first<Approval>();
     if (!approval) throw notFound('request');
     return approval;
   },
