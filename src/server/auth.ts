@@ -1,9 +1,17 @@
 import { mcp } from '@better-auth/mcp';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
-import { emailOTP, jwt } from 'better-auth/plugins';
+import { anonymous, emailOTP, jwt } from 'better-auth/plugins';
 
 export const READ_SCOPE = 'ypuf:read';
 export const WRITE_SCOPE = 'ypuf:write';
+
+/** Where a visitor to a demo gets an account. */
+export const GUEST_PATH = '/sign-in/anonymous';
+/** Enough for a room full of people behind one address, and for starting over a few times. */
+const GUESTS_FROM_ONE_PLACE = { window: 60 * 60, max: 20 };
+const GUEST_NAME = 'Sam Rivera';
+/** Nobody can own an address at example.com, so nothing sent there reaches anyone. */
+const guestEmail = () => `sam-${crypto.randomUUID().slice(0, 8)}@example.com`;
 
 const CODE_LIFETIME_SECONDS = 600;
 
@@ -13,6 +21,8 @@ export interface AuthConfig {
   secret: string;
   sendSignInCode: (email: string, code: string) => Promise<void>;
   onUserCreated: (userId: string) => Promise<void>;
+  /** Lets anyone in without an email address. */
+  isDemo: boolean;
 }
 
 export function mcpUrl(appUrl: string): string {
@@ -25,12 +35,15 @@ export function createAuth(config: AuthConfig) {
     baseURL: config.appUrl,
     secret: config.secret,
     database: config.database,
-    rateLimit: { enabled: true, storage: 'database' },
+    rateLimit: { enabled: true, storage: 'database', customRules: { [GUEST_PATH]: GUESTS_FROM_ONE_PLACE } },
     advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } },
     databaseHooks: {
       user: { create: { after: (user) => config.onUserCreated(user.id) } },
     },
     plugins: [
+      ...(config.isDemo
+        ? [anonymous({ generateName: () => GUEST_NAME, generateRandomEmail: guestEmail })]
+        : []),
       emailOTP({
         expiresIn: CODE_LIFETIME_SECONDS,
         storeOTP: 'hashed',

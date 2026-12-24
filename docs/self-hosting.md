@@ -150,7 +150,7 @@ If a load stops partway, run the same command again with `--resume`. Until it's 
 
 > Only the copy on our own computer has been loaded so far. Nobody has tried `--remote` yet. If it doesn't match what you see, please open an issue.
 
-**Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file like `scripts/counties/made-up.example.json` and run `pnpm counties made-up <the file> --remote`. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county takes its made-up homes away, so put them back afterwards. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
+**Homes that don't exist.** To show ypuf to people without showing anyone's real house, list some in a file and run `pnpm counties made-up <the file> --remote`. `scripts/counties/made-up.example.json` has the demo's three rentals. Each one gets 15 neighbors. `marketValue` is what the county says, and `similarHomes` is where the middle of the neighbors ends up. Running it again replaces them. Loading a real county takes its made-up homes away, so put them back afterwards. `taxYear` only counts for a county you haven't loaded; otherwise they take the year of the real ones.
 
 ## Update it
 

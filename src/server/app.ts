@@ -1,9 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { z } from 'zod';
+import { DEMO_ASK_IDS } from '../shared/demo.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
 import { type Auth, createAuth } from './auth.ts';
-import type { AccountContext, Actor, EmailMessage } from './context.ts';
+import { type AppDependencies, baseContext, demoContext, type Env } from './base-context.ts';
+import type { AccountContext, Actor } from './context.ts';
+import { homeOf } from './demo/account.ts';
+import { answerAsk } from './demo/asks.ts';
+import { welcomeGuest } from './demo/guests.ts';
+import { openStage } from './demo/stage.ts';
 import { signInEmail } from './email.ts';
 import { AppError, type ErrorCode } from './errors.ts';
 import { execute } from './execute.ts';
@@ -14,13 +21,6 @@ import { handleAgentRequest } from './mcp.ts';
 import { readSettings } from './settings.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { checkAddress } from './taxes/public-check.ts';
-import { createVault } from './vault.ts';
-
-export type Env = Cloudflare.Env;
-
-export interface AppDependencies {
-  sendEmail: (env: Env, message: EmailMessage) => Promise<void>;
-}
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_input: 400,
@@ -35,7 +35,7 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
 /** The period of the CHECKS limit in cloudflare.config.ts. */
 const CHECK_PERIOD_SECONDS = 60;
 
-export function createApp({ sendEmail }: AppDependencies) {
+export function createApp(dependencies: AppDependencies) {
   const app = new Hono<{ Bindings: Env }>();
   const auths = new WeakMap<Env, Auth>();
   const signInEmails = new AsyncLocalStorage<{ problem: AppError | null }>();
@@ -48,8 +48,13 @@ export function createApp({ sendEmail }: AppDependencies) {
       appUrl: env.APP_URL,
       secret: env.BETTER_AUTH_SECRET,
       onUserCreated: (userId) => onUserCreated(env.DB, userId, new Date()),
+      isDemo: readSettings(env).isDemo,
       sendSignInCode: async (email, code) => {
         const outcome = signInEmails.getStore() ?? { problem: null };
+        if (readSettings(env).isDemo) {
+          outcome.problem = new AppError('forbidden', 'Nobody signs in to the demo. Just open it.');
+          return;
+        }
         if (!(await mayComeIn(env.DB, email.toLowerCase(), readSettings(env).people))) {
           outcome.problem = new AppError(
             'forbidden',
@@ -58,7 +63,7 @@ export function createApp({ sendEmail }: AppDependencies) {
           return;
         }
         try {
-          await sendEmail(env, signInEmail(env.APP_URL, email, code));
+          await dependencies.sendEmail(env, signInEmail(env.APP_URL, email, code));
         } catch (error) {
           outcome.problem = new AppError(
             'unavailable',
@@ -72,24 +77,11 @@ export function createApp({ sendEmail }: AppDependencies) {
     return auth;
   }
 
-  function baseContext(env: Env): Omit<AccountContext, 'actor'> {
-    return {
-      db: env.DB,
-      counties: env.COUNTIES ?? null,
-      files: env.FILES,
-      settings: readSettings(env),
-      now: new Date(),
-      sendEmail: (message) => sendEmail(env, message),
-      vault: createVault(env.BETTER_AUTH_SECRET),
-      sendToBucket: (request) => fetch(request),
-    };
-  }
-
   async function signedInContext(env: Env, headers: Headers): Promise<AccountContext> {
     const session = await authFor(env).api.getSession({ headers });
     if (!session) throw new AppError('unauthenticated', 'Sign in first.');
     const actor: Actor = { userId: session.user.id, agentName: null, canWrite: true };
-    return { ...baseContext(env), actor };
+    return { ...baseContext(env, dependencies), actor };
   }
 
   app.use('/api/*', async (c, next) => {
@@ -113,10 +105,7 @@ export function createApp({ sendEmail }: AppDependencies) {
   app.all('/.well-known/oauth-protected-resource/*', (c) => authFor(c.env).handler(c.req.raw));
 
   app.post('/api/op/:name', async (c) => {
-    const origin = c.req.header('origin');
-    if (origin !== undefined && origin !== new URL(c.env.APP_URL).origin) {
-      throw new AppError('forbidden', 'This request came from another site.');
-    }
+    refuseOtherSites(c.env, c.req.raw);
     const ctx = await signedInContext(c.env, c.req.raw.headers);
     const result = await execute(ctx, c.req.param('name'), await readJson(c.req.raw));
     return c.json(result);
@@ -144,7 +133,7 @@ export function createApp({ sendEmail }: AppDependencies) {
   );
 
   app.put('/api/uploads/:token', async (c) =>
-    c.json(await receiveUpload(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),
+    c.json(await receiveUpload(baseContext(c.env, dependencies), c.req.param('token'), c.req.raw.body), 201),
   );
 
   /** Anyone may ask, so each network address gets a few a minute. It is a POST to keep addresses out of the logs. */
@@ -161,10 +150,26 @@ export function createApp({ sendEmail }: AppDependencies) {
   app.get('/api/unit/:token', async (c) => c.json(await readSticker(c.env.DB, c.req.param('token'))));
 
   app.post('/api/unit/:token/reports', async (c) =>
-    c.json(await receiveReport(baseContext(c.env), c.req.param('token'), c.req.raw.body), 201),
+    c.json(await receiveReport(baseContext(c.env, dependencies), c.req.param('token'), c.req.raw.body), 201),
   );
 
-  app.all('/mcp', (c) => handleAgentRequest(authFor(c.env), baseContext(c.env), c.req.raw));
+  app.get('/api/site', (c) => c.json({ isDemo: readSettings(c.env).isDemo }));
+
+  app.post('/api/demo', async (c) =>
+    welcomeGuest(demoContext(c.env, dependencies), authFor(c.env), c.req.raw),
+  );
+
+  app.post('/api/demo/ask', async (c) => {
+    refuseOtherSites(c.env, c.req.raw);
+    const base = demoContext(c.env, dependencies);
+    const { actor } = await signedInContext(c.env, c.req.raw.headers);
+    const asked = z.object({ ask: z.enum(DEMO_ASK_IDS) }).safeParse(await readJson(c.req.raw));
+    if (!asked.success) throw new AppError('invalid_input', 'The demo’s AI doesn’t know that one.');
+    const stage = openStage(base, await homeOf(base.db, actor.userId));
+    return c.json(await answerAsk(stage, asked.data.ask));
+  });
+
+  app.all('/mcp', (c) => handleAgentRequest(authFor(c.env), baseContext(c.env, dependencies), c.req.raw));
 
   app.onError((error, c) => {
     if (error instanceof AppError) {
@@ -175,6 +180,13 @@ export function createApp({ sendEmail }: AppDependencies) {
   });
 
   return app;
+}
+
+function refuseOtherSites(env: Env, request: Request): void {
+  const origin = request.headers.get('origin');
+  if (origin !== null && origin !== new URL(env.APP_URL).origin) {
+    throw new AppError('forbidden', 'This request came from another site.');
+  }
 }
 
 /** Requiring JSON means a form on another site cannot make a signed-in person's browser send this. */

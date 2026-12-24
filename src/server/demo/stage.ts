@@ -1,0 +1,73 @@
+import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
+import { execute } from '../execute.ts';
+import { receiveUpload } from '../files.ts';
+import { receiveReport } from '../sticker.ts';
+import type { DemoBase } from './account.ts';
+import type { Place } from './copy.ts';
+
+type Input = Record<string, unknown>;
+
+/** Runs one of ypuf's own operations, so that the sample can't hold anything a real account couldn't. */
+export type Do = <Result = { id: string }>(operation: string, input?: Input) => Promise<Result>;
+
+/** The scripted AI's name, wherever ypuf says who did something. */
+export const DEMO_AGENT = 'Demo AI';
+
+export interface Stage {
+  clusterId: string;
+  /** The date this many days from today. Negative for the past. */
+  day: (days: number) => string;
+  /** Acts as the landlord, that many days ago. */
+  landlord: (daysAgo?: number) => Do;
+  /** Acts as the landlord's AI, that many days ago. */
+  agent: (daysAgo?: number) => Do;
+  /** Adds one of the pictures in public/demo as a file. `place` says what it belongs to. */
+  addPicture: (
+    picture: string,
+    kind: string,
+    name: string,
+    place: Input,
+    daysAgo?: number,
+  ) => Promise<string>;
+  /** Reports a repair the way a tenant does: by scanning the sticker. */
+  reportFromSticker: (token: string, report: Input, pictures: string[], daysAgo: number) => Promise<void>;
+}
+
+export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
+  const today = base.now.toISOString().slice(0, 10);
+  const baseAt = (daysAgo: number): DemoBase => ({
+    ...base,
+    now: new Date(base.now.getTime() - daysAgo * MS_PER_DAY),
+  });
+  const act =
+    (agentName: string | null) =>
+    (daysAgo = 0): Do =>
+    (operation, input = {}) =>
+      execute(
+        { ...baseAt(daysAgo), actor: { userId, agentName, canWrite: true } },
+        operation,
+        input,
+      ) as Promise<never>;
+  const landlord = act(null);
+  const send = async (uploadUrl: string, picture: string, daysAgo: number) => {
+    const token = uploadUrl.split('/').at(-1) ?? '';
+    const { id } = await receiveUpload(baseAt(daysAgo), token, await base.readPicture(picture));
+    return id;
+  };
+  return {
+    clusterId,
+    day: (days) => daysAfter(today, days),
+    landlord,
+    agent: act(DEMO_AGENT),
+    async addPicture(picture, kind, name, place, daysAgo = 0) {
+      const input = { clusterId, kind, name, ...place };
+      const { uploadUrl } = await landlord(daysAgo)<{ uploadUrl: string }>('create_upload', input);
+      return send(uploadUrl, picture, daysAgo);
+    },
+    async reportFromSticker(token, report, pictures, daysAgo) {
+      const body = new Response(JSON.stringify({ ...report, photos: pictures.length })).body;
+      const { photoUploads } = await receiveReport(baseAt(daysAgo), token, body);
+      await Promise.all(photoUploads.map((url, i) => send(url, pictures[i] ?? '', daysAgo)));
+    },
+  };
+}

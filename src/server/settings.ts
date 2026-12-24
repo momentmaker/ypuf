@@ -13,6 +13,8 @@ export interface Settings {
   emailFrom: string;
   /** Where emailed receipts arrive. Null when email isn't set up to come in. */
   inboxDomain: string | null;
+  /** Anyone may look around in made-up rentals, and nothing leaves: no email goes out, and no backup. */
+  isDemo: boolean;
 }
 
 type SettingVars = Record<
@@ -23,7 +25,8 @@ type SettingVars = Record<
   | 'PEOPLE'
   | 'CONTACT_EMAIL'
   | 'EMAIL_FROM'
-  | 'INBOX_DOMAIN',
+  | 'INBOX_DOMAIN'
+  | 'DEMO',
   string
 >;
 
@@ -46,5 +49,6 @@ export function readSettings(vars: SettingVars): Settings {
     contactEmail: vars.CONTACT_EMAIL || null,
     emailFrom: vars.EMAIL_FROM,
     inboxDomain: vars.INBOX_DOMAIN || null,
+    isDemo: vars.DEMO === 'on',
   };
 }

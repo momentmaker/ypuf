@@ -1,0 +1,34 @@
+/** What a visitor can ask the demo's scripted AI. */
+export const DEMO_ASKS = {
+  week: 'What needs me this week?',
+  sink: 'Priya’s sink leaks. Get it handled.',
+  bank: 'Go through my bank lines.',
+  receipt: 'There’s a receipt in the pile. File it.',
+  deposit: 'Tom moved out. What do I do about his deposit?',
+  listing: 'Get the ad for Unit C ready to post.',
+  quote: 'Is the water heater quote fair?',
+  renewal: 'Dana and Lee’s lease ends soon. Offer them another year.',
+} as const;
+
+export type DemoAskId = keyof typeof DEMO_ASKS;
+
+export const DEMO_ASK_IDS = Object.keys(DEMO_ASKS) as [DemoAskId, ...DemoAskId[]];
+
+export interface DemoStep {
+  /** The operation it ran, by the name every AI sees. */
+  tool: string;
+  words: string;
+}
+
+export interface DemoAnswer {
+  steps: DemoStep[];
+  says: string;
+  /** Where to see what it did, or to say yes. */
+  next: { to: string; label: string } | null;
+  /** It waits for the visitor's yes, and nothing has gone out. */
+  isWaiting: boolean;
+}
+
+export interface Site {
+  isDemo: boolean;
+}

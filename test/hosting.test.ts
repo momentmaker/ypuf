@@ -16,6 +16,8 @@ describe('the settings of an install', () => {
   it('has no limits unless the owner sets them, because it is their own', () => {
     expect(parse()).toEqual({
       ...HOSTING,
+      name: 'ypuf',
+      isDemo: '',
       people: 'owner@example.com',
       countiesDatabaseId: null,
       contactEmail: '',

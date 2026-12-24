@@ -1,0 +1,231 @@
+import type { ExpenseList } from '../../shared/records.ts';
+import { buyHomes, type Homes, LATE_DAYS, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
+import { spokenDay } from './spoken.ts';
+import type { Stage } from './stage.ts';
+import { firstDayOfBooks, sortTheBank } from './year.ts';
+
+/**
+ * The made-up rentals that every visitor gets. Each feature has something in the middle of happening, so that there is
+ * something to do on every page.
+ */
+export async function tellStory(stage: Stage): Promise<void> {
+  const homes = await buyHomes(stage);
+  const leases = await moveTenantsIn(stage, homes, firstDayOfBooks(stage.day(0)));
+  await fixThings(stage, homes);
+  await sortTheBank(stage, homes, leases);
+  await Promise.all([
+    keepReceipts(stage),
+    billsComeIn(stage, homes),
+    walkThrough(stage, leases),
+    advertise(stage, homes),
+    bringInOldRecords(stage),
+    askForRent(stage, leases),
+  ]);
+}
+
+async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }: Homes): Promise<void> {
+  const { day, landlord, reportFromSticker } = stage;
+  const fixed = async (daysAgo: number, repair: Record<string, unknown>, cost: string) => {
+    const act = landlord(daysAgo);
+    const { id: repairId } = await act('create_repair', repair);
+    await act('finish_repair', { repairId, doneOn: day(-daysAgo), cost });
+  };
+  await fixed(
+    7,
+    {
+      propertyId: properties.fourth,
+      unitId: units.d,
+      title: 'Garbage disposal jammed',
+      job: 'appliance_repair',
+      vendorId: vendors.plumber,
+      reportedBy: 'Elena Cruz',
+    },
+    '185.00',
+  );
+  await fixed(
+    96,
+    {
+      propertyId: properties.oakline,
+      title: 'Garage door won’t close',
+      job: 'garage_door',
+      vendorId: vendors.handyman,
+      reportedBy: 'Dana Ruiz',
+    },
+    '240.00',
+  );
+  await landlord(4)('create_repair', {
+    propertyId: properties.cedar,
+    title: 'Old water heater needs replacing',
+    details: '14 years old, and there’s rust at the bottom. No leak yet.',
+    job: 'water_heater_new',
+    vendorId: vendors.plumber,
+    quote: '1780.00',
+    scheduledOn: day(3),
+    arrival: 'between 9 and noon',
+  });
+  await reportFromSticker(
+    tokenInB,
+    {
+      title: 'Water under the kitchen sink',
+      details: 'It drips when the faucet runs. I put a bucket under it.',
+      isUrgent: false,
+      name: 'Priya',
+      contact: '(512) 555-0186',
+    },
+    ['sink-leak.jpg'],
+    0.2,
+  );
+}
+
+/** Which expenses have a picture of their receipt, by who was paid. */
+const RECEIPTS: Record<string, string> = {
+  'Smoke alarms and batteries': 'receipt-hardware.jpg',
+  'Ants, inside and out': 'receipt-pest.jpg',
+  'Garbage disposal jammed': 'receipt-plumber.jpg',
+  'Fence boards and posts': 'receipt-lumber.jpg',
+};
+
+async function keepReceipts({ clusterId, landlord, addPicture }: Stage): Promise<void> {
+  const { expenses } = await landlord()<ExpenseList>('list_expenses', {
+    clusterId,
+    limit: 500,
+  });
+  const receipts = expenses.flatMap(({ id, description }) => {
+    const picture = RECEIPTS[description ?? ''];
+    return picture ? [{ id, picture, name: description ?? '' }] : [];
+  });
+  await Promise.all(
+    receipts.map(({ id, picture, name }) => addPicture(picture, 'receipt', name, { expenseId: id }, 5)),
+  );
+  await addPicture('receipt-paint.jpg', 'receipt', 'Paint store', {}, 1);
+}
+
+async function billsComeIn({ day, landlord }: Stage, { properties }: Homes): Promise<void> {
+  const act = landlord(10);
+  await act('create_bill', {
+    propertyId: properties.cedar,
+    title: 'HOA dues',
+    category: 'other',
+    dueOn: day(8),
+    amount: '285.00',
+  });
+  await act('create_bill', {
+    propertyId: properties.oakline,
+    title: 'Landlord insurance',
+    category: 'insurance',
+    dueOn: day(19),
+    amount: '2210.00',
+  });
+}
+
+const ROOMS = [
+  { room: 'Living room', picture: 'living.jpg', in: 'Clean. New blinds.', out: 'Clean. Small nail holes.' },
+  {
+    room: 'Kitchen',
+    picture: 'kitchen.jpg',
+    in: 'Clean. Everything works.',
+    out: 'Clean. Everything works.',
+  },
+  { room: 'Bedroom', picture: 'bedroom.jpg', in: 'Clean. Window is fine.', out: 'Window pane is cracked.' },
+];
+
+async function walkThrough({ landlord, addPicture }: Stage, { tom }: Leases): Promise<void> {
+  for (const { room, picture, ...notes } of ROOMS) {
+    for (const moment of ['in', 'out'] as const) {
+      const isBroken = moment === 'out' && room === 'Bedroom';
+      const daysAgo = moment === 'in' ? 58 : TOM_LEFT_DAYS_AGO;
+      await landlord(daysAgo)('note_condition', { leaseId: tom, moment, room, note: notes[moment] });
+      const seen = isBroken ? 'bedroom-cracked.jpg' : picture;
+      await addPicture(seen, 'photo', room, { leaseId: tom, moment, room }, daysAgo);
+    }
+  }
+}
+
+const PHOTOS = [
+  ['fourth-front.jpg', 'Front'],
+  ['living.jpg', 'Living room'],
+  ['kitchen.jpg', 'Kitchen'],
+  ['bedroom.jpg', 'Bedroom'],
+  ['bath.jpg', 'Bath'],
+] as const;
+
+async function advertise({ day, landlord, addPicture }: Stage, { properties, units }: Homes): Promise<void> {
+  const photoIds: string[] = [];
+  for (const [picture, name] of PHOTOS) {
+    photoIds.push(await addPicture(picture, 'photo', name, { propertyId: properties.fourth }, 9));
+  }
+  await landlord(9)('create_listing', {
+    propertyId: properties.fourth,
+    unitId: units.c,
+    headline: 'Bright two bedroom near downtown Round Rock',
+    description:
+      'Upstairs two bedroom, one bath, with a new range and blinds. The living room gets the morning sun. Perfect for a young couple.',
+    rent: '1525.00',
+    deposit: '1525.00',
+    availableOn: day(9),
+    leaseMonths: 12,
+    parking: 'One covered spot, one open',
+    laundry: 'Hookups in the unit',
+    photoIds,
+  });
+  const lastTime = await landlord(230)('create_listing', {
+    propertyId: properties.cedar,
+    headline: 'Three bedroom townhouse with a garage',
+    description: 'Three bedrooms, two and a half baths, and a fenced patio. Built in 2016.',
+    rent: '2195.00',
+    deposit: '2195.00',
+    availableOn: day(-215),
+    leaseMonths: 12,
+  });
+  const post = await landlord(230)('record_listing_post', {
+    listingId: lastTime.id,
+    site: 'Zillow',
+    postedOn: day(-230),
+  });
+  await landlord(216)('update_listing_post', { postId: post.id, takenDownOn: day(-216) });
+}
+
+/** What the AI found in last year's shoebox. Nothing counts until the visitor says so. */
+async function bringInOldRecords({ clusterId, day, agent }: Stage): Promise<void> {
+  const year = Number(day(0).slice(0, 4)) - 2;
+  const row = (line: number, expense: Record<string, unknown>) => ({
+    source: `Old rentals.xlsx, row ${line}`,
+    ...expense,
+  });
+  await agent(2)('draft_records', {
+    clusterId,
+    expenses: [
+      row(14, {
+        spentOn: `${year}-03-09`,
+        amount: '129.99',
+        category: 'supplies',
+        vendor: 'Pecan Hardware',
+        description: 'Door locks',
+      }),
+      row(15, {
+        spentOn: `${year}-05-22`,
+        amount: '610.00',
+        category: 'repairs',
+        vendor: 'Hill Country Air',
+        description: 'AC tune-up and a new capacitor',
+      }),
+      row(19, {
+        spentOn: `${year}-10-03`,
+        amount: '88.00',
+        category: 'cleaning_maintenance',
+        vendor: 'Lone Star Pest',
+        description: 'Wasps on the patio',
+      }),
+    ],
+  });
+}
+
+/** The AI wrote to a late tenant. It waits for the visitor's yes. */
+async function askForRent({ agent, day }: Stage, { marcus }: Leases): Promise<void> {
+  const { id: messageId } = await agent(0.1)('draft_message', {
+    leaseId: marcus,
+    subject: 'Rent for Unit A',
+    body: `Hi Marcus,\n\nA quick note that this month’s rent of $1,450.00 hasn’t come in yet. It was due on ${spokenDay(day(-LATE_DAYS.marcus))}.\n\nIf you already sent it, thank you, and please ignore this. If something came up, write back and tell me when I can expect it.\n\nThank you,\nSam`,
+  });
+  await agent(0.1)('send_message', { messageId });
+}

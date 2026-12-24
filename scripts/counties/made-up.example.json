@@ -3,39 +3,39 @@
   "homes": [
     {
       "county": "travis",
-      "address": "1200 Imaginary Oak Ln",
+      "address": "2210 Oakline Ave",
       "city": "Austin",
-      "zip": "78799",
+      "zip": "78704",
       "building": "house",
-      "livingArea": 1840,
-      "yearBuilt": 1996,
-      "landValue": 150000,
-      "marketValue": 462000,
-      "similarHomes": 415000
+      "livingArea": 1480,
+      "yearBuilt": 1998,
+      "landValue": 190000,
+      "marketValue": 487000,
+      "similarHomes": 438000
     },
     {
       "county": "williamson",
-      "address": "77 Pretend Creek Dr",
+      "address": "815 Fourth St",
       "city": "Round Rock",
-      "zip": "78699",
-      "building": "duplex",
-      "livingArea": 2180,
+      "zip": "78664",
+      "building": "three_or_more",
+      "livingArea": 3440,
       "yearBuilt": 1984,
-      "landValue": 96000,
-      "marketValue": 398000,
-      "similarHomes": 371000
+      "landValue": 160000,
+      "marketValue": 742000,
+      "similarHomes": 698000
     },
     {
       "county": "williamson",
-      "address": "310 Nowhere St",
+      "address": "118 Cedar Bend",
       "city": "Georgetown",
-      "zip": "78699",
-      "building": "house",
-      "livingArea": 1420,
-      "yearBuilt": 2004,
-      "landValue": 88000,
-      "marketValue": 291000,
-      "similarHomes": 297000
+      "zip": "78626",
+      "building": "townhouse",
+      "livingArea": 1610,
+      "yearBuilt": 2016,
+      "landValue": 72000,
+      "marketValue": 341000,
+      "similarHomes": 348000
     }
   ]
 }

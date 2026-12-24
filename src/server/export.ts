@@ -9,7 +9,7 @@ import { toCsv } from './csv.ts';
 import { type ContentType, FILE_TYPES } from './files.ts';
 
 /** Each of these has a cluster_id column and is exported whole. */
-const CLUSTER_TABLES = [
+export const CLUSTER_TABLES = [
   'invitations',
   'owners',
   'properties',
@@ -65,6 +65,7 @@ export const NOT_EXPORTED = [
   'backed_up_files',
   'inboxes',
   'tax_checks',
+  'demo_accounts',
 ];
 
 type Row = Record<string, string | number | null>;
