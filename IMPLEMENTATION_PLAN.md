@@ -175,5 +175,6 @@ Moving money, tenant screening, legal advice, filing on anyone's behalf, full do
 - [x] An address for "I need more than 3 properties" emails: upgrade@ypuf.com (2026-12-24).
 - [ ] Make sure upgrade@ypuf.com actually receives mail before launch.
 - [ ] The storage limit per account (1 GB proposed).
-- [ ] Workers Paid ($5/month) before launch: the free plan can only email addresses verified in your own Cloudflare account, so sign-in codes for other people need it.
+- [ ] A Resend account with ypuf.com verified, and its API key stored as a secret. It sends the sign-in emails (100 a day are free).
+- [ ] Decide on Workers Paid ($5/month). Only the backup email needs it: the free plan can only email addresses verified in your own Cloudflare account.
 - [ ] Privacy policy and terms before anyone else's tenant data goes into the hosted version.

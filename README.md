@@ -2,14 +2,17 @@
 
 **your property, unf\*ed.** Open-source software for landlords who manage their own rentals, built so your own AI agent can run all of it.
 
-> Early days. The core works and is tested. There are no screens yet, and it isn't hosted anywhere.
+> Early days. It works on your own computer, and it isn't hosted anywhere yet.
 
 ## What works today
 
+- **Your street.** Each rental is a house drawn in its real colors under the real sky of its town. A lit window means that house needs you: a bill, a missing receipt, or a question from your AI. Handle it and the light goes out.
+- **Expenses you can type like a spreadsheet**, and totals laid out like Schedule E. Every total opens to its rows.
+- **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
+- **Bills** with due dates. Paying one records the expense.
 - **Properties and owners**, grouped into clusters you can share. Owners can be people or LLCs, with shares.
 - **Roles.** Viewers see, managers add and edit, admins delete and invite.
-- **Expenses** by IRS Schedule E line, with improvements kept apart.
-- **Receipts, photos, and documents** (JPEG, PNG, WebP, HEIC, PDF).
+- **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Deleting, inviting, and changing access wait for you to approve them.
 - **A full export.** One ZIP with spreadsheets, a complete data file, and every file you stored.
 
@@ -27,20 +30,24 @@ pnpm db:local
 pnpm dev
 ```
 
-Emails aren't sent while developing. The sign-in code appears in the terminal.
+Then open http://localhost:8787. Emails aren't sent while developing. The sign-in code appears in the terminal.
 
 ## Commands
 
 | Command                                      | What it does                         |
 | -------------------------------------------- | ------------------------------------ |
-| `pnpm check`                                 | Lint, types, and tests               |
+| `pnpm check`                                 | Lint, types, tests, and build        |
+| `pnpm db:local`                              | Update the database on your computer |
+| `pnpm db:remote`                             | Update the hosted database           |
 | `pnpm set-limit sam@example.com 10 --remote` | Let one account hold more properties |
 
 `PROPERTY_LIMIT` in `cloudflare.config.ts` sets how many properties each account gets. Self-hosting? Set it to `"unlimited"`, and change `CONTACT_EMAIL` to your own address.
 
+A step-by-step guide to hosting your own comes with the first public release. The settings are all in `cloudflare.config.ts`. Sign-in emails go through [Resend](https://resend.com) when you set a `RESEND_API_KEY` secret, with Cloudflare's own email as the backup.
+
 ## How it fits together
 
-Everything ypuf can do is one list of operations in `src/server/operations`. The website and agents both call that list, so permissions, approvals, and the activity log work the same for both.
+Everything ypuf can do is one list of operations in `src/server/operations`. The website and agents both call that list, so permissions, approvals, and the activity log work the same for both. The website is in `src/client`, and what both sides share is in `src/shared`.
 
 ## License
 
