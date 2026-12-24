@@ -194,6 +194,8 @@ export interface Lease {
   openSince: string | null;
   isLate: boolean;
   nextRentOn: string | null;
+  /** The rent that came due this month, and how much of it is paid. */
+  thisMonth: { due: string; paid: string };
   deadlines: Deadline[];
 }
 
@@ -274,6 +276,8 @@ export interface BankLineRecord {
   suggestion: Suggestion | null;
   /** What a booked line became, such as "Rent from Dana Ruiz". */
   record: string | null;
+  rentEntryId: string | null;
+  expenseId: string | null;
 }
 
 export interface FileRecord {

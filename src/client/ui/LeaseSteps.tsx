@@ -1,0 +1,229 @@
+import { type FormEvent, type ReactNode, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { daysAfter } from '../../shared/dates.ts';
+import { dollars, fromCents, toCents } from '../../shared/money.ts';
+import type { LeaseDetail } from '../../shared/records.ts';
+import { op } from '../api.ts';
+import { type Action, useAction } from '../data.ts';
+import { readAmount } from '../format.ts';
+import { depositLetter } from '../letters.ts';
+import { typedPrice } from '../rent.ts';
+import { Field, Problem } from './Field.tsx';
+
+interface StepProps {
+  lease: LeaseDetail;
+  today: string;
+  onClose: () => void;
+}
+
+interface StepFormProps {
+  save: Action<[]>;
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+function StepForm({ save, label, onClose, children }: StepFormProps) {
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void save.run();
+  };
+  return (
+    <form className="inline-form" onSubmit={submit}>
+      {children}
+      <div className="form-actions">
+        <button type="submit" className="button" disabled={save.isBusy}>
+          {save.isBusy ? 'Saving…' : label}
+        </button>
+        <button type="button" className="text-button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      <Problem error={save.error} />
+    </form>
+  );
+}
+
+const yearAfter = (day: string) => daysAfter(`${Number(day.slice(0, 4)) + 1}${day.slice(4)}`, -1);
+
+export function RenewForm({ lease, today, onClose }: StepProps) {
+  const navigate = useNavigate();
+  const [startsOn, setStartsOn] = useState(lease.endsOn === null ? today : daysAfter(lease.endsOn, 1));
+  const [endsOn, setEndsOn] = useState(yearAfter(startsOn));
+  const [rent, setRent] = useState(lease.rent);
+  const save = useAction(async () => {
+    const { id } = await op('renew_lease', {
+      leaseId: lease.id,
+      startsOn,
+      endsOn: endsOn || null,
+      rent: typedPrice(rent, 'rent'),
+    });
+    navigate(`/leases/${id}`);
+  });
+  return (
+    <StepForm save={save} label="Renew it" onClose={onClose}>
+      <Field label="New term starts">
+        {(ids) => (
+          <input
+            {...ids}
+            type="date"
+            required
+            value={startsOn}
+            onChange={(event) => setStartsOn(event.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Ends" hint="Leave empty for month to month.">
+        {(ids) => (
+          <input
+            {...ids}
+            type="date"
+            min={startsOn}
+            value={endsOn}
+            onChange={(event) => setEndsOn(event.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Rent a month">
+        {(ids) => (
+          <input
+            {...ids}
+            className="amount"
+            inputMode="decimal"
+            required
+            value={rent}
+            onChange={(event) => setRent(event.target.value)}
+          />
+        )}
+      </Field>
+    </StepForm>
+  );
+}
+
+export function MoveOutForm({ lease, today, onClose }: StepProps) {
+  const [movedOutOn, setMovedOutOn] = useState(today);
+  const [address, setAddress] = useState('');
+  const save = useAction(async () => {
+    const forwardingAddress = address.trim() || null;
+    await op('end_lease', { leaseId: lease.id, movedOutOn, forwardingAddress });
+    onClose();
+  });
+  return (
+    <StepForm save={save} label="Save the move-out" onClose={onClose}>
+      <Field label="The day they gave it back">
+        {(ids) => (
+          <input
+            {...ids}
+            type="date"
+            required
+            value={movedOutOn}
+            onChange={(event) => setMovedOutOn(event.target.value)}
+          />
+        )}
+      </Field>
+      <Field label="Where to send the deposit" className="wide">
+        {(ids) => (
+          <input
+            {...ids}
+            maxLength={300}
+            autoComplete="off"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+        )}
+      </Field>
+    </StepForm>
+  );
+}
+
+interface Kept {
+  key: string;
+  what: string;
+  amount: string;
+}
+
+const nothingKept = (): Kept => ({ key: crypto.randomUUID(), what: '', amount: '' });
+
+export function DepositForm({ lease, today, sender, onClose }: StepProps & { sender: string }) {
+  const [settledOn, setSettledOn] = useState(today);
+  const [kept, setKept] = useState<Kept[]>([]);
+  const [hasLetter, setLetter] = useState(true);
+  const typedCents = kept.reduce((sum, { amount }) => sum + toCents(readAmount(amount) ?? '0'), 0);
+  const change = (key: string, part: Partial<Kept>) =>
+    setKept((all) => all.map((one) => (one.key === key ? { ...one, ...part } : one)));
+  const save = useAction(async () => {
+    const deductions = kept.map(({ what, amount }) => ({ what, amount: typedPrice(amount, 'amount') }));
+    await op('settle_deposit', { leaseId: lease.id, settledOn, deductions });
+    if (hasLetter) {
+      await op('draft_message', {
+        leaseId: lease.id,
+        ...depositLetter({ lease, sender, today }, deductions),
+      });
+    }
+    onClose();
+  });
+  return (
+    <StepForm save={save} label="Settle it" onClose={onClose}>
+      <p className="wide">
+        Send back <strong>{dollars(fromCents(toCents(lease.deposit) - typedCents))}</strong> of{' '}
+        {dollars(lease.deposit)}. Normal wear is not something you can keep money for.
+      </p>
+      {kept.map(({ key, what, amount }) => (
+        <div key={key} className="wide kept">
+          <Field label="What you keep money for">
+            {(ids) => (
+              <input
+                {...ids}
+                required
+                maxLength={200}
+                autoComplete="off"
+                value={what}
+                // biome-ignore lint/a11y/noAutofocus: the person just added this line
+                autoFocus
+                onChange={(event) => change(key, { what: event.target.value })}
+              />
+            )}
+          </Field>
+          <Field label="Amount">
+            {(ids) => (
+              <input
+                {...ids}
+                className="amount"
+                required
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={(event) => change(key, { amount: event.target.value })}
+              />
+            )}
+          </Field>
+          <button
+            type="button"
+            className="text-button quiet"
+            onClick={() => setKept((all) => all.filter((one) => one.key !== key))}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <button type="button" className="text-button" onClick={() => setKept((all) => [...all, nothingKept()])}>
+        {kept.length === 0 ? 'Keep some of it' : 'Keep something else'}
+      </button>
+      <Field label="Settled on" className="wide">
+        {(ids) => (
+          <input
+            {...ids}
+            type="date"
+            required
+            value={settledOn}
+            onChange={(event) => setSettledOn(event.target.value)}
+          />
+        )}
+      </Field>
+      <label className="check wide">
+        <input type="checkbox" checked={hasLetter} onChange={(event) => setLetter(event.target.checked)} />
+        Write the letter that lists it all, for me to check and send
+      </label>
+    </StepForm>
+  );
+}

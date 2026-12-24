@@ -6,7 +6,7 @@ import type { ApprovalDetail } from '../../shared/records.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { dayName, dayOf, deadline, fileSize, localDate, plural } from '../format.ts';
+import { dayName, dayOf, deadline, fileSize, listOf, localDate, plural } from '../format.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { Problem } from '../ui/Field.tsx';
@@ -27,6 +27,7 @@ const ACTS: Record<string, string> = {
   leave_cluster: 'Leave it',
   remove_member: 'Remove them',
   revoke_invitation: 'Take it back',
+  send_message: 'Email it',
   transfer_property: 'Transfer it',
 };
 
@@ -114,7 +115,7 @@ interface AboutProps {
 
 /** The record itself, so nobody has to say yes to a summary. */
 function About({ approval, propertyName, today }: AboutProps) {
-  const { clusterId, propertyId, expense, bill, file } = approval;
+  const { clusterId, propertyId, expense, bill, file, message } = approval;
   const facts: [string, ReactNode][] = [];
   if (file) {
     facts.push([
@@ -149,6 +150,9 @@ function About({ approval, propertyName, today }: AboutProps) {
       ],
       ['Receipts', fileCount === 0 ? 'None' : plural(fileCount, 'receipt')],
     );
+  }
+  if (message) {
+    facts.push(['To', listOf(message.to)], ['Subject', message.subject], ['Message', message.body]);
   }
   if (bill) {
     facts.push(

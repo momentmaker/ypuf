@@ -340,6 +340,8 @@ export const bankOperations = [
           status: isOpen(row) ? 'open' : row.isIgnored ? 'ignored' : 'booked',
           suggestion: suggestions.get(row.id) ?? null,
           record: recordOf(row),
+          rentEntryId: row.rentEntryId,
+          expenseId: row.expenseId,
         })),
         open: open ?? 0,
       };

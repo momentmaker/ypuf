@@ -6,16 +6,21 @@ import type {
   Approval,
   ApprovalDetail,
   Backup,
+  BankLineList,
   Bill,
   DraftList,
   ExpenseList,
   FileKind,
   FileRecord,
+  Lease,
+  LeaseDetail,
   ListedFile,
   MemberList,
+  Moment,
   Owner,
   Property,
   PropertyWithOwners,
+  RentReceived,
   UploadLink,
   YearSummary,
 } from '../shared/records.ts';
@@ -29,6 +34,10 @@ export interface Reads {
   list_expenses: ExpenseList;
   summarize_expenses: YearSummary;
   list_bills: Bill[];
+  list_leases: Lease[];
+  get_lease: LeaseDetail;
+  summarize_rent: RentReceived;
+  list_bank_lines: BankLineList;
   list_files: ListedFile[];
   get_approval: ApprovalDetail;
   list_approvals: Approval[];
@@ -101,6 +110,9 @@ interface UploadOptions {
   kind: FileKind;
   propertyId?: string;
   expenseId?: string;
+  leaseId?: string;
+  moment?: Moment;
+  room?: string;
 }
 
 export async function upload(file: File, options: UploadOptions): Promise<FileRecord> {

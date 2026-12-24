@@ -19,6 +19,7 @@ import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { NeedAction } from '../ui/NeedAction.tsx';
+import { Renting } from '../ui/Renting.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
@@ -58,6 +59,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
     >
       <div className="columns">
         <div>
+          <Renting property={property} today={today} canWrite={canWrite} />
           <Bills
             clusterId={clusterId}
             propertyId={id}

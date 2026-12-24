@@ -4,19 +4,25 @@ import { AccountProvider } from './account.tsx';
 import { useRead } from './data.ts';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
+import { BankPage } from './pages/Bank.tsx';
 import { BringInPage } from './pages/BringIn.tsx';
 import { ClusterPage } from './pages/ClusterPage.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
 import { DraftsPage } from './pages/Drafts.tsx';
+import { EditLeasePage } from './pages/EditLease.tsx';
 import { EditPropertyPage } from './pages/EditProperty.tsx';
 import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
+import { LeasePage } from './pages/Lease.tsx';
 import { MailboxPage } from './pages/Mailbox.tsx';
 import { MorePage } from './pages/More.tsx';
+import { NewLeasePage } from './pages/NewLease.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
+import { RentPage } from './pages/Rent.tsx';
+import { RoomsPage } from './pages/Rooms.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
@@ -36,6 +42,12 @@ export function App() {
             <Route path="properties/new" element={<NewPropertyPage />} />
             <Route path="properties/:propertyId" element={<PropertyPage />} />
             <Route path="properties/:propertyId/edit" element={<EditPropertyPage />} />
+            <Route path="rent" element={<RentPage />} />
+            <Route path="rent/bank" element={<BankPage />} />
+            <Route path="leases/new" element={<NewLeasePage />} />
+            <Route path="leases/:leaseId" element={<LeasePage />} />
+            <Route path="leases/:leaseId/edit" element={<EditLeasePage />} />
+            <Route path="leases/:leaseId/rooms" element={<RoomsPage />} />
             <Route path="expenses" element={<ExpensesPage />} />
             <Route path="mailbox" element={<MailboxPage />} />
             <Route path="files" element={<FilesPage />} />

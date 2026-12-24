@@ -199,7 +199,10 @@ function deadlinesFor(row: LeaseRow, day: string): Deadline[] {
 }
 
 function present(row: LeaseRow, day: string): Lease {
-  const { balanceCents, openSince, isLate } = standing(row, day);
+  const { owed, balanceCents, openSince, isLate } = standing(row, day);
+  const dueThisMonth = owed.filter(({ kind, on }) => kind === 'rent' && on.slice(0, 7) === day.slice(0, 7));
+  const add = (part: 'cents' | 'paidCents') =>
+    fromCents(dueThisMonth.reduce((sum, line) => sum + line[part], 0));
   const {
     street: _street,
     city: _city,
@@ -226,6 +229,7 @@ function present(row: LeaseRow, day: string): Lease {
     openSince,
     isLate,
     nextRentOn: nextRentDay(termsOf(row), day),
+    thisMonth: { due: add('cents'), paid: add('paidCents') },
     deadlines: deadlinesFor(row, day),
   };
 }

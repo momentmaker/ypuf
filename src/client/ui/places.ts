@@ -21,6 +21,13 @@ export const PLACES: Place[] = [
     shownIn: 'tabs',
   },
   {
+    to: '/rent',
+    label: 'Rent',
+    icon: 'rent',
+    about: 'Who lives where, who paid, and what’s due',
+    shownIn: 'tabs',
+  },
+  {
     to: '/expenses',
     label: 'Expenses',
     icon: 'expenses',

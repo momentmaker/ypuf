@@ -123,7 +123,7 @@ describe('messages to tenants', () => {
     expect(await errorCode(call('delete_message', { messageId }))).toBe('conflict');
   });
 
-  it('light a window when an agent wrote one, until it is sent', async () => {
+  it('light a window until they are sent', async () => {
     const { call, leaseId, messageId, needs } = await setUp();
     expect(await needs()).toMatchObject([
       { kind: 'message', id: messageId, recordId: leaseId, title: TEXT.subject },

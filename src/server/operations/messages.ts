@@ -84,7 +84,7 @@ async function markUnsent(ctx: ClusterContext, { id: messageId, subject }: Messa
   await applyChange(ctx, 'send_message', change, ctx.clusterId);
 }
 
-/** Something an agent wrote and nobody has sent. Once it asks to send it, the request is what needs the owner. */
+/** A message nobody has sent. Once an agent asks to send it, the request is what needs the owner. */
 export const messageNeeds: NeedSource = {
   statement: (ctx) =>
     ctx.db
@@ -92,7 +92,7 @@ export const messageNeeds: NeedSource = {
         `SELECT messages.id, l.id AS recordId, l.property_id AS propertyId, subject AS title,
                 messages.created_at AS since
          FROM messages JOIN leases l ON l.id = messages.lease_id
-         WHERE messages.cluster_id IN (${MINE}) AND sent_at IS NULL AND agent_name IS NOT NULL
+         WHERE messages.cluster_id IN (${MINE}) AND sent_at IS NULL
            AND NOT ${IS_WAITING_FOR_YES}`,
       )
       .bind(ctx.actor.userId, ctx.now.toISOString()),

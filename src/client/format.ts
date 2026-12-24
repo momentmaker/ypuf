@@ -50,8 +50,10 @@ export function dayName(date: string, today: string): string {
   return `${month.slice(0, 3)} ${day}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
 }
 
+export const monthName = (date: string): string => parts(date).month;
+
 /** Leaves out the year unless the date is more than about a year away. */
-function longDay(date: string, today: string): string {
+export function longDay(date: string, today: string): string {
   const { year, month, day } = parts(date);
   const isFar = Math.abs(daysBetween(today, date)) > 330;
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;

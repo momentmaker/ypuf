@@ -30,6 +30,7 @@ describe('leases', () => {
       openSince: '2026-11-01',
       isLate: true,
       nextRentOn: '2027-01-01',
+      thisMonth: { due: '1850.00', paid: '0.00' },
       ledger: [
         { on: '2026-12-01', amount: '1850.00', paid: '0.00' },
         { on: '2026-11-01', amount: '1850.00', paid: '1000.00' },

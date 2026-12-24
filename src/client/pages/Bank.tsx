@@ -1,0 +1,314 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { CATEGORIES } from '../../shared/categories.ts';
+import { dollars, toCents } from '../../shared/money.ts';
+import type { BankLineRecord, Cluster } from '../../shared/records.ts';
+import { useWritableClusters } from '../account.tsx';
+import { ApiError, op } from '../api.ts';
+import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer } from '../bank.ts';
+import { useAction, useRead } from '../data.ts';
+import { SHARED } from '../draft.ts';
+import { dayName, localDate, plural } from '../format.ts';
+import { usePropertyNames } from '../properties.ts';
+import { namesOf } from '../rent.ts';
+import { readStatement } from '../statement.ts';
+import { SayToAi } from '../ui/CopyText.tsx';
+import { CategorySelect } from '../ui/ExpenseInputs.tsx';
+import { Problem } from '../ui/Field.tsx';
+import { FilePicker } from '../ui/FilePicker.tsx';
+import { Section } from '../ui/Section.tsx';
+import { Page } from '../ui/Shell.tsx';
+
+const RENT = { to: '/rent', label: 'Rent' };
+/** The most the server takes at once. */
+const LINES_AT_ONCE = 1000;
+const ANSWERS_AT_ONCE = 200;
+
+const REQUEST =
+  'Look at the open bank lines in ypuf. Settle the ones ypuf is sure about. For the rest, tell me what you think each one is and why, and ask me before you settle it.';
+
+export function BankPage() {
+  const clusters = useWritableClusters();
+  const [params] = useSearchParams();
+  const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
+  if (!cluster) {
+    return (
+      <Page title="From your bank" back={RENT}>
+        <p>You can see these rentals, but not change them.</p>
+      </Page>
+    );
+  }
+  return <Bank key={cluster.id} cluster={cluster} />;
+}
+
+interface Imported {
+  added: number;
+  alreadyHere: number;
+  skipped: number;
+}
+
+async function importStatements(clusterId: string, files: File[]): Promise<Imported> {
+  const total: Imported = { added: 0, alreadyHere: 0, skipped: 0 };
+  for (const file of files) {
+    const statement = readStatement(await file.text());
+    if (!statement || statement.lines.length === 0) {
+      throw new ApiError(
+        'invalid_input',
+        `Can’t read “${file.name}”. Download it from your bank as a CSV file, with a date, a description, and an amount.`,
+      );
+    }
+    total.skipped += statement.skipped;
+    for (let at = 0; at < statement.lines.length; at += LINES_AT_ONCE) {
+      const lines = statement.lines.slice(at, at + LINES_AT_ONCE);
+      const { added, alreadyHere } = await op<Omit<Imported, 'skipped'>>('import_bank_lines', {
+        clusterId,
+        lines,
+      });
+      total.added += added;
+      total.alreadyHere += alreadyHere;
+    }
+  }
+  return total;
+}
+
+function importedWords({ added, alreadyHere, skipped }: Imported): string {
+  return [
+    `Added ${plural(added, 'line')}.`,
+    alreadyHere > 0 && `${alreadyHere} ${alreadyHere === 1 ? 'was' : 'were'} already here.`,
+    skipped > 0 && `Couldn’t read ${plural(skipped, 'row')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
+  const today = localDate(new Date());
+  const { data, error } = useRead('list_bank_lines', { clusterId, today });
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [words, setWords] = useState('');
+  const bring = useAction(async (files: File[]) =>
+    setWords(importedWords(await importStatements(clusterId, files))),
+  );
+  const answerTo = (line: BankLineRecord): Answer =>
+    answers[line.id] ?? (line.suggestion?.isSure ? suggestedAnswer(line) : null) ?? NO_ANSWER;
+  const decisions = (data?.lines ?? []).flatMap((line) => decisionFor(line.id, answerTo(line)) ?? []);
+  const settle = useAction(async () => {
+    const now = decisions.slice(0, ANSWERS_AT_ONCE);
+    await op('settle_bank_lines', { clusterId, decisions: now });
+    setAnswers({});
+    setWords(`${plural(now.length, 'line')} done.`);
+  });
+  const known = data?.lines.filter(({ suggestion }) => suggestion?.isSure) ?? [];
+  const others = data?.lines.filter(({ suggestion }) => !suggestion?.isSure) ?? [];
+  const group = (title: string, lines: BankLineRecord[]) =>
+    lines.length > 0 && (
+      <Section title={title}>
+        <ul className="rows bank-lines">
+          {lines.map((line) => (
+            <BankLine
+              key={line.id}
+              clusterId={clusterId}
+              line={line}
+              today={today}
+              answer={answerTo(line)}
+              onAnswer={(answer) => setAnswers((all) => ({ ...all, [line.id]: answer }))}
+            />
+          ))}
+        </ul>
+      </Section>
+    );
+  return (
+    <Page title="From your bank" back={RENT}>
+      <div className="toolbar">
+        <FilePicker
+          className={data?.open === 0 ? 'button' : 'button quiet'}
+          accept=".csv,text/csv"
+          isMultiple
+          isBusy={bring.isBusy}
+          onPick={bring.run}
+        >
+          Add a statement
+        </FilePicker>
+        <p className="soft">
+          Sign in to your bank, download a CSV file, and choose it here. The same line never counts twice.
+        </p>
+      </div>
+      <p className="status" role="status">
+        {words}
+      </p>
+      <Problem error={bring.error ?? error} />
+      {data?.open === 0 && <p className="nothing">Every line is taken care of.</p>}
+      {group('These look right', known)}
+      {group('What are these?', others)}
+      {data && data.open > data.lines.length && (
+        <p className="nothing">
+          Showing the newest {data.lines.length} of {data.open}. The rest come up as you go.
+        </p>
+      )}
+      {data && data.open > 0 && (
+        <div className="save-bar">
+          <button
+            type="button"
+            className="button"
+            disabled={settle.isBusy || decisions.length === 0}
+            onClick={() => settle.run()}
+          >
+            {settle.isBusy
+              ? 'Saving…'
+              : decisions.length === 0
+                ? 'Choose what they are'
+                : `Save ${plural(Math.min(decisions.length, ANSWERS_AT_ONCE), 'line')}`}
+          </button>
+          <Problem error={settle.error} />
+        </div>
+      )}
+      {data && data.open > 0 && (
+        <div className="after-list">
+          <SayToAi text={REQUEST}>Or let your AI go through them:</SayToAi>
+        </div>
+      )}
+      <Handled clusterId={clusterId} today={today} />
+    </Page>
+  );
+}
+
+interface BankLineProps {
+  clusterId: string;
+  line: BankLineRecord;
+  today: string;
+  answer: Answer;
+  onAnswer: (answer: Answer) => void;
+}
+
+function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
+  const { data: leases } = useRead('list_leases', { clusterId, today });
+  const { data: bills } = useRead('list_bills', { clusterId });
+  const properties = usePropertyNames(clusterId) ?? [];
+  const cameIn = toCents(line.amount) > 0;
+  const { suggestion } = line;
+  const isUnsure = suggestion !== null && !suggestion.isSure && answer.what === '';
+  const maybe = isUnsure ? suggestedAnswer(line) : null;
+  const billName = (id: string) => {
+    const bill = bills?.find((one) => one.id === id);
+    return bill ? `${bill.title}, due ${dayName(bill.dueOn, today)}` : 'A bill';
+  };
+  const maybeWords = () => {
+    if (suggestion?.as === 'rent') {
+      const lease = leases?.find(({ id }) => id === suggestion.leaseId);
+      return `Rent from ${lease ? namesOf(lease.tenants) : 'a tenant'}`;
+    }
+    if (suggestion?.as !== 'expense') return '';
+    const place = properties.find(({ id }) => id === suggestion.propertyId)?.name ?? 'all of them';
+    return `${CATEGORIES[suggestion.category].label} for ${place}, like last time`;
+  };
+  return (
+    <li className="row">
+      <span className="date soft">{dayName(line.postedOn, today)}</span>
+      <span className="grow">
+        <span className="name">{line.description}</span>
+        {maybe && (
+          <button type="button" className="text-button" onClick={() => onAnswer(maybe)}>
+            {maybeWords()}?
+          </button>
+        )}
+      </span>
+      <span className="number">{cameIn ? `+${dollars(line.amount)}` : dollars(line.amount)}</span>
+      <span className="answer">
+        <select
+          className="input"
+          aria-label={`What is ${line.description}?`}
+          value={answer.what}
+          onChange={(event) => onAnswer({ ...answer, what: event.target.value })}
+        >
+          <option value="">Skip for now</option>
+          {cameIn &&
+            leases?.map(({ id, tenants, place }) => (
+              <option key={id} value={`rent ${id}`}>
+                Rent from {namesOf(tenants)}, {place}
+              </option>
+            ))}
+          {!cameIn &&
+            bills
+              ?.filter(({ expenseId }) => expenseId === null)
+              .map(({ id }) => (
+                <option key={id} value={`bill ${id}`}>
+                  Pays {billName(id)}
+                </option>
+              ))}
+          {suggestion?.as === 'booked' && (
+            <option value={`booked ${suggestion.expenseId}`}>Already in your expenses</option>
+          )}
+          <option value="expense">{cameIn ? 'A refund' : 'An expense'}</option>
+          <option value="ignore">Not about my rentals</option>
+        </select>
+        {answer.what === 'expense' && (
+          <>
+            <select
+              className="input"
+              aria-label="Property"
+              value={answer.propertyId}
+              onChange={(event) => onAnswer({ ...answer, propertyId: event.target.value })}
+            >
+              <option value="" disabled>
+                Which one?
+              </option>
+              {properties.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+              <option value={SHARED}>Shared by all</option>
+            </select>
+            <span className="category-pick">
+              <CategorySelect
+                value={answer.category}
+                onChange={(category) => onAnswer({ ...answer, category })}
+              />
+            </span>
+          </>
+        )}
+      </span>
+    </li>
+  );
+}
+
+function Handled({ clusterId, today }: { clusterId: string; today: string }) {
+  const [isOpen, setOpen] = useState(false);
+  const { data, error } = useRead(
+    'list_bank_lines',
+    isOpen ? { clusterId, today, status: 'all', limit: 500 } : null,
+  );
+  const takeBack = useAction(({ id, rentEntryId }: BankLineRecord) =>
+    rentEntryId === null
+      ? op('reopen_bank_lines', { clusterId, lineIds: [id] })
+      : op('delete_rent_entry', { entryId: rentEntryId }),
+  );
+  const lines = data?.lines.filter(({ status }) => status !== 'open') ?? [];
+  return (
+    <details className="more after-list" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>What you did with earlier lines</summary>
+      <Problem error={takeBack.error ?? error} />
+      {data && lines.length === 0 && <p className="nothing">Nothing yet.</p>}
+      <ul className="rows">
+        {lines.map((line) => (
+          <li key={line.id} className="row">
+            <span className="date soft">{dayName(line.postedOn, today)}</span>
+            <span className="grow">
+              <span className="name">{line.description}</span>
+              <span className="soft">{line.record ?? 'Not about your rentals'}</span>
+            </span>
+            <span className="number">{dollars(line.amount)}</span>
+            <button
+              type="button"
+              className="text-button quiet"
+              disabled={takeBack.isBusy}
+              onClick={() => takeBack.run(line)}
+            >
+              Take it back
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

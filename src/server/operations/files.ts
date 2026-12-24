@@ -175,6 +175,7 @@ export const fileOperations = [
       clusterId: id,
       propertyId: id.optional().describe('Includes receipts for expenses on this property'),
       expenseId: id.optional(),
+      leaseId: id.optional().describe('Papers of a lease. Photos of rooms are in get_lease'),
       kind: kind.optional(),
       isUnfiled: z.literal(true).optional().describe('Only files with no expense and no property yet'),
       limit: z.number().int().min(1).max(500).default(100),
@@ -192,6 +193,7 @@ export const fileOperations = [
            WHERE f.cluster_id = ?1 AND (?2 IS NULL OR f.expense_id = ?2) AND (?3 IS NULL OR f.kind = ?3)
              AND (?4 IS NULL OR f.property_id = ?4 OR e.property_id = ?4)
              AND (?5 = 0 OR (f.expense_id IS NULL AND f.property_id IS NULL))
+             AND (?8 IS NULL OR (f.lease_id = ?8 AND f.room IS NULL))
            ORDER BY f.created_at DESC, f.rowid DESC LIMIT ?6 OFFSET ?7`,
         )
         .bind(
@@ -202,6 +204,7 @@ export const fileOperations = [
           Number(input.isUnfiled ?? false),
           input.limit,
           input.offset,
+          input.leaseId ?? null,
         )
         .all<ListedRow>();
       return results.map(presentListed);
