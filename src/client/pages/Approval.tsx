@@ -57,6 +57,14 @@ export function ApprovalPage() {
   return error ? <Failed error={error} onRetry={reload} /> : <Page title="Request">{null}</Page>;
 }
 
+/** What a yes led to. A demo sends no email, but a text goes out from the AI's own phone, even there. */
+function answeredWords({ status, operation, agent, message }: ApprovalDetail, isDemo: boolean): string {
+  if (status === 'pending') return '';
+  if (status !== 'approved') return ANSWERED[status];
+  if (operation === 'text_message') return `You said yes. ${agent} has the numbers and the words now.`;
+  return isDemo && message ? 'You said yes. Outside the demo, it would be on its way.' : ANSWERED.approved;
+}
+
 function Decide({ approval }: { approval: ApprovalDetail }) {
   const { id: approvalId, agent, person, personId, summary, status, failure, expiresAt } = approval;
   const { user } = useAccount();
@@ -67,7 +75,6 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
   const { yes, no, look } = wordsFor(approval.operation);
   const home = homes?.find(({ id }) => id === approval.propertyId);
   const isWaiting = status === 'pending';
-  const isOnlyPretend = site?.isDemo && approval.message && status === 'approved';
   return (
     <Page
       title={`${agent} is asking`}
@@ -118,8 +125,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         ) : (
           <>
             <p role="status">
-              {isOnlyPretend ? 'You said yes. Outside the demo, it would be on its way.' : ANSWERED[status]}{' '}
-              {failure}
+              {answeredWords(approval, site?.isDemo ?? false)} {failure}
             </p>
             <p>
               <Link to="/" className="button quiet">

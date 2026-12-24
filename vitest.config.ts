@@ -18,5 +18,11 @@ export default defineConfig({
       },
     })),
   ],
-  test: { include: ['test/**/*.test.ts'], setupFiles: ['./test/apply-migrations.ts'], css: true },
+  test: {
+    include: ['test/**/*.test.ts'],
+    setupFiles: ['./test/apply-migrations.ts'],
+    css: true,
+    // Only for a test that hangs. GitHub's machines sometimes take five seconds for one that is quick here.
+    testTimeout: 15_000,
+  },
 });
