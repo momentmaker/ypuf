@@ -2,6 +2,7 @@ import { createApp, type Env } from './app.ts';
 import { backUpWhoeverIsDue } from './backup.ts';
 import { emailSender } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
+import { receiveEmail } from './inbox.ts';
 import { readSettings } from './settings.ts';
 import { createVault } from './vault.ts';
 
@@ -20,6 +21,12 @@ const app = createApp({
 
 export default {
   fetch: app.fetch,
+  async email(message, env) {
+    await receiveEmail(
+      { db: env.DB, files: env.FILES, settings: readSettings(env), now: new Date() },
+      message,
+    );
+  },
   async scheduled(_controller, env) {
     const now = new Date();
     const chores = await Promise.allSettled([

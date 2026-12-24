@@ -1,5 +1,6 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 import { ON_THIS_COMPUTER, readHosting } from './scripts/hosting.ts';
+import { INBOX_NAME } from './src/shared/inbox.ts';
 
 /** An install's own settings are in hosting.json, which git ignores. docs/self-hosting.md explains them. */
 export default defineConfig(({ mode }) => {
@@ -20,12 +21,18 @@ export default defineConfig(({ mode }) => {
         runWorkerFirst: ['/api/*', '/mcp', '/.well-known/*'],
       },
       // Hourly: backs up whoever is due, and removes the bytes of deleted files and expired upload links.
-      triggers: [triggers.scheduled({ schedule: '17 * * * *' })],
+      triggers: [
+        triggers.scheduled({ schedule: '17 * * * *' }),
+        ...(hosting.inboxDomain
+          ? [triggers.email({ addresses: [`${INBOX_NAME}@${hosting.inboxDomain}`] })]
+          : []),
+      ],
       env: {
         APP_URL: bindings.text(hosting.address),
         EMAIL_FROM: bindings.text(hosting.emailFrom),
         PEOPLE: bindings.text(hosting.people),
         CONTACT_EMAIL: bindings.text(hosting.contactEmail),
+        INBOX_DOMAIN: bindings.text(hosting.inboxDomain),
         PROPERTY_LIMIT: bindings.text(hosting.propertyLimit),
         STORAGE_LIMIT_MB: bindings.text(hosting.storageLimitMb),
         BACKUP_REQUESTS_PER_HOUR: bindings.text(hosting.backupRequestsPerHour),

@@ -18,6 +18,7 @@ describe('the settings of an install', () => {
       ...HOSTING,
       people: 'owner@example.com',
       contactEmail: '',
+      inboxDomain: '',
       propertyLimit: 'unlimited',
       storageLimitMb: 'unlimited',
       backupRequestsPerHour: '40',
@@ -44,6 +45,7 @@ describe('the settings of an install', () => {
     ['leaving out who may come in', { people: undefined }, 'people'],
     ['an empty list of people', { people: [] }, 'people'],
     ['a limit that is not a number', { propertyLimit: 'lots' }, 'propertyLimit'],
+    ['an inbox that is an address, not a domain', { inboxDomain: 'receipts@example.com' }, 'inboxDomain'],
     ['a misspelled setting', { propertyLimits: 5 }, 'propertyLimits'],
   ])('refuses %s, and names the setting', (_what, changes, name) => {
     expect(() => parse(changes)).toThrow(name);

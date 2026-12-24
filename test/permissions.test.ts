@@ -106,6 +106,9 @@ const CLUSTER_RULES: Record<string, Rule> = {
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_approval: { role: 'viewer', input: (f) => ({ approvalId: f.approvalId }) },
   decide_approval: { role: 'manager', input: (f) => ({ approvalId: f.approvalId, approve: false }) },
+  get_inbox: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
+  replace_inbox: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
+  turn_off_inbox: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
   list_listings: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_listing: { role: 'viewer', input: (f) => ({ listingId: f.listingId }) },
   create_listing: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, unitId: f.unitId }) },
@@ -183,6 +186,7 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
     amount: '1910.00',
     dueOn: '2027-01-10',
   });
+  await call('replace_inbox', { clusterId });
   const listing = await call('create_listing', { propertyId: property.id, rent: '1850.00' });
   const post = await call('record_listing_post', {
     listingId: listing.id,

@@ -1,5 +1,6 @@
 import type { AccountContext } from './context.ts';
 import { AppError } from './errors.ts';
+import type { Change } from './operation.ts';
 import { applyChange } from './run.ts';
 
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -106,39 +107,45 @@ export async function receiveUpload(
 
   const file: StoredFile = { id: crypto.randomUUID(), name: link.name, contentType, sizeBytes: bytes.length };
   const ctx = { ...base, actor: { userId: link.userId, agentName: link.agentName, canWrite: true } };
-  await base.files.put(file.id, bytes, { httpMetadata: { contentType } });
+  const change: Change<null> = {
+    statements: [
+      base.db
+        .prepare(
+          `INSERT INTO files
+             (id, cluster_id, account_id, property_id, expense_id, kind, name, content_type, size_bytes, created_at)
+           SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.kind, l.name, ?, ?, ? ${LIVE_LINK}
+             AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = l.user_id) + ? <= ?`,
+        )
+        .bind(file.id, contentType, bytes.length, now, tokenHash, now, bytes.length, storageLimitBytes),
+      base.db
+        .prepare(
+          'DELETE FROM upload_links WHERE token_hash = ? AND EXISTS (SELECT 1 FROM files WHERE id = ?)',
+        )
+        .bind(tokenHash, file.id),
+    ],
+    refused: linkIsGone,
+    summary: `Add ${link.kind} ${link.name}`,
+    targetId: file.id,
+    result: null,
+  };
+  await keepFile(base.files, file, bytes, () => applyChange(ctx, 'create_upload', change, link.clusterId));
+  return file;
+}
+
+/** Stores the bytes first, so that a record never points at nothing, and removes them if `record` fails. */
+export async function keepFile(
+  storage: R2Bucket,
+  file: StoredFile,
+  bytes: Uint8Array,
+  record: () => Promise<unknown>,
+): Promise<void> {
+  await storage.put(file.id, bytes, { httpMetadata: { contentType: file.contentType } });
   try {
-    await applyChange(
-      ctx,
-      'create_upload',
-      {
-        statements: [
-          base.db
-            .prepare(
-              `INSERT INTO files
-                 (id, cluster_id, account_id, property_id, expense_id, kind, name, content_type, size_bytes, created_at)
-               SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.kind, l.name, ?, ?, ? ${LIVE_LINK}
-                 AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = l.user_id) + ? <= ?`,
-            )
-            .bind(file.id, contentType, bytes.length, now, tokenHash, now, bytes.length, storageLimitBytes),
-          base.db
-            .prepare(
-              'DELETE FROM upload_links WHERE token_hash = ? AND EXISTS (SELECT 1 FROM files WHERE id = ?)',
-            )
-            .bind(tokenHash, file.id),
-        ],
-        refused: linkIsGone,
-        summary: `Add ${link.kind} ${link.name}`,
-        targetId: file.id,
-        result: null,
-      },
-      link.clusterId,
-    );
+    await record();
   } catch (error) {
-    await base.files.delete(file.id);
+    await storage.delete(file.id);
     throw error;
   }
-  return file;
 }
 
 async function readUpTo(

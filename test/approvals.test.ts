@@ -41,8 +41,10 @@ describe('approvals', () => {
       'invite_member',
       'leave_cluster',
       'remove_member',
+      'replace_inbox',
       'revoke_invitation',
       'transfer_property',
+      'turn_off_inbox',
     ]);
   });
 

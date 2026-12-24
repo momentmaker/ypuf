@@ -4,6 +4,7 @@
   "emailFrom": "hello@example.com",
   "people": ["you@example.com"],
   "contactEmail": "",
+  "inboxDomain": "",
   "propertyLimit": "unlimited",
   "storageLimitMb": "unlimited",
   "backupRequestsPerHour": 40
