@@ -1,21 +1,31 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { unitIn } from '../../shared/address.ts';
+import { namesUnit, unitIn } from '../../shared/address.ts';
+import { unitWords } from '../../shared/buildings.ts';
 import { localDate } from '../../shared/format.ts';
 import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
-import { useRead } from '../data.ts';
-import { emptyLease, fillInLease, foundInLease, homeInLease, leaseFields } from '../lease-draft.ts';
-import { forEachOf } from '../many.ts';
+import { asApiError, useRead } from '../data.ts';
+import { splitName } from '../file-names.ts';
+import {
+  asWritten,
+  emptyLease,
+  fillInLease,
+  foundInLease,
+  homeInLease,
+  leaseFields,
+} from '../lease-draft.ts';
+import { sendAll } from '../many.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { Field } from '../ui/Field.tsx';
-import { fileUrl } from '../ui/FileThumb.tsx';
 import { LeaseForm } from '../ui/LeaseForm.tsx';
+import { LeasePage } from '../ui/LeasePage.tsx';
 import { LeaseRemarks } from '../ui/LeaseRemarks.tsx';
 import { ReadLease, type ReadPaper } from '../ui/ReadLease.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { UnitSelect } from '../ui/UnitSelect.tsx';
+import { upload } from '../uploads.ts';
 import { Failed } from './Failed.tsx';
 
 const RENT = { to: '/rent', label: t`Rent` };
@@ -43,6 +53,30 @@ export function NewLeasePage() {
   return <NewLease places={places} startAt={asked?.id ?? first.id} startUnit={params.get('unit')} />;
 }
 
+interface Picked {
+  propertyId: string;
+  unitId: string | null;
+}
+
+/** A phone calls photos something like "IMG_4501.jpg". */
+const asPages = (files: File[]): File[] =>
+  files.length === 1
+    ? files
+    : files.map(
+        (file, i) =>
+          new File([file], `Lease, page ${i + 1}${splitName(file.name).ending}`, { type: file.type }),
+      );
+
+/** The lease is in the books by now, so this only says why its paper isn't. */
+async function keepPaper(files: File[], clusterId: string, leaseId: string): Promise<string | null> {
+  try {
+    await sendAll(asPages(files), (file) => upload(file, { clusterId, leaseId, kind: 'document' }));
+    return null;
+  } catch (error) {
+    return asApiError(error).message;
+  }
+}
+
 interface NewLeaseProps {
   places: NonNullable<ReturnType<typeof useHomes>['homes']>;
   startAt: string;
@@ -57,33 +91,39 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
   const [start] = useState(emptyLease);
   const [typed, setTyped] = useState(start);
   const [paper, setPaper] = useState<ReadPaper | null>(null);
-  const [hasSwitched, setSwitched] = useState(false);
+  /** What was picked when the lease came back, and how the form looked before anybody typed in it. */
+  const [before, setBefore] = useState<Picked | null>(null);
+  const untouched = useRef(start);
   const [isPaidUp, setPaidUp] = useState(true);
   const { data: property } = useRead('get_property', { propertyId });
   const place = places.find(({ id }) => id === propertyId);
   const units = property?.units ?? [];
-  const unit =
-    units.find(({ id }) => id === unitId) ??
-    (paper?.read.street ? unitIn(paper.read.street, units) : undefined);
   const home = paper ? homeInLease(paper.read, places) : undefined;
+  // Another building can have a unit with the same name.
+  const written = home?.id === propertyId ? paper?.read.street : null;
+  const unit = units.find(({ id }) => id === unitId) ?? (written ? unitIn(written, units) : undefined);
+  const now = useRef<Picked>({ propertyId, unitId: null });
+  now.current = { propertyId, unitId: unit?.id ?? null };
   const takeIn = (found: ReadPaper) => {
+    const says = asWritten(start, found.read);
+    const was = untouched.current;
+    untouched.current = says;
+    setTyped((current) => fillInLease(current, was, says));
     setPaper(found);
-    setTyped((now) => fillInLease(now, start, found.read));
-    const written = homeInLease(found.read, places);
-    setSwitched(written !== undefined && written.id !== propertyId);
-    if (!written) return;
-    setPropertyId(written.id);
-    // The lease says which unit, unless it doesn't.
-    if (written.id !== propertyId) setUnitId(null);
+    setBefore(now.current);
+    const itsHome = homeInLease(found.read, places);
+    if (!itsHome) return;
+    const isElsewhere = itsHome.id !== now.current.propertyId;
+    if (isElsewhere || namesUnit(found.read.street ?? '')) setUnitId(null);
+    setPropertyId(itsHome.id);
   };
-  const linkTo = (page: number) => {
-    const [first, ...others] = paper?.files ?? [];
-    if (!first) return undefined;
-    const photo = [first, ...others][page - 1];
-    return first.contentType === 'application/pdf'
-      ? `${fileUrl(first.id)}#page=${page}`
-      : photo && fileUrl(photo.id);
-  };
+  const isOther =
+    before !== null &&
+    (before.propertyId !== propertyId || (before.unitId !== null && before.unitId !== unit?.id));
+  const switchedTo =
+    isOther && home?.id === propertyId
+      ? [nameOf(home), ...(unit ? [unitWords(unit.name)] : [])].join(t`, `)
+      : null;
   return (
     <Page
       title={t`New lease`}
@@ -92,25 +132,30 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
       {...(place ? { house: houseOf(place) } : {})}
       isAwake
     >
-      {place && (
-        <ReadLease clusterId={place.clusterId} propertyId={propertyId} onRead={takeIn}>
-          {paper ? (
-            <LeaseRemarks
-              read={paper.read}
-              today={today}
-              endsOn={typed.endsOn}
-              homeName={home ? nameOf(home) : null}
-              hasSwitched={hasSwitched && home?.id === propertyId}
-              onStillThere={() => setTyped({ ...typed, endsOn: '' })}
-            />
-          ) : undefined}
-        </ReadLease>
-      )}
+      <ReadLease onRead={takeIn}>
+        {paper ? (
+          <LeaseRemarks
+            read={paper.read}
+            leftOut={paper.leftOut}
+            today={today}
+            endsOn={typed.endsOn}
+            isKnown={home !== undefined}
+            switchedTo={switchedTo}
+            onStillThere={() => setTyped({ ...typed, endsOn: '' })}
+          />
+        ) : undefined}
+      </ReadLease>
       <LeaseForm
         typed={typed}
         onChange={setTyped}
         save={t`Add the lease`}
-        {...(paper?.read.problem === null && { found: foundInLease(typed, start, paper.read), linkTo })}
+        {...(paper?.read.problem === null && {
+          found: foundInLease(typed, start, paper.read),
+          showPage: (page: number) => {
+            const picture = paper.pages[page - 1];
+            return picture && <LeasePage page={page} picture={picture} />;
+          },
+        })}
         onSave={async () => {
           const { id } = await op('create_lease', {
             propertyId,
@@ -119,11 +164,8 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
             ...(isPaidUp ? {} : { countFrom: typed.startsOn }),
             today,
           });
-          // The lease is in the books by now. A paper that stays behind is still with the property.
-          await forEachOf(paper?.files ?? [], ({ id: fileId }) =>
-            op('update_file', { fileId, leaseId: id }),
-          ).catch(console.error);
-          navigate(`/leases/${id}`);
+          const problem = place && paper ? await keepPaper(paper.files, place.clusterId, id) : null;
+          navigate(`/leases/${id}`, { state: { paperProblem: problem } });
         }}
         more={
           typed.startsOn !== '' &&

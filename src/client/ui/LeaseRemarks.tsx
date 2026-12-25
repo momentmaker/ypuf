@@ -6,13 +6,15 @@ import './lease-remarks.css';
 
 interface LeaseRemarksProps {
   read: LeaseRead;
+  /** How many pages at the end nobody looked at. */
+  leftOut: number;
   today: string;
   /** The last day in the form right now. */
   endsOn: string;
-  /** Null when none of their rentals has the address on the lease. */
-  homeName: string | null;
-  /** The page was about another one before. */
-  hasSwitched: boolean;
+  /** Whether the address on the lease is one of their rentals. */
+  isKnown: boolean;
+  /** The rental that the page went to because of the lease, when it was about another one before. */
+  switchedTo: string | null;
   onStillThere: () => void;
 }
 
@@ -23,8 +25,8 @@ const PROBLEMS: Record<NonNullable<LeaseRead['problem']>, string> = {
 
 /** What the lease says that the form can't show, and what an owner knows better than a piece of paper. */
 export function LeaseRemarks(props: LeaseRemarksProps) {
-  const { read, today, endsOn, homeName, hasSwitched, onStillThere } = props;
-  const { problem, street, deposit, petDeposit, leftOut } = read;
+  const { read, leftOut, today, endsOn, isKnown, switchedTo, onStillThere } = props;
+  const { problem, street, deposit, petDeposit } = read;
   if (problem !== null) return <p>{PROBLEMS[problem]}</p>;
   const security = deposit !== null && petDeposit !== null && toCents(deposit) - toCents(petDeposit);
   return (
@@ -33,10 +35,8 @@ export function LeaseRemarks(props: LeaseRemarksProps) {
         <strong>{t`Filled in from your lease. Look it over, then add it.`}</strong>
       </p>
       <ul className="lease-remarks">
-        {hasSwitched && homeName !== null && (
-          <li>{t`It’s for ${homeName}, so that’s the one picked now.`}</li>
-        )}
-        {street !== null && homeName === null && (
+        {switchedTo !== null && <li>{t`It’s for ${switchedTo}, so that’s the one picked now.`}</li>}
+        {street !== null && !isKnown && (
           <li>{t`The lease is for ${street}, which isn’t one of your rentals here. Check which one you picked.`}</li>
         )}
         {endsOn !== '' && endsOn < today && (

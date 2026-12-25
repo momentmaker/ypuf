@@ -16,8 +16,8 @@ interface LeaseFormProps {
   onSave: () => Promise<unknown>;
   /** What the lease itself says about each field, once ypuf has read it. */
   found?: Partial<Record<LeaseField, Found>>;
-  /** Opens the lease at that page. */
-  linkTo?: (page: number) => string | undefined;
+  /** Shows that page of the lease. */
+  showPage?: (page: number) => ReactNode;
   /** What comes before the tenants, such as which rental it is for. */
   children?: ReactNode;
   /** Fields that only one of the two forms has, at the end. */
@@ -25,23 +25,18 @@ interface LeaseFormProps {
 }
 
 export function LeaseForm(props: LeaseFormProps) {
-  const { typed, onChange, save, onSave, found = {}, linkTo, children, more } = props;
+  const { typed, onChange, save, onSave, found = {}, showPage, children, more } = props;
   const saving = useAction(onSave);
   const change = (part: Partial<TypedLease>) => onChange({ ...typed, ...part });
   const from = (field: LeaseField) => {
     const about = found[field];
     if (!about) return {};
     const { page, doubt } = about;
-    const link = page === undefined ? undefined : linkTo?.(page);
     return {
       className: doubt ? 'doubtful' : '',
       aside: (
         <>
-          {link && (
-            <a href={link} target="_blank" rel="noreferrer" className="soft">
-              {t`Page ${page ?? 0}`}
-            </a>
-          )}
+          {page !== undefined && showPage?.(page)}
           <DoubtMark doubt={doubt} />
         </>
       ),

@@ -1,7 +1,7 @@
 import type { LabelRead } from '../shared/equipment.ts';
 import type { LeaseRead } from '../shared/lease-reading.ts';
 import type { FilledBox, Mark } from '../shared/own-papers.ts';
-import type { PdfCheck, ReadablePdf } from '../shared/papers/own-pdf.ts';
+import type { PdfCheck } from '../shared/papers/own-pdf.ts';
 import type { Paper } from '../shared/papers/paper.ts';
 import type { SignedAs } from '../shared/papers/pdf.ts';
 import type { ReceiptRead } from '../shared/receipt-reading.ts';
@@ -79,7 +79,6 @@ export interface AccountContext {
 
 export interface OwnPdfTools {
   check: (bytes: Uint8Array) => Promise<PdfCheck>;
-  forReading: (bytes: Uint8Array, mostPages: number) => Promise<ReadablePdf>;
   fill: (bytes: Uint8Array, boxes: FilledBox[]) => Promise<Uint8Array>;
   /** `end` goes on pages of its own behind it. */
   sign: (bytes: Uint8Array, marks: Mark[], end: Paper, signatures: SignedAs[]) => Promise<Uint8Array>;

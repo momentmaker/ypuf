@@ -2,6 +2,7 @@ import type { PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import worker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
+import { jpegOf } from './photos.ts';
 import type { PageContent } from './suggest-boxes.ts';
 
 export interface PdfPage {
@@ -10,6 +11,8 @@ export interface PdfPage {
   height: number;
   /** Fills the canvas. `cancel` is for when the page goes away before that. */
   draw: (canvas: HTMLCanvasElement, width: number) => { done: Promise<void>; cancel: () => void };
+  /** A picture of it, with the longer side this many pixels long. */
+  toJpeg: (longest: number) => Promise<Blob>;
   /** For people who can't see the picture of it. */
   text: () => Promise<string>;
   content: () => Promise<PageContent>;
@@ -35,8 +38,10 @@ async function read(url: string): Promise<Uint8Array> {
   throw new ApiError('unavailable', t`The PDF didn’t load. Reload the page.`);
 }
 
-export async function openPdf(url: string): Promise<OpenPdf> {
-  const [viewer, data] = await Promise.all([loadViewer(), read(url)]);
+export const openPdf = async (url: string): Promise<OpenPdf> => openPdfFrom(await read(url));
+
+export async function openPdfFrom(data: Uint8Array): Promise<OpenPdf> {
+  const viewer = await loadViewer();
   const task = viewer.getDocument({
     data,
     useWasm: false,
@@ -46,7 +51,18 @@ export async function openPdf(url: string): Promise<OpenPdf> {
     // Its own warnings about odd files mean nothing to anyone here.
     verbosity: viewer.VerbosityLevel.ERRORS,
   });
-  const pdf = await task.promise;
+  const pdf = await task.promise.catch((error: unknown) => {
+    if (error instanceof viewer.PasswordException) {
+      throw new ApiError(
+        'invalid_input',
+        t`This PDF opens with a password. Save a copy without one, and add that.`,
+      );
+    }
+    if (error instanceof viewer.InvalidPDFException) {
+      throw new ApiError('invalid_input', t`ypuf can’t read this PDF. Print it to a new PDF, and add that.`);
+    }
+    throw error;
+  });
   const pages = await Promise.all(
     Array.from({ length: pdf.numPages }, async (_, i) => pageOf(viewer, await pdf.getPage(i + 1))),
   );
@@ -71,6 +87,14 @@ function pageOf(viewer: Viewer, page: PDFPageProxy): PdfPage {
         if (!(error instanceof viewer.RenderingCancelledException)) throw error;
       });
       return { done, cancel: () => drawing.cancel() };
+    },
+    async toJpeg(longest) {
+      const viewport = page.getViewport({ scale: longest / Math.max(width, height) });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      await page.render({ canvas, viewport }).promise;
+      return jpegOf(canvas);
     },
     async text() {
       const { items } = await page.getTextContent();

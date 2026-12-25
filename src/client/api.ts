@@ -5,6 +5,7 @@ import type { Earnings } from '../shared/earnings.ts';
 import type { Equipment, RepairDetail } from '../shared/equipment.ts';
 import type { Home } from '../shared/home.ts';
 import type { DueMessage, HouseRules } from '../shared/house-rules.ts';
+import type { LeaseRead } from '../shared/lease-reading.ts';
 import type { OwnPaper, OwnPaperDetail } from '../shared/own-papers.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
 import type { PaperShelf, WrittenPaper } from '../shared/papers/shelf.ts';
@@ -248,6 +249,13 @@ export async function askForUpload(
 
 export const sendTo = (uploadUrl: string, file: Blob, signal?: AbortSignal): Promise<FileRecord> =>
   send(uploadUrl, { method: 'PUT', body: file, ...(signal && { signal }) });
+
+/** Has the pages of a signed lease read. Nothing of it is stored. */
+export function readLease(pages: readonly Blob[]): Promise<LeaseRead> {
+  const form = new FormData();
+  for (const page of pages) form.append('page', page, 'page.jpg');
+  return send('/api/leases/read', { method: 'POST', body: form });
+}
 
 /** Files whose records came back with a backup. Their bytes come from this device, or from the owner's bucket. */
 export const comingFile = {

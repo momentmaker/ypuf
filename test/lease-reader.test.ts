@@ -1,8 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import { readLease } from '../src/server/lease-reader.ts';
-import type { Picture } from '../src/server/picture-reader.ts';
-import { JPEG, PDF } from './samples.ts';
+import { JPEG } from './samples.ts';
 
 const PAGES = {
   tenants: 1,
@@ -36,26 +35,13 @@ const OLD_LEASE = {
   unclear: [] as string[],
 };
 
-const images = {
-  input: () => {
-    const handle = {
-      transform: () => handle,
-      output: async () => ({ response: () => new Response('small') }),
-    };
-    return handle;
-  },
-} as unknown as ImagesBinding;
-
-const pdf: Picture = { bytes: PDF.slice().buffer, contentType: 'application/pdf' };
-const photo: Picture = { bytes: JPEG.slice().buffer, contentType: 'image/jpeg' };
-
 interface Setup {
   tokens?: number;
-  pages?: Picture[];
+  pages?: number;
 }
 
 /** What ypuf makes of an answer, and what it sent to get it. */
-async function reading(answer: Record<string, unknown> = {}, { tokens = 1000, pages = [pdf] }: Setup = {}) {
+async function reading(answer: Record<string, unknown> = {}, { tokens = 1000, pages = 1 }: Setup = {}) {
   const sent: Anthropic.MessageCreateParams[] = [];
   const claude = new Anthropic({
     apiKey: 'a test key',
@@ -74,7 +60,8 @@ async function reading(answer: Record<string, unknown> = {}, { tokens = 1000, pa
       });
     },
   });
-  const read = await readLease(claude, images, { pages, leftOut: 0, today: '2026-12-25' });
+  const pictures = Array.from({ length: pages }, () => JPEG.slice().buffer);
+  const read = await readLease(claude, { pages: pictures, today: '2026-12-25' });
   return { read, sent };
 }
 
@@ -94,13 +81,12 @@ describe('reading a lease', () => {
       zip: '78626',
       notes: ['One dog is allowed.'],
       pages: { tenants: 1, startsOn: 1, endsOn: 1, rent: 7, dueDay: 2, graceDays: 2 },
-      leftOut: 0,
       unsure: [],
     });
   });
 
-  it('sends every photo of a page, in one question', async () => {
-    const { sent } = await reading({}, { pages: [photo, photo, photo] });
+  it('sends every page in one question, as it is', async () => {
+    const { sent } = await reading({}, { pages: 3 });
     const content = sent[0]?.messages[0]?.content;
     const kinds = Array.isArray(content) ? content.map(({ type }) => type) : [];
     expect([sent.length, kinds]).toEqual([1, ['image', 'image', 'image', 'text']]);
@@ -110,6 +96,7 @@ describe('reading a lease', () => {
     ['a Social Security number', 'Marcus Bell, SSN 000-12-3456.'],
     ['a bank account', 'Rent goes to account 123456789012.'],
     ['a number with spaces', 'Card 4000 1234 5678 9010.'],
+    ['an account next to a phone number', 'Call 512-555-0148 about account 1234567890.'],
   ])('drops a note with %s, whatever the model was told', async (_what, note) => {
     expect((await reading({ notes: [note, 'One dog is allowed.'] })).read.notes).toEqual([
       'One dog is allowed.',
@@ -163,6 +150,8 @@ describe('reading a lease', () => {
     ['the term is as long as its dates', { term_months: 24 }, []],
     ['the term is a few days off', { first_day: '2019-02-03' }, []],
     ['it doesn’t say how long the term is', { term_months: null }, []],
+    ['it says how long, and not until when', { last_day: null }, ['endsOn']],
+    ['it goes from month to month', { last_day: null, term_months: null }, []],
   ])('compares what the lease says twice: %s', async (_what, answer, expected) => {
     expect((await reading(answer)).read.unsure).toEqual(expected);
   });

@@ -17,9 +17,19 @@ async function open(file: Blob): Promise<HTMLImageElement> {
   }
 }
 
-async function redraw(image: HTMLImageElement, original: Uint8Array): Promise<Blob> {
+export function jpegOf(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('This photo cannot be saved'))),
+      'image/jpeg',
+      QUALITY,
+    );
+  });
+}
+
+function draw(image: HTMLImageElement, longest: number): Promise<Blob> {
   const { naturalWidth: width, naturalHeight: height } = image;
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(width, height));
+  const scale = Math.min(1, longest / Math.max(width, height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
@@ -29,13 +39,15 @@ async function redraw(image: HTMLImageElement, original: Uint8Array): Promise<Bl
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const drawn = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('This photo cannot be saved'))),
-      'image/jpeg',
-      QUALITY,
-    );
-  });
+  return jpegOf(canvas);
+}
+
+/** A copy with nothing in it but the picture. Rejects when this browser can't show the photo. */
+export const pictureOf = async (file: Blob, longest: number): Promise<Blob> =>
+  draw(await open(file), longest);
+
+async function redraw(image: HTMLImageElement, original: Uint8Array): Promise<Blob> {
+  const drawn = await draw(image, LONGEST_SIDE);
   const takenAt = readTakenAt(original);
   if (takenAt === null) return drawn;
   const dated = withTakenAt(new Uint8Array(await drawn.arrayBuffer()), takenAt);

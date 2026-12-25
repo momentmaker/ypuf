@@ -1,0 +1,11 @@
+.lease-page-dialog {
+  width: min(860px, calc(100vw - 24px));
+  max-width: none;
+}
+
+.lease-page {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #ffffff;
+}

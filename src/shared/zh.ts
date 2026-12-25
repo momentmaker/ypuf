@@ -3203,8 +3203,6 @@ export const zh: Dictionary = {
     'The deposit is {0} and {1} for a pet. You hold both until they leave.':
       '押金是 {0}，另有宠物押金 {1}。两笔都由你保管到他们搬走。',
     'ypuf didn’t look at the last {0} pages.': '最后 {0} 页 ypuf 没有看。',
-    'Up to {0} photos. Leave out pages without names, dates, or amounts.':
-      '最多 {0} 张照片。没有姓名、日期或金额的页可以不拍。',
     'Read a signed lease': '读取已签的租约',
     'Have a signed lease already?': '已经有签好的租约了吗？',
     'Add the PDF, or photos of its pages, and ypuf fills this in. You look it over before it counts.':
@@ -3215,6 +3213,15 @@ export const zh: Dictionary = {
       'ypuf 这个月能帮你读的已经读完了，下个月继续。',
     'Reading your lease… about 20 seconds': '正在读取租约… 大约 20 秒',
     'Read another one': '换一份来读',
+    'Add one PDF, or photos of the pages.': '请添加一个 PDF，或各页的照片。',
+    'This browser can’t open {0}. Save it as a JPEG, and add that.':
+      '这个浏览器打不开 {0}。请存成 JPEG 再添加。',
+    'The lease is in, but not its paper. {0} Add it here.': '租约已添加，但文件没有存上。{0*}请在这里添加。',
+    'This PDF opens with a password. Save a copy without one, and add that.':
+      '这份 PDF 要密码才能打开。请另存一份没有密码的，再添加。',
+    'ypuf can’t read this PDF. Print it to a new PDF, and add that.':
+      'ypuf 读不了这份 PDF。请把它打印成一份新的 PDF，再添加。',
+    'Page {0} of your lease': '租约第 {0} 页',
     'A lease is only read when you pick one and ask for it.': '租约只有在你选了一份并要求读取时才会读。',
     'The demo has a made-up lease to try. Claude read it once before, and nothing goes out from here.':
       '演示里有一份虚构的租约可以试。Claude 之前读过一次，这里不会往外发任何东西。',
@@ -3692,9 +3699,8 @@ export const zh: Dictionary = {
     'Put back {0}': '放回 {0}',
     'Delete {0} for good': '永久删除 {0}',
     'Up to {0} files can be downloaded at a time.': '一次最多下载 {0} 个文件。',
-    'Attach a file to one expense, one property, one repair, or one lease.':
-      '一个文件只能附在一笔支出、一处房产、一项维修或一份租约上。',
-    'Add one PDF, or photos of the pages.': '请添加一个 PDF，或各页的照片。',
+    'Send 1 to {0} pages.': '请发送 1 到 {0} 页。',
+    'Send each page as a JPEG.': '每一页都请用 JPEG 发送。',
     'This ypuf isn’t set up to read leases.': '这个 ypuf 没有设置读取租约。',
     'Delete document {0}': '删除文件 {0}',
     'Add receipt {0}, emailed by {1}': '添加收据 {0}，由 {1} 用邮件发来',

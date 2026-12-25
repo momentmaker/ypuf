@@ -16,8 +16,7 @@ import type { WeekReport } from '../src/shared/report.ts';
 import type { TaxOverview } from '../src/shared/taxes.ts';
 import { connectAgent } from './agent.ts';
 import { browser, sentEmails } from './browser.ts';
-import { ownLease } from './own-pdfs.ts';
-import { pictureOf } from './samples.ts';
+import { JPEG, pictureOf } from './samples.ts';
 import { contextFor, createUser, PAINT_READ } from './support.ts';
 
 const DEMO = { DEMO: 'on' } as const;
@@ -181,17 +180,11 @@ describe('a visitor', () => {
   it('has a made-up lease read, and sends it nowhere', async () => {
     // #given
     const { visitor } = await visit();
-    const clusterId = await clusterOf(visitor);
-    const { body: link } = await visitor.op('create_upload', {
-      clusterId,
-      kind: 'document',
-      name: 'Old lease',
-    });
-    const sent = await visitor.fetch(link.uploadUrl, { method: 'PUT', body: await ownLease() });
-    const { id } = await sent.json<{ id: string }>();
+    const body = new FormData();
+    body.append('page', new File([JPEG], 'page.jpg'));
 
     // #when
-    const { body: read } = await visitor.op('read_lease', { fileIds: [id] });
+    const read = await (await visitor.fetch('/api/leases/read', { method: 'POST', body })).json();
 
     // #then
     expect(read).toEqual(OLD_LEASE_READ);

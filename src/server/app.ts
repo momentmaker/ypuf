@@ -3,6 +3,7 @@ import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { DEMO_ASK_IDS, type Site } from '../shared/demo.ts';
+import { MOST_LEASE_BYTES } from '../shared/lease-reading.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { Language } from '../shared/translate.ts';
 import { mayComeIn, onUserCreated } from './accounts.ts';
@@ -22,6 +23,7 @@ import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
 import { FileContent, MAX_FILE_BYTES, readUpTo, receiveUpload } from './files.ts';
 import { inLanguage, languageOf } from './language.ts';
+import { leasePagesIn, readLeaseFor } from './lease-reading.ts';
 import { downloadListingPhotos } from './listing-photos.ts';
 import { handleAgentRequest, inputForAgents, isOffered } from './mcp.ts';
 import type { Operation } from './operation.ts';
@@ -312,6 +314,16 @@ export function createApp(dependencies: AppDependencies) {
   app.get('/api/listings/:id/photos', async (c) =>
     downloadListingPhotos(await signedInContext(c.env, c.req.raw.headers), c.req.param('id')),
   );
+
+  /** Its pages, as pictures. It's a request of its own, because an operation takes no files. */
+  app.post('/api/leases/read', async (c) => {
+    refuseOtherSites(c.env, c.req.raw);
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const body = await readUpTo(c.req.raw.body, MOST_LEASE_BYTES);
+    const headers = { 'content-type': c.req.header('content-type') ?? '' };
+    const form = await new Response(body, { headers }).formData().catch(() => new FormData());
+    return c.json(await readLeaseFor(ctx, await leasePagesIn(form)));
+  });
 
   app.put('/api/uploads/:token', async (c) =>
     c.json(await receiveUpload(baseContext(c.env, dependencies), c.req.param('token'), c.req.raw.body), 201),

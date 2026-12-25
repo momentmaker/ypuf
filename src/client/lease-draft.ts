@@ -101,15 +101,20 @@ const plain = (value: string | TypedTenant[]): string =>
     ? value
     : JSON.stringify(value.map(({ name, email, phone }) => [name.trim(), email.trim(), phone.trim()]));
 
-const isUntouched = (typed: TypedLease, start: TypedLease, field: keyof TypedLease): boolean =>
-  plain(typed[field]) === plain(start[field]);
+const isSame = (one: TypedLease, other: TypedLease, field: keyof TypedLease): boolean =>
+  plain(one[field]) === plain(other[field]);
 
-/** Puts what the lease says into the form. What somebody typed since `start` stays. */
-export function fillInLease(typed: TypedLease, start: TypedLease, read: LeaseRead): TypedLease {
-  const found = Object.entries(toTyped(read)).filter(([field]) =>
-    isUntouched(typed, start, field as keyof TypedLease),
-  );
-  return { ...typed, ...Object.fromEntries(found) };
+/** The form with nothing in it but what the lease says. */
+export const asWritten = (start: TypedLease, read: LeaseRead): TypedLease => ({ ...start, ...toTyped(read) });
+
+/**
+ * Puts what the lease says into the form. `before` is how the form looked before anybody typed: empty, or as another
+ * lease filled it in. Whatever somebody typed since then stays.
+ */
+export function fillInLease(typed: TypedLease, before: TypedLease, written: TypedLease): TypedLease {
+  const fields = Object.keys(written) as (keyof TypedLease)[];
+  const theirs = fields.filter((field) => !isSame(typed, before, field));
+  return { ...written, ...Object.fromEntries(theirs.map((field) => [field, typed[field]])) };
 }
 
 export interface Found {
@@ -133,8 +138,11 @@ export function foundInLease(
     const value = filled[field];
     const page = read.pages[field];
     if (value === undefined) {
-      const isMissing = isUntouched(typed, start, field) && !MAY_BE_MISSING.includes(field);
-      if (isMissing && !(field === 'deposit' && read.deposit !== null)) found[field] = { doubt: 'missing' };
+      if (!isSame(typed, start, field)) continue;
+      const isNoDeposit = field === 'deposit' && read.deposit !== null;
+      const mayBeEmpty = isNoDeposit || MAY_BE_MISSING.includes(field);
+      if (!mayBeEmpty) found[field] = { doubt: 'missing' };
+      else if (read.unsure.includes(field)) found[field] = { doubt: 'check' };
     } else if (plain(typed[field]) === plain(value)) {
       found[field] = {
         ...(page !== undefined && { page }),

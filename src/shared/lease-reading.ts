@@ -12,10 +12,10 @@ export const LEASE_FIELDS = [
 ] as const;
 export type LeaseField = (typeof LEASE_FIELDS)[number];
 
-/** Photos of the pages, or one PDF. */
-export const MOST_LEASE_PHOTOS = 20;
-/** Of a PDF. What the form asks for is at the beginning. */
+/** What the form asks for is at the beginning of a lease. */
 export const MOST_LEASE_PAGES = 30;
+/** All of its pages together, as the pictures that a browser makes of them. */
+export const MOST_LEASE_BYTES = 12 * 1024 * 1024;
 
 /** What automatic reading made of a signed lease. It only fills in a form that a person checks. */
 export interface LeaseRead {
@@ -39,8 +39,6 @@ export interface LeaseRead {
   notes: string[];
   /** Which page says so, counted from 1. */
   pages: Partial<Record<LeaseField, number>>;
-  /** How many at the end of a long PDF nobody looked at. */
-  leftOut: number;
   /** Handwritten, blurry, contradictory, or a guess. */
   unsure: LeaseField[];
 }

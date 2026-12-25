@@ -129,7 +129,7 @@ This one is optional. Someone adds a photo or PDF of a receipt, and [Claude](htt
 Good to know:
 
 - The same key reads the label of a water heater, an AC, or a fridge for the house book. A label counts like a receipt.
-- It also reads a signed lease, only when someone picks one on the new-lease page and asks for it. A lease counts like a receipt, too, and costs about a third of a cent. ypuf looks at the first 30 pages, or at up to 20 photos.
+- It also reads a signed lease, only when someone picks one on the new-lease page and asks for it. A lease counts like a receipt, too, and costs about a third of a cent. ypuf looks at the first 30 pages.
 - A receipt costs about $0.0007 with Claude Haiku 5.5. That's from 41 real ones in December 2026, so 100 a month is about 7 cents.
 - Cloudflare Images shrinks each photo first and drops where it was taken. The first 5,000 a month are free. The small photos on ypuf's pages count, too, each one once. After 5,000, pages show the originals, and photos of receipts can't be read until the next month.
 - PDFs longer than about ten pages, or bigger than 10 MB, aren't read.

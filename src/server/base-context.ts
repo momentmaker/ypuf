@@ -41,7 +41,7 @@ function readersWith(claudeKey: string | undefined, images: ImagesBinding): Read
     },
     async readLease(lease) {
       const { readLease } = await import('./lease-reader.ts');
-      return readLease(await claude(GIVE_UP_ON_LEASE_AFTER_MS), images, lease);
+      return readLease(await claude(GIVE_UP_ON_LEASE_AFTER_MS), lease);
     },
   };
 }
@@ -84,7 +84,6 @@ function pdfToolsWith(env: Env): Pick<AccountContext, 'drawPaper' | 'ownPdf'> {
       orSay(async () => (await loadPdf()).paperPdf(paper, await readFonts(), signatures)),
     ownPdf: {
       check: (bytes) => orSay(async () => (await loadOwnPdf()).checkPdf(bytes)),
-      forReading: (bytes, mostPages) => orSay(async () => (await loadOwnPdf()).readablePdf(bytes, mostPages)),
       fill: (bytes, boxes) =>
         orSay(async () => (await loadOwnPdf()).fillPdf(bytes, boxes, await readFonts())),
       sign: (bytes, marks, end, signatures) =>

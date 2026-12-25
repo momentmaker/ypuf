@@ -29,6 +29,5 @@ export const OLD_LEASE_READ: LeaseRead = {
     'The home has one parking space behind the building.',
   ],
   pages: { tenants: 1, startsOn: 1, endsOn: 1, rent: 3, dueDay: 1, graceDays: 1, deposit: 1 },
-  leftOut: 0,
   unsure: [],
 };

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { ordinal } from '../../shared/dates.ts';
 import { dayName, localDate } from '../../shared/format.ts';
@@ -302,15 +302,22 @@ function Rooms({ lease, canWrite }: PartProps) {
 function Papers({ lease, canWrite }: PartProps) {
   const { clusterId, id: leaseId } = lease;
   const { data, error } = useRead('list_files', { clusterId, leaseId });
+  const { state } = useLocation();
+  const lost = (state as { paperProblem?: string | null } | null)?.paperProblem;
   return (
-    <FileSection
-      title={t`Papers`}
-      clusterId={clusterId}
-      files={data}
-      error={error}
-      canWrite={canWrite}
-      addWords={t`Add files`}
-      about={() => ({ clusterId, leaseId, kind: 'document' })}
-    >{t`The signed lease can go here.`}</FileSection>
+    <>
+      {lost && data?.length === 0 && (
+        <p className="problem">{t`The lease is in, but not its paper. ${lost} Add it here.`}</p>
+      )}
+      <FileSection
+        title={t`Papers`}
+        clusterId={clusterId}
+        files={data}
+        error={error}
+        canWrite={canWrite}
+        addWords={t`Add files`}
+        about={() => ({ clusterId, leaseId, kind: 'document' })}
+      >{t`The signed lease can go here.`}</FileSection>
+    </>
   );
 }

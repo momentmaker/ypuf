@@ -51,7 +51,6 @@ export const PAPER_LEASE_READ: LeaseRead = {
   zip: '78664',
   notes: ['One dog is allowed.'],
   pages: { rent: 7 },
-  leftOut: 0,
   unsure: [],
 };
 
@@ -122,7 +121,6 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
       new TextEncoder().encode(`%PDF-1.7 ${JSON.stringify([paper, signatures])}`),
     ownPdf: {
       check: async () => ({ pages: 2, isLocked: false }),
-      forReading: async (bytes) => ({ bytes, pages: 2, leftOut: 0 }),
       fill: async (_, boxes) => new TextEncoder().encode(`%PDF-1.7 ${JSON.stringify(boxes)}`),
       sign: async (bytes, marks, end, signatures) =>
         new TextEncoder().encode(

@@ -60,12 +60,16 @@ export function isOnPremises(address: string, street: string): boolean {
   return `${shorten(address)} `.startsWith(`${withoutUnit(shorten(street))} `);
 }
 
+const unitNamed = (written: string): string | undefined => / unit (.+)$/.exec(shorten(written))?.[1];
+
+export const namesUnit = (written: string): boolean => unitNamed(written) !== undefined;
+
 /** Which of a building's units an address names, such as the one called "B" in "118 Cedar Bend, Apt. B". */
 export function unitIn<Unit extends { name: string }>(
   written: string,
   units: readonly Unit[],
 ): Unit | undefined {
-  const [, named] = / unit (.+)$/.exec(shorten(written)) ?? [];
+  const named = unitNamed(written);
   return named === undefined
     ? undefined
     : units.find(({ name }) => shorten(name).replace(/^unit /, '') === named);

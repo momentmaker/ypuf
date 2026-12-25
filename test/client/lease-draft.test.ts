@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  asWritten,
   emptyLease,
   fillInLease,
   foundInLease,
@@ -26,13 +27,13 @@ const READ: LeaseRead = {
   zip: '78626',
   notes: ['One dog is allowed.', 'Tenant mows the lawn.'],
   pages: { tenants: 1, rent: 7, deposit: 2 },
-  leftOut: 0,
   unsure: ['deposit'],
 };
 
 const start = emptyLease();
+const written = (read: Partial<LeaseRead> = {}) => asWritten(start, { ...READ, ...read });
 const filled = (read: Partial<LeaseRead> = {}, typed: TypedLease = start) =>
-  fillInLease(typed, start, { ...READ, ...read });
+  fillInLease(typed, start, written(read));
 const found = (typed: TypedLease, read: Partial<LeaseRead> = {}) =>
   foundInLease(typed, start, { ...READ, ...read });
 
@@ -58,6 +59,24 @@ describe('filling in the form from a lease', () => {
   it('leaves alone what the lease doesn’t say', () => {
     const nothing = { tenants: [], rent: null, graceDays: null, notes: [] };
     expect(filled(nothing)).toMatchObject({ tenants: start.tenants, rent: '', graceDays: '3', notes: '' });
+  });
+});
+
+describe('reading another lease after the wrong one', () => {
+  const second = { tenants: [{ name: 'Bob Lee', email: null, phone: null }], rent: '1900.00', deposit: null };
+
+  it('leaves nothing of the first', () => {
+    const form = fillInLease(filled(), written(), written(second));
+    expect([form.tenants.map(({ name }) => name), form.rent, form.deposit]).toEqual([
+      ['Bob Lee'],
+      '1900.00',
+      '',
+    ]);
+  });
+
+  it('keeps what somebody typed in between', () => {
+    const typed = { ...filled(), notes: 'Nice people' };
+    expect(fillInLease(typed, written(), written(second)).notes).toBe('Nice people');
   });
 });
 
@@ -87,11 +106,19 @@ describe('where an answer came from', () => {
     });
   });
 
-  it.each([
-    ['a lease from month to month has no last day', { endsOn: null }, 'endsOn'],
-    ['a lease can say that there is no deposit', { deposit: '0.00', petDeposit: null }, 'deposit'],
-  ] as const)('is no question when %s', (_why, read, field) => {
-    expect(found(filled(read), read)[field]).toBeUndefined();
+  it('asks about a last day that makes no sense, because without one it’s month to month', () => {
+    const read = { endsOn: null, unsure: ['endsOn' as const] };
+    expect(found(filled(read), read).endsOn).toEqual({ doubt: 'check' });
+  });
+
+  it('is no question when a lease from month to month has no last day', () => {
+    const read = { endsOn: null };
+    expect(found(filled(read), read).endsOn).toBeUndefined();
+  });
+
+  it('is no question when a lease says that there is no deposit', () => {
+    const read = { deposit: '0.00', petDeposit: null, unsure: [] };
+    expect(found(filled(read), read).deposit).toBeUndefined();
   });
 });
 

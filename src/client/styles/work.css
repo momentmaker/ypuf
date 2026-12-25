@@ -1065,6 +1065,11 @@ form + .section,
   white-space: nowrap;
 }
 
+.field-aside .text-button {
+  min-height: 0;
+  padding: 0;
+}
+
 @media (max-width: 760px) {
   /* Two fields share a line there, so what belongs to one goes below it. */
   .field:has(> .with-doubt > .field-aside) {

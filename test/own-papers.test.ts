@@ -17,7 +17,7 @@ import {
   peopleOn,
   signaturePage,
 } from '../src/shared/own-papers.ts';
-import { checkPdf, fillPdf, readablePdf, signPdf } from '../src/shared/papers/own-pdf.ts';
+import { checkPdf, fillPdf, signPdf } from '../src/shared/papers/own-pdf.ts';
 import { paperPdf } from '../src/shared/papers/pdf.ts';
 import { CONSENT_VERSION } from '../src/shared/signing.ts';
 import { writeIn } from '../src/shared/translate.ts';
@@ -161,7 +161,6 @@ describe('who signs', () => {
 /** The real thing, with the fonts from the website. */
 const ownPdf: OwnPdfTools = {
   check: checkPdf,
-  forReading: readablePdf,
   fill: (bytes, boxes) => fillPdf(bytes, boxes, FONTS),
   sign: (bytes, marks, end, signatures) => signPdf(bytes, marks, { end, signatures }, FONTS),
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeAt, isSameAddress, unitIn } from '../src/shared/address.ts';
+import { homeAt, isSameAddress, namesUnit, unitIn } from '../src/shared/address.ts';
 
 const at = (street: string, zip = '78664') => ({ street, zip });
 
@@ -63,6 +63,10 @@ describe('finding the home that a receipt is for', () => {
 });
 
 describe('the unit in an address', () => {
+  it('is there or not', () => {
+    expect([namesUnit('118 Cedar Bend #12'), namesUnit('118 Cedar Bend')]).toEqual([true, false]);
+  });
+
   const units = [{ name: 'A' }, { name: 'B' }, { name: 'Unit 12' }, { name: 'Garage apartment' }];
 
   it.each([

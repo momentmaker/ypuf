@@ -36,13 +36,13 @@ const BROKEN_PHOTO = new Set([9402, 9412, 9413, 9520, 9523]);
 const isBrokenPhoto = (error: unknown): boolean =>
   error instanceof Error && 'code' in error && BROKEN_PHOTO.has(Number(error.code));
 
-async function shrink(images: ImagesBinding, { bytes }: Picture): Promise<string> {
+async function shrink(images: ImagesBinding, { bytes }: Picture): Promise<ArrayBuffer> {
   const photo = new Blob([bytes]).stream();
   const smaller = await images
     .input(photo)
     .transform({ width: LONGEST_SIDE, height: LONGEST_SIDE, fit: 'scale-down' })
     .output({ format: 'image/jpeg', quality: QUALITY });
-  return toBase64(await smaller.response().arrayBuffer());
+  return smaller.response().arrayBuffer();
 }
 
 async function fileBlock(
@@ -53,16 +53,13 @@ async function fileBlock(
     const data = toBase64(picture.bytes);
     return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };
   }
-  const data = await shrink(images, picture);
-  return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } };
+  return jpegBlock(await shrink(images, picture));
 }
 
 interface Question<Shape extends z.ZodType> {
   instructions: string;
   request: string;
   shape: Shape;
-  /** The longest PDF, or set of photos, that it looks at. */
-  mostTokens?: number;
 }
 
 type Reading<Answer> =
@@ -72,25 +69,49 @@ type Reading<Answer> =
 export async function readPicture<Shape extends z.ZodType>(
   claude: Anthropic,
   images: ImagesBinding,
-  /** One, or the pages of one paper. */
-  pictures: Picture | readonly Picture[],
-  { instructions, request, shape, mostTokens = MOST_PDF_TOKENS }: Question<Shape>,
+  picture: Picture,
+  question: Question<Shape>,
 ): Promise<Reading<z.infer<Shape>>> {
-  const all = Array.isArray(pictures) ? (pictures as readonly Picture[]) : [pictures as Picture];
-  const isPdf = (picture: Picture) => picture.contentType === 'application/pdf';
-  if (all.some((one) => isPdf(one) && one.bytes.byteLength > MAX_PDF_BYTES)) return { problem: 'too_long' };
+  const isPdf = picture.contentType === 'application/pdf';
+  if (isPdf && picture.bytes.byteLength > MAX_PDF_BYTES) return { problem: 'too_long' };
   try {
-    const files: Anthropic.ContentBlockParam[] = [];
-    // One after the other, because a Worker has little memory.
-    for (const picture of all) files.push(await fileBlock(images, picture));
-    const messages: Anthropic.MessageParam[] = [
-      { role: 'user', content: [...files, { type: 'text', text: request }] },
-    ];
-    if (all.length > 1 || all.some(isPdf)) {
-      const question = { model: MODEL, system: instructions, messages };
-      const { input_tokens: tokens } = await claude.messages.countTokens(question);
-      if (tokens > mostTokens) return { problem: 'too_long' };
-    }
+    const file = await fileBlock(images, picture);
+    return await ask(claude, [file], question, isPdf ? MOST_PDF_TOKENS : undefined);
+  } catch (error) {
+    if (isBrokenPhoto(error)) return { problem: 'unreadable' };
+    throw error;
+  }
+}
+
+/** The pages of one paper, in order, as JPEGs that are small enough already. */
+export const readPages = <Shape extends z.ZodType>(
+  claude: Anthropic,
+  pages: readonly ArrayBuffer[],
+  question: Question<Shape>,
+  mostTokens: number,
+): Promise<Reading<z.infer<Shape>>> => ask(claude, pages.map(jpegBlock), question, mostTokens);
+
+const jpegBlock = (bytes: ArrayBuffer): Anthropic.ImageBlockParam => ({
+  type: 'image',
+  source: { type: 'base64', media_type: 'image/jpeg', data: toBase64(bytes) },
+});
+
+/** `mostTokens` is for what can be longer than one page, so that nobody pays for a book. */
+async function ask<Shape extends z.ZodType>(
+  claude: Anthropic,
+  files: Anthropic.ContentBlockParam[],
+  { instructions, request, shape }: Question<Shape>,
+  mostTokens?: number,
+): Promise<Reading<z.infer<Shape>>> {
+  const messages: Anthropic.MessageParam[] = [
+    { role: 'user', content: [...files, { type: 'text', text: request }] },
+  ];
+  if (mostTokens !== undefined) {
+    const question = { model: MODEL, system: instructions, messages };
+    const { input_tokens: tokens } = await claude.messages.countTokens(question);
+    if (tokens > mostTokens) return { problem: 'too_long' };
+  }
+  try {
     const { stop_reason: ending, parsed_output: answer } = await claude.messages.parse({
       model: MODEL,
       max_tokens: MOST_ANSWER_TOKENS,
@@ -103,7 +124,7 @@ export async function readPicture<Shape extends z.ZodType>(
   } catch (error) {
     const isUselessAnswer =
       error instanceof Anthropic.AnthropicError && !(error instanceof Anthropic.APIError);
-    if (isBrokenPhoto(error) || isUselessAnswer) return { problem: 'unreadable' };
+    if (isUselessAnswer) return { problem: 'unreadable' };
     throw error;
   }
 }

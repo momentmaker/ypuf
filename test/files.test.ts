@@ -279,28 +279,6 @@ describe('listing', () => {
     expect(condition.photos).toEqual([]);
   });
 
-  it('joins a lease, and its property along with it', async () => {
-    // #given
-    const { sam, call, property, upload } = await setUp();
-    const lease = await call('create_lease', leaseInput(property.id));
-    const paper = await upload({ kind: 'document' }, PDF);
-
-    // #when
-    await call('update_file', { fileId: paper.id, leaseId: lease.id });
-
-    // #then
-    const papers = await call('list_files', { clusterId: sam.clusterId, leaseId: lease.id });
-    expect(papers).toMatchObject([{ id: paper.id, propertyId: property.id }]);
-  });
-
-  it('can’t join the lease of somebody else', async () => {
-    const { call, upload } = await setUp();
-    const other = await setUp();
-    const theirs = await other.call('create_lease', leaseInput(other.property.id));
-    const paper = await upload({ kind: 'document' }, PDF);
-    expect(await errorCode(call('update_file', { fileId: paper.id, leaseId: theirs.id }))).toBe('not_found');
-  });
-
   it('stays with the lease when it also shows a repair in the same house', async () => {
     // #given
     const { sam, call, property, upload } = await setUp();

@@ -4,7 +4,7 @@ const SMALL =
   );
 const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 /** Around the number, and nothing about how much it is. */
-const FILLER = ['and', 'dollars', 'dollar', 'only', 'exactly', 'us', 'no', 'cents', 'a', 'per', 'month'];
+const FILLER = ['and', 'dollars', 'dollar', 'only', 'exactly', 'us', 'a', 'per', 'month'];
 
 /**
  * How many dollars an amount in English words is, such as 1850 for "One Thousand Eight Hundred Fifty and 00/100
@@ -13,7 +13,7 @@ const FILLER = ['and', 'dollars', 'dollar', 'only', 'exactly', 'us', 'no', 'cent
 export function dollarsInWords(written: string): number | null {
   const words = written
     .toLowerCase()
-    .replace(/\b(?:no|00)\s*\/\s*100\b/g, ' ')
+    .replace(/\b(?:no|00)\s*\/\s*100\b|\b(?:no|zero) cents\b/g, ' ')
     .split(/[^a-z\d]+/)
     .filter((word) => word !== '' && !FILLER.includes(word));
   let thousands = 0;
