@@ -11,6 +11,7 @@ import { BillRows } from '../ui/Bills.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { NextTwelveMonths, WhatWentUp } from '../ui/WhatWentUp.tsx';
 
 export function BillsPage() {
   const cluster = useChosenCluster();
@@ -63,6 +64,12 @@ function EveryBill({ cluster: { id: clusterId } }: { cluster: Cluster }) {
           properties={properties}
           isQuiet={isAdding}
         />
+      )}
+      {properties && (
+        <>
+          <WhatWentUp clusterId={clusterId} properties={properties} />
+          <NextTwelveMonths clusterId={clusterId} properties={properties} />
+        </>
       )}
     </Page>
   );

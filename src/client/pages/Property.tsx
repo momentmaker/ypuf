@@ -29,6 +29,7 @@ import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SpendingHead } from '../ui/SpendingHead.tsx';
 import { useWay, WaySwitch } from '../ui/WaySwitch.tsx';
+import { WhatWentUp } from '../ui/WhatWentUp.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 import { Failed } from './Failed.tsx';
 
@@ -74,6 +75,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
             canWrite={canWrite}
             dueSoon={needs.map((need) => need.id)}
           />
+          <WhatWentUp clusterId={clusterId} propertyId={id} />
           {looseEnds.length > 0 && (
             <LooseEnds needs={looseEnds} property={property} today={today} canWrite={canWrite} />
           )}

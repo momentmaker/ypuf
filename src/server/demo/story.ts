@@ -167,7 +167,7 @@ async function billsComeIn({ clusterId, day, landlord }: Stage, { properties }: 
     title: 'Landlord insurance',
     category: 'insurance',
     dueOn: day(19),
-    amount: '2210.00',
+    amount: '2580.00',
     everyMonths: 12,
   });
   await act('create_bill', {

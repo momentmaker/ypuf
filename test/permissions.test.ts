@@ -158,6 +158,7 @@ const CLUSTER_RULES: Record<string, Rule> = {
     input: (f) => ({ propertyId: f.propertyId, year: 2026, daysRented: 300 }),
   },
   summarize_expenses: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
+  compare_bills: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   list_bills: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   create_bill: {
     role: 'manager',

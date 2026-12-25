@@ -1,3 +1,4 @@
+import type { BillComparison } from '../shared/bill-changes.ts';
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
 import type { Home } from '../shared/home.ts';
 import type { DueMessage, HouseRules } from '../shared/house-rules.ts';
@@ -70,6 +71,7 @@ export interface Reads {
   advise_on_work: Advice & { building: WorkOnBuilding | null };
   get_house_rules: HouseRules;
   list_bills: Bill[];
+  compare_bills: BillComparison;
   list_leases: Lease[];
   get_lease: LeaseDetail;
   summarize_rent: RentReceived;

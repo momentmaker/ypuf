@@ -86,7 +86,7 @@ Owner (2026-12-24): "anything else you think we can take away from ../pancakemak
 | ------------ | ------------------------------------------------------------------------------------------------------------ | ----------- |
 | Tax pack     | One ZIP for a tax year: a page to open first, the worksheet, every expense, rent received, and every receipt | Built       |
 | On the phone | An icon on the home screen, and receipts that wait on the phone when there is no signal                      | Built       |
-| What went up | A repeating bill that costs more than last time says so, and what next year will cost                        | Not started |
+| What went up | A repeating bill that costs more than last time says so, and what next year will cost                        | Built       |
 | Search       | One box for expenses, tenants, vendors, repairs, bills, and papers                                           | Not started |
 | Undo for AI  | Take back what an AI did, one change or a whole visit, and keep what a person changed since                  | Not started |
 
