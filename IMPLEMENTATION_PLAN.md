@@ -80,7 +80,7 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ## The house book, the new rent, and what each house makes
 
-Owner (2026-12-24): "great anything else you can dream up that will make our app even more awesome?", then "i like 1-3", and "ok i just added the rentcast api key in .env - we can start all of them". Built on this computer first.
+Owner (2026-12-24): "great anything else you can dream up that will make our app even more awesome?", then "i like 1-3", and "ok i just added the rentcast api key in .env - we can start all of them". Live on demo.ypuf.com and ypuf.com since 2026-12-25, with migrations 0030 and 0031. The RentCast key is on ypuf.com only.
 
 | Slice               | What                                                                                                          | Migration            | Status |
 | ------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------- | ------ |
