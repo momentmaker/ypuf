@@ -180,14 +180,28 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 
 **Slice 1 is live on both sites (2026-12-25).** A whole renewal was signed on demo.ypuf.com right after, with two tenants on a phone and the owner last. Still to try: a real email with the PDF attached, which only goes out on ypuf.com.
 
+**Slice 2 is live on both sites (2026-12-25).** A PDF with boxes was filled in, sent, and signed by three people on demo.ypuf.com right after.
+
 ---
 
 ## Photos
 
-Owner, 2026-12-25: "it should be almost like a gallery to view photos", with a way to rename and delete files. Built the same day, not live yet.
+Owner, 2026-12-25: "it should be almost like a gallery to view photos", with a way to rename and delete files. Live on both sites the same day.
 
 - Photos are a wall of pictures wherever a home, a repair, or a lease has some. One tap opens a full-screen viewer to swipe through, with Rename and Delete below the photo.
 - `/api/files/:id/small` makes a small version once, keeps it beside the photo in storage (`small/<id>`), and deletes it with the photo. Cloudflare makes 5,000 a month for free, and reading receipts needs those, too.
+
+**Next** (owner, 2026-12-25: "yeah i like those", and "we should trim/optimize the files too? like photos?"), migration `0036_files.sql`:
+
+| Slice            | What                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Lighter       | The browser redraws a photo at 2,560 pixels at most before it sends it. The day it was taken stays, and the place goes. PDFs are never touched, because that would break a signed one |
+| 2. Deleted       | A deleted file waits 30 days, with Undo right away. It goes sooner only when its owner needs the room or deletes it for good                                                          |
+| 3. Several       | Pick many at once to delete, download, or move                                                                                                                                        |
+| 4. Drag and drop | Photos, PDFs, or a whole folder onto a property or the Files page                                                                                                                     |
+
+- A deleted file moves to its own table, `trashed_files`, so that no list, count, or export has to remember to leave it out.
+- The day a photo was taken comes from the photo itself (Exif). It can be changed by anyone with the right program, so ypuf shows it next to the day it was added, never instead of it.
 
 ---
 
