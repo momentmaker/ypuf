@@ -28,6 +28,9 @@ export async function loadRolls(counties: D1Database): Promise<CountyRoll[]> {
   return results;
 }
 
+/** A county without a roll is being loaded, and has homes from two years. The plus keeps the index that `rule` needs. */
+const IS_COMPLETE = '+parcels.county IN (SELECT county FROM rolls)';
+
 /** Runs one search for each thing asked for, all in one query. Gives back a list of homes for each, in order. */
 async function searchForEach(
   counties: D1Database,
@@ -38,7 +41,7 @@ async function searchForEach(
   const { results } = await counties
     .prepare(
       `SELECT asked.key AS position, ${HOME_COLUMNS} FROM json_each(?) AS asked CROSS JOIN parcels ON ${rule}
-       ORDER BY parcels.id`,
+       WHERE ${IS_COMPLETE} ORDER BY parcels.id`,
     )
     .bind(JSON.stringify(asked))
     .all<CountyHome & { position: number }>();

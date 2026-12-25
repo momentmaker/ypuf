@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { checkAddress } from '../../src/server/taxes/public-check.ts';
 import { type Browser, browser } from '../browser.ts';
 import { errorCode } from '../support.ts';
-import { CREEK_HOUSE, seedCounty } from './homes.ts';
+import { CREEK_HOUSE, HOME, seedCounty } from './homes.ts';
 
 beforeEach(() => seedCounty({ homesteads: ['R900000'] }));
 
@@ -40,6 +40,16 @@ describe('checking an address without an account', () => {
     expect(['omestead', 'appraised', 'R900001', '110 TEST'].filter((word) => text.includes(word))).toEqual(
       [],
     );
+  });
+
+  it('says nothing about a county that is only half loaded', async () => {
+    // #given
+    await seedCounty({ homes: [HOME], roll: { county: 'travis' } });
+    await env.COUNTIES?.prepare("DELETE FROM rolls WHERE county = 'williamson'").run();
+    // #when
+    const result = await check({ street: '100 Test Creek Dr', zip: '78664' });
+    // #then
+    expect(result.kind).not.toBe('answer');
   });
 
   it('asks which home it is when it has no ZIP code to go by', async () => {
