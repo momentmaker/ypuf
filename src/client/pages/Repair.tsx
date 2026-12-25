@@ -9,7 +9,7 @@ import type { PropertyWithOwners } from '../../shared/records.ts';
 import { FEWEST_LANDLORDS, JOBS, type Repair } from '../../shared/repairs.ts';
 import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
-import { op, upload } from '../api.ts';
+import { op } from '../api.ts';
 import { amountOrNull } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
@@ -20,7 +20,7 @@ import { Confirm } from '../ui/Confirm.tsx';
 import { CategorySelect } from '../ui/ExpenseInputs.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
-import { FileShelf } from '../ui/FileShelf.tsx';
+import { FileSection } from '../ui/FileSection.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { RepairForm } from '../ui/RepairForm.tsx';
@@ -28,6 +28,7 @@ import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { TellTenant } from '../ui/TellTenant.tsx';
 import { ThingsToFix } from '../ui/ThingsToFix.tsx';
+import { kindOf, useUploads } from '../uploads.ts';
 import { Failed } from './Failed.tsx';
 
 const REPAIRS = { to: '/repairs', label: t`Repairs` };
@@ -140,39 +141,18 @@ function About({ repair, property, today, canWrite }: PartProps) {
 function Photos({ repair, canWrite }: PartProps) {
   const { id: repairId, clusterId } = repair;
   const { data: files, error } = useRead('list_files', { clusterId, repairId });
-  const add = useAction((picked: File[]) =>
-    Promise.all(
-      picked.map((file) =>
-        upload(file, {
-          clusterId,
-          repairId,
-          kind: file.type === 'application/pdf' ? 'document' : 'photo',
-        }),
-      ),
-    ),
-  );
   return (
-    <Section
+    <FileSection
       title={t`Photos`}
-      action={
-        canWrite && (
-          <FilePicker
-            className="text-button"
-            isBusy={add.isBusy}
-            isMultiple
-            onPick={add.run}
-          >{t`Add photos`}</FilePicker>
-        )
-      }
+      clusterId={clusterId}
+      files={files?.toReversed()}
+      error={error}
+      canWrite={canWrite}
+      addWords={t`Add photos`}
+      about={(file) => ({ clusterId, repairId, kind: kindOf(file) })}
     >
-      <Problem error={add.error ?? error} />
-      {files?.length === 0 && (
-        <p className="nothing">
-          {repair.status === 'done' ? t`None.` : t`None yet. One picture saves the plumber a trip.`}
-        </p>
-      )}
-      {files && <FileShelf files={files.toReversed()} canWrite={canWrite} />}
-    </Section>
+      {repair.status === 'done' ? t`None.` : t`None yet. One picture saves the plumber a trip.`}
+    </FileSection>
   );
 }
 
@@ -569,9 +549,7 @@ function ExpenseReceipts({
   canWrite: boolean;
 }) {
   const { data: files, error } = useRead('list_files', { clusterId, expenseId });
-  const add = useAction((picked: File[]) =>
-    Promise.all(picked.map((file) => upload(file, { clusterId, expenseId, kind: 'receipt' }))),
-  );
+  const add = useUploads(() => ({ clusterId, expenseId, kind: 'receipt' }));
   return (
     <>
       <ul className="receipts">
@@ -586,7 +564,13 @@ function ExpenseReceipts({
       </ul>
       {canWrite && files && (
         <p className="after">
-          <FilePicker className="button quiet" isBusy={add.isBusy} isMultiple onPick={add.run}>
+          <FilePicker
+            className="button quiet"
+            isBusy={add.isBusy}
+            busyWords={add.words}
+            isMultiple
+            onPick={add.run}
+          >
             {files.length === 0 ? t`Add the receipt` : t`Add another receipt`}
           </FilePicker>
         </p>

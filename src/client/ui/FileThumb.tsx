@@ -12,11 +12,14 @@ interface FileThumbProps {
   alt?: string;
   /** Shown large, such as a receipt that somebody reads. */
   isLarge?: boolean;
+  /** Somebody deleted it, and it can still come back. */
+  isDeleted?: boolean;
 }
 
 /** Falls back to an icon for PDFs, and for photos the browser cannot show, such as HEIC outside Safari. */
-export function FileThumb({ file, alt = '', isLarge = false }: FileThumbProps) {
+export function FileThumb({ file, alt = '', isLarge = false, isDeleted = false }: FileThumbProps) {
   const [isUnreadable, setUnreadable] = useState(false);
+  const source = isLarge ? fileUrl(file.id) : smallUrl(file.id);
   if (file.contentType === 'application/pdf' || isUnreadable) {
     return (
       <span className="thumb">
@@ -28,7 +31,7 @@ export function FileThumb({ file, alt = '', isLarge = false }: FileThumbProps) {
   return (
     <img
       className="thumb"
-      src={isLarge ? fileUrl(file.id) : smallUrl(file.id)}
+      src={isDeleted ? `/api/deleted-files/${file.id}` : source}
       alt={alt}
       loading="lazy"
       decoding="async"

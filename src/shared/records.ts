@@ -378,6 +378,8 @@ export interface FileRecord {
 }
 
 export const DAYS_DELETED_FILES_STAY = 30;
+/** Their ids have to fit into one web address. */
+export const MOST_IN_ZIP = 100;
 
 /** It can still be put back. */
 export interface DeletedFile {

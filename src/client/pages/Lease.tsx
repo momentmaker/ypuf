@@ -7,7 +7,8 @@ import { dollars, toCents } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
-import { op, upload } from '../api.ts';
+import { op } from '../api.ts';
+
 import { useAction, useRead } from '../data.ts';
 import { houseOf, useHomes } from '../properties.ts';
 import { namesOf, standingWords, statementOf, termWords } from '../rent.ts';
@@ -16,8 +17,7 @@ import { Confirm } from '../ui/Confirm.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { EntryForm } from '../ui/EntryForm.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { FilePicker } from '../ui/FilePicker.tsx';
-import { FileShelf } from '../ui/FileShelf.tsx';
+import { FileSection } from '../ui/FileSection.tsx';
 import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
@@ -302,26 +302,15 @@ function Rooms({ lease, canWrite }: PartProps) {
 function Papers({ lease, canWrite }: PartProps) {
   const { clusterId, id: leaseId } = lease;
   const { data, error } = useRead('list_files', { clusterId, leaseId });
-  const add = useAction((files: File[]) =>
-    Promise.all(files.map((file) => upload(file, { clusterId, leaseId, kind: 'document' }))),
-  );
   return (
-    <Section
+    <FileSection
       title={t`Papers`}
-      action={
-        canWrite && (
-          <FilePicker
-            className="text-button"
-            isBusy={add.isBusy}
-            isMultiple
-            onPick={add.run}
-          >{t`Add files`}</FilePicker>
-        )
-      }
-    >
-      <Problem error={add.error ?? error} />
-      {data?.length === 0 && <p className="nothing">{t`The signed lease can go here.`}</p>}
-      {data && <FileShelf files={data} canWrite={canWrite} />}
-    </Section>
+      clusterId={clusterId}
+      files={data}
+      error={error}
+      canWrite={canWrite}
+      addWords={t`Add files`}
+      about={() => ({ clusterId, leaseId, kind: 'document' })}
+    >{t`The signed lease can go here.`}</FileSection>
   );
 }

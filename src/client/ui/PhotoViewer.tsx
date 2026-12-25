@@ -1,21 +1,17 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { dayName, dayOf, localDate } from '../../shared/format.ts';
+import { localDate, photoDays } from '../../shared/format.ts';
+import type { FileRecord } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
-import { op } from '../api.ts';
 import { splitName } from '../file-names.ts';
-import { Confirm } from './Confirm.tsx';
+import { DeleteFile } from './DeleteFile.tsx';
 import { FileThumb, fileUrl, smallUrl } from './FileThumb.tsx';
 import { Icon } from './Icon.tsx';
+import { JustDeletedNote } from './JustDeletedNote.tsx';
 import { RenameFile } from './RenameFile.tsx';
 import './photo-viewer.css';
 
-export interface Photo {
-  id: string;
-  name: string;
-  contentType: string;
-  createdAt: string;
-}
+type Photo = Pick<FileRecord, 'id' | 'clusterId' | 'name' | 'contentType' | 'createdAt' | 'takenOn'>;
 
 interface PhotoViewerProps {
   photos: readonly Photo[];
@@ -148,6 +144,7 @@ export function PhotoViewer({ photos, startAt, canWrite, titleOf, onClose }: Pho
           ))}
         </ul>
       )}
+      <JustDeletedNote />
     </dialog>,
     document.body,
   );
@@ -185,29 +182,19 @@ interface AboutProps {
   onRename?: () => void;
 }
 
-function About({ photo: { id, createdAt }, title, canWrite, onRename }: AboutProps) {
+function About({ photo, title, canWrite, onRename }: AboutProps) {
   return (
     <>
       <p className="viewer-title">
         <strong>{title}</strong>
-        <span>{t`Added ${dayName(dayOf(createdAt), localDate(new Date()))}`}</span>
+        <span>{photoDays(photo, localDate(new Date()))}</span>
       </p>
       <div className="viewer-actions">
-        <a href={fileUrl(id)} target="_blank" rel="noreferrer">{t`Open the original`}</a>
+        <a href={fileUrl(photo.id)} target="_blank" rel="noreferrer">{t`Open the original`}</a>
         {canWrite && onRename && (
           <button type="button" className="text-button" onClick={onRename}>{t`Rename`}</button>
         )}
-        {canWrite && (
-          <Confirm
-            label={t`Delete`}
-            isQuiet
-            question={t`Delete this photo?`}
-            yes={t`Delete it`}
-            onYes={() => op('delete_file', { fileId: id })}
-          >
-            {t`${title} will be gone for good.`}
-          </Confirm>
-        )}
+        {canWrite && <DeleteFile file={photo} />}
       </div>
     </>
   );

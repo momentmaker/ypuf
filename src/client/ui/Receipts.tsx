@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { Expense } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
-import { op, upload } from '../api.ts';
-import { useAction, useRead } from '../data.ts';
+import { useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
-import { Confirm } from './Confirm.tsx';
+import { useUploads } from '../uploads.ts';
+import { DeleteFile } from './DeleteFile.tsx';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 import { FileThumb, fileUrl } from './FileThumb.tsx';
@@ -19,13 +19,11 @@ const isMissing = ({ category, amount, noReceipt }: Expense) =>
 export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setOpen] = useState(false);
-  const add = useAction((files: File[]) =>
-    Promise.all(
-      files.map((file) =>
-        upload(file, { clusterId: expense.clusterId, kind: 'receipt', expenseId: expense.id }),
-      ),
-    ),
-  );
+  const add = useUploads(() => ({
+    clusterId: expense.clusterId,
+    kind: 'receipt',
+    expenseId: expense.id,
+  }));
   const title = expense.vendor ? `${dollars(expense.amount)}, ${expense.vendor}` : dollars(expense.amount);
 
   if (expense.fileCount === 0) {
@@ -70,6 +68,7 @@ export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: bo
             <FilePicker
               className="button quiet"
               isBusy={add.isBusy}
+              busyWords={add.words}
               isMultiple
               onPick={add.run}
             >{t`Add another`}</FilePicker>
@@ -99,16 +98,7 @@ function ReceiptList({ expense, canWrite }: { expense: Expense; canWrite: boolea
               <FileThumb file={file} />
               {file.name}
             </a>
-            {canWrite && (
-              <Confirm
-                label={t`Delete`}
-                question={t`Delete this receipt?`}
-                yes={t`Delete it`}
-                onYes={() => op('delete_file', { fileId: file.id })}
-              >
-                {tx`${file.name} will be gone for good. The expense stays.`}
-              </Confirm>
-            )}
+            {canWrite && <DeleteFile file={file} />}
           </li>
         ))}
       </ul>

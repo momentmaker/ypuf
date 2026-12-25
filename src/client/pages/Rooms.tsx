@@ -1,20 +1,21 @@
 import { type FormEvent, useState } from 'react';
 import { useParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
-import { dayName, localDate } from '../../shared/format.ts';
+import { localDate, photoDays } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
 import { known, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
-import { op, upload } from '../api.ts';
+import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
-import { Confirm } from '../ui/Confirm.tsx';
+import { DeleteFile } from '../ui/DeleteFile.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileThumb } from '../ui/FileThumb.tsx';
 import { PhotoViewer } from '../ui/PhotoViewer.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { useUploads } from '../uploads.ts';
 import { Failed } from './Failed.tsx';
 
 const USUAL_ROOMS = ['Outside', 'Living room', 'Kitchen', 'Bathroom', 'Bedroom 1', 'Bedroom 2'];
@@ -91,9 +92,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
   const photos = condition.photos.filter(isHere);
   const [note, setNote] = useState(saved);
   const [openId, setOpenId] = useState<string | null>(null);
-  const add = useAction((files: File[]) =>
-    Promise.all(files.map((file) => upload(file, { clusterId, leaseId, moment, room, kind: 'photo' }))),
-  );
+  const add = useUploads(() => ({ clusterId, leaseId, moment, room, kind: 'photo' }));
   const save = useAction(() =>
     op('note_condition', { leaseId, moment, room, note: note.trim() === '' ? null : note }),
   );
@@ -111,18 +110,8 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
               <button type="button" onClick={() => setOpenId(photo.id)}>
                 <FileThumb file={photo} alt={label} />
               </button>
-              <span className="soft">{dayName(photo.createdAt, today)}</span>
-              {canWrite && (
-                <Confirm
-                  label={t`Delete`}
-                  isQuiet
-                  question={t`Delete this photo?`}
-                  yes={t`Delete it`}
-                  onYes={() => op('delete_file', { fileId: photo.id })}
-                >
-                  {tx`${label}, added ${dayName(photo.createdAt, today)}. It will be gone for good.`}
-                </Confirm>
-              )}
+              <span className="soft">{photoDays(photo, today)}</span>
+              {canWrite && <DeleteFile file={photo} />}
             </li>
           ))}
         </ul>
@@ -152,6 +141,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
             className="text-button"
             accept="image/jpeg,image/png,image/webp"
             isBusy={add.isBusy}
+            busyWords={add.words}
             isMultiple
             onPick={add.run}
           >

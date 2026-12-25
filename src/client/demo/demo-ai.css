@@ -226,11 +226,23 @@
   }
 }
 
+@media (min-width: 761px) {
+  /* Above the buttons that stay at the bottom of the screen. */
+  :root:has(.save-bar) .demo-pill {
+    bottom: 104px;
+  }
+}
+
 @media (max-width: 760px) {
   .demo-pill {
     right: 16px;
     bottom: calc(76px + env(safe-area-inset-bottom));
     min-height: 48px;
+  }
+
+  /* A phone has no room for both. */
+  :root:has(.picked-files) .demo-pill {
+    display: none;
   }
 
   .demo-ai {

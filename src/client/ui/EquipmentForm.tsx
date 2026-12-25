@@ -10,8 +10,9 @@ import {
 } from '../../shared/equipment.ts';
 import type { FileRecord, Property } from '../../shared/records.ts';
 import { known, t } from '../../shared/translate.ts';
-import { op, upload } from '../api.ts';
+import { op } from '../api.ts';
 import { refresh, useAction, useRead } from '../data.ts';
+import { upload } from '../uploads.ts';
 import { Confirm } from './Confirm.tsx';
 import { Field, Problem } from './Field.tsx';
 import { ACCEPTED_PHOTOS, FilePicker } from './FilePicker.tsx';

@@ -9,6 +9,7 @@ import { useSky } from '../street/SkyProvider.tsx';
 import { SceneOnStrip } from '../street/scenes.tsx';
 import { AddReceipt } from './AddReceipt.tsx';
 import { Icon } from './Icon.tsx';
+import { JustDeletedNote } from './JustDeletedNote.tsx';
 import { MORE, PLACES } from './places.ts';
 
 const IN_BAR = [...PLACES.filter(({ shownIn }) => shownIn !== 'more'), MORE];
@@ -97,6 +98,7 @@ export function Page({ title, subtitle, back, house, isAwake = false, scene, chi
         </div>
         <div className="work">{children}</div>
       </main>
+      <JustDeletedNote />
       <Tabs />
     </div>
   );

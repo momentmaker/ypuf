@@ -9,6 +9,8 @@ interface FilePickerProps {
   children: ReactNode;
   className?: string;
   isBusy?: boolean;
+  /** Such as "Uploading 3 of 20…". */
+  busyWords?: string | undefined;
   isMultiple?: boolean;
   /** Everything in a folder, instead of one file at a time. */
   isFolder?: boolean;
@@ -25,6 +27,7 @@ export function FilePicker({
   children,
   className,
   isBusy = false,
+  busyWords = t`Uploading…`,
   isMultiple = false,
   isFolder = false,
   accept = ACCEPTED_FILES,
@@ -46,7 +49,7 @@ export function FilePicker({
   return (
     <>
       <button type="button" className={className} disabled={isBusy} onClick={open}>
-        {isBusy ? t`Uploading…` : children}
+        {isBusy ? busyWords : children}
       </button>
       <input
         ref={input}

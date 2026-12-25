@@ -8,8 +8,7 @@ import { needWords } from '../../shared/need-words.ts';
 import type { PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
-import { upload } from '../api.ts';
-import { useAction, useRead } from '../data.ts';
+import { useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
@@ -18,8 +17,7 @@ import { standingWords } from '../tax-words.ts';
 import { Bills } from '../ui/Bills.tsx';
 import { ExpenseTable } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { FilePicker } from '../ui/FilePicker.tsx';
-import { FileShelf } from '../ui/FileShelf.tsx';
+import { FileSection } from '../ui/FileSection.tsx';
 import { ForRent } from '../ui/ForRent.tsx';
 import { HouseBook } from '../ui/HouseBook.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
@@ -32,6 +30,7 @@ import { SpendingHead } from '../ui/SpendingHead.tsx';
 import { useWay, WaySwitch } from '../ui/WaySwitch.tsx';
 import { WhatWentUp } from '../ui/WhatWentUp.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
+import { kindOf } from '../uploads.ts';
 import { Failed } from './Failed.tsx';
 
 const LATEST = 5;
@@ -334,39 +333,20 @@ function Latest({ property, today, canWrite }: PartProps & { today: string }) {
 function Files({ property, canWrite }: PartProps) {
   const { id: propertyId, clusterId } = property;
   const { data, error } = useRead('list_files', { clusterId, propertyId });
-  const add = useAction((files: File[]) =>
-    Promise.all(
-      files.map((file) =>
-        upload(file, {
-          clusterId,
-          propertyId,
-          kind: file.type === 'application/pdf' ? 'document' : 'photo',
-        }),
-      ),
-    ),
-  );
   const { data: things } = useRead('list_equipment', { clusterId, propertyId });
   const labels = new Set(things?.map(({ photoId }) => photoId));
   const files = data?.filter(
     ({ id, kind, repairId }) => kind !== 'receipt' && repairId === null && !labels.has(id),
   );
   return (
-    <Section
+    <FileSection
       title={t`Photos and papers`}
-      action={
-        canWrite && (
-          <FilePicker
-            className="text-button"
-            isBusy={add.isBusy}
-            isMultiple
-            onPick={add.run}
-          >{t`Add files`}</FilePicker>
-        )
-      }
-    >
-      <Problem error={add.error ?? error} />
-      {files?.length === 0 && <p className="nothing">{t`Leases, inspections, and photos can go here.`}</p>}
-      {files && <FileShelf files={files} canWrite={canWrite} />}
-    </Section>
+      clusterId={clusterId}
+      files={files}
+      error={error}
+      canWrite={canWrite}
+      addWords={t`Add files`}
+      about={(file) => ({ clusterId, propertyId, kind: kindOf(file) })}
+    >{t`Leases, inspections, and photos can go here.`}</FileSection>
   );
 }

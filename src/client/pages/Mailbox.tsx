@@ -16,7 +16,7 @@ import { type Doubt, type Doubts, doubtsAbout, fillIn } from '../receipt-draft.t
 import { tx } from '../rich.tsx';
 import { MailboxOnStrip } from '../street/scenes.tsx';
 import { isMailEmpty } from '../street/words.ts';
-import { Confirm } from '../ui/Confirm.tsx';
+import { DeleteFile } from '../ui/DeleteFile.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -328,14 +328,7 @@ function FileReceipt(props: FileReceiptProps) {
             isRecorded={created.current !== null}
             onChange={setDraft}
           />
-          <Confirm
-            label={t`Throw it away`}
-            question={t`Throw this receipt away?`}
-            yes={t`Throw it away`}
-            onYes={() => op('delete_file', { fileId: file.id })}
-          >
-            {tx`${file.name} will be gone for good.`}
-          </Confirm>
+          <DeleteFile file={file}>{t`Throw it away`}</DeleteFile>
         </div>
         <Problem error={save.error ?? attach.error} />
       </form>

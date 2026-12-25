@@ -20,6 +20,7 @@ import type {
   BackupLook,
   BankLineList,
   Bill,
+  DeletedFile,
   DraftList,
   ExpenseList,
   ExpenseName,
@@ -95,6 +96,7 @@ export interface Reads {
   summarize_rent: RentReceived;
   list_bank_lines: BankLineList;
   list_files: ListedFile[];
+  list_deleted_files: DeletedFile[];
   get_approval: ApprovalDetail;
   list_approvals: Approval[];
   list_members: MemberList;
@@ -216,7 +218,7 @@ export const reminders = {
   drop: (id: string) => send(`/api/reminders/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
-interface UploadOptions {
+export interface UploadOptions {
   clusterId: string;
   kind: FileKind;
   propertyId?: string;
@@ -246,11 +248,6 @@ export async function askForUpload(
 
 export const sendTo = (uploadUrl: string, file: Blob, signal?: AbortSignal): Promise<FileRecord> =>
   send(uploadUrl, { method: 'PUT', body: file, ...(signal && { signal }) });
-
-export async function upload(file: File, options: UploadOptions): Promise<FileRecord> {
-  const { uploadUrl } = await askForUpload(file, options);
-  return sendTo(uploadUrl, file);
-}
 
 /** Files whose records came back with a backup. Their bytes come from this device, or from the owner's bucket. */
 export const comingFile = {

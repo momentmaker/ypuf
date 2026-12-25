@@ -42,6 +42,7 @@ import { readSticker, receiveReport } from './sticker.ts';
 import { taxPack } from './tax-pack/pack.ts';
 import { checkAddress } from './taxes/public-check.ts';
 import { worksheetCsv } from './worksheet-csv.ts';
+import { downloadFiles } from './zip-of-files.ts';
 
 const MAX_SIGNATURE_BYTES = 64 * 1024;
 
@@ -144,19 +145,34 @@ export function createApp(dependencies: AppDependencies) {
   });
 
   /** For a page full of photos. Anything that can't be made smaller comes as it is. */
-  app.get('/api/files/:id/small', async (c) => {
+  async function sendSmall(
+    c: Context<{ Bindings: Env }>,
+    operation: 'read_file' | 'read_deleted_file',
+    fileId: string,
+  ): Promise<Response> {
     const ctx = await signedInContext(c.env, c.req.raw.headers);
-    const fileId = c.req.param('id');
     const readIt = async (): Promise<FileContent> => {
-      const content = await execute(ctx, 'read_file', { fileId });
-      if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
+      const content = await execute(ctx, operation, { fileId });
+      if (!(content instanceof FileContent)) throw new Error(`${operation} did not return a file`);
       return content;
     };
     const content = await readIt();
     // The demo's pictures are small already, and every visitor has their own.
     if (!content.file.contentType.startsWith('image/') || ctx.settings.isDemo) return sendFile(content);
     return sendFile((await smallPhoto(c.env, content)) ?? (await readIt()));
-  });
+  }
+
+  app.get('/api/files/:id/small', (c) => sendSmall(c, 'read_file', c.req.param('id')));
+
+  /** To see what it is before putting it back. */
+  app.get('/api/deleted-files/:id', (c) => sendSmall(c, 'read_deleted_file', c.req.param('id')));
+
+  app.get('/api/files.zip', async (c) =>
+    downloadFiles(
+      await signedInContext(c.env, c.req.raw.headers),
+      (c.req.query('ids') ?? '').split(',').filter(Boolean),
+    ),
+  );
 
   /** The bytes of a file whose record came back with a backup, from that backup. */
   app.put('/api/files/:id', async (c) => {

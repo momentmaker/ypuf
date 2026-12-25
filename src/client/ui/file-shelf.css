@@ -5,6 +5,7 @@
 }
 
 .photo-wall button {
+  position: relative;
   display: grid;
   gap: 6px;
   width: 100%;
@@ -28,6 +29,31 @@
   font-size: 0.9375rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pick-mark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: rgb(10 17 40 / 0.4);
+  color: transparent;
+}
+
+[aria-pressed="true"] .pick-mark {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+/* What isn't picked steps back. */
+.photo-wall [aria-pressed="false"] .thumb {
+  filter: brightness(0.82);
 }
 
 .photo-wall + .paper-rows {

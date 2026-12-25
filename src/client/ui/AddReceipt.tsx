@@ -7,6 +7,7 @@ import { refresh, useAction } from '../data.ts';
 import { outbox } from '../device-outbox.ts';
 import { type Me, meIn } from '../me.ts';
 import type { Owner } from '../outbox.ts';
+import { lighter } from '../photos.ts';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 
@@ -42,7 +43,8 @@ export function TakeReceipts({ me, className, onTaken, whenNoSignal }: TakeRecei
   const dialog = useRef<HTMLDialogElement>(null);
   const [taken, setTaken] = useState<File[]>([]);
   const send = useAction(
-    async (files: File[], clusterId: string) => {
+    async (picked: File[], clusterId: string) => {
+      const files = await Promise.all(picked.map(lighter));
       if (whenNoSignal) return keepUntilLater({ userId, clusterId }, files);
       await outbox.keep({ userId, clusterId }, files);
       // Once it's kept, taking it again would add it twice. The mailbox says what still waits.

@@ -1,0 +1,21 @@
+.picked-files {
+  gap: 10px 20px;
+  margin-top: 20px;
+}
+
+.picked-files > p {
+  font-weight: 600;
+}
+
+.picked-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.picked-actions .input {
+  width: auto;
+  max-width: 200px;
+}

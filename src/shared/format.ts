@@ -66,6 +66,16 @@ export function dayName(date: string, today: string): string {
   return `${month.slice(0, 3)} ${day}${hasYear ? `, ${year}` : ''}`;
 }
 
+/** The day it was added is certain. The day it was taken is what its camera thought. */
+export function photoDays(
+  { takenOn, createdAt }: { takenOn: string | null; createdAt: string },
+  today: string,
+): string {
+  const added = dayOf(createdAt);
+  if (takenOn === null || takenOn === added) return t`Added ${dayName(added, today)}`;
+  return t`Taken ${dayName(takenOn, today)}, added ${dayName(added, today)}`;
+}
+
 export const monthName = (date: string): string => say(parts(date).month);
 
 /** Leaves out the year unless the date is more than about a year away. */

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { browser, ORIGIN, sentEmails, UNDELIVERABLE, WEBSITE } from './browser.ts';
-import { HTML, JPEG, photoOf } from './samples.ts';
+import { HTML, JPEG, PNG, photoOf } from './samples.ts';
 import { propertyInput } from './support.ts';
 
 describe('signing in', () => {
@@ -197,6 +197,71 @@ describe('files over the web', () => {
       const { id } = await uploaded('mine@example.com', JPEG);
       const other = await browser().signIn('curious@example.com');
       expect((await other.fetch(`/api/files/${id}/small`)).status).toBe(404);
+    });
+  });
+
+  it('shows a deleted file to its owner, so that they know what to put back', async () => {
+    // #given
+    const { sam, link } = await withReceipt('oops@example.com');
+    const { id } = await (await browser().fetch(link.uploadUrl, { method: 'PUT', body: JPEG })).json<{
+      id: string;
+    }>();
+    await sam.op('delete_file', { fileId: id });
+    const other = await browser().signIn('nosy@example.com');
+
+    // #when
+    const statuses = await Promise.all([
+      sam.fetch(`/api/files/${id}`),
+      sam.fetch(`/api/deleted-files/${id}`),
+      other.fetch(`/api/deleted-files/${id}`),
+    ]);
+
+    // #then
+    expect(statuses.map(({ status }) => status)).toEqual([404, 200, 404]);
+  });
+
+  describe('downloading several files', () => {
+    const setUp = async (email: string) => {
+      const sam = await browser().signIn(email);
+      const { body: account } = await sam.op('get_account');
+      const add = async (name: string, bytes: Uint8Array) => {
+        const { body: link } = await sam.op('create_upload', {
+          clusterId: account.clusters[0].id,
+          kind: 'photo',
+          name,
+        });
+        const response = await browser().fetch(link.uploadUrl, { method: 'PUT', body: bytes });
+        return (await response.json<{ id: string }>()).id;
+      };
+      return { sam, add };
+    };
+
+    it('puts them in one zip, exactly as they are, and none of somebody else’s', async () => {
+      // #given
+      const { sam, add } = await setUp('several@example.com');
+      const other = await setUp('theirs@example.com');
+      const ids = [await add('Kitchen.jpg', JPEG), await add('kitchen.jpeg', JPEG), await add('Front', PNG)];
+      const theirs = await other.add('Secret.jpg', JPEG);
+
+      // #when
+      const response = await sam.fetch(`/api/files.zip?ids=${[...ids, theirs].join(',')}`);
+
+      // #then
+      const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+      expect(files).toEqual({ 'Kitchen.jpg': JPEG, 'kitchen (2).jpg': JPEG, 'Front.png': PNG });
+    });
+
+    it.each([
+      ['nothing', '', 400],
+      ['somebody else’s file', 'theirs', 404],
+      ['more than a web address holds', 'many', 400],
+    ])('refuses %s', async (_what, ids, status) => {
+      const { sam } = await setUp(`refused-${status}-${ids}@example.com`);
+      const other = await setUp(`other-${status}-${ids}@example.com`);
+      const theirs = await other.add('Secret.jpg', JPEG);
+      const asked =
+        { theirs, many: Array.from({ length: 101 }, () => crypto.randomUUID()).join(',') }[ids] ?? '';
+      expect((await sam.fetch(`/api/files.zip?ids=${asked}`)).status).toBe(status);
     });
   });
 
