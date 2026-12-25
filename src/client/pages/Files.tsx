@@ -13,7 +13,11 @@ import type { PropertyChoice } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { PhotoViewer } from '../ui/PhotoViewer.tsx';
+import { RenameFile } from '../ui/RenameFile.tsx';
 import { Page } from '../ui/Shell.tsx';
+
+const isPicture = ({ contentType }: ListedFile): boolean => contentType.startsWith('image/');
 
 const PAGE_SIZE = 100;
 const MOST_ROWS = 500;
@@ -29,6 +33,7 @@ export function FilesPage() {
   const canAdd = useWritableClusters().length > 0;
   const [params, setParams] = useSearchParams();
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [openId, setOpenId] = useState<string | null>(null);
   const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
   const { canWrite } = useRole(cluster?.id);
   const properties = usePropertyNames(cluster?.id ?? '') ?? [];
@@ -127,9 +132,23 @@ export function FilesPage() {
       )}
       <ul className="rows files">
         {files?.map((file) => (
-          <FileRow key={file.id} file={file} properties={properties} canWrite={canWrite} />
+          <FileRow
+            key={file.id}
+            file={file}
+            properties={properties}
+            canWrite={canWrite}
+            {...(isPicture(file) && { onOpen: () => setOpenId(file.id) })}
+          />
         ))}
       </ul>
+      {openId !== null && (
+        <PhotoViewer
+          photos={files?.filter(isPicture) ?? []}
+          startAt={openId}
+          canWrite={canWrite}
+          onClose={() => setOpenId(null)}
+        />
+      )}
       {files?.length === limit && limit < MOST_ROWS && (
         <p className="nothing">
           <button
@@ -147,6 +166,8 @@ interface FileRowProps {
   file: ListedFile;
   properties: PropertyChoice[];
   canWrite: boolean;
+  /** Only for a photo, which opens right here. */
+  onOpen?: () => void;
 }
 
 /** Such as "$61.27, Pecan Hardware, Supplies". The tax line comes last. */
@@ -155,21 +176,40 @@ function belongsToWords(words: string): string {
   return [...parts.slice(0, -1), say(parts.at(-1) ?? '')].join(', ');
 }
 
-function FileRow({ file, properties, canWrite }: FileRowProps) {
+function FileRow({ file, properties, canWrite, onOpen }: FileRowProps) {
   const today = localDate(new Date());
   const canMove = canWrite && file.kind !== 'receipt';
   const move = useAction((propertyId: string) => op('update_file', { fileId: file.id, propertyId }));
+  const [isRenaming, setRenaming] = useState(false);
+  const about = (
+    <>
+      <FileThumb file={file} />
+      <span>
+        <span className="name">{file.name}</span>
+        {!canMove && (
+          <span className="soft">{file.belongsTo ? belongsToWords(file.belongsTo) : t`Not filed yet`}</span>
+        )}
+      </span>
+    </>
+  );
+  if (isRenaming) {
+    return (
+      <li className="row file-row">
+        <RenameFile file={file} onDone={() => setRenaming(false)} />
+      </li>
+    );
+  }
   return (
     <li className="row file-row">
-      <a href={fileUrl(file.id)} target="_blank" rel="noreferrer" className="grow file">
-        <FileThumb file={file} />
-        <span>
-          <span className="name">{file.name}</span>
-          {!canMove && (
-            <span className="soft">{file.belongsTo ? belongsToWords(file.belongsTo) : t`Not filed yet`}</span>
-          )}
-        </span>
-      </a>
+      {onOpen ? (
+        <button type="button" className="grow file" onClick={onOpen}>
+          {about}
+        </button>
+      ) : (
+        <a href={fileUrl(file.id)} target="_blank" rel="noreferrer" className="grow file">
+          {about}
+        </a>
+      )}
       <span className="soft file-facts">
         {dayName(dayOf(file.createdAt), today)}, {fileSize(file.sizeBytes)}
       </span>
@@ -191,6 +231,10 @@ function FileRow({ file, properties, canWrite }: FileRowProps) {
               ))}
             </select>
           )}
+          <button type="button" className="text-button quiet" onClick={() => setRenaming(true)}>
+            {t`Rename`}
+            <span className="unseen"> {file.name}</span>
+          </button>
           <Confirm
             label={t`Delete`}
             isQuiet

@@ -142,6 +142,22 @@ export function createApp(dependencies: AppDependencies) {
     return sendFile(content);
   });
 
+  /** For a page full of photos. Anything that can't be made smaller comes as it is. */
+  app.get('/api/files/:id/small', async (c) => {
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const fileId = c.req.param('id');
+    const readIt = async (): Promise<FileContent> => {
+      const content = await execute(ctx, 'read_file', { fileId });
+      if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
+      return content;
+    };
+    const content = await readIt();
+    // The demo's pictures are small already, and every visitor has their own.
+    if (!content.file.contentType.startsWith('image/') || ctx.settings.isDemo) return sendFile(content);
+    const small = await makeSmall(c.env.IMAGES, content.body.body);
+    return small ?? sendFile(await readIt());
+  });
+
   /** The bytes of a file whose record came back with a backup, from that backup. */
   app.put('/api/files/:id', async (c) => {
     refuseOtherSites(c.env, c.req.raw);
@@ -430,6 +446,26 @@ function readTyped(input: string): unknown {
     return JSON.parse(input.trim() || '{}');
   } catch {
     throw new AppError('invalid_input', 'That is not valid JSON.');
+  }
+}
+
+const SMALL_SIDE = 640;
+
+/** Null when it can't be, such as for a damaged photo, or when this month's free share is used up. */
+async function makeSmall(images: ImagesBinding, photo: ReadableStream<Uint8Array>): Promise<Response | null> {
+  try {
+    const small = await images
+      .input(photo)
+      .transform({ width: SMALL_SIDE, height: SMALL_SIDE, fit: 'scale-down' })
+      .output({ format: 'image/webp', quality: 80 });
+    const response = new Response(small.response().body, small.response());
+    // A file never changes, only its name does.
+    response.headers.set('cache-control', 'private, max-age=31536000, immutable');
+    response.headers.set('x-content-type-options', 'nosniff');
+    return response;
+  } catch (error) {
+    console.warn('A photo stayed as big as it was', error instanceof Error ? error.message : 'unknown');
+    return null;
   }
 }
 

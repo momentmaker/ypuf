@@ -3191,6 +3191,16 @@ export const zh: Dictionary = {
     'A box to tick': '要打勾的框',
     '“{0}” is too long for its box. Write less, or make the box bigger.':
       '“{0}”太长了，框里放不下。请写短一点，或把框拉大。',
+    Rename: '改名',
+    'New name': '新名称',
+    'Photo {0} of {1}': '第 {0} 张，共 {1} 张',
+    'The photo before': '上一张',
+    'The next photo': '下一张',
+    'Show photo {0}': '看第 {0} 张照片',
+    'This browser can’t show this photo. Open the original to see it.':
+      '这个浏览器显示不了这张照片。请打开原图查看。',
+    'Added {0}': '{0}添加',
+    'Open the original': '打开原图',
   },
   fromServer: {
     'One of your papers needs this PDF. Delete the paper instead.':

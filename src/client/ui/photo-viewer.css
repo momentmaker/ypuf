@@ -1,0 +1,189 @@
+/* A dark room by day and by night, so that the photo is the brightest thing in it. */
+.viewer {
+  --room: #0a1128;
+  --on-room: #f0f3fb;
+  --soft-on-room: #b4c1e0;
+  --focus: var(--soft-on-room);
+
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  background: var(--room);
+  color: var(--on-room);
+}
+
+.viewer[open] {
+  display: grid;
+}
+
+.viewer .dialog {
+  --focus: initial;
+}
+
+.viewer::backdrop {
+  background: var(--room);
+}
+
+.viewer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(10px, env(safe-area-inset-top)) 14px 10px 24px;
+}
+
+.viewer-count {
+  color: var(--soft-on-room);
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer-button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: var(--on-room);
+}
+
+.viewer-button:hover {
+  background: rgb(180 193 224 / 0.18);
+}
+
+.viewer-middle {
+  position: relative;
+  min-height: 0;
+}
+
+.viewer-stage {
+  position: relative;
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.viewer-stage li {
+  display: grid;
+  flex: 0 0 100%;
+  place-items: center;
+  min-width: 0;
+  height: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.viewer-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.viewer-stage p {
+  max-width: 34ch;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.viewer-middle .viewer-button {
+  position: absolute;
+  top: calc(50% - 23px);
+  background: rgb(10 17 40 / 0.55);
+}
+
+.viewer-middle .viewer-button:hover {
+  background: rgb(60 74 112 / 0.85);
+}
+
+.viewer-middle .before {
+  left: 14px;
+}
+
+.viewer-middle .after {
+  right: 14px;
+}
+
+.viewer-below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 28px;
+  min-height: 72px;
+  padding: 14px 24px;
+}
+
+.viewer-below .rename-file {
+  flex: 0 1 560px;
+}
+
+.viewer-title {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.viewer-title span {
+  color: var(--soft-on-room);
+}
+
+.viewer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+}
+
+.viewer-actions > :is(a, .text-button),
+.viewer-below .rename-file > .text-button {
+  color: var(--on-room);
+}
+
+.viewer-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 24px max(16px, env(safe-area-inset-bottom));
+  scrollbar-width: none;
+}
+
+.viewer-strip li {
+  flex: none;
+}
+
+/* In the middle when there are few, and never cut off when there are many. */
+.viewer-strip li:first-child {
+  margin-left: auto;
+}
+
+.viewer-strip li:last-child {
+  margin-right: auto;
+}
+
+.viewer-strip button {
+  display: block;
+  border-radius: 8px;
+  opacity: 0.55;
+}
+
+.viewer-strip button:hover {
+  opacity: 0.85;
+}
+
+.viewer-strip [aria-current] {
+  outline: 2px solid var(--on-room);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+@media (hover: none) and (max-width: 760px) {
+  /* A finger swipes, and the arrows would only cover the photo. */
+  .viewer-middle .viewer-button {
+    display: none;
+  }
+}

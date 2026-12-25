@@ -4,7 +4,7 @@ import { placeWords } from '../../shared/buildings.ts';
 import { ordinal } from '../../shared/dates.ts';
 import { dayName, localDate } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
-import type { FileRecord, LeaseDetail } from '../../shared/records.ts';
+import type { LeaseDetail } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op, upload } from '../api.ts';
@@ -17,7 +17,7 @@ import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { EntryForm } from '../ui/EntryForm.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
-import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { FileShelf } from '../ui/FileShelf.tsx';
 import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
@@ -321,16 +321,7 @@ function Papers({ lease, canWrite }: PartProps) {
     >
       <Problem error={add.error ?? error} />
       {data?.length === 0 && <p className="nothing">{t`The signed lease can go here.`}</p>}
-      <ul className="gallery">
-        {data?.map((file: FileRecord) => (
-          <li key={file.id}>
-            <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
-              <FileThumb file={file} />
-              <span>{file.name}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {data && <FileShelf files={data} canWrite={canWrite} />}
     </Section>
   );
 }

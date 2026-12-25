@@ -20,6 +20,7 @@ import { Confirm } from '../ui/Confirm.tsx';
 import { CategorySelect } from '../ui/ExpenseInputs.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
+import { FileShelf } from '../ui/FileShelf.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { RepairForm } from '../ui/RepairForm.tsx';
@@ -170,16 +171,7 @@ function Photos({ repair, canWrite }: PartProps) {
           {repair.status === 'done' ? t`None.` : t`None yet. One picture saves the plumber a trip.`}
         </p>
       )}
-      <ul className="gallery">
-        {files?.toReversed().map((file) => (
-          <li key={file.id}>
-            <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
-              <FileThumb file={file} />
-              <span>{file.name}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {files && <FileShelf files={files.toReversed()} canWrite={canWrite} />}
     </Section>
   );
 }

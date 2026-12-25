@@ -351,7 +351,7 @@ function Preview({ file, isReading }: { file: ListedFile; isReading: boolean }) 
           <iframe src={fileUrl(file.id)} title={file.name} />
         ) : (
           <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
-            <FileThumb file={file} alt={t`The receipt. Opens full size.`} />
+            <FileThumb file={file} alt={t`The receipt. Opens full size.`} isLarge />
           </a>
         )}
       </div>

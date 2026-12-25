@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { browser, ORIGIN, sentEmails, UNDELIVERABLE, WEBSITE } from './browser.ts';
-import { HTML, JPEG } from './samples.ts';
+import { HTML, JPEG, photoOf } from './samples.ts';
 import { propertyInput } from './support.ts';
 
 describe('signing in', () => {
@@ -146,6 +146,36 @@ describe('files over the web', () => {
     expect(response.headers.get('content-type')).toBe('image/jpeg');
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(response.headers.get('cache-control')).toContain('private');
+  });
+
+  describe('the small version of a photo', () => {
+    const uploaded = async (email: string, bytes: Uint8Array) => {
+      const { sam, link } = await withReceipt(email);
+      const response = await browser().fetch(link.uploadUrl, { method: 'PUT', body: bytes });
+      const { id } = await response.json<{ id: string }>();
+      return { sam, id };
+    };
+
+    it('is small, and stays with the browser', async () => {
+      const { sam, id } = await uploaded('small@example.com', await photoOf(1600, 1200));
+      const response = await sam.fetch(`/api/files/${id}/small`);
+      expect([response.headers.get('content-type'), response.headers.get('cache-control')]).toEqual([
+        'image/webp',
+        'private, max-age=31536000, immutable',
+      ]);
+    });
+
+    it('is the photo itself when it can’t be made smaller', async () => {
+      const { sam, id } = await uploaded('broken@example.com', JPEG);
+      const response = await sam.fetch(`/api/files/${id}/small`);
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(JPEG);
+    });
+
+    it('is only for people who may see the photo', async () => {
+      const { id } = await uploaded('mine@example.com', JPEG);
+      const other = await browser().signIn('curious@example.com');
+      expect((await other.fetch(`/api/files/${id}/small`)).status).toBe(404);
+    });
   });
 
   it("does not show one person's file to another", async () => {

@@ -1669,7 +1669,7 @@ form + .section,
   justify-content: space-between;
 }
 
-.room-photos a {
+.room-photos li > button {
   flex: 1 1 100%;
 }
 

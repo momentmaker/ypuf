@@ -19,7 +19,7 @@ import { Bills } from '../ui/Bills.tsx';
 import { ExpenseTable } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
-import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { FileShelf } from '../ui/FileShelf.tsx';
 import { ForRent } from '../ui/ForRent.tsx';
 import { HouseBook } from '../ui/HouseBook.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
@@ -366,16 +366,7 @@ function Files({ property, canWrite }: PartProps) {
     >
       <Problem error={add.error ?? error} />
       {files?.length === 0 && <p className="nothing">{t`Leases, inspections, and photos can go here.`}</p>}
-      <ul className="gallery">
-        {files?.map((file) => (
-          <li key={file.id}>
-            <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
-              <FileThumb file={file} />
-              <span>{file.name}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {files && <FileShelf files={files} canWrite={canWrite} />}
     </Section>
   );
 }

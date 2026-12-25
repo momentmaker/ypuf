@@ -35,7 +35,14 @@ export function Confirm(props: ConfirmProps) {
       >
         {label}
       </button>
-      <dialog ref={dialog} className="dialog" aria-labelledby={titleId}>
+      <dialog
+        ref={dialog}
+        className="dialog"
+        aria-labelledby={titleId}
+        // React hands these on to a dialog around this one, which would close with it or act on its keys.
+        onClose={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
         <h2 id={titleId}>{question}</h2>
         <p>{children}</p>
         <Problem error={action.error} />

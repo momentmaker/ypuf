@@ -236,6 +236,9 @@ A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wid
 ### Confirm
 `Confirm` opens a dialog that says what is lost. Use it only for what can't be undone; otherwise finish the action and offer Undo.
 
+### Photos
+`FileShelf` shows a home's photos as a wall of 4:3 pictures with their names, and its papers as rows below. A photo opens in `PhotoViewer`: a dark room by day and by night, so that the photo is the brightest thing in it. Swipe, use the arrow keys, or tap one in the strip. Rename, Delete, and Open the original sit below the photo, never on top of it. Pages show the small version of a photo; the viewer and anything somebody reads, such as a receipt, show the original.
+
 ### Dialog
 `DialogButton` is a small action whose form opens over the page: splitting a payment, or asking whether a cost is a repair. It gives the focus back when it closes. Offer it beside the work, and never make anyone go through it.
 

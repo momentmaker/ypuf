@@ -21,7 +21,7 @@ export function ListingRows({ listings, nameFor }: ListingRowsProps) {
         return (
           <li key={listing.id} className="row">
             {first ? (
-              <FileThumb file={{ ...first, kind: 'photo' }} />
+              <FileThumb file={first} />
             ) : (
               <span className="thumb">
                 <Icon name="listings" size={26} />

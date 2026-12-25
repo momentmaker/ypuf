@@ -1,0 +1,35 @@
+.photo-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 210px), 1fr));
+  gap: 18px 14px;
+}
+
+.photo-wall button {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+}
+
+.photo-wall .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  transition: filter 0.2s var(--ease-out);
+}
+
+.photo-wall button:hover .thumb {
+  filter: brightness(1.08);
+}
+
+.photo-name {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.photo-wall + .paper-rows {
+  margin-top: 28px;
+}

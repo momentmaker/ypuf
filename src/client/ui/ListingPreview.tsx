@@ -14,7 +14,7 @@ export function ListingPreview({ listing, today }: { listing: Listing; today: st
   const hasRent = rent?.label === 'Rent';
   return (
     <article className="listing-preview">
-      {first && <FileThumb file={{ ...first, kind: 'photo' }} alt={t`The first photo`} />}
+      {first && <FileThumb file={first} alt={t`The first photo`} isLarge />}
       <h3>
         {listing.headline ? (
           <Marked text={listing.headline} flags={wording.filter(({ field }) => field === 'headline')} />

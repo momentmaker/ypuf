@@ -106,7 +106,7 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
 function Photo({ photo, label }: { photo: ListingPhoto; label: string }) {
   return (
     <a href={fileUrl(photo.id)} target="_blank" rel="noreferrer">
-      <FileThumb file={{ ...photo, kind: 'photo' }} />
+      <FileThumb file={photo} />
       <span>{label}</span>
     </a>
   );

@@ -1,0 +1,11 @@
+.rename-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.rename-file .input {
+  flex: 1 1 200px;
+  width: auto;
+}

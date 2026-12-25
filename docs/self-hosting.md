@@ -130,7 +130,7 @@ Good to know:
 
 - The same key reads the label of a water heater, an AC, or a fridge for the house book. A label counts like a receipt.
 - A receipt costs about $0.0007 with Claude Haiku 5.5. That's from 41 real ones in December 2026, so 100 a month is about 7 cents.
-- Cloudflare Images shrinks each photo first and drops where it was taken. The first 5,000 a month are free.
+- Cloudflare Images shrinks each photo first and drops where it was taken. The first 5,000 a month are free. The small photos on ypuf's pages count toward the same 5,000. After that, pages show the originals, which only takes longer.
 - PDFs longer than about ten pages, or bigger than 10 MB, aren't read.
 - To try it while developing, put the same line in `.dev.vars`.
 - To turn it off for everyone, delete the secret `ANTHROPIC_API_KEY` in the Cloudflare dashboard, and the line in `secrets.env`.

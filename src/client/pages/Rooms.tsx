@@ -12,7 +12,8 @@ import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
-import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { FileThumb } from '../ui/FileThumb.tsx';
+import { PhotoViewer } from '../ui/PhotoViewer.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
 
@@ -89,6 +90,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
   const saved = condition.notes.find(isHere)?.note ?? '';
   const photos = condition.photos.filter(isHere);
   const [note, setNote] = useState(saved);
+  const [openId, setOpenId] = useState<string | null>(null);
   const add = useAction((files: File[]) =>
     Promise.all(files.map((file) => upload(file, { clusterId, leaseId, moment, room, kind: 'photo' }))),
   );
@@ -106,9 +108,9 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
         <ul className="room-photos">
           {photos.map((photo) => (
             <li key={photo.id}>
-              <a href={fileUrl(photo.id)} target="_blank" rel="noreferrer">
+              <button type="button" onClick={() => setOpenId(photo.id)}>
                 <FileThumb file={photo} alt={label} />
-              </a>
+              </button>
               <span className="soft">{dayName(photo.createdAt, today)}</span>
               {canWrite && (
                 <Confirm
@@ -124,6 +126,15 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
             </li>
           ))}
         </ul>
+      )}
+      {openId !== null && (
+        <PhotoViewer
+          photos={photos}
+          startAt={openId}
+          canWrite={canWrite}
+          titleOf={() => label}
+          onClose={() => setOpenId(null)}
+        />
       )}
       {canWrite ? (
         <>
