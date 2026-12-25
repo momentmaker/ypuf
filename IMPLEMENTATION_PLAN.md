@@ -80,15 +80,15 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ## Five things from pancakemaker
 
-Owner (2026-12-24): "anything else you think we can take away from ../pancakemaker that would be awesome to have here?", then "ok yeah let's all of them". Built on this computer first.
+Owner (2026-12-24): "anything else you think we can take away from ../pancakemaker that would be awesome to have here?", then "ok yeah let's all of them". Live on both sites since 2026-12-24.
 
 | Slice        | What                                                                                                         | Status |
 | ------------ | ------------------------------------------------------------------------------------------------------------ | ------ |
-| Tax pack     | One ZIP for a tax year: a page to open first, the worksheet, every expense, rent received, and every receipt | Built  |
-| On the phone | An icon on the home screen, and receipts that wait on the phone when there is no signal                      | Built  |
-| What went up | A repeating bill that costs more than last time says so, and what next year will cost                        | Built  |
-| Search       | One box for expenses, tenants, vendors, repairs, bills, and papers                                           | Built  |
-| Undo for AI  | Take back what an AI did, one change or a whole visit, and keep what a person changed since                  | Built  |
+| Tax pack     | One ZIP for a tax year: a page to open first, the worksheet, every expense, rent received, and every receipt | Live   |
+| On the phone | An icon on the home screen, and receipts that wait on the phone when there is no signal                      | Live   |
+| What went up | A repeating bill that costs more than last time says so, and what next year will cost                        | Live   |
+| Search       | One box for expenses, tenants, vendors, repairs, bills, and papers                                           | Live   |
+| Undo for AI  | Take back what an AI did, one change or a whole visit, and keep what a person changed since                  | Live   |
 
 **How it works**
 
