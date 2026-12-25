@@ -33,6 +33,8 @@ const ACCOUNT_OPERATIONS = [
   'forget_files_to_come',
   'get_receipt_reading',
   'set_receipt_reading',
+  'list_papers',
+  'agree_to_papers',
   'look_up_address',
   'look_up_price',
   'set_price_sharing',
@@ -41,6 +43,7 @@ const ACCOUNT_OPERATIONS = [
 ];
 const PERSON_ONLY = [
   'accept_invitation',
+  'agree_to_papers',
   'connect_backup',
   'create_agent_login',
   'decide_approval',

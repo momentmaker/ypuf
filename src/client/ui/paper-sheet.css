@@ -1,0 +1,203 @@
+/* A sheet of paper is white with dark ink, by day and by night. */
+.paper-sheet {
+  --paper-ink: #1b1b1f;
+  --paper-line: #9a9aa3;
+
+  margin-top: 18px;
+  padding: clamp(24px, 6%, 60px);
+  border-radius: 3px;
+  background: #ffffff;
+  color: var(--paper-ink);
+  box-shadow: 0 10px 30px rgb(20 28 60 / 16%);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.paper-sheet h2 {
+  margin-bottom: 18px;
+  font: 400 1.75rem / 1.2 var(--display);
+  text-wrap: balance;
+}
+
+.paper-sheet h3 {
+  margin: 22px 0 6px;
+  font-size: 1rem;
+  font-weight: 700;
+  break-after: avoid;
+}
+
+.paper-sheet p {
+  margin-top: 8px;
+}
+
+/* Keeps the room inside a box to tick, and the lines that someone typed. */
+.paper-sheet :is(p, li) {
+  white-space: pre-wrap;
+}
+
+.paper-sheet ul {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+.paper-sheet .paper-boxes {
+  padding-left: 0;
+  list-style: none;
+}
+
+.paper-boxes li {
+  padding-left: 2.6em;
+  text-indent: -2.6em;
+}
+
+.paper-sheet table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.paper-sheet tr {
+  break-inside: avoid;
+}
+
+.paper-sheet :is(th, td) {
+  text-align: left;
+  vertical-align: bottom;
+}
+
+.paper-facts th {
+  width: 38%;
+  padding: 7px 14px 3px 0;
+  font-weight: 400;
+}
+
+.paper-facts td {
+  padding: 7px 0 3px;
+  border-bottom: 1px solid var(--paper-line);
+  font-weight: 600;
+}
+
+.paper-table :is(th, td) {
+  min-width: 5em;
+  height: 2.3em;
+  padding: 5px 8px;
+  border: 1px solid var(--paper-line);
+  vertical-align: top;
+}
+
+.paper-table td:first-child {
+  font-weight: 600;
+}
+
+.paper-table th:first-child {
+  width: 26%;
+}
+
+.paper-table th:last-child:nth-child(2) {
+  width: 30%;
+}
+
+.paper-room span {
+  display: block;
+  height: 2em;
+  border-bottom: 1px solid var(--paper-line);
+}
+
+/* Room to sign above each line. */
+.paper-signatures {
+  border-spacing: 0;
+}
+
+.paper-signatures td {
+  position: relative;
+  padding: 46px 0 0;
+}
+
+.paper-signatures td::before {
+  content: "";
+  position: absolute;
+  inset: auto 20px 1.5em 0;
+  border-bottom: 1px solid var(--paper-ink);
+}
+
+.paper-signatures td + td {
+  width: 30%;
+}
+
+.paper-signatures td + td::before {
+  right: 0;
+}
+
+.paper-page {
+  margin-top: 56px;
+  padding-top: 40px;
+  border-top: 1px dashed var(--paper-line);
+}
+
+.paper-sheet .paper-end {
+  margin-top: 36px;
+  color: #5c5c66;
+  font-size: 0.8125rem;
+}
+
+@page paper {
+  margin: 0.8in 0.85in 0.9in;
+
+  @bottom-left {
+    content: "Not a substitute for the advice of an attorney.";
+    color: #5c5c66;
+    font-size: 8pt;
+  }
+
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    color: #5c5c66;
+    font-size: 8pt;
+  }
+}
+
+@media print {
+  :root:has(.paper-sheet),
+  :root[data-theme="night"]:has(.paper-sheet) {
+    --page: #ffffff;
+    color-scheme: light;
+  }
+
+  .page:has(.paper-sheet) .strip {
+    display: none;
+  }
+
+  .page:has(.paper-sheet) .work {
+    padding: 0;
+  }
+
+  .paper-sheet {
+    page: paper;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    font-size: 10.5pt;
+  }
+
+  .paper-page {
+    margin-top: 0;
+    padding-top: 0;
+    border: 0;
+    break-before: page;
+  }
+
+  .paper-sheet :is(p, li),
+  .paper-signatures {
+    break-inside: avoid;
+  }
+
+  .paper-sheet .paper-end {
+    margin-top: 10px;
+    font-size: 8pt;
+    break-before: avoid;
+  }
+}

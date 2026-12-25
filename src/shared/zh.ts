@@ -1349,6 +1349,229 @@ export const zh: Dictionary = {
     'My rental at {0} rents for {1} a month.': '我出租的房子在 {0}，月租 {1}。',
     'Check ypuf for what my bills went up by, if you can. Then search the web for similar homes for rent nearby. Give me at least 5, each with the address, the rent, the size, how long it’s been up, and the link. Only count the ones you opened, and say so if you find too few. Then tell me what most of them ask. I pick the number.':
       '如果可以，先在 ypuf 里看看我的账单涨了多少。然后上网找附近正在出租的类似房子，至少 5 套，每套都写上地址、租金、面积、挂了多久和链接。只算你真正打开看过的，找不够就直说。最后告诉我大多数要多少。租金由我来定。',
+    'Papers for this lease': '这份租约的文件',
+    'Both sides agree? {0}.': '双方都同意了？{0}。',
+    'Print the renewal to sign': '打印续租文件来签字',
+    'Who and where': '谁和哪里',
+    'An empty form': '空白表格',
+    Rentals: '出租房',
+    'What you leave empty becomes a line to write on. The paper is in English, whatever language you read this in.':
+      '空着的地方会变成一条横线，可以手写。不管你用哪种语言看这一页，文件本身都是英文的。',
+    'A template, and not a substitute for the advice of an attorney. Have a lawyer read it before you use it.':
+      '这是模板，不能代替律师的意见。用之前请律师看一遍。',
+    'Good to know first': '先了解这些',
+    'Copy for Word or Google Docs': '复制到 Word 或 Google 文档',
+    'Before they move in': '入住之前',
+    'Moving in': '入住',
+    'When they stay': '继续住',
+    'When it goes wrong': '出问题的时候',
+    'A lease, a pet agreement, a late rent notice: ypuf fills them in with what it knows. Before the first one, please read this.':
+      '租约、宠物协议、欠租通知：ypuf 会用它知道的内容帮你填好。第一次用之前，请先读完这些。',
+    'These are templates. They show what such a paper usually says in Texas. They aren’t legal advice, and they are not a substitute for the advice of an attorney.':
+      '这些是模板，写的是这类文件在德州通常会写的内容。它们不是法律意见，也不能代替律师的意见。',
+    'Have a lawyer read them before you use them. Better still, use your own, once a lawyer has gone over it.':
+      '用之前请律师看一遍。更好的办法是用你自己的、律师审过的版本。',
+    'You can also use them the way they are. That’s up to you, and so is what you fill in and who you give it to.':
+      '你也可以直接用。用不用、填什么、给谁，都由你自己决定和负责。',
+    'As far as the law allows, {0} isn’t responsible for what happens because of them, even if one is wrong, incomplete, or out of date.':
+      '在法律允许的范围内，{0} 不对使用这些文件带来的后果负责，即使其中有错误、遗漏或已经过时。',
+    'As far as the law allows, whoever runs this ypuf isn’t responsible for what happens because of them, even if one is wrong, incomplete, or out of date.':
+      '在法律允许的范围内，运营这个 ypuf 的人不对使用这些文件带来的后果负责，即使其中有错误、遗漏或已经过时。',
+    'Laws change. We last read the ones behind these papers on {0}.':
+      '法律会变。我们最近一次查看相关法律是在 {0}。',
+    'I understand': '我明白了',
+    'Templates for Texas, and not a substitute for the advice of an attorney. You read what that means on {0}.':
+      '德州用的模板，不能代替律师的意见。你在 {0} 读过说明。',
+    'Your own papers': '你自己的文件',
+    'Does your lawyer have better ones? Use those. {0}, so they’re here when you need them and go along in your backup.':
+      '律师有更好的版本？就用那个。{0}，要用时就在这里，也会一起备份。',
+    'Keep them with your photos and papers': '把它们跟照片和文件放在一起',
+    'The papers that ypuf fills in, such as a lease or a notice, are templates. They are not a substitute for the advice of an attorney, so have one read them, or use your own. If you use them as they are, that’s your decision, and what comes of it is up to you.':
+      'ypuf 帮你填的文件，比如租约或通知，都是模板。它们不能代替律师的意见，所以请律师看一遍，或者用你自己的。如果你直接使用，那是你的决定，后果由你承担。',
+    'A lease, a renewal, a late rent notice, and more, filled in for you. Templates for Texas':
+      '租约、续租、欠租通知等等，都帮你填好。德州用的模板',
+    'Rental application': '租房申请',
+    'How you choose, on the first page, and then what you ask everyone':
+      '第一页写你怎么挑选租客，后面是你要问每个人的内容',
+    'Ready to move in on': '可以入住的日期',
+    'Application fee': '申请费',
+    'What checking someone costs you. Leave it empty for none.': '审核一个人要花的钱。不收就空着。',
+    'Where they send it': '寄到哪里',
+    'Income you ask for': '对收入的要求',
+    'Rental history you ask for': '对租房记录的要求',
+    'Credit you ask for': '对信用的要求',
+    'How you look at criminal history': '怎么看待犯罪记录',
+    'Never count an arrest without a conviction.': '只被逮捕、没有定罪的，绝不能算。',
+    'Give the first page to everyone along with the application, and keep the one they signed. Without it, you owe the fee back to anyone you turn down.':
+      '把第一页跟申请表一起给每个人，并保留他们签过字的那份。没有它，拒绝谁就得把申请费退给谁。',
+    'Answer within 7 days. After that the law takes it as a no, and a deposit goes back.':
+      '7 天内答复。过了这个时间，法律上就算拒绝，订金要退。',
+    'It doesn’t ask for a Social Security number or a date of birth, so that you never have to guard them. For a credit check, use a screening service where they type it in themselves.':
+      '表里不问社会安全号码和出生日期，你就不用保管这些。要查信用，请用让申请人自己填写的审核服务。',
+    'If a report is why you say no, federal law wants you to tell them which company it came from.':
+      '如果是因为报告才拒绝，联邦法律要求你告诉他们报告来自哪家公司。',
+    'Rental history check': '租房记录查询',
+    'Ten questions for an earlier landlord, with the applicant’s okay': '问前房东的十个问题，附申请人的同意',
+    'Earlier landlord': '前房东',
+    Applicant: '申请人',
+    'Address they rented there': '以前租的地址',
+    'Where the answer goes': '回复到哪里',
+    'By when': '什么时候之前',
+    'Ask about everyone who applies, and ask the same questions. Don’t ask about children, health, religion, or where someone comes from.':
+      '每个申请人都要查，问题要一样。不要问孩子、健康、宗教或来自哪里。',
+    'Look up who owns the place before you believe a landlord you only know from the application. The county’s website says so.':
+      '只在申请表上见过的房东，先查一下房子是谁的再相信。县政府网站上能查到。',
+    Landlord: '房东',
+    'Everyone who signs, with commas in between': '所有要签字的人，用逗号隔开',
+    'Address of the rental': '出租房地址',
+    'Anything else you agreed on': '你们约定的其他内容',
+    'Have a lawyer read what you add here.': '你在这里加的内容，请律师看一遍。',
+    'Is it in a 100-year floodplain?': '在百年一遇的洪泛区里吗？',
+    'FEMA’s flood map says so for any address, for free: msc.fema.gov':
+      '在 FEMA 的洪水地图上可以免费查任何地址：msc.fema.gov',
+    'I haven’t looked yet': '还没查',
+    'Not that I know of': '据我所知没有',
+    Yes: '是',
+    'Did it flood in the last 5 years?': '过去 5 年淹过水吗？',
+    'The flood notice comes with it. Both of you sign it, before or when you sign the lease.':
+      '后面附有洪水告知。双方在签租约之前或同时签字。',
+    'First day': '第一天',
+    'Leave it empty for month to month.': '按月续租就空着。',
+    'After the last day': '最后一天之后',
+    'It goes on from month to month': '按月继续',
+    'It’s over, unless you both sign again': '到期结束，除非双方重新签字',
+    'Day of the month it’s due': '每月几号交租',
+    'How they pay': '怎么付',
+    'Something that leaves a record. Without this line, you’d have to take cash.':
+      '要能留下记录的方式。没有这一条，你就必须收现金。',
+    'Where they pay': '付到哪里',
+    'Full days late before a fee': '迟几个整天后才收费',
+    'At least 2 in Texas': '德州至少 2 天',
+    'Texas counts up to {0}% of the rent as fair, with the daily fees in it.':
+      '在德州，连每日费用一起，不超过租金的 {0}% 算合理。',
+    'And for each day after that': '之后每天再加',
+    'Leave it empty for none.': '没有就空着。',
+    'Who else lives there': '还有谁住在那里',
+    'People who don’t sign, such as children. Write “nobody” if that’s so.':
+      '不签字的人，比如孩子。没有就写“nobody”。',
+    'What comes with it': '附带什么',
+    'Tenants pay for': '租客付',
+    'You pay for': '你付',
+    'Who mows the yard': '谁割草',
+    'There’s no yard': '没有院子',
+    Smoking: '吸烟',
+    'Not anywhere': '哪里都不行',
+    'Outside only': '只能在外面',
+    'Yes, with a pet agreement': '可以，要签宠物协议',
+    'Parking rules': '停车规定',
+    'Renters insurance': '租客保险',
+    'They have to have it': '必须买',
+    'You suggest it': '建议买',
+    'Your address for mail': '你的邮寄地址',
+    'Texas tenants have a right to it.': '德州的租客有权知道。',
+    'Phone number for emergencies': '紧急电话',
+    'Texas wants tenants to have one.': '德州要求给租客一个。',
+    'Notices by email': '用电子邮件发通知',
+    'Only a yes in writing makes an emailed notice to vacate count.':
+      '只有书面同意过，用邮件发的搬离通知才有效。',
+    'They count': '有效',
+    'Paper only': '只用纸质',
+    'Do you know of lead paint there?': '你知道那里有含铅油漆吗？',
+    'For homes built before 1978, or when nobody knows': '1978 年以前建的房子，或者不知道哪年建的',
+    'Do you have any reports about lead?': '你有关于铅的报告吗？',
+    'The tenants get a copy of each one.': '每一份都要给租客一份副本。',
+    'That late fee is more than {0}% of the rent, which is {1}. If a court finds it unfair, you’d owe them $100, three times the fee, and their lawyer.':
+      '这笔滞纳金超过了租金的 {0}%，也就是 {1}。如果法院认为不合理，你要赔他们 $100、三倍的滞纳金和律师费。',
+    'In Texas, a late fee has to wait until the rent is 2 full days late.':
+      '在德州，租金迟交满 2 天后才能收滞纳金。',
+    'The whole agreement for a home in Texas, with the notices that the law wants in it':
+      '德州住宅的完整租约，包含法律要求的各项告知',
+    'Give the tenants a complete copy within 3 business days after the last signature.':
+      '最后一个人签字后 3 个工作日内，给租客一份完整副本。',
+    'For a home built before 1978, hand over EPA’s booklet before anyone signs, and keep the signed lead page for 3 years.':
+      '1978 年以前建的房子，签字前要先给 EPA 的小册子，签过字的含铅告知要保留 3 年。',
+    'Rekey the outside locks within 7 days after they move in.': '入住后 7 天内给外门的锁换锁芯。',
+    'Test every smoke alarm on the day they move in.': '入住当天测试每个烟雾报警器。',
+    'Cities can add rules of their own. Look on your city’s website for the ones about rentals.':
+      '城市可以有自己的规定。请到你所在城市的网站上查关于出租房的内容。',
+    'The day they get it': '他们收到的日期',
+    'The days count from the day after. Mail takes longer than handing it over.':
+      '从第二天开始算。邮寄比当面交慢。',
+    'Days they have': '给他们几天',
+    'At least 3, or what your lease says': '至少 3 天，或按租约写的',
+    'Hand it to a tenant who is 16 or older, leave it in plain sight inside the home, or mail it. Email only counts if they agreed to that in writing.':
+      '交给 16 岁以上的租客、放在屋内显眼的地方，或者邮寄。只有他们书面同意过，用邮件发才有效。',
+    'Weekends and holidays count, but the last day can’t be one. ypuf moves it to the next working day.':
+      '周末和节假日也算，但最后一天不能是。ypuf 会顺延到下一个工作日。',
+    'Never change the locks or cut off the utilities to get someone out. Only a court can do that.':
+      '绝不能靠换锁或断水断电赶人。只有法院才能让人搬走。',
+    'Not within 6 months after they asked for a repair or used another right, unless they really broke the lease.':
+      '他们要求维修或行使其他权利后的 6 个月内不要发，除非他们真的违反了租约。',
+    'If your mortgage is backed by the government, or the rent is, a federal rule may give them 30 days. Ask a lawyer.':
+      '如果你的房贷或租金有政府支持，联邦规定可能要给他们 30 天。请问律师。',
+    'Fewer than 3 days only counts when your lease says so.': '少于 3 天，只有租约里写明了才有效。',
+    'Notice to pay rent or vacate': '付租或搬离通知',
+    'For late rent. They can pay and stay, or move out': '用于欠租。他们可以付清后继续住，或者搬走',
+    'Unpaid rent': '未付租金',
+    'Only rent, without fees': '只算租金，不含费用',
+    'Due since': '从哪天开始欠',
+    'How they can pay it': '他们可以怎么付',
+    'Since January 1, 2026, a tenant who was never late before has to get this notice, with the chance to pay. It’s also fine for someone who was.':
+      '从 2026 年 1 月 1 日起，以前从没迟交过的租客必须收到这种通知，给他们付清的机会。以前迟交过的也可以用。',
+    'Taking part of the rent after this can undo the notice. Ask a lawyer first.':
+      '发出后再收部分租金，可能会让通知失效。先问律师。',
+    'Notice to vacate': '搬离通知',
+    'For a broken lease, or one that has ended. For late rent, use the other one':
+      '用于违反租约或租约已结束。欠租请用另一份',
+    Why: '原因',
+    'They broke the lease': '他们违反了租约',
+    'The lease has ended, and they’re still there': '租约已结束，但他们还住着',
+    'What happened, and when': '发生了什么，什么时候',
+    'Name the part of the lease. Only what you can show.': '写明是租约的哪一条。只写你能证明的。',
+    'A lease from month to month doesn’t end with this. It takes a month’s notice first.':
+      '按月的租约不能用这个结束，要先提前一个月通知。',
+    'Pet agreement': '宠物协议',
+    'Which pets may live there, what that costs, and who cleans up': '哪些宠物可以住、要多少钱、谁来清理',
+    'The pets': '宠物',
+    'One on each line: what kind, breed, name, age, and weight': '每行一只：种类、品种、名字、年龄和体重',
+    'More deposit': '追加押金',
+    'They get it back like the rest of the deposit.': '跟其他押金一样会退。',
+    'One-time fee': '一次性费用',
+    'You keep it.': '归你，不退。',
+    'Pet rent a month': '每月宠物租金',
+    'An animal that helps with a disability isn’t a pet. Don’t use this paper for one, and don’t charge for it.':
+      '帮助残障人士的动物不是宠物。不要用这份文件，也不要收费。',
+    'Call it a deposit only if they can get it back. Whatever you name it, money that secures the lease follows the rules for deposits.':
+      '能退的才叫押金。不管叫什么，用来担保租约的钱都要按押金的规定办。',
+    'Lease guaranty': '租约担保',
+    'Someone else promises to pay if the tenants don’t': '租客不付时，由另一个人承诺来付',
+    'Who promises': '担保人',
+    'Their address': '担保人地址',
+    'Their phone and email': '担保人电话和邮箱',
+    'Last day of the lease': '租约最后一天',
+    'The most they’d pay': '最多付多少',
+    'Leave it empty for no limit.': '没有上限就空着。',
+    'It only covers the first term. When you renew, ask them to sign again.':
+      '只担保第一个租期。续租时请他们重新签字。',
+    'Give them a copy of the lease before they sign.': '签字前给他们一份租约副本。',
+    'Move-in condition': '入住状况',
+    'What each room looks like on the first day and on the last, so nobody has to remember':
+      '每个房间第一天和最后一天的样子，谁都不用靠记忆',
+    'Moved in on': '入住日期',
+    'Days to give it back': '几天内交回',
+    'So that they can find what you missed': '让他们有时间找出你漏掉的',
+    'Take photos along the way. In ypuf, open the lease and tap “Start the walk-through”.':
+      '边走边拍照。在 ypuf 里打开租约，点“开始走一圈”。',
+    'Normal wear and tear never comes out of the deposit, so write down what’s already worn.':
+      '正常损耗不能从押金里扣，所以把已经旧了的写下来。',
+    'Lease renewal': '续租',
+    'New dates and a new rent on one page. Everything else stays as it was':
+      '一页纸写明新日期和新租金，其他都不变',
+    'The lease now started on': '现在的租约开始于',
+    'New term ends': '新租期结束',
+    'Sign by': '签字截止',
+    'Someone who guaranteed the first lease isn’t bound by this one until they sign, too.':
+      '第一份租约的担保人，也要签了字才对这份负责。',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',
@@ -2840,6 +3063,10 @@ export const zh: Dictionary = {
     'Take a photo of the label.': '请拍一张标签的照片。',
     'Use a year such as "2014", or a month such as "2014-06"':
       '请填年份，比如 "2014"，或者年月，比如 "2014-06"',
+    'These papers are written for Texas. For a rental in another state, use your own.':
+      '这些文件是为德州写的。其他州的出租房请用你自己的。',
+    'First read what these papers are and aren’t, under Papers on the ypuf website, and say yes there.':
+      '请先在 ypuf 网站的“文件”里读完这些文件的说明，并在那里确认。',
     'This ypuf isn’t set up to look up rents.': '这个 ypuf 还没有设置查租金。',
     'ypuf only looks up rents for homes.': 'ypuf 只能查住宅的租金。',
     'This lease is over or already renewed. There’s no new rent to pick.':

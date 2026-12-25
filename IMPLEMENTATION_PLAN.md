@@ -78,7 +78,22 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Next: signing, right in ypuf (plan, waiting for the owner's yes)
+## Papers for Texas rentals
+
+Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "make sure they understand the docs are just a guide and they should use their own versions of it that's been reviewed by lawyers and that we hold no responsibility", and "i feel like we can make a library of these". Built on this computer first.
+
+- **The nine PDFs were only a list of topics.** Seven are forms of Texas REALTORS or came out of its software, and most say that only members may use them. One is from eForms. They date from 2005 to 2022. So every sentence here is new, written from the law. A check found no run of seven words in common with any of them, apart from words that the law gives.
+- **Nine papers** at `/papers`: application (with how the owner chooses), rental history check, lease (with the flood notice, and the lead paint notice for a home built before 1978), pet agreement, guaranty, move-in condition, renewal, notice to pay rent or vacate, and notice to vacate. The code is in `src/shared/papers/`, one function for each.
+- **The law was read on 2026-12-25** on the legislature's site (tcss.legis.texas.gov): Property Code 24, 91, and 92, Government Code 81.101 and 662.003, Business & Commerce Code 3.506, and 40 CFR 745.113. Since January 1, 2026 (S.B. 38), a first late rent takes a notice to pay or vacate, so that one is for all late rent.
+- **Why it's allowed:** Government Code 81.101(c) says that offering forms isn't practicing law "if the products clearly and conspicuously state that the products are not a substitute for the advice of an attorney". That sentence is on every page and every printed sheet. Everyone also reads what the papers are once, and says so, before the first one (`paper_agreements`). New words there need a new `PAPER_TERMS_VERSION`, which asks everyone again.
+- **ypuf never states something for the owner.** The boxes about floods and lead start empty.
+- **What we left out on purpose:** Social Security numbers and dates of birth, a lien on what tenants own, and questions that fair housing law doesn't like. A lawyer can add the rest.
+- Nothing is saved. What somebody types stays in the tab. Saving comes with signing.
+- Only for rentals in Texas. Read the laws again each September, after a session of the legislature takes effect.
+
+---
+
+## Next: signing, right in ypuf (the owner said yes on 2026-12-25)
 
 Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants can sign on the site, maybe at sign.ypuf.com, then "should we do it with vercel/postgres or integrate natively to ours then?". Natively: one login, one place for the records, one backup, nothing more to host or pay for, and people who host ypuf themselves get it, too.
 
@@ -91,10 +106,10 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 
 | Slice                | What                                                                                                   | Migration          |
 | -------------------- | ------------------------------------------------------------------------------------------------------ | ------------------ |
-| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                              | `0032_signing.sql` |
+| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                              | `0033_signing.sql` |
 | 2. Your own papers   | Any PDF, such as the lease itself. ypuf adds a signature page at the end, so nobody has to place boxes |                    |
 | 3. The move-in walk  | Both sign the photos and notes of each room, on the way in and on the way out                          |                    |
-| 4. Lead paint        | For a home built before 1978: EPA's form and booklet go along with the lease, and stay for 3 years     |                    |
+| 4. Lead paint        | EPA's booklet goes along with the lease, and the signed page stays for 3 years                         |                    |
 | 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI      |                    |
 
 **How it's built**
@@ -117,12 +132,9 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - A signature on a screen counts in Texas when both sides agree to do it that way (Business & Commerce Code 322). So the tenant's yes comes first, and paper is always offered.
 - The tenant has to get a copy within three business days after the last signature (Property Code 92.024). Email counts when they emailed about the lease before.
 - Notices of eviction or default for somebody's home aren't covered by the federal law on electronic signatures (15 USC 7003(b)). ypuf doesn't offer to sign those.
-- ypuf doesn't write leases. The renewal only changes the dates and the rent, and says that everything else stays as it was.
+- The two notices are never for signing on a screen. They get printed and delivered.
 
-**For the owner to decide**
-
-1. The renewal page: ypuf writes it (recommended, because then there is nothing to upload), or everyone brings their own.
-2. The link: by email only (recommended, because the mailbox is part of the proof), or by text, too.
+**Decided (2026-12-25):** ypuf writes the renewal page, and the link goes by email only. The renewal is one of the papers above, so signing starts from there.
 
 ---
 

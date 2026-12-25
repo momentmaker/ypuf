@@ -6,6 +6,7 @@ import type { Equipment, RepairDetail } from '../shared/equipment.ts';
 import type { Home } from '../shared/home.ts';
 import type { DueMessage, HouseRules } from '../shared/house-rules.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
+import type { PaperShelf, WrittenPaper } from '../shared/papers/shelf.ts';
 import type { PlaybookListing } from '../shared/playbook.ts';
 import type { ReceiptReading } from '../shared/receipt-reading.ts';
 import type {
@@ -83,6 +84,8 @@ export interface Reads {
   list_leases: Lease[];
   get_lease: LeaseDetail;
   compare_rent: RentAdvice;
+  list_papers: PaperShelf;
+  write_paper: WrittenPaper;
   summarize_rent: RentReceived;
   list_bank_lines: BankLineList;
   list_files: ListedFile[];

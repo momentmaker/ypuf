@@ -1,0 +1,84 @@
+.papers-terms {
+  max-width: 62ch;
+}
+
+.papers-terms .lead {
+  font: 400 1.5rem / 1.35 var(--display);
+}
+
+.papers-points {
+  display: grid;
+  gap: 12px;
+  margin: 22px 0 28px;
+  padding-left: 1.1em;
+  list-style: disc;
+}
+
+.papers-points li {
+  padding-left: 4px;
+  line-height: 1.5;
+}
+
+.papers-points a {
+  white-space: nowrap;
+}
+
+.papers-reminder {
+  max-width: 62ch;
+  margin-bottom: 36px;
+  color: var(--soft);
+}
+
+.papers-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 44px 72px;
+  margin-bottom: 52px;
+}
+
+.papers-shelf .section {
+  margin-top: 0;
+}
+
+.papers-about {
+  margin-bottom: 32px;
+}
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 40px 56px;
+  align-items: start;
+}
+
+.desk-questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 20px 20px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.desk-questions .wide {
+  grid-column: 1 / -1;
+}
+
+.desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 1000px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .desk {
+    display: block;
+  }
+}

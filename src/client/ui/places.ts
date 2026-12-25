@@ -79,6 +79,13 @@ export const PLACES: Place[] = [
   },
   { to: '/files', label: t`Files`, icon: 'files', about: t`Receipts, photos, and papers`, shownIn: 'more' },
   {
+    to: '/papers',
+    label: t`Papers`,
+    icon: 'papers',
+    about: t`A lease, a renewal, a late rent notice, and more, filled in for you. Templates for Texas`,
+    shownIn: 'more',
+  },
+  {
     to: '/listings',
     label: t`Listings`,
     icon: 'listings',

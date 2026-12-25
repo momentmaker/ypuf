@@ -1,0 +1,237 @@
+import { z } from 'zod';
+import { unitWords } from '../../shared/buildings.ts';
+import { fromCents } from '../../shared/money.ts';
+import {
+  answersFor,
+  NOT_A_LAWYER,
+  PAPER_TERMS_VERSION,
+  PAPERS,
+  writePaper,
+} from '../../shared/papers/index.ts';
+import { PAPER_IDS, type PaperFacts } from '../../shared/papers/paper.ts';
+import type { PaperShelf, WrittenPaper } from '../../shared/papers/shelf.ts';
+import type { AccountContext, ClusterContext } from '../context.ts';
+import { AppError, notFound } from '../errors.ts';
+import { accountChange, accountRead, clusterRead } from '../operation.ts';
+import { date, id } from './fields.ts';
+import { dayFor, findLease, type LeaseRow, senderOf, standing, tenantsOf } from './leases.ts';
+
+const MOST_ANSWERS = 60;
+const LONGEST_ANSWER = 4000;
+const STATE = 'TX';
+
+const agreedOn = async ({ db, actor }: AccountContext): Promise<string | null> => {
+  const agreedAt = await db
+    .prepare('SELECT agreed_at FROM paper_agreements WHERE user_id = ? AND version = ?')
+    .bind(actor.userId, PAPER_TERMS_VERSION)
+    .first<string>('agreed_at');
+  return agreedAt?.slice(0, 10) ?? null;
+};
+
+interface PlaceRow {
+  id: string;
+  street: string;
+  city: string;
+  state: string;
+  zip: string;
+  unit: string | null;
+  yearBuilt: number | null;
+  unitCount: number;
+  bedrooms: number | null;
+  bathrooms: number | null;
+}
+
+/** The rooms are the unit's own when it's about one. */
+async function findPlace(
+  { db, clusterId }: ClusterContext,
+  propertyId: string,
+  unitId: string | null,
+): Promise<PlaceRow> {
+  const row = await db
+    .prepare(
+      `SELECT p.id, p.street, p.city, p.state, p.zip, u.name AS unit, p.year_built AS yearBuilt,
+              max(1, (SELECT count(*) FROM units WHERE property_id = p.id)) AS unitCount,
+              CASE WHEN u.id IS NULL THEN p.bedrooms ELSE u.bedrooms END AS bedrooms,
+              CASE WHEN u.id IS NULL THEN p.bathrooms ELSE u.bathrooms END AS bathrooms
+       FROM properties p LEFT JOIN units u ON u.id = ?3 AND u.property_id = p.id
+       WHERE p.id = ?1 AND p.cluster_id = ?2`,
+    )
+    .bind(propertyId, clusterId, unitId)
+    .first<PlaceRow>();
+  if (!row) throw notFound('property');
+  return row;
+}
+
+async function ownersOf({ db }: ClusterContext, propertyId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.name FROM property_owners po JOIN owners o ON o.id = po.owner_id
+       WHERE po.property_id = ? ORDER BY po.share_basis_points DESC, o.name`,
+    )
+    .bind(propertyId)
+    .all<{ name: string }>();
+  return results.map(({ name }) => name);
+}
+
+/** In the order somebody walked through them. */
+async function roomsOf({ db }: ClusterContext, leaseId: string): Promise<PaperFacts['rooms']> {
+  const { results } = await db
+    .prepare(
+      `SELECT room, COALESCE(max(CASE WHEN moment = 'in' THEN note END), '') AS "in",
+              COALESCE(max(CASE WHEN moment = 'out' THEN note END), '') AS "out"
+       FROM condition_notes WHERE lease_id = ? GROUP BY room ORDER BY min(rowid)`,
+    )
+    .bind(leaseId)
+    .all<PaperFacts['rooms'][number]>();
+  return results;
+}
+
+/** Rent alone, because a notice about late rent shouldn't ask for fees. */
+function unpaidRent(lease: LeaseRow, day: string): { unpaidRent: string; unpaidSince: string | null } {
+  const open = standing(lease, day).owed.filter(
+    ({ kind, cents, paidCents }) => kind === 'rent' && cents > paidCents,
+  );
+  return {
+    unpaidRent: fromCents(open.reduce((sum, { cents, paidCents }) => sum + cents - paidCents, 0)),
+    unpaidSince: open[0]?.on ?? null,
+  };
+}
+
+interface About {
+  leaseId?: string | undefined;
+  propertyId?: string | undefined;
+  unitId?: string | undefined;
+}
+
+async function factsAbout(ctx: ClusterContext, about: About, today: string): Promise<PaperFacts> {
+  const [me, account] = await Promise.all([
+    senderOf(ctx),
+    ctx.db.prepare('SELECT email FROM "user" WHERE id = ?').bind(ctx.actor.userId).first<string>('email'),
+  ]);
+  const blank: PaperFacts = {
+    today,
+    landlord: me,
+    landlordEmail: account ?? '',
+    address: '',
+    yearBuilt: null,
+    unitCount: 1,
+    bedrooms: null,
+    bathrooms: null,
+    tenants: [],
+    lease: null,
+    rooms: [],
+  };
+  const lease = about.leaseId === undefined ? null : await findLease(ctx, about.leaseId);
+  const propertyId = lease?.propertyId ?? about.propertyId;
+  if (propertyId === undefined) return blank;
+  const place = await findPlace(ctx, propertyId, lease ? lease.unitId : (about.unitId ?? null));
+  if (place.state !== STATE) {
+    throw new AppError(
+      'invalid_input',
+      'These papers are written for Texas. For a rental in another state, use your own.',
+    );
+  }
+  const [owners, rooms] = await Promise.all([ownersOf(ctx, propertyId), lease ? roomsOf(ctx, lease.id) : []]);
+  return {
+    ...blank,
+    landlord: owners.length > 0 ? owners.join(' and ') : me,
+    address: `${[place.street, ...(place.unit === null ? [] : [unitWords(place.unit)]), place.city].join(', ')}, ${place.state} ${place.zip}`,
+    yearBuilt: place.yearBuilt,
+    unitCount: place.unitCount,
+    bedrooms: place.bedrooms,
+    bathrooms: place.bathrooms,
+    tenants: lease ? tenantsOf(lease) : [],
+    lease: lease && {
+      startsOn: lease.startsOn,
+      endsOn: lease.endsOn,
+      rent: fromCents(lease.rentCents),
+      dueDay: lease.dueDay,
+      graceDays: lease.graceDays,
+      deposit: fromCents(lease.depositCents),
+      ...unpaidRent(lease, today),
+    },
+    rooms,
+  };
+}
+
+const answers = z
+  .record(z.string().max(40), z.string().max(LONGEST_ANSWER))
+  .refine((all) => Object.keys(all).length <= MOST_ANSWERS, 'Too many answers');
+
+export const paperOperations = [
+  accountRead({
+    name: 'list_papers',
+    description:
+      'The papers that ypuf can fill in for a Texas rental, such as a lease, a renewal, and a notice to pay or vacate. They are templates and not legal advice, so tell the owner to have a lawyer read them.',
+    input: z.strictObject({}),
+    async read(ctx): Promise<PaperShelf> {
+      return {
+        agreedOn: await agreedOn(ctx),
+        notice: NOT_A_LAWYER,
+        papers: PAPER_IDS.map((paper) => ({
+          id: paper,
+          title: PAPERS[paper].title,
+          about: PAPERS[paper].about,
+        })),
+      };
+    },
+  }),
+
+  accountChange({
+    name: 'agree_to_papers',
+    description: 'Say that they read what the papers are and aren’t. Needed once, before the first one.',
+    input: z.strictObject({ version: z.literal(PAPER_TERMS_VERSION) }),
+    access: 'person',
+    async change({ db, actor, now }, { version }) {
+      return {
+        statements: [
+          db
+            .prepare(
+              `INSERT INTO paper_agreements (user_id, version, agreed_at) VALUES (?1, ?2, ?3)
+               ON CONFLICT (user_id) DO UPDATE SET version = excluded.version, agreed_at = excluded.agreed_at`,
+            )
+            .bind(actor.userId, version, now.toISOString()),
+        ],
+        refused: notFound('account'),
+        summary: 'Agree that the papers are templates and not legal advice',
+        targetId: actor.userId,
+        result: { agreedOn: now.toISOString().slice(0, 10) },
+      };
+    },
+  }),
+
+  clusterRead({
+    name: 'write_paper',
+    description:
+      'Fill in one of the papers from what ypuf knows about a rental or a lease. It comes back with the questions it asks. Send answers by the id of a question to change them. Nothing is saved or sent. The owner prints it, and has a lawyer read it first. Never tell an owner that a paper is right for their case.',
+    input: z.strictObject({
+      clusterId: id,
+      paper: z.enum(PAPER_IDS),
+      leaseId: id.optional().describe('Fills in the tenants, the dates, and the rent, too'),
+      propertyId: id.optional().describe('For a rental without a lease. Leave both out for an empty form.'),
+      unitId: id.optional(),
+      today: date.optional().describe("The person's own date. Leave out to use UTC."),
+      answers: answers.optional(),
+    }),
+    role: 'viewer',
+    findCluster: async (_, input) => input.clusterId,
+    async read(ctx, { paper, today, answers: typed = {}, ...about }): Promise<WrittenPaper> {
+      if ((await agreedOn(ctx)) === null) {
+        throw new AppError(
+          'conflict',
+          'First read what these papers are and aren’t, under Papers on the ypuf website, and say yes there.',
+        );
+      }
+      const facts = await factsAbout(ctx, about, dayFor(ctx, today));
+      const form = PAPERS[paper];
+      return {
+        facts,
+        questions: form.questions(facts),
+        problems: form.problems?.(answersFor(paper, facts, typed), facts) ?? [],
+        tips: form.tips,
+        paper: writePaper(paper, facts, typed),
+        notice: NOT_A_LAWYER,
+      };
+    },
+  }),
+];

@@ -49,6 +49,7 @@ export const TABLES_IN_EXPORT = [
   'price_sharers',
   'account_languages',
   'receipt_reading',
+  'paper_agreements',
   'clusters',
   'memberships',
   ...CLUSTER_TABLES,

@@ -1,3 +1,4 @@
+import { PAPER_TERMS_VERSION } from '../src/shared/papers/index.ts';
 import type { Role } from '../src/shared/roles.ts';
 import { JPEG } from './samples.ts';
 import {
@@ -248,6 +249,10 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   delete_rent_entry: { role: 'manager', input: (f) => ({ entryId: f.entryId }) },
   compare_rent: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
   look_up_rents: { role: 'manager', input: (f) => ({ leaseId: f.endingLeaseId }) },
+  write_paper: {
+    role: 'viewer',
+    input: (f) => ({ clusterId: f.clusterId, paper: 'lease', leaseId: f.leaseId }),
+  },
   summarize_rent: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
   import_bank_lines: {
     role: 'manager',
@@ -330,6 +335,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   if (member) {
     await addMember(clusterId, member.user, member.role);
     await asPerson(member.user)('set_receipt_reading', { isOn: true });
+    await asPerson(member.user)('agree_to_papers', { version: PAPER_TERMS_VERSION });
   }
   const call = asPerson(admin);
   const property = await call('create_property', propertyInput(clusterId));

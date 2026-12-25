@@ -245,6 +245,9 @@ A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wid
 ### Paper
 Tax time prints. `.paper` holds the copy made for print, three properties to a page, and `.no-print` hides what paper can't use. Words that only make sense as a link don't print.
 
+### Papers for tenants
+`PaperSheet` draws a lease or a notice as a white sheet with dark ink, day and night, next to its questions (`.desk`). It changes while someone types. What the law wants to stand out is bold and underlined, and nothing else is. An empty answer is a line to write on. Never tick a box or state a fact for the owner that they didn't give. `.paper-page` starts a new sheet in print. Every printed page says that it isn't a substitute for the advice of an attorney.
+
 ### Your week
 `/report` and the Monday email say the same things in the same order, from one list of sections (`shared/report.ts`). Money comes first as a sentence, not as a row of big numbers. Only what's still open gets a lit window. The email uses the light colors with everything written inline, because mail apps drop stylesheets.
 

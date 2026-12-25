@@ -18,6 +18,7 @@ export function TermsPage() {
           </Part>
           <Part title={t`Not a lawyer or an accountant`}>
             <p>{t`ypuf shows deadlines, late fee limits, tax lines, property tax comparisons, and wording that may break fair housing rules. Those are there to help you look, and they can be wrong, incomplete, or out of date. They aren’t legal, tax, or financial advice. Check with the county, the IRS, or a professional before you rely on one. Meeting a deadline is up to you.`}</p>
+            <p>{t`The papers that ypuf fills in, such as a lease or a notice, are templates. They are not a substitute for the advice of an attorney, so have one read them, or use your own. If you use them as they are, that’s your decision, and what comes of it is up to you.`}</p>
           </Part>
           <Part title={t`Your account`}>
             <ul>

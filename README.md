@@ -25,6 +25,7 @@
 - **Search.** One box for expenses, tenants, vendors, repairs, bills, and papers. A store, half a phone number, an amount, or a day will do.
 - **A book for each house.** Take a photo of the label on the water heater, the AC, or the fridge. ypuf keeps the model, the age, and the warranty. When something breaks, it says "still under warranty" before you pay anyone, and has a note ready for whoever comes.
 - **What each one makes.** One plain line for each rental: what was left of the rent a month, after every cost and the loan.
+- **Papers for Texas rentals.** An application, a lease, a pet agreement, a guaranty, a move-in checklist, a renewal, and notices for late rent or a broken lease, filled in with what ypuf knows and ready to print. They are templates, written from the Texas Property Code, and not a substitute for the advice of an attorney.
 - **The new rent.** Before a lease ends, see what similar homes nearby ask and how long they stay listed, what your bills went up by, and what an empty month would cost you. You pick the number, and ypuf writes the offer.
 - **What went up.** When a repeating bill costs more than last time, ypuf says so, with what that adds up to in a year. It also adds up what every bill on your list will cost over the next 12 months.
 - **The property tax bill, before it comes.** Each fall, ypuf puts one on your list for every rental in Texas, due January 31, with about how much it will be. Type in the real amount when it arrives. If your lender pays it, say so once.
