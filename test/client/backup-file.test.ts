@@ -109,9 +109,22 @@ describe('a backup someone chose', () => {
     expect(await problemWith([chosen(zip)])).toContain('newer');
   });
 
-  it('is asked for as a folder when the ZIP is too big to look into', async () => {
+  const tooBig = async () => {
     const zip = new Uint8Array(await (await zipOf({ 'everything.json': everything() })).arrayBuffer());
     zip.fill(0xff, zip.length - 6, zip.length - 2);
-    expect(await problemWith([chosen(new Blob([zip]))])).toContain('folder');
+    return new Blob([zip]);
+  };
+
+  it('is never an older one because the newest is too big to look into', async () => {
+    const older = await zipOf({ 'everything.json': everything() });
+    const files = [
+      chosen(await tooBig(), 'Downloads/ypuf-export-2026-12-23.zip'),
+      chosen(older, 'Downloads/ypuf-export-2026-06-01.zip'),
+    ];
+    expect(await problemWith(files)).toContain('folder');
+  });
+
+  it('is asked for as a folder when the ZIP is too big to look into', async () => {
+    expect(await problemWith([chosen(await tooBig())])).toContain('folder');
   });
 });

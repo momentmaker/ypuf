@@ -1,5 +1,5 @@
-import { findBackup, unlock } from '../backup.ts';
-import { BucketProblem, openBucket } from '../bucket.ts';
+import { canRead, findBackup, unlock } from '../backup.ts';
+import { BucketProblem, type OpenBucket, openBucket } from '../bucket.ts';
 import type { AccountContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { MAX_FILE_BYTES, noRoomLeft, type StoredFile, typeOf } from '../files.ts';
@@ -81,6 +81,21 @@ async function addToBooks(
   return outcomes.at(-1)?.results.length === 1;
 }
 
+/** Storage may refuse to say that a file is missing. It sounds just like a key that can't read anything. */
+async function readFrom(
+  bucket: OpenBucket,
+  folder: string,
+  path: string,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+  try {
+    return await bucket.get(`${folder}/${path}`, MAX_FILE_BYTES);
+  } catch (error) {
+    const isAboutKey = error instanceof BucketProblem && error.kind === 'bucket';
+    if (isAboutKey && (await canRead(bucket, folder))) return null;
+    throw error;
+  }
+}
+
 /** Gets one file from the bucket that the weekly backup sent it to. */
 export async function fetchFileToCome(ctx: AccountContext, fileId: string): Promise<StoredFile> {
   const { path, folder } = await findFile(ctx, fileId);
@@ -90,7 +105,7 @@ export async function fetchFileToCome(ctx: AccountContext, fileId: string): Prom
   }
   try {
     const bucket = openBucket(ctx.sendToBucket, await unlock(ctx, backup));
-    const bytes = await bucket.get(`${folder}/${path}`, MAX_FILE_BYTES);
+    const bytes = await readFrom(bucket, folder, path);
     if (!bytes) throw notFound('file');
     return await receiveFileToCome(ctx, fileId, bytes);
   } catch (error) {

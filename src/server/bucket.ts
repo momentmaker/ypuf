@@ -70,7 +70,7 @@ export interface BucketFile {
 
 export interface OpenBucket {
   put(file: BucketFile): Promise<void>;
-  /** Null when it isn't there. A key that may not look around gets the same answer for that as for a wrong key. */
+  /** Null when it isn't there. */
   get(path: string, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null>;
   /** Null when the key may not look. */
   has(path: string): Promise<boolean | null>;
@@ -122,8 +122,7 @@ export function openBucket(send: SendToBucket, bucket: Bucket): OpenBucket {
 
   async function get(path: string, maxBytes: number): Promise<Uint8Array<ArrayBuffer> | null> {
     const answer = await askTwice(path, { method: 'GET' }, maxBytes);
-    const isMissing = answer.status === 404 && answer.code !== 'NoSuchBucket';
-    if (isMissing || (answer.status === 403 && answer.code === 'AccessDenied')) return null;
+    if (answer.status === 404 && answer.code !== 'NoSuchBucket') return null;
     if (!answer.ok) throw explain(bucket, answer);
     return answer.bytes;
   }

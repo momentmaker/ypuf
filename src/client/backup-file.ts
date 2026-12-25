@@ -15,6 +15,8 @@ const LOCAL_SIZE = 30;
 const STORED = 0;
 const DEFLATED = 8;
 const TOO_BIG = 'too_big';
+/** What ypuf calls its ZIPs. */
+const IS_BACKUP = /^(ypuf-export-|\d{4}-\d\d-\d\d).*\.zip$/i;
 
 export interface BackupCluster {
   id: string;
@@ -127,7 +129,8 @@ async function findData(loose: Entry[]): Promise<{ data: Open; entries: Entry[] 
       if (data) return { data, entries: [...entries, ...loose] };
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
-      // A folder can have other ZIPs in it, and the next one may be the backup.
+      // A folder can have other ZIPs in it. But an older backup must not take the place of a newer one.
+      if (error.code === TOO_BIG && IS_BACKUP.test(nameOf(zip.path))) throw error;
       if (error.code === TOO_BIG) reason = error;
     }
   }

@@ -367,8 +367,11 @@ export const TABLES: Record<TableName, Table> = {
       kind: text,
       name: text,
       path: text,
-      /** Where a file of an even earlier backup is, when it hadn't come yet. */
-      folder: maybeText,
+      /**
+       * Only for a file of an even earlier backup, when it hadn't come yet. It's that backup's folder in the bucket,
+       * or null for a download.
+       */
+      folder: text.nullable().optional(),
       content_type: z.enum(Object.keys(FILE_TYPES)),
       size_bytes: whole.positive(),
       emailed_by: maybeText,

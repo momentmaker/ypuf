@@ -38,6 +38,12 @@ export class FakeBucket {
     this.answer(refusal(status, code), options);
   }
 
+  /** `only` picks the files it is about. Without it, nothing can be read. */
+  refuseReading(status: number, code: string, only = ''): void {
+    const appliesTo = (path: string, request: Request) => request.method === 'GET' && path.includes(only);
+    this.#special = { answer: refusal(status, code), appliesTo, after: 0 };
+  }
+
   /** Refuses this many uploads and then works. */
   stumble(status: number, times: number): void {
     let left = times;

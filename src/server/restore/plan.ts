@@ -270,8 +270,8 @@ function filesToCome(
 ): Row[] {
   const listings = Map.groupBy(photos, (photo) => photo.file_id);
   return files.map((file) => ({
+    folder,
     ...file,
-    folder: file.folder ?? folder,
     account_id: accountId,
     listings_json: JSON.stringify(
       (listings.get(file.id) ?? []).map(({ listing_id, position }) => ({ listing_id, position })),

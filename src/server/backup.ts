@@ -99,6 +99,8 @@ export async function newFolder(
 /** Finds the backup only while this turn lasts. ?1 is the backup, and ?2 is the turn. */
 const MINE = 'id = ?1 AND busy_until = ?2';
 
+const MOST_BYTES_IN_NOTE = 10_000;
+
 const noteIn = (folder: string) => `${folder}/READ ME.txt`;
 
 /** The first thing in the folder. Sending it also proves that the address and the keys work. */
@@ -113,6 +115,12 @@ export function leaveNote(bucket: OpenBucket, folder: string): Promise<void> {
 /** Without its note, the bucket was emptied or made again. A key that may not look gets the benefit of the doubt. */
 export async function isStillThere(bucket: OpenBucket, folder: string): Promise<boolean> {
   return (await bucket.has(noteIn(folder))) !== false;
+}
+
+/** Whether the key may read what is there. The note always is, so it tells a missing file from a key that can't. */
+export async function canRead(bucket: OpenBucket, folder: string): Promise<boolean> {
+  const note = await bucket.get(noteIn(folder), MOST_BYTES_IN_NOTE).catch(() => null);
+  return note !== null;
 }
 
 /**

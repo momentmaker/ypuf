@@ -36,7 +36,7 @@ export async function settleIds(ctx: AccountContext, backup: Backup): Promise<Se
   const newIds = await ownIds(ctx, [
     ...taken,
     ...(await paymentsOfOthers(ctx.db, clusterId, backup.records.get('expenses') ?? [])),
-    ...(await restoredAsOwn(ctx, clusterId, backup.records.get('properties') ?? [])),
+    ...(await restoredAsOwn(ctx, clusterId, backup.records)),
   ]);
   if (newIds.size === 0) return { clusterId, state, records: backup.records, places };
   const records = rename(backup.records, newIds);
@@ -56,11 +56,9 @@ async function settleCluster(
     .bind(actor.userId, original, own)
     .all<{ id: string; role: Role | null }>();
   const roles = new Map(results.map(({ id, role }) => [id, role]));
-  const stateFor = (role: Role): ClusterState => (role === 'admin' ? 'here' : 'not_yours');
-  for (const clusterId of [original, own]) {
-    const role = roles.get(clusterId);
-    if (role) return { clusterId, state: stateFor(role) };
-  }
+  const runs = [original, own].find((clusterId) => roles.get(clusterId) === 'admin');
+  if (runs) return { clusterId: runs, state: 'here' };
+  if (roles.get(original)) return { clusterId: original, state: 'not_yours' };
   return { clusterId: roles.has(original) ? own : original, state: 'gone' };
 }
 
@@ -104,18 +102,41 @@ async function paymentsOfOthers(db: D1Database, clusterId: string, expenses: Row
   return found.flatMap(({ results }) => results.map(({ id }) => id));
 }
 
-/** Rentals that came back under an id of their own before, when the usual one was somebody else's. */
-async function restoredAsOwn(ctx: AccountContext, clusterId: string, properties: Row[]): Promise<string[]> {
-  const own = await ownIds(
-    ctx,
-    properties.map(({ id }) => String(id)),
+/** What another rental or a payment may share, so it can be here without the rental that is being put back. */
+const SHARED_IDS = [
+  { table: 'properties', column: 'id' },
+  { table: 'owners', column: 'id' },
+  { table: 'vendors', column: 'id' },
+  { table: 'expense_names', column: 'id' },
+  { table: 'expenses', column: 'payment_id' },
+] as const;
+
+/** What came back under an id of its own before, when the usual one was somebody else's. That may be free again now. */
+async function restoredAsOwn(ctx: AccountContext, clusterId: string, records: Records): Promise<string[]> {
+  const asked = await Promise.all(
+    SHARED_IDS.map(async ({ table, column }) => ({
+      table,
+      column,
+      own: await ownIds(
+        ctx,
+        (records.get(table) ?? []).flatMap((row) => (row[column] ? [String(row[column])] : [])),
+      ),
+    })),
   );
-  const { results } = await ctx.db
-    .prepare('SELECT id FROM properties WHERE cluster_id = ? AND id IN (SELECT value FROM json_each(?))')
-    .bind(clusterId, JSON.stringify([...own.values()]))
-    .all<{ id: string }>();
-  const there = new Set(results.map(({ id }) => id));
-  return [...own].flatMap(([original, id]) => (there.has(id) ? [original] : []));
+  const answers = await ctx.db.batch<{ id: string }>(
+    asked.map(({ table, column, own }) =>
+      ctx.db
+        .prepare(
+          `SELECT DISTINCT ${column} AS id FROM ${table}
+           WHERE cluster_id = ? AND ${column} IN (SELECT value FROM json_each(?))`,
+        )
+        .bind(clusterId, JSON.stringify([...own.values()])),
+    ),
+  );
+  return asked.flatMap(({ own }, i) => {
+    const there = new Set(answers[i]?.results.map(({ id }) => id));
+    return [...own].flatMap(([original, id]) => (there.has(id) ? [original] : []));
+  });
 }
 
 async function ownIds({ vault, actor }: AccountContext, ids: string[]): Promise<Map<string, string>> {
