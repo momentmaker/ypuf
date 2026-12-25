@@ -34,6 +34,41 @@ describe('what ypuf suggests for a PDF', () => {
     expect(goesOn(page({ words: [say(text, 100)] })).map(known)).toEqual([expected]);
   });
 
+  it.each([
+    ['Current employer: ______________', 'Current employer'],
+    ['Date of birth: __________', 'Date of birth'],
+    ['Emergency contact phone: __________', 'Emergency contact phone'],
+    ['Address: ______________', 'Address'],
+    ['Repairs that Tenant asks Landlord to make: ______________', 'that Tenant asks Landlord to make'],
+  ])('asks about “%s” instead of guessing wrong', (text, expected) => {
+    expect(goesOn(page({ words: [say(text, 100)] })).map(known)).toEqual([expected]);
+  });
+
+  it('doesn’t take the rent of another home for this one', () => {
+    const words = [say('Date moved out: __________ Rent: $__________', 100)];
+    expect(goesOn(page({ words })).map(known)).toEqual(['Date moved out', 'Rent']);
+  });
+
+  it('gives the words in brackets behind a line to that line', () => {
+    const words = [say('Received on __________ (date) at __________ (time)', 100)];
+    expect(goesOn(page({ words })).map(known)).toEqual(['Received on (date)', 'at (time)']);
+  });
+
+  it('knows an empty line below another for more of the same', () => {
+    const words = [say('Other terms:', 100)];
+    const rules = [
+      { x: 120, y: 101, width: 400 },
+      { x: 50, y: 114, width: 470 },
+    ];
+    expect(goesOn(page({ words, rules })).map(known)).toEqual(['Other terms', 'Other terms, line 2']);
+  });
+
+  it('keeps boxes in tight rows from covering each other', () => {
+    const words = [say('Work: __________', 100), say('Home: __________', 112)];
+    const [, below] = suggestBoxes([page({ words })], measure);
+    expect(below?.h).toBeLessThanOrEqual(Math.round((12 / 800) * 10_000));
+  });
+
   it('tells two lines in one sentence apart', () => {
     const words = [say('Lease begins: __________ and ends: __________', 100)];
     expect(goesOn(page({ words })).map(known)).toEqual(['startsOn', 'endsOn']);
@@ -145,6 +180,74 @@ describe('what ypuf suggests for a PDF', () => {
       { kind: 'tick', label: 'not allowed' },
       { kind: 'text', fact: null, label: 'Which' },
     ]);
+  });
+
+  it('says what yes and no are about', () => {
+    const words = [say('Any pets? [ ] yes [ ] no', 100)];
+    expect(goesOn(page({ words })).map((goes) => 'label' in goes && goes.label)).toEqual([
+      'Any pets? yes',
+      'Any pets? no',
+    ]);
+  });
+
+  it('knows every row of drawn boxes, and which words are whose', () => {
+    const boxAt = (x: number, y: number) => [
+      { x, y, height: 9 },
+      { x: x + 8, y, height: 9 },
+      // Its shadow.
+      { x: x + 9, y: y + 1, height: 9 },
+    ];
+    const rows = [92, 105];
+    const words = rows.flatMap((y) => [
+      say('Insured?', y + 8, 50),
+      say('yes', y + 8, 112),
+      say('no', y + 8, 152),
+    ]);
+    const uprights = rows.flatMap((y) => [...boxAt(100, y), ...boxAt(140, y)]);
+    expect(goesOn(page({ words, uprights })).map((goes) => 'label' in goes && goes.label)).toEqual([
+      'Insured? yes',
+      'Insured? no',
+      'Insured? yes',
+      'Insured? no',
+    ]);
+  });
+
+  it('only takes the words behind the last box to tick', () => {
+    const words = [say('[ ] Sign [ ] Other __________', 100)];
+    expect(goesOn(page({ words }))).toEqual([
+      { kind: 'tick', label: 'Sign' },
+      { kind: 'tick', label: 'Other' },
+      { kind: 'text', fact: null, label: 'Other' },
+    ]);
+  });
+
+  it('knows a drawn box to tick before a line, too', () => {
+    const words = [say('Sign', 100, 65), say('Other', 100, 125)];
+    const uprights = [50, 58, 110, 118].map((x) => ({ x, y: 92, height: 9 }));
+    const rules = [{ x: 155, y: 101, width: 200 }];
+    expect(goesOn(page({ words, uprights, rules })).at(-1)).toEqual({
+      kind: 'text',
+      fact: null,
+      label: 'Other',
+    });
+  });
+
+  it('doesn’t mix up a line with the edge of a tick box below it', () => {
+    const words = [say('Referred by', 100)];
+    const rules = [
+      { x: 90, y: 104, width: 9 },
+      { x: 110, y: 101, width: 400 },
+    ];
+    expect(goesOn(page({ words, rules })).map(known)).toEqual(['Referred by']);
+  });
+
+  it('knows a box to tick that was drawn as four lines', () => {
+    const uprights = [
+      { x: 50, y: 92, height: 9 },
+      { x: 58, y: 92, height: 9 },
+    ];
+    const words = [say('Paid', 100, 70)];
+    expect(goesOn(page({ words, uprights }))).toEqual([{ kind: 'tick', label: 'Paid' }]);
   });
 
   it('goes by the form’s own fields where it has them', () => {
