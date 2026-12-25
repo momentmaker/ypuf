@@ -82,6 +82,26 @@ describe('what ypuf suggests for a PDF', () => {
     ]);
   });
 
+  it('doesn’t take a printed name for another signature', () => {
+    const rows = [500, 560].flatMap((y) =>
+      [
+        { x: 50, who: 'Tenant signature' },
+        { x: 230, who: 'Tenant printed name' },
+        { x: 450, who: 'Date' },
+      ].map((one) => ({ ...one, y })),
+    );
+    const words = rows.map(({ x, y, who }) => say(who, y + 12, x));
+    const rules = rows.map(({ x, y }) => ({ x, y, width: 120 }));
+    expect(goesOn(page({ words, rules }))).toEqual([
+      { kind: 'signature', who: 'tenant1' },
+      { kind: 'text', fact: 'tenant1', label: '' },
+      { kind: 'signed_on', who: 'tenant1' },
+      { kind: 'signature', who: 'tenant2' },
+      { kind: 'text', fact: 'tenant2', label: '' },
+      { kind: 'signed_on', who: 'tenant2' },
+    ]);
+  });
+
   it('leaves out what lies off the page, because nobody could see or save it', () => {
     const fields = [{ name: 'Crop mark', isTick: false, x: 640, y: 100, width: 40, height: 14 }];
     expect(goesOn(page({ fields }))).toEqual([]);

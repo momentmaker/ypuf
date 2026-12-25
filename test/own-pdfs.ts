@@ -2,6 +2,7 @@ import {
   decodePDFRawStream,
   degrees,
   PDFDocument,
+  PDFHexString,
   PDFName,
   PDFRawStream,
   StandardFonts,
@@ -27,6 +28,8 @@ interface Shape {
   password?: string;
   /** What somebody typed in its field before, which only a reader that draws fields shows. */
   typed?: string;
+  /** Its field can have bold words and such, which the library doesn't read. */
+  isRich?: boolean;
   /** The field is there, but no reader shows it. */
   isHidden?: boolean;
   /** What readers show of a page, which can say more than there is. */
@@ -35,10 +38,11 @@ interface Shape {
 
 /** From the PDF standard. */
 const HIDDEN = 2;
+const RICH_TEXT = 1 << 25;
 
 /** A lease of somebody's own. */
 export async function ownLease(shape: Shape = {}): Promise<Uint8Array<ArrayBuffer>> {
-  const { pages = 2, turn = 0, hasField, password, typed, isHidden, crop } = shape;
+  const { pages = 2, turn = 0, hasField, password, typed, isRich, isHidden, crop } = shape;
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.TimesRoman);
   for (let i = 0; i < pages; i += 1) {
@@ -49,14 +53,17 @@ export async function ownLease(shape: Shape = {}): Promise<Uint8Array<ArrayBuffe
   }
   if (hasField) {
     const field = pdf.getForm().createTextField('Tenant Name');
-    if (typed) field.setText(typed);
     field.addToPage(pdf.getPage(0), { x: 100, y: 690 });
+    // As if somebody typed it in a reader, with letters that this font may not have.
+    if (typed) field.acroField.setValue(PDFHexString.fromText(typed));
+    if (isRich) field.acroField.setFlagTo(RICH_TEXT, true);
     const [widget] = field.acroField.getWidgets();
     if (isHidden) widget?.setFlagTo(HIDDEN, true);
-    else if (typed) widget?.dict.delete(PDFName.of('AP'));
+    else if (typed || isRich) widget?.dict.delete(PDFName.of('AP'));
   }
   if (password !== undefined) pdf.encrypt({ ownerPassword: 'the maker', userPassword: password });
-  return new Uint8Array(await pdf.save());
+  // Or the library would draw the fields after all.
+  return new Uint8Array(await pdf.save({ updateFieldAppearances: false }));
 }
 
 /** What the pages draw, in the PDF's own words. */

@@ -84,6 +84,16 @@ export async function refresh(): Promise<void> {
   await Promise.all([...mounted.keys()].map(load));
 }
 
+/** Something was saved without `useAction`. What is on the screen loads again, and the rest is forgotten. */
+export function freshen(name: keyof Reads, isAbout: (input: Input) => boolean): void {
+  for (const key of [...entries.keys()]) {
+    const [read, input] = JSON.parse(key) as [keyof Reads, Input];
+    if (read !== name || !isAbout(input)) continue;
+    if (mounted.has(key)) void load(key);
+    else entries.delete(key);
+  }
+}
+
 export function forgetEverything(): void {
   entries.clear();
   latestRequest.clear();

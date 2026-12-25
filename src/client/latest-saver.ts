@@ -1,31 +1,43 @@
 const PAUSE_MS = 700;
 const TRY_AGAIN_MS = 5000;
 
+type Listener = (error: unknown) => void;
+
 /**
  * Saves the latest of something that keeps changing, a moment after it stops. Only one save is on its way at a time, so
- * an older one can never arrive last. When one fails, it tries again.
+ * an older one can never arrive last. When one fails for now, it tries again.
  */
 export class LatestSaver<Value> {
   readonly #save: (value: Value) => Promise<unknown>;
-  readonly #onChange: (error: unknown) => void;
+  readonly #isTemporary: (error: unknown) => boolean;
   #next: { value: Value } | null = null;
+  #sending: { value: Value } | null = null;
   #running: Promise<void> | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #listener: Listener = () => {};
 
-  /** `onChange` hears when something starts, is saved, or fails. */
-  constructor(save: (value: Value) => Promise<unknown>, onChange: (error: unknown) => void) {
+  constructor(save: (value: Value) => Promise<unknown>, isTemporary: (error: unknown) => boolean) {
     this.#save = save;
-    this.#onChange = onChange;
+    this.#isTemporary = isTemporary;
   }
 
-  get isSaved(): boolean {
-    return this.#next === null && this.#running === null;
+  /** What the database doesn't have yet. */
+  get unsaved(): Value | null {
+    return (this.#next ?? this.#sending)?.value ?? null;
+  }
+
+  /** Hears when something changes, is saved, or fails. */
+  listen(listener: Listener): () => void {
+    this.#listener = listener;
+    return () => {
+      if (this.#listener === listener) this.#listener = () => {};
+    };
   }
 
   change(value: Value): void {
     this.#next = { value };
     this.#later(PAUSE_MS);
-    this.#onChange(null);
+    this.#listener(null);
   }
 
   /** Saves what is left right now. Fails when that didn't work. */
@@ -44,25 +56,32 @@ export class LatestSaver<Value> {
   }
 
   async #run(): Promise<void> {
-    const { next } = { next: this.#next };
-    if (!next) return;
+    if (!this.#next) return;
+    this.#sending = this.#next;
     this.#next = null;
-    this.#running = this.#send(next);
+    this.#running = this.#send(this.#sending);
     await this.#running;
   }
 
-  async #send(next: { value: Value }): Promise<void> {
+  async #send(sending: { value: Value }): Promise<void> {
+    let failure: unknown = null;
     try {
-      await this.#save(next.value);
-      this.#running = null;
-      this.#onChange(null);
-      if (this.#next) this.#later(0);
+      await this.#save(sending.value);
     } catch (error) {
-      this.#running = null;
-      this.#next ??= next;
-      this.#later(TRY_AGAIN_MS);
-      this.#onChange(error);
-      throw error;
+      failure = error;
     }
+    this.#running = null;
+    this.#sending = null;
+    if (failure === null) {
+      if (this.#next) this.#later(0);
+      this.#listener(null);
+      return;
+    }
+    const isNewer = this.#next !== null;
+    this.#next ??= sending;
+    if (this.#isTemporary(failure)) this.#later(TRY_AGAIN_MS);
+    else if (isNewer) this.#later(PAUSE_MS);
+    this.#listener(failure);
+    throw failure;
   }
 }

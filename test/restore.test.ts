@@ -505,6 +505,26 @@ describe('the files of a backup', () => {
     expect([before, await fileId()]).toEqual([null, pdf.id]);
   });
 
+  it('leave out the PDF of a paper that was still out, which nobody signed', async () => {
+    // #given
+    const { sam, call, clusterId, property, upload } = await setUp();
+    const pdf = await upload('sent.jpg');
+    await env.DB.prepare(
+      `INSERT INTO signings (id, cluster_id, property_id, paper, title, paper_json, marks_json, status, created_at,
+                             expires_at, sent_file_id)
+       VALUES (?1, ?2, ?3, 'own', 'Lease', '{"title":"Lease","blocks":[]}', '[]', 'out', ?4, ?4, ?5)`,
+    )
+      .bind(crypto.randomUUID(), clusterId, property.id, new Date().toISOString(), pdf.id)
+      .run();
+    const backup = await backupOf(sam);
+    await call('delete_cluster', { clusterId });
+    // #when
+    await call('restore_backup', backup);
+    // #then
+    const coming = await env.DB.prepare('SELECT 1 FROM files_to_come WHERE id = ?').bind(pdf.id).first();
+    expect([coming, (await recordsIn(clusterId)).signings?.[0]?.status]).toEqual([null, 'taken_back']);
+  });
+
   it('go back to the paper that everyone signed', async () => {
     // #given
     const { sam, call, clusterId, property, upload } = await setUp();

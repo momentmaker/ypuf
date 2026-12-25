@@ -8,14 +8,14 @@ describe('saving while somebody goes on working', () => {
   /** Saves take as long as the test says. */
   const setUp = () => {
     const saved: string[] = [];
-    const waiting: { done: () => void; fail: () => void }[] = [];
+    const waiting: { done: () => void; fail: (why?: string) => void }[] = [];
     const saver = new LatestSaver<string>(
       (value) =>
         new Promise<void>((resolve, reject) => {
           saved.push(value);
-          waiting.push({ done: resolve, fail: () => reject(new Error('No signal')) });
+          waiting.push({ done: resolve, fail: (why = 'No signal') => reject(new Error(why)) });
         }),
-      () => {},
+      (error) => error instanceof Error && error.message === 'No signal',
     );
     const next = async () => {
       waiting.shift()?.done();
@@ -49,7 +49,7 @@ describe('saving while somebody goes on working', () => {
     await vi.advanceTimersByTimeAsync(0);
     await next();
     await left;
-    expect([saved, saver.isSaved]).toEqual([['a'], true]);
+    expect([saved, saver.unsaved]).toEqual([['a'], null]);
   });
 
   it('tries again after a while when there was no signal', async () => {
@@ -59,6 +59,28 @@ describe('saving while somebody goes on working', () => {
     waiting.shift()?.fail();
     await vi.advanceTimersByTimeAsync(10_000);
     expect(saved).toEqual(['a', 'a']);
+  });
+
+  it('gives up on what can never be saved, until something changes', async () => {
+    const { saver, saved, waiting } = setUp();
+    saver.change('a');
+    await vi.advanceTimersByTimeAsync(1000);
+    waiting.shift()?.fail('Not yours');
+    await vi.advanceTimersByTimeAsync(60_000);
+    const before = [...saved];
+    saver.change('b');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([before, saved]).toEqual([['a'], ['a', 'b']]);
+  });
+
+  it('knows what isn’t saved yet, for whoever comes back', async () => {
+    const { saver, next } = setUp();
+    saver.change('a');
+    const before = saver.unsaved;
+    await vi.advanceTimersByTimeAsync(1000);
+    const during = saver.unsaved;
+    await next();
+    expect([before, during, saver.unsaved]).toEqual(['a', 'a', null]);
   });
 
   it('says so when it couldn’t be saved before leaving', async () => {

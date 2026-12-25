@@ -3,6 +3,7 @@ import {
   degrees,
   EncryptedPDFError,
   PDFDocument,
+  type PDFField,
   type PDFFont,
   PDFInvalidObject,
   PDFName,
@@ -143,8 +144,20 @@ const [HIDDEN, NOT_ON_SCREEN] = [1 << 1, 1 << 5];
 
 const NOT_KEPT = 'Something that was typed in this PDF would get lost. Print it to a new PDF, and add that.';
 
+/** For a field that leaves it to the reader how it looks. Nothing that somebody typed may get lost on the way. */
+function drawField(field: PDFField, fonts: Fonts): void {
+  const value = field instanceof PDFTextField ? field.acroField.getValue() : undefined;
+  const isTyped = value !== undefined && value.decodeText().trim() !== '';
+  try {
+    if (value && isTyped) requireLetters(value.decodeText().replace(/\s+/g, ' '), fonts);
+    field.defaultUpdateAppearances(fonts.regular);
+  } catch {
+    if (isTyped) throw new PdfProblem(NOT_KEPT);
+  }
+}
+
 /** Makes its fields part of the page, so that nobody can type in them after others have signed. */
-function flatten(pdf: PDFDocument, font: PDFFont): void {
+function flatten(pdf: PDFDocument, fonts: Fonts): void {
   if (!pdf.catalog.has(PDFName.of('AcroForm'))) return;
   const form = pdf.getForm();
   for (const field of form.getFields()) {
@@ -155,11 +168,7 @@ function flatten(pdf: PDFDocument, font: PDFFont): void {
       continue;
     }
     for (let i = isHidden.length - 1; i >= 0; i -= 1) if (isHidden[i]) acroField.removeWidget(i);
-    try {
-      if (field.needsAppearancesUpdate()) field.defaultUpdateAppearances(font);
-    } catch {
-      if (field instanceof PDFTextField && field.getText()) throw new PdfProblem(NOT_KEPT);
-    }
+    if (field.needsAppearancesUpdate()) drawField(field, fonts);
   }
   form.flatten({ updateFieldAppearances: false });
 }
@@ -177,7 +186,7 @@ export async function fillPdf(
   const pdf = await open(bytes);
   pdf.registerFontkit(fontkit);
   const fonts = await embedFonts(pdf, files);
-  flatten(pdf, fonts.regular);
+  flatten(pdf, fonts);
   requireLetters(
     boxes
       .map(({ text }) => text)

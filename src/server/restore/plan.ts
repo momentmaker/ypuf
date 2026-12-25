@@ -146,8 +146,11 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
   const signings = rows.get('signings') ?? [];
   const ownPapers = rows.get('own_papers') ?? [];
   const photos = rows.get('listing_photos') ?? [];
+  // Nobody signed what was still out, so its PDF would look like a paper that counts.
+  const unsigned = new Set(signings.map((signing) => signing.sent_file_id));
+  for (const signing of signings) signing.sent_file_id = null;
   const files = filesToCome(
-    rows.get('files') ?? [],
+    (rows.get('files') ?? []).filter((file) => !unsigned.has(file.id ?? null)),
     { photos, equipment, signings, ownPapers },
     {
       folder: input.folder,

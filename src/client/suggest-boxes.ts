@@ -317,7 +317,11 @@ function guess(gap: Gap, page: number, signers: Signers): Goes {
   }
   const signer = signers.signedBefore(spot);
   if (/\bdate\b/.test(near) && signer) return { kind: 'signed_on', who: signer };
-  const isNamedBelow = !hasBefore && (TENANT.test(near) || LANDLORD.test(near));
+  const isName = /\b(printed|print|name)\b/.test(near);
+  if (isName && signer) {
+    return { kind: 'text', fact: signer.startsWith('tenant') ? (signer as FactId) : 'landlords', label: '' };
+  }
+  const isNamedBelow = !hasBefore && !isName && (TENANT.test(near) || LANDLORD.test(near));
   if (/\b(sign\w*|signature)\b/.test(near) || isNamedBelow) {
     return { kind: 'signature', who: signers.signs(spot, sideOf(near)) };
   }

@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { AccountContext, OwnPdfTools } from '../src/server/context.ts';
-import { readPaperToSign, readSentPaper, signByLink } from '../src/server/signing.ts';
+import { finishWhatIsSigned, readPaperToSign, readSentPaper, signByLink } from '../src/server/signing.ts';
 import {
   type Box,
   emptyBoxes,
@@ -364,6 +364,29 @@ describe('sending one to sign', () => {
     await call('take_back_signing', { signingId });
     const left = await env.DB.prepare('SELECT 1 FROM files WHERE id = ?').bind(own.fileId).first();
     expect([left, (await call('get_signing', { signingId })).own]).toEqual([null, null]);
+  });
+
+  it('comes back when an AI took it back and the owner undoes that', async () => {
+    // #given
+    const { sam, send, call, clusterId, base, linkOf, dana } = await setUp();
+    const { id: signingId } = await send();
+    await asAgent(sam)('take_back_signing', { signingId });
+    const [change] = await call('list_ai_changes', { clusterId });
+    // #when
+    await call('undo_changes', { clusterId, changeIds: [change.id] });
+    // #then
+    const pdf = await new Response(await readSentPaper(base, linkOf(dana))).arrayBuffer();
+    expect((await checkPdf(new Uint8Array(pdf))).pages).toBe(2);
+  });
+
+  it('keeps no copy for long, whatever became of it', async () => {
+    const { sam, send, call, base } = await setUp();
+    const { id: signingId } = await send();
+    const { own } = await call('get_signing', { signingId });
+    await asAgent(sam)('take_back_signing', { signingId });
+    const later = new Date(base.now.getTime() + 61 * 24 * 60 * 60 * 1000);
+    await finishWhatIsSigned({ ...base, now: later });
+    expect(await env.DB.prepare('SELECT 1 FROM files WHERE id = ?').bind(own.fileId).first()).toBeNull();
   });
 
   it('leaves nothing behind when the email didn’t go', async () => {

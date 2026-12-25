@@ -797,6 +797,15 @@ export async function finishWhatIsSigned(base: Base): Promise<void> {
     )
     .bind(base.now.toISOString(), anHourAgo, daysAgo)
     .all<{ id: string; status: SigningStatus }>();
+  // By then no link shows the PDF anymore.
+  await base.db
+    .prepare(
+      `DELETE FROM files WHERE id IN (
+         SELECT sent_file_id FROM signings s WHERE expires_at <= ?1 AND (status <> 'out' OR EXISTS (
+           SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL)))`,
+    )
+    .bind(expiryFrom(base.now, -SIGNED_SHOWN_DAYS))
+    .run();
   for (const { id, status } of results) {
     try {
       await (status === 'done' ? sendCopies(base, id) : moveOn(base, id));

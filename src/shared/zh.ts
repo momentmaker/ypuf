@@ -3148,6 +3148,8 @@ export const zh: Dictionary = {
     'Delete this paper': '删除这份文件',
     'The PDF and its boxes are gone for good. What went out to be signed stays.':
       'PDF 和上面的框会永久删除。已经发去签字的会保留。',
+    'You can look at this paper, but not change what goes where.':
+      '你可以查看这份文件，但不能更改哪里填什么。',
     'Put it on page {0}': '放到第 {0} 页',
     'What goes here': '这里填什么',
     'Something you type each time': '每次由你来填',

@@ -59,8 +59,8 @@ export function SignPage() {
       <div className="sign-page">
         <Standing paper={paper} token={token} />
         <ToRead key={paper.status} paper={paper} token={token} onOpen={() => setCanRead(true)} />
-        {paper.isMyTurn && (canRead || !paper.marks) && (
-          <Turn paper={paper} token={token} onDone={setPaper} />
+        {paper.isMyTurn && (
+          <Turn paper={paper} token={token} canSign={canRead || !paper.marks} onDone={setPaper} />
         )}
       </div>
       <PolicyLinks className="after-list" />
@@ -134,10 +134,12 @@ function Standing({ paper, token }: { paper: PaperToSign; token: string }) {
 interface TurnProps {
   paper: PaperToSign;
   token: string;
+  /** Saying no works even when the PDF doesn't open. */
+  canSign: boolean;
   onDone: (paper: PaperToSign) => void;
 }
 
-function Turn({ paper, token, onDone }: TurnProps) {
+function Turn({ paper, token, canSign, onDone }: TurnProps) {
   const { me, from, contact } = paper;
   const [isDeclining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
@@ -175,6 +177,12 @@ function Turn({ paper, token, onDone }: TurnProps) {
       </div>
     );
   }
+  const sayNo = (
+    <button type="button" className="text-button" onClick={() => setDeclining(true)}>
+      {t`I don’t want to sign this`}
+    </button>
+  );
+  if (!canSign) return <p>{sayNo}</p>;
   return (
     <SignForm
       name={me.name}
@@ -183,9 +191,7 @@ function Turn({ paper, token, onDone }: TurnProps) {
       error={sign.error}
       onSign={(signature) => sign.run(signature)}
     >
-      <button type="button" className="text-button" onClick={() => setDeclining(true)}>
-        {t`I don’t want to sign this`}
-      </button>
+      {sayNo}
     </SignForm>
   );
 }

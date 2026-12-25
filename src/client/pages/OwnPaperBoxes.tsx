@@ -12,8 +12,9 @@ import {
   type SignerPlace,
 } from '../../shared/own-papers.ts';
 import { plural, t } from '../../shared/translate.ts';
+import { useRole } from '../account.tsx';
 import { type ApiError, op } from '../api.ts';
-import { asApiError, refresh, useAction, useRead } from '../data.ts';
+import { asApiError, freshen, useAction, useRead } from '../data.ts';
 import { LatestSaver } from '../latest-saver.ts';
 import { copyOf, movedBy, nameOfBox, newBox, SIGNERS, sizedBy, TOOLS, type Tool } from '../own-boxes.ts';
 import type { OpenPdf, PdfPage } from '../pdf-viewer.ts';
@@ -31,6 +32,7 @@ export function OwnPaperBoxesPage() {
   const { ownPaperId = '' } = useParams();
   const { search } = useLocation();
   const { data: own, error, reload } = useRead('get_own_paper', { ownPaperId });
+  const { canWrite } = useRole(own?.clusterId);
   if (error && !own) return <Failed error={error} onRetry={reload} />;
   return (
     <Page
@@ -38,32 +40,51 @@ export function OwnPaperBoxesPage() {
       {...(own && { subtitle: own.name })}
       back={{ to: `/papers/own/${ownPaperId}${search}`, label: own?.name ?? t`Papers` }}
     >
-      {own && <Editor key={own.id} own={own} />}
+      {own &&
+        (canWrite ? (
+          <Editor key={own.id} own={own} />
+        ) : (
+          <p>{t`You can look at this paper, but not change what goes where.`}</p>
+        ))}
     </Page>
   );
 }
 
+/** These pass by themselves. Anything else would only fail again. */
+const PASSES = ['unreachable', 'timeout', 'unavailable', 'internal', 'too_many_tries'];
+
+/** One for each paper, so that whoever leaves and comes back can't have two that save over each other. */
+const savers = new Map<string, LatestSaver<Box[]>>();
+
+function saverFor(ownPaperId: string): LatestSaver<Box[]> {
+  const known = savers.get(ownPaperId);
+  if (known) return known;
+  const saver = new LatestSaver<Box[]>(
+    async (boxes) => {
+      await op('save_own_paper', { ownPaperId, boxes });
+      freshen('get_own_paper', (input) => input.ownPaperId === ownPaperId);
+    },
+    (error) => PASSES.includes(asApiError(error).code),
+  );
+  savers.set(ownPaperId, saver);
+  return saver;
+}
+
 /** Saves by itself, and says how that is going. */
 function useSaver(ownPaperId: string) {
+  const saver = saverFor(ownPaperId);
   const [error, setError] = useState<ApiError | null>(null);
-  const [isSaved, setSaved] = useState(true);
-  const [saver] = useState(() => {
-    const one: LatestSaver<Box[]> = new LatestSaver<Box[]>(
-      (boxes) => op('save_own_paper', { ownPaperId, boxes }),
-      (failure) => {
-        setSaved(one.isSaved);
-        setError(failure === null ? null : asApiError(failure));
-      },
-    );
-    return one;
-  });
-  // Whoever leaves with the back button still has everything saved, and the next page shows it.
-  useEffect(
-    () => () => {
-      saver.flush().then(refresh, console.error);
-    },
-    [saver],
-  );
+  const [isSaved, setSaved] = useState(saver.unsaved === null);
+  useEffect(() => {
+    const stop = saver.listen((failure) => {
+      setSaved(saver.unsaved === null);
+      setError(failure === null ? null : asApiError(failure));
+    });
+    return () => {
+      stop();
+      saver.flush().catch(console.error);
+    };
+  }, [saver]);
   return { saver, error, isSaved };
 }
 
@@ -77,11 +98,11 @@ function Editor({ own }: { own: OwnPaperDetail }) {
   const { id: ownPaperId, fileId } = own;
   const { state, search } = useLocation();
   const isLocked = (state as { isLocked?: boolean } | null)?.isLocked === true;
-  const [boxes, setBoxes] = useState<Box[]>(own.boxes);
   const [found, setFound] = useState<number | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { saver, error, isSaved } = useSaver(ownPaperId);
+  const [boxes, setBoxes] = useState<Box[]>(() => saver.unsaved ?? own.boxes);
   const navigate = useNavigate();
   const latest = useRef(boxes);
   const change = (next: Box[]) => {
@@ -107,7 +128,7 @@ function Editor({ own }: { own: OwnPaperDetail }) {
     setSelectedId(null);
   };
   const guess = async (pdf: OpenPdf) => {
-    if (own.boxes.length > 0) return;
+    if (latest.current.length > 0) return;
     const pages = await Promise.all(pdf.pages.map((page) => page.content()));
     const guesses = suggestBoxes(pages, ruler());
     setFound(guesses.length);

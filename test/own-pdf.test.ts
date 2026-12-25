@@ -80,6 +80,22 @@ describe('filling one in', () => {
     expect(typed - empty).toBe(1);
   });
 
+  it('takes a field for bold words that nobody typed in', async () => {
+    const file = await fillPdf(await ownLease({ hasField: true, isRich: true }), [], FONTS);
+    expect((await PDFDocument.load(file)).getPageCount()).toBe(2);
+  });
+
+  it('refuses a PDF when somebody typed letters in it that ypuf can’t draw', async () => {
+    const attempt = fillPdf(await ownLease({ hasField: true, typed: '王伟' }), [], FONTS);
+    await expect(attempt).rejects.toThrow(PdfProblem);
+  });
+
+  it('keeps what somebody typed in a field that can have bold words', async () => {
+    const count = async (shape: object) => writingsIn(await fillPdf(await ownLease(shape), [], FONTS));
+    const typed = await count({ hasField: true, typed: 'Dana', isRich: true });
+    expect(typed - (await count({ hasField: true }))).toBe(1);
+  });
+
   it('doesn’t bring out a field that is hidden', async () => {
     const stamps = async (shape: object) => {
       const file = await fillPdf(await ownLease({ hasField: true, typed: 'Draft', ...shape }), [], FONTS);

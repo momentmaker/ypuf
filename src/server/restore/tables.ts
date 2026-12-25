@@ -454,7 +454,6 @@ export const TABLES: Record<TableName, Table> = {
     fillIn: (row) => ({
       ...row,
       status: row.status === 'out' ? 'taken_back' : (row.status ?? null),
-      sent_file_id: null,
       is_copy_due: 0,
     }),
   },
