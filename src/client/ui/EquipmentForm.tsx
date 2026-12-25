@@ -63,7 +63,10 @@ const fillIn = (draft: Draft, { kind, brand, model, serial, madeOn }: LabelRead)
 const later = async (): Promise<void> => {};
 
 /** A photo goes up as soon as it's taken. When the form closes without a save, in whatever way, it goes again. */
-function useOnlyIfSaved(): { replace: (photoId: string) => boolean; saved: () => void } {
+function useOnlyIfSaved(): {
+  replace: (photoId: string) => boolean;
+  through: (save: () => Promise<unknown>) => Promise<void>;
+} {
   const unsaved = useRef<string | null>(null);
   const isClosed = useRef(false);
   const drop = (fileId: string | null) => {
@@ -84,8 +87,17 @@ function useOnlyIfSaved(): { replace: (photoId: string) => boolean; saved: () =>
       if (!isClosed.current) unsaved.current = photoId;
       return !isClosed.current;
     },
-    saved() {
+    /** Whatever happens to the form meanwhile, the photo stays unless the save fails. */
+    async through(save) {
+      const photoId = unsaved.current;
       unsaved.current = null;
+      try {
+        await save();
+      } catch (error) {
+        if (isClosed.current) drop(photoId);
+        else unsaved.current = photoId;
+        throw error;
+      }
     },
   };
 }
@@ -123,9 +135,11 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
       photoId,
       ...Object.fromEntries(TEXT_FIELDS.map((field) => [field, draft[field].trim() || null])),
     };
-    if (equipment) await op('update_equipment', { equipmentId: equipment.id, ...fields });
-    else await op('create_equipment', { propertyId, ...fields });
-    keep.saved();
+    await keep.through(() =>
+      equipment
+        ? op('update_equipment', { equipmentId: equipment.id, ...fields })
+        : op('create_equipment', { propertyId, ...fields }),
+    );
     onClose();
   });
   const submit = (event: FormEvent) => {
@@ -258,7 +272,12 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
         <button type="submit" className="button" disabled={save.isBusy || take.isBusy}>
           {save.isBusy ? t`Saving…` : equipment ? t`Save` : t`Add it`}
         </button>
-        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
+        <button
+          type="button"
+          className="text-button"
+          disabled={save.isBusy}
+          onClick={onClose}
+        >{t`Cancel`}</button>
         {equipment && (
           <Confirm
             label={t`Delete`}

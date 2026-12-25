@@ -165,6 +165,54 @@ describe('what a rental makes', () => {
     expect((await first(2026, '2026-01-31')).costs).toBe('200.00');
   });
 
+  describe('insurance that the owner pays while the lender sets money aside', () => {
+    const withEscrow = async () => {
+      const given = await setUp();
+      const { clusterId, propertyId, call } = given;
+      await call('create_payment', {
+        clusterId,
+        propertyId,
+        spentOn: '2026-01-05',
+        amount: '1900.00',
+        parts: [
+          { category: 'mortgage_interest', amount: '1000.00' },
+          { category: 'principal', amount: '900.00', name: 'Escrow' },
+        ],
+      });
+      return given;
+    };
+
+    it('counts while no tax is in the books, because the escrow may be for that', async () => {
+      const { spend, first } = await withEscrow();
+      await spend('2026-01-21', '200.00', 'insurance');
+      expect((await first(2026, '2026-01-31')).costs).toBe('200.00');
+    });
+
+    it('counts when it was a bill, because the lender would have paid that', async () => {
+      // #given
+      const { propertyId, call, spend, first } = await withEscrow();
+      await spend('2026-01-20', '400.00', 'taxes');
+      const insurance = { title: 'Insurance', category: 'insurance', dueOn: '2026-01-25', amount: '200.00' };
+      const { id: billId } = await call('create_bill', { propertyId, ...insurance });
+      await call('pay_bill', { billId, paidOn: '2026-01-25' });
+      // #then
+      expect((await first(2026, '2026-01-31')).costs).toBe('200.00');
+    });
+
+    it('counts when the bank saw it', async () => {
+      // #given
+      const { clusterId, propertyId, call, spend, first } = await withEscrow();
+      await spend('2026-01-20', '400.00', 'taxes');
+      const line = { postedOn: '2026-01-26', description: 'STATE FARM', amount: '-200.00' };
+      await call('import_bank_lines', { clusterId, lines: [line] });
+      const [{ id: lineId }] = (await call('list_bank_lines', { clusterId })).lines;
+      const answer = { as: 'expense', propertyId, category: 'insurance' };
+      await call('settle_bank_lines', { clusterId, decisions: [{ lineId, ...answer }] });
+      // #then
+      expect((await first(2026, '2026-01-31')).costs).toBe('200.00');
+    });
+  });
+
   it('names a big cost that isn’t in the books', async () => {
     const { pay, spend, first } = await setUp();
     await pay('2026-01-01');
