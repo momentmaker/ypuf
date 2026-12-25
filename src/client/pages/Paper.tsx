@@ -3,7 +3,15 @@ import { useParams, useSearchParams } from 'react-router';
 import { placeWords, unitWords } from '../../shared/buildings.ts';
 import { localDate } from '../../shared/format.ts';
 import { firstNamesOf } from '../../shared/letters.ts';
-import { answersFor, PAPERS, problemsWith, writePaper } from '../../shared/papers/index.ts';
+import { questionsBehind } from '../../shared/papers/blanks.ts';
+import {
+  answersFor,
+  answersForAll,
+  PAPERS,
+  problemsWith,
+  questionsFor,
+  writePaper,
+} from '../../shared/papers/index.ts';
 import {
   type Answers,
   PAPER_IDS,
@@ -15,8 +23,8 @@ import {
 } from '../../shared/papers/paper.ts';
 import type { Property } from '../../shared/records.ts';
 import { say, t } from '../../shared/translate.ts';
-import { useAccount } from '../account.tsx';
-import { ApiError } from '../api.ts';
+import { useAccount, useRole } from '../account.tsx';
+import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { answersBefore, keepAnswers } from '../paper-answers.ts';
 import { nameOf } from '../properties.ts';
@@ -72,7 +80,16 @@ function FillIn({ id, clusterId }: { id: PaperId; clusterId: string }) {
         <ClusterSelect value={clusterId} />
       </div>
       <Problem error={error} />
-      {data && <Desk key={`${id} ${about}`} id={id} about={about} facts={data.facts} start={start} />}
+      {data && (
+        <Desk
+          key={`${id} ${about}`}
+          id={id}
+          about={about}
+          clusterId={clusterId}
+          facts={data.facts}
+          start={start}
+        />
+      )}
     </>
   );
 }
@@ -141,39 +158,64 @@ function AboutSelect({ clusterId, today }: { clusterId: string; today: string })
 interface DeskProps {
   id: PaperId;
   about: string;
+  clusterId: string;
   facts: PaperFacts;
   start: Answers;
 }
 
-function Desk({ id, about, facts, start }: DeskProps) {
+function Desk({ id, about, clusterId, facts, start }: DeskProps) {
   const { user } = useAccount();
+  const { canWrite } = useRole(clusterId);
   const key = `${user.id} ${id} ${about}`;
   const [typed, setTyped] = useState<Answers>(() => ({ ...start, ...answersBefore(key) }));
   const sheet = useRef<HTMLElement>(null);
-  const { questions, tips } = PAPERS[id];
+  const form = useRef<HTMLDivElement>(null);
   const paper = writePaper(id, facts, typed);
+  const questions = questionsFor(id, facts, typed);
   const type = (questionId: string, answer: string) => {
     const next = { ...typed, [questionId]: answer };
     setTyped(next);
     keepAnswers(key, next);
   };
+  const goTo = (questionId: string) => {
+    const field = form.current?.querySelector<HTMLElement>(
+      `[data-question="${questionId}"] :is(input, select, textarea)`,
+    );
+    field?.scrollIntoView({ block: 'center' });
+    field?.focus({ preventScroll: true });
+  };
+  const ask = (question: Question) => (
+    <div key={question.id} data-question={question.id} className={question.type === 'long' ? 'wide' : ''}>
+      <Ask
+        question={question}
+        value={typed[question.id] ?? question.usual}
+        onType={(answer) => type(question.id, answer)}
+      />
+    </div>
+  );
+  const usual = questions.filter(({ isForAll }) => isForAll);
   return (
     <div className="desk">
-      <div className="desk-form no-print">
-        <Tips tips={tips} />
+      <div className="desk-form no-print" ref={form}>
+        <Tips tips={PAPERS[id].tips} />
         <Section title={t`Fill it in`}>
-          <p className="hint">{t`What you leave empty becomes a line to write on, and 0 means none. The paper is in English, whatever language you read this in.`}</p>
-          <div className="desk-questions">
-            {questions(facts, typed).map((question) => (
-              <Ask
-                key={question.id}
-                question={question}
-                value={typed[question.id] ?? question.usual}
-                onType={(answer) => type(question.id, answer)}
-              />
-            ))}
-          </div>
+          <p className="hint">{t`Or tap a line on the paper. What you leave empty stays a line to write on, and 0 means none. The paper is in English, whatever language you read this in.`}</p>
+          <div className="desk-questions">{questions.filter(({ isForAll }) => !isForAll).map(ask)}</div>
         </Section>
+        {usual.length > 0 && (
+          <Section title={t`The same every time`}>
+            <p className="hint">{t`Answer these once and save them. The next one starts with them, and you can still change it.`}</p>
+            <div className="desk-questions">{usual.map(ask)}</div>
+            {canWrite && (
+              <KeepUsual
+                id={id}
+                clusterId={clusterId}
+                answers={answersForAll(id, facts, typed)}
+                saved={facts.saved}
+              />
+            )}
+          </Section>
+        )}
       </div>
       <div className="desk-paper">
         <div className="desk-actions no-print">
@@ -191,8 +233,51 @@ function Desk({ id, about, facts, start }: DeskProps) {
           ))}
         </div>
         <p className="desk-notice no-print">{t`A template, and not a substitute for the advice of an attorney. Have a lawyer read it before you use it.`}</p>
-        <PaperSheet ref={sheet} paper={paper} />
+        <PaperSheet ref={sheet} paper={paper} behind={questionsBehind(id, facts, typed)} onAsk={goTo} />
       </div>
+    </div>
+  );
+}
+
+interface KeepUsualProps {
+  id: PaperId;
+  clusterId: string;
+  answers: Answers;
+  saved: Answers;
+}
+
+const isSame = (one: Answers, other: Answers): boolean =>
+  Object.keys({ ...one, ...other }).every((question) => one[question] === other[question]);
+
+function KeepUsual({ id, clusterId, answers, saved }: KeepUsualProps) {
+  const save = useAction((next: Answers) =>
+    op('save_usual_answers', { clusterId, paper: id, answers: next }),
+  );
+  const hasSaved = Object.keys(saved).length > 0;
+  const isKept = hasSaved && isSame(answers, saved);
+  return (
+    <div className="after">
+      <div className="form-actions">
+        {!isKept && (
+          <button
+            type="button"
+            className="button quiet"
+            disabled={save.isBusy}
+            onClick={() => save.run(answers)}
+          >
+            {save.isBusy ? t`Saving…` : t`Save for next time`}
+          </button>
+        )}
+        {hasSaved && (
+          <button type="button" className="text-button" disabled={save.isBusy} onClick={() => save.run({})}>
+            {t`Forget them`}
+          </button>
+        )}
+      </div>
+      <p className="hint" role="status">
+        {isKept && t`Saved. The next one starts with these.`}
+      </p>
+      <Problem error={save.error} />
     </div>
   );
 }
@@ -224,7 +309,7 @@ interface AskProps {
 
 function Ask({ question: { label, hint, type, options }, value, onType }: AskProps) {
   return (
-    <Field label={label} {...(hint && { hint })} className={type === 'long' ? 'wide' : ''}>
+    <Field label={label} {...(hint && { hint })}>
       {(ids) => {
         const shared = {
           ...ids,
@@ -322,6 +407,7 @@ const LINES: [selector: string, style: Partial<CSSStyleDeclaration>][] = [
 
 function richText(paper: HTMLElement): string {
   const copy = paper.cloneNode(true) as HTMLElement;
+  for (const tap of copy.querySelectorAll('.paper-tap')) tap.replaceWith(...tap.childNodes);
   for (const [selector, style] of LINES) {
     for (const part of copy.querySelectorAll<HTMLElement>(selector)) Object.assign(part.style, style);
   }

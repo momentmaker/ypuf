@@ -1558,8 +1558,6 @@ export const zh: Dictionary = {
     'Sign by': '签字截止',
     'Someone who guaranteed the first lease isn’t bound by this one until they sign, too.':
       '第一份租约的担保人，也要签了字才对这份负责。',
-    'What you leave empty becomes a line to write on, and 0 means none. The paper is in English, whatever language you read this in.':
-      '空着的地方会变成一条横线，可以手写；填 0 表示没有。不管你用哪种语言看这一页，文件本身都是英文的。',
     'What checking someone costs you. 0 for none.': '审核一个人要花的钱。不收就填 0。',
     'Everyone who rents it out, one on each line': '所有出租人，每行一个',
     'How long': '租多久',
@@ -1608,6 +1606,21 @@ export const zh: Dictionary = {
     'They signed one before': '他们以前签过',
     'Texas has asked for a flood notice since 2022. If their lease is older and they never signed one, add it here.':
       '德州从 2022 年起要求洪水告知。如果租约更早，而他们从没签过，请在这里加上。',
+    'Fill this in': '填写这里',
+    'Or tap a line on the paper. What you leave empty stays a line to write on, and 0 means none. The paper is in English, whatever language you read this in.':
+      '也可以直接点文件上的横线。空着的地方会留一条横线，可以手写；填 0 表示没有。不管你用哪种语言看这一页，文件本身都是英文的。',
+    'The same every time': '每次都一样的',
+    'Answer these once and save them. The next one starts with them, and you can still change it.':
+      '答一次就保存下来，下一份会先填好这些，你还可以再改。',
+    'Save for next time': '保存，下次再用',
+    'Forget them': '不再保存',
+    'Saved. The next one starts with these.': '已保存。下一份会先填好这些。',
+    'What you put in every lease': '每份租约都要写的内容',
+    'Such as a part that your lawyer wrote': '比如律师帮你写的条款',
+    'The tenants’ email addresses': '租客的电子邮箱',
+    'One on each line, in the same order as their names': '每行一个，顺序跟名字一样',
+    'Where the lead paint is, and how you know': '含铅油漆在哪里，你是怎么知道的',
+    'Which reports': '哪些报告',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',
@@ -3103,6 +3116,7 @@ export const zh: Dictionary = {
       '这些文件是为德州写的。其他州的出租房请用你自己的。',
     'First read what these papers are and aren’t, under Papers on the ypuf website, and say yes there.':
       '请先在 ypuf 网站的“文件”里读完这些文件的说明，并在那里确认。',
+    'Save the usual answers for: {0}': '保存常用答案：{0}',
     'This ypuf isn’t set up to look up rents.': '这个 ypuf 还没有设置查租金。',
     'ypuf only looks up rents for homes.': 'ypuf 只能查住宅的租金。',
     'This lease is over or already renewed. There’s no new rent to pick.':

@@ -14,6 +14,7 @@ const KEYS: Partial<Record<NotedTable, string[]>> = {
   property_tax_years: ['property_id', 'year'],
   condition_notes: ['lease_id', 'moment', 'room'],
   tax_settings: ['property_id'],
+  usual_answers: ['cluster_id', 'paper'],
   listing_photos: ['listing_id', 'file_id'],
   house_rules: ['cluster_id'],
   house_rule_vendors: ['cluster_id', 'vendor_id'],

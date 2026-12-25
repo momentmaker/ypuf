@@ -41,6 +41,8 @@ export interface Paper {
   blocks: Block[];
 }
 
+export type Answers = Readonly<Record<string, string>>;
+
 /** What ypuf knows already. Empty text and null when it doesn't. */
 export interface PaperFacts {
   today: string;
@@ -69,13 +71,13 @@ export interface PaperFacts {
     unpaidRent: string;
     unpaidSince: string | null;
   } | null;
+  /** What the owner answers every time, by the id of the question. */
+  saved: Answers;
   /** From the house book, in English. */
   appliances: string[];
   /** What the move-in walk in ypuf says. */
   rooms: { room: string; in: string; out: string }[];
 }
-
-export type Answers = Readonly<Record<string, string>>;
 
 export interface Question {
   id: string;
@@ -88,6 +90,8 @@ export interface Question {
   most?: number;
   /** What it starts with. */
   usual: string;
+  /** The same for every tenant, so an owner can answer it once for all of them. */
+  isForAll?: true;
 }
 
 /** Something to know before using a paper, and the law that says so. */

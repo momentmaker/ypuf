@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { answersFor, PAPERS, problemsWith, writePaper } from '../src/shared/papers/index.ts';
+import { LINE_TO_FILL, placeOf, questionsBehind } from '../src/shared/papers/blanks.ts';
+import { answersFor, answersForAll, PAPERS, problemsWith, writePaper } from '../src/shared/papers/index.ts';
 import { type Block, namesIn, PAPER_IDS, type PaperFacts, type PaperId } from '../src/shared/papers/paper.ts';
 import { isTexasHoliday, lastDayOfNotice } from '../src/shared/papers/texas-days.ts';
 import { speak } from '../src/shared/translate.ts';
@@ -29,6 +30,7 @@ const FACTS: PaperFacts = {
     unpaidRent: '1850.00',
     unpaidSince: '2026-12-01',
   },
+  saved: {},
   appliances: [],
   rooms: [],
 };
@@ -183,17 +185,14 @@ describe('the lease', () => {
     expect(problemsWith('lease', FACTS, { payHow: 'check, no cash' }).length).toBe(1);
   });
 
-  it('has an address for notices for everyone who signs, and nobody else', () => {
-    const tenants = [
-      { name: 'Dana Ruiz', email: 'dana@example.com', phone: null },
-      { name: 'Lee Park', email: 'lee@example.com', phone: null },
-    ];
-    const rows = written('lease', { tenants: 'Dana Ruiz, Kim Andrews' }, { tenants }).flatMap((block) =>
-      block.kind === 'facts' ? block.rows.filter(([label]) => /^(Dana|Lee|Kim)/.test(label)) : [],
+  it('has an address for notices for everyone who signs', () => {
+    const answers = { tenants: 'Dana Ruiz, Kim Andrews', tenantEmails: '\nkim@example.com' };
+    const rows = written('lease', answers).flatMap((block) =>
+      block.kind === 'facts' ? block.rows.filter(([label]) => /^(Dana|Kim)/.test(label)) : [],
     );
     expect(rows).toEqual([
-      ['Dana Ruiz’s email', 'dana@example.com'],
-      ['Kim Andrews’s email', ''],
+      ['Dana Ruiz’s email', ''],
+      ['Kim Andrews’s email', 'kim@example.com'],
     ]);
   });
 
@@ -376,6 +375,67 @@ describe('every paper', () => {
   });
 });
 
+describe('the usual answers', () => {
+  it('are what the next paper starts with', () => {
+    const saved = { smoking: 'outside', payHow: 'bank transfer' };
+    expect(wordsIn('lease', {}, { saved })).toMatch(/pays by bank transfer[\s\S]*Outside is fine/);
+  });
+
+  it('give way to what somebody types', () => {
+    const saved = { payHow: 'bank transfer' };
+    expect(wordsIn('lease', { payHow: 'check' }, { saved })).toContain('Tenant pays by check');
+  });
+
+  it('are never about one tenant or one rental', () => {
+    const typed = {
+      tenants: 'Kim Andrews',
+      rent: '900',
+      startsOn: '2027-01-01',
+      special: 'A desk',
+      payHow: 'check',
+    };
+    const kept = Object.keys(answersForAll('lease', FACTS, typed));
+    expect([
+      kept.includes('payHow'),
+      kept.filter((id) => ['tenants', 'rent', 'startsOn', 'special'].includes(id)),
+    ]).toEqual([true, []]);
+  });
+
+  it('don’t get in when something else is saved under their name', () => {
+    expect(answersFor('lease', { ...FACTS, saved: { rent: '1.00' } }, {}).rent).toBe('1850.00');
+  });
+});
+
+describe('where an answer goes on the paper', () => {
+  const linesOf = (id: PaperId, typed = {}) => {
+    const behind = questionsBehind(id, BLANK_FACTS, typed);
+    return writePaper(id, BLANK_FACTS, typed).blocks.flatMap((block, i) =>
+      block.kind === 'text'
+        ? [...block.text.matchAll(LINE_TO_FILL)].map(({ index }) => behind.get(placeOf(i, index)))
+        : [],
+    );
+  };
+
+  it('is known for every empty line in a lease', () => {
+    const lines = linesOf('lease', { leadReports: 'yes' });
+    expect([lines.includes(undefined), lines]).toEqual([
+      false,
+      expect.arrayContaining(['payHow', 'payTo', 'rent']),
+    ]);
+  });
+
+  it('is known for a deadline, which needs two answers', () => {
+    expect(linesOf('vacate')).toEqual(['receivedOn']);
+  });
+
+  it('is known for a row and for boxes', () => {
+    const behind = questionsBehind('lease', BLANK_FACTS, {});
+    expect([...new Set(behind.values())]).toEqual(
+      expect.arrayContaining(['comesWith', 'others', 'smoking', 'pets']),
+    );
+  });
+});
+
 describe('filling one in', () => {
   const setUp = async (home: Record<string, unknown> = {}) => {
     const sam = await createUser();
@@ -385,6 +445,33 @@ describe('filling one in', () => {
     const agree = () => call('agree_to_papers', { version: '2026-12-25' });
     return { sam, clusterId, propertyId, call, agree };
   };
+
+  it('starts with what was saved for everybody in the cluster', async () => {
+    // #given
+    const { call, clusterId, agree } = await setUp();
+    await agree();
+    await call('save_usual_answers', {
+      clusterId,
+      paper: 'lease',
+      answers: { payHow: 'check', rent: '900' },
+    });
+    // #when
+    const { facts, questions } = await call('write_paper', { clusterId, paper: 'lease' });
+    // #then
+    const payHow = questions.find(({ id }: { id: string }) => id === 'payHow');
+    expect([facts.saved, payHow.usual]).toEqual([{ payHow: 'check' }, 'check']);
+  });
+
+  it('forgets them when nothing is sent', async () => {
+    // #given
+    const { call, clusterId, agree } = await setUp();
+    await agree();
+    await call('save_usual_answers', { clusterId, paper: 'lease', answers: { payHow: 'check' } });
+    // #when
+    await call('save_usual_answers', { clusterId, paper: 'lease', answers: {} });
+    // #then
+    expect((await call('write_paper', { clusterId, paper: 'lease' })).facts.saved).toEqual({});
+  });
 
   it('waits until they read what the papers are', async () => {
     const { call, clusterId, agree } = await setUp();

@@ -249,6 +249,10 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   delete_rent_entry: { role: 'manager', input: (f) => ({ entryId: f.entryId }) },
   compare_rent: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
   look_up_rents: { role: 'manager', input: (f) => ({ leaseId: f.endingLeaseId }) },
+  save_usual_answers: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, paper: 'lease', answers: { smoking: 'outside' } }),
+  },
   write_paper: {
     role: 'viewer',
     input: (f) => ({ clusterId: f.clusterId, paper: 'lease', leaseId: f.leaseId }),

@@ -49,13 +49,28 @@ export const PETS: PaperForm = {
     },
     {
       id: 'petDeposit',
+      isForAll: true,
       label: t`More deposit`,
       hint: t`They get it back like the rest of the deposit. 0 for none.`,
       type: 'amount',
       usual: '',
     },
-    { id: 'petFee', label: t`One-time fee`, hint: t`You keep it. 0 for none.`, type: 'amount', usual: '' },
-    { id: 'petRent', label: t`Pet rent a month`, hint: t`0 for none`, type: 'amount', usual: '' },
+    {
+      id: 'petFee',
+      isForAll: true,
+      label: t`One-time fee`,
+      hint: t`You keep it. 0 for none.`,
+      type: 'amount',
+      usual: '',
+    },
+    {
+      id: 'petRent',
+      isForAll: true,
+      label: t`Pet rent a month`,
+      hint: t`0 for none`,
+      type: 'amount',
+      usual: '',
+    },
     askSpecial(facts),
   ],
   tips: [
@@ -242,6 +257,7 @@ export const CONDITION: PaperForm = {
     { id: 'movedInOn', label: t`Moved in on`, type: 'date', usual: facts.lease?.startsOn ?? '' },
     {
       id: 'returnDays',
+      isForAll: true,
       label: t`Days to give it back`,
       hint: t`So that they can find what you missed`,
       type: 'number',

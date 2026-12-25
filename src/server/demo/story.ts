@@ -17,6 +17,7 @@ export async function tellStory(stage: Stage): Promise<void> {
   await fillHouseBook(stage, homes);
   await sortTheBank(stage, homes, leases);
   await Promise.all([
+    answerOnce(stage),
     keepReceipts(stage),
     billsComeIn(stage, homes),
     taxBillsComeIn(stage, homes),
@@ -96,6 +97,26 @@ async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }:
 }
 
 /** One thing is under warranty, one is worn out, and one breaks right now. The brands are made up. */
+/** What Sam answers on every lease, so that the next one is nearly done. */
+async function answerOnce({ clusterId, landlord }: Stage): Promise<void> {
+  await landlord()('save_usual_answers', {
+    clusterId,
+    paper: 'lease',
+    answers: {
+      payHow: 'bank transfer or check',
+      payTo: 'Sam Rivera',
+      cash: 'no',
+      lateFee: '75',
+      dailyFee: '0',
+      tenantPays: 'electricity, gas, and internet',
+      landlordPays: 'water and trash',
+      smoking: 'never',
+      insurance: 'required',
+      emergencyPhone: '(512) 555-0100',
+    },
+  });
+}
+
 async function fillHouseBook({ day, landlord }: Stage, { properties, units }: Homes): Promise<void> {
   const add = (propertyId: string, equipment: Record<string, unknown>) =>
     landlord(5)('create_equipment', { propertyId, ...equipment });

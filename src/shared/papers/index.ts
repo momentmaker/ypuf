@@ -43,7 +43,9 @@ function readAnswer(
 ): string | null {
   const plain = typed.trim();
   if (type === 'choice') return options?.some(({ id }) => id === plain) ? plain : null;
-  if (plain === '' || type === 'text' || type === 'long') return plain;
+  // The first line may be empty on purpose, when the first tenant has no email.
+  if (type === 'long') return typed.trimEnd();
+  if (plain === '' || type === 'text') return plain;
   if (type === 'date') return isDay(plain) ? plain : null;
   if (type === 'number')
     return /^\d{1,3}$/.test(plain) && Number(plain) >= least && Number(plain) <= most ? plain : null;
@@ -51,10 +53,24 @@ function readAnswer(
   return amount !== null && !amount.startsWith('-') && AMOUNT_PATTERN.test(amount) ? amount : null;
 }
 
+/** Each starts with what the owner always answers, and otherwise with what ypuf knows. */
+export const questionsFor = (id: PaperId, facts: PaperFacts, typed: Answers = {}): Question[] =>
+  PAPERS[id].questions(facts, typed).map((question) => {
+    const saved = question.isForAll ? facts.saved[question.id] : undefined;
+    return saved === undefined ? question : { ...question, usual: saved };
+  });
+
+/** What is worth keeping for the next paper. Leaves out what is empty, or about one tenant or one rental. */
+export function answersForAll(id: PaperId, facts: PaperFacts, typed: Answers): Answers {
+  const answers = answersFor(id, facts, typed);
+  const kept = questionsFor(id, facts, typed).filter((question) => question.isForAll && answers[question.id]);
+  return Object.fromEntries(kept.map((question) => [question.id, answers[question.id] ?? '']));
+}
+
 /** What somebody typed, on top of what ypuf knows. Never an old answer in place of one that ypuf can't read. */
 export function answersFor(id: PaperId, facts: PaperFacts, typed: Answers): Answers {
   return Object.fromEntries(
-    PAPERS[id].questions(facts, typed).map((question) => {
+    questionsFor(id, facts, typed).map((question) => {
       const answer = typed[question.id];
       return [question.id, answer === undefined ? question.usual : (readAnswer(question, answer) ?? '')];
     }),
@@ -62,8 +78,8 @@ export function answersFor(id: PaperId, facts: PaperFacts, typed: Answers): Answ
 }
 
 export function problemsWith(id: PaperId, facts: PaperFacts, typed: Answers): string[] {
-  const { questions, problems } = PAPERS[id];
-  const unread = questions(facts, typed).flatMap((question) => {
+  const { problems } = PAPERS[id];
+  const unread = questionsFor(id, facts, typed).flatMap((question) => {
     const answer = typed[question.id];
     return answer === undefined || readAnswer(question, answer) !== null
       ? []

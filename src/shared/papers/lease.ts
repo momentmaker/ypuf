@@ -46,7 +46,7 @@ const mostPercent = ({ building }: Answers): number => {
   return building === 'small' ? smallPercent : bigPercent;
 };
 
-function questions(facts: PaperFacts): Question[] {
+function questions(facts: PaperFacts, typed: Answers = {}): Question[] {
   const { lease, landlordEmail, owners, unitCount, appliances } = facts;
   const isEmpty = isEmptyForm(facts);
   const unlessEmpty = (usual: string) => (isEmpty ? '' : usual);
@@ -62,6 +62,7 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'after',
+      isForAll: true,
       label: t`After the last day`,
       type: 'choice',
       options: [
@@ -82,6 +83,7 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'payHow',
+      isForAll: true,
       label: t`How they pay`,
       hint: t`Such as check or bank transfer. It should leave a record.`,
       type: 'text',
@@ -89,15 +91,17 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'cash',
+      isForAll: true,
       label: t`Cash`,
       hint: t`Without a lease that says no, you’d have to take it.`,
       type: 'choice',
       options: [OPEN, { id: 'no', label: t`You don’t take it` }, { id: 'yes', label: t`You take it, too` }],
       usual: unlessEmpty('no'),
     },
-    { id: 'payTo', label: t`Where they pay`, type: 'text', usual: '' },
+    { id: 'payTo', isForAll: true, label: t`Where they pay`, type: 'text', usual: '' },
     {
       id: 'graceDays',
+      isForAll: true,
       label: t`Full days late before a fee`,
       hint: t`At least 2 in Texas`,
       type: 'number',
@@ -106,6 +110,7 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'lateFee',
+      isForAll: true,
       label: t`Late fee`,
       hint: t`Texas counts up to 12% of the rent as fair, or 10% in a building with 5 homes or more. 0 for none.`,
       type: 'amount',
@@ -113,6 +118,7 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'dailyFee',
+      isForAll: true,
       label: t`And for each day after that`,
       hint: t`0 for none`,
       type: 'amount',
@@ -147,14 +153,16 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'tenantPays',
+      isForAll: true,
       label: t`Tenants pay for`,
       hint: t`Such as electricity, water, and internet`,
       type: 'text',
       usual: '',
     },
-    { id: 'landlordPays', label: t`You pay for`, type: 'text', usual: '' },
+    { id: 'landlordPays', isForAll: true, label: t`You pay for`, type: 'text', usual: '' },
     {
       id: 'yard',
+      isForAll: true,
       label: t`Who mows the yard`,
       type: 'choice',
       options: [
@@ -167,6 +175,7 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'smoking',
+      isForAll: true,
       label: t`Smoking`,
       type: 'choice',
       options: [OPEN, { id: 'never', label: t`Not anywhere` }, { id: 'outside', label: t`Outside only` }],
@@ -174,6 +183,7 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'pets',
+      isForAll: true,
       label: t`Pets`,
       type: 'choice',
       options: [
@@ -192,6 +202,7 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'insurance',
+      isForAll: true,
       label: t`Renters insurance`,
       type: 'choice',
       options: [
@@ -210,21 +221,31 @@ function questions(facts: PaperFacts): Question[] {
     },
     {
       id: 'landlordAddress',
+      isForAll: true,
       label: t`Your address for mail`,
       hint: t`Texas tenants have a right to it.`,
       type: 'text',
       usual: '',
     },
-    { id: 'landlordEmail', label: t`Your email`, type: 'text', usual: landlordEmail },
+    { id: 'landlordEmail', isForAll: true, label: t`Your email`, type: 'text', usual: landlordEmail },
     {
       id: 'emergencyPhone',
+      isForAll: true,
       label: t`Phone number for emergencies`,
       hint: t`Texas wants tenants to have one.`,
       type: 'text',
       usual: '',
     },
     {
+      id: 'tenantEmails',
+      label: t`The tenants’ email addresses`,
+      hint: t`One on each line, in the same order as their names`,
+      type: 'long',
+      usual: facts.tenants.map(({ email }) => email ?? '').join('\n'),
+    },
+    {
       id: 'emailCounts',
+      isForAll: true,
       label: t`Notices by email`,
       hint: t`Only a yes in writing makes an emailed notice to vacate count.`,
       type: 'choice',
@@ -232,13 +253,21 @@ function questions(facts: PaperFacts): Question[] {
       usual: unlessEmpty('yes'),
     },
     ...FLOOD_QUESTIONS.map((ask) => ask(facts)),
-    ...(mayHaveLead(facts) ? LEAD_QUESTIONS() : []),
+    ...(mayHaveLead(facts) ? LEAD_QUESTIONS(typed) : []),
+    {
+      id: 'always',
+      isForAll: true,
+      label: t`What you put in every lease`,
+      hint: t`Such as a part that your lawyer wrote`,
+      type: 'long',
+      usual: '',
+    },
     askSpecial(facts),
   ];
 }
 
 /** Nothing is ticked for them, because each answer is a statement that they sign. */
-const LEAD_QUESTIONS = (): Question[] => [
+const LEAD_QUESTIONS = ({ leadKnown, leadReports }: Answers): Question[] => [
   {
     id: 'leadKnown',
     label: t`Do you know of lead paint there?`,
@@ -251,6 +280,16 @@ const LEAD_QUESTIONS = (): Question[] => [
     ],
     usual: '',
   },
+  ...(leadKnown === 'yes'
+    ? [
+        {
+          id: 'leadDetails',
+          label: t`Where the lead paint is, and how you know`,
+          type: 'long' as const,
+          usual: '',
+        },
+      ]
+    : []),
   {
     id: 'leadReports',
     label: t`Do you have any reports about lead?`,
@@ -263,6 +302,9 @@ const LEAD_QUESTIONS = (): Question[] => [
     ],
     usual: '',
   },
+  ...(leadReports === 'yes'
+    ? [{ id: 'leadPapers', label: t`Which reports`, type: 'text' as const, usual: '' }]
+    : []),
 ];
 
 const billsIn = (typed: string | undefined): string[] => namesIn(typed).map((bill) => bill.toLowerCase());
@@ -549,16 +591,15 @@ const ENDING_PARTS: { title: string; blocks: Block[] }[] = [
   },
 ];
 
-function contacts(answers: Answers, facts: PaperFacts): Block[] {
+function contacts(answers: Answers): Block[] {
   const { owner, landlordAddress, landlordEmail, emailCounts } = answers;
-  const emailOf = (tenant: string) =>
-    facts.tenants.find(({ name }) => name.toLowerCase() === tenant.toLowerCase())?.email ?? '';
   const names = namesIn(answers.tenants);
+  const theirs = (answers.tenantEmails ?? '').split('\n').map((email) => email.trim());
   const emails: [string, string][] = [
     ['Landlord’s email', landlordEmail ?? ''],
-    ...(names.length > 0 ? names : ['Tenant']).map((name): [string, string] => [
+    ...(names.length > 0 ? names : ['Tenant']).map((name, i): [string, string] => [
       `${name}’s email`,
-      emailOf(name),
+      theirs[i] ?? '',
     ]),
   ];
   return [
@@ -584,7 +625,7 @@ const LEAD_WARNING =
 
 /** The warning is the government's own wording, from 40 CFR 745.113(b)(1). */
 function leadNotice(answers: Answers): Block[] {
-  const { leadKnown, leadReports } = answers;
+  const { leadKnown, leadDetails, leadReports, leadPapers } = answers;
   return [
     { kind: 'page', title: 'Notice about lead paint' },
     { kind: 'facts', rows: [['The home', answers.address ?? '']] },
@@ -604,7 +645,9 @@ function leadNotice(answers: Answers): Block[] {
         },
       ],
     },
-    ...(leadKnown === 'yes' ? [{ kind: 'room' as const, lines: 3 }] : []),
+    ...(leadKnown === 'yes'
+      ? [leadDetails?.trim() ? text(leadDetails.trim()) : { kind: 'room' as const, lines: 3 }]
+      : []),
     {
       kind: 'boxes',
       items: [
@@ -613,7 +656,7 @@ function leadNotice(answers: Answers): Block[] {
           isTicked: leadReports === 'no',
         },
         {
-          text: `Landlord has given Tenant every record and report that Landlord has: ${BLANK}${BLANK}${BLANK}`,
+          text: `Landlord has given Tenant every record and report that Landlord has: ${leadPapers?.trim() || BLANK.repeat(3)}`,
           isTicked: leadReports === 'yes',
         },
       ],
@@ -680,7 +723,8 @@ export const LEASE: PaperForm = {
           ...rentParts(answers),
           ...livingParts(answers),
           ...ENDING_PARTS,
-          { title: 'Notices', blocks: contacts(answers, facts) },
+          { title: 'Notices', blocks: contacts(answers) },
+          ...(answers.always?.trim() ? [{ title: 'More rules', blocks: [text(answers.always.trim())] }] : []),
           ...(answers.special?.trim() ? [{ title: 'What else we agreed on', blocks: special(answers) }] : []),
           {
             title: 'The rest',

@@ -30,6 +30,7 @@ export const CLUSTER_TABLES = [
   'messages',
   'condition_notes',
   'tax_settings',
+  'usual_answers',
   'protests',
   'files',
   'equipment',

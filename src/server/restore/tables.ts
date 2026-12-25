@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORY_IDS } from '../../shared/categories.ts';
 import { EQUIPMENT_KIND_IDS, MADE_ON } from '../../shared/equipment.ts';
+import { PAPER_IDS } from '../../shared/papers/paper.ts';
 import { JOB_IDS } from '../../shared/repairs.ts';
 import type { CLUSTER_TABLES } from '../export.ts';
 import { FILE_TYPES } from '../files.ts';
@@ -335,6 +336,14 @@ export const TABLES: Record<TableName, Table> = {
       updated_at: moment,
     }),
     partOf: { property_id: 'properties' },
+  },
+  usual_answers: {
+    columns: z.strictObject({
+      ...inCluster,
+      paper: z.enum(PAPER_IDS),
+      answers_json: json(z.record(z.string(), z.string())),
+      updated_at: moment,
+    }),
   },
   protests: {
     columns: z.strictObject({

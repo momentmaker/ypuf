@@ -3,17 +3,19 @@ import { type Building, unitWords } from '../../shared/buildings.ts';
 import { EQUIPMENT_KINDS, type EquipmentKind } from '../../shared/equipment.ts';
 import { fromCents } from '../../shared/money.ts';
 import {
+  answersForAll,
   NOT_A_LAWYER,
   PAPER_TERMS_VERSION,
   PAPERS,
   problemsWith,
+  questionsFor,
   writePaper,
 } from '../../shared/papers/index.ts';
-import { PAPER_IDS, type PaperFacts } from '../../shared/papers/paper.ts';
+import { type Answers, PAPER_IDS, type PaperFacts, type PaperId } from '../../shared/papers/paper.ts';
 import type { PaperShelf, WrittenPaper } from '../../shared/papers/shelf.ts';
 import type { AccountContext, ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
-import { accountChange, accountRead, clusterRead } from '../operation.ts';
+import { accountChange, accountRead, clusterChange, clusterRead } from '../operation.ts';
 import { date, id } from './fields.ts';
 import { dayFor, findLease, type LeaseRow, senderOf, standing, tenantsOf } from './leases.ts';
 
@@ -141,32 +143,55 @@ function unpaidRent(lease: LeaseRow, day: string): { unpaidRent: string; unpaidS
   };
 }
 
+const NOTHING_KNOWN: PaperFacts = {
+  today: '',
+  landlords: [],
+  owners: [],
+  landlordEmail: '',
+  address: '',
+  yearBuilt: null,
+  unitCount: 1,
+  isSmallBuilding: null,
+  bedrooms: null,
+  bathrooms: null,
+  tenants: [],
+  lease: null,
+  saved: {},
+  appliances: [],
+  rooms: [],
+};
+
 interface About {
   leaseId?: string | undefined;
   propertyId?: string | undefined;
   unitId?: string | undefined;
 }
 
-async function factsAbout(ctx: ClusterContext, about: About, today: string): Promise<PaperFacts> {
-  const [me, account] = await Promise.all([
+async function savedAnswers({ db, clusterId }: ClusterContext, paper: PaperId): Promise<Answers> {
+  const saved = await db
+    .prepare('SELECT answers_json FROM usual_answers WHERE cluster_id = ? AND paper = ?')
+    .bind(clusterId, paper)
+    .first<string>('answers_json');
+  return saved === null ? {} : (JSON.parse(saved) as Answers);
+}
+
+async function factsAbout(
+  ctx: ClusterContext,
+  paper: PaperId,
+  about: About,
+  today: string,
+): Promise<PaperFacts> {
+  const [saved, me, account] = await Promise.all([
+    savedAnswers(ctx, paper),
     senderOf(ctx),
     ctx.db.prepare('SELECT email FROM "user" WHERE id = ?').bind(ctx.actor.userId).first<string>('email'),
   ]);
   const blank: PaperFacts = {
+    ...NOTHING_KNOWN,
     today,
     landlords: [me],
-    owners: [],
     landlordEmail: account ?? '',
-    address: '',
-    yearBuilt: null,
-    unitCount: 1,
-    isSmallBuilding: null,
-    bedrooms: null,
-    bathrooms: null,
-    tenants: [],
-    lease: null,
-    appliances: [],
-    rooms: [],
+    saved,
   };
   const lease = about.leaseId === undefined ? null : await findLease(ctx, about.leaseId);
   const propertyId = lease?.propertyId ?? about.propertyId;
@@ -277,15 +302,45 @@ export const paperOperations = [
           'First read what these papers are and aren’t, under Papers on the ypuf website, and say yes there.',
         );
       }
-      const facts = await factsAbout(ctx, about, dayFor(ctx, today));
+      const facts = await factsAbout(ctx, paper, about, dayFor(ctx, today));
       const form = PAPERS[paper];
       return {
         facts,
-        questions: form.questions(facts, typed),
+        questions: questionsFor(paper, facts, typed),
         problems: problemsWith(paper, facts, typed),
         tips: form.tips,
         paper: writePaper(paper, facts, typed),
         notice: NOT_A_LAWYER,
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'save_usual_answers',
+    description:
+      'Keep what the owner answers on every paper of a kind, such as how rent is paid or the pet rules, so that the next one starts with it. It replaces what was kept for that paper. write_paper marks the questions that this works for with isForAll. Leave the answers empty to forget them.',
+    input: z.strictObject({ clusterId: id, paper: z.enum(PAPER_IDS), answers }),
+    role: 'manager',
+    findCluster: async (_, input) => input.clusterId,
+    access: 'write',
+    async change(ctx, { paper, answers: typed }) {
+      const before = await savedAnswers(ctx, paper);
+      const kept = answersForAll(paper, { ...NOTHING_KNOWN, saved: {} }, typed);
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `INSERT INTO usual_answers (cluster_id, paper, answers_json, updated_at) VALUES (?1, ?2, ?3, ?4)
+               ON CONFLICT (cluster_id, paper)
+               DO UPDATE SET answers_json = excluded.answers_json, updated_at = excluded.updated_at`,
+            )
+            .bind(ctx.clusterId, paper, JSON.stringify(kept), ctx.now.toISOString()),
+        ],
+        refused: notFound('cluster'),
+        summary: `Save the usual answers for: ${PAPERS[paper].title}`,
+        targetId: ctx.clusterId,
+        before,
+        result: { saved: kept },
       };
     },
   }),

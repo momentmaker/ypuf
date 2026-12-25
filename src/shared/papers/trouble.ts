@@ -35,13 +35,14 @@ const askWhen = (facts: PaperFacts): Question[] => [
   },
   {
     id: 'days',
+    isForAll: true,
     label: t`Days they have`,
     hint: t`At least 3, or what your lease says`,
     type: 'number',
     least: 1,
     usual: isEmptyForm(facts) ? '' : String(FEWEST_DAYS),
   },
-  { id: 'contact', label: t`Your phone or email`, type: 'text', usual: '' },
+  { id: 'contact', isForAll: true, label: t`Your phone or email`, type: 'text', usual: '' },
 ];
 
 const TIPS: Tip[] = [
@@ -131,7 +132,7 @@ export const PAY_OR_VACATE: PaperForm = {
       type: 'date',
       usual: facts.lease?.unpaidSince ?? '',
     },
-    { id: 'payHow', label: t`How they can pay it`, type: 'text', usual: '' },
+    { id: 'payHow', isForAll: true, label: t`How they can pay it`, type: 'text', usual: '' },
     ...askWhen(facts),
   ],
   tips: [

@@ -69,6 +69,31 @@
   vertical-align: bottom;
 }
 
+/* A place that a tap leads to its question. It looks like the paper until someone points at it. */
+.paper-tap {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-indent: inherit;
+  white-space: inherit;
+  cursor: pointer;
+}
+
+.paper-tap:hover {
+  background: rgb(255 209 117 / 45%);
+}
+
+.paper-facts .paper-tap,
+.paper-room .paper-tap {
+  display: block;
+  width: 100%;
+  min-height: 1.5em;
+}
+
 .paper-facts th {
   width: 38%;
   padding: 7px 14px 3px 0;
