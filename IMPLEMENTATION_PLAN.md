@@ -78,15 +78,15 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Receipts that fill themselves in
+## Done: receipts that fill themselves in
 
-Owner (2026-12-24): "are our receipts auto-recognized when scanning like how ../pancakemaker does it?", then "sure let's do it", to try on their own computer before anything goes live.
+Owner (2026-12-24): "are our receipts auto-recognized when scanning like how ../pancakemaker does it?", then "sure let's do it". Live on 2026-12-24, with one key that covers everyone on ypuf.com.
 
-| Slice    | What                                                                                          | Migration                  | Status          |
-| -------- | --------------------------------------------------------------------------------------------- | -------------------------- | --------------- |
-| Reading  | `read_receipt` sends one receipt to Claude Haiku 5.5 and keeps what it says with the file     | `0027_receipt_reading.sql` | Built. Not live |
-| Form     | The mailbox fills in what nobody typed yet, marks what was hard to read, and picks the rental |                            | Built. Not live |
-| Real key | Claude read six made-up receipts and a PDF right on 2026-12-24. Next: the owner's real ones   |                            | Trying it out   |
+| Slice    | What                                                                                                           | Migration                  | Status                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------- |
+| Reading  | `read_receipt` sends one receipt to Claude Haiku 5.5 and keeps what it says with the file                      | `0027_receipt_reading.sql` | Live                                   |
+| Form     | The mailbox fills in what nobody typed yet, marks what was hard to read, and picks the rental                  |                            | Live                                   |
+| Real key | Claude read six made-up receipts and a PDF right on 2026-12-24. No paper receipt yet, and no iPhone HEIC photo |                            | Live. Waiting for a first real receipt |
 
 **How it works**
 
