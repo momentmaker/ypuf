@@ -182,6 +182,15 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 
 ---
 
+## Photos
+
+Owner, 2026-12-25: "it should be almost like a gallery to view photos", with a way to rename and delete files. Built the same day, not live yet.
+
+- Photos are a wall of pictures wherever a home, a repair, or a lease has some. One tap opens a full-screen viewer to swipe through, with Rename and Delete below the photo.
+- `/api/files/:id/small` makes a small version once, keeps it beside the photo in storage (`small/<id>`), and deletes it with the photo. Cloudflare makes 5,000 a month for free, and reading receipts needs those, too.
+
+---
+
 ## The house book, the new rent, and what each house makes
 
 Owner (2026-12-24): "great anything else you can dream up that will make our app even more awesome?", then "i like 1-3", and "ok i just added the rentcast api key in .env - we can start all of them". Live on demo.ypuf.com and ypuf.com since 2026-12-25, with migrations 0030 and 0031. The RentCast key is on ypuf.com only.

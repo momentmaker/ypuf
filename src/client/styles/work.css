@@ -1816,7 +1816,7 @@ form + .section,
   .no-print,
   .untouched,
   .page-title .back,
-  .room-then button {
+  .room-then .text-button {
     display: none;
   }
 

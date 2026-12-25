@@ -76,7 +76,8 @@ const SHORTEST_RULE = 24;
 const SIZE = { text: 15, signature: 26 };
 const SAME_LINE = 5;
 const CAPTION_WITHIN = 15;
-const MOST_IN_CAPTION = 4;
+/** A caption can be longer when it says who signs, and is no wider than its line. */
+const MOST_IN_CAPTION = { usual: 4, signing: 8 };
 const PIECES_WITHIN = 3;
 const STANDS_WITHIN = 9;
 /** Words before a line often reach a little into it. */
@@ -107,7 +108,7 @@ const covers = (area: Area, { x, y, width }: Rule): boolean =>
 const isInTable = ({ x, y, width }: Rule, uprights: readonly Upright[]): boolean =>
   uprights.some(
     (one) =>
-      one.height > SQUARE.most &&
+      one.height >= SQUARE.least &&
       one.x >= x - 2 &&
       one.x <= x + width + 2 &&
       one.y <= y + 2 &&
@@ -152,25 +153,43 @@ function wordsBefore({ words, rules }: PageContent, gap: Rule, measure: Measure)
   return sinceRule.split(LINE).at(-1)?.split(TICK).at(-1) ?? '';
 }
 
+/** The sides of a box to tick, and their shadows. */
+const isSideOf = ({ x, y, height }: Upright, square: Area): boolean =>
+  height <= SQUARE.most &&
+  Math.abs(y - square.y) <= SQUARE.off &&
+  x >= square.x - 1 &&
+  x <= square.x + square.width + SQUARE.off;
+
+const RUNS = /\S+(?: \S+)*/g;
+/** One piece of text can have words far apart from each other, with only spaces between them. */
+const runsOf = (one: Words, measure: Measure): (Rule & { text: string })[] =>
+  [...one.text.matchAll(RUNS)].map(({ 0: text, index }) => ({
+    ...partOf(one, index, index + text.length, measure),
+    text,
+  }));
+
+/** A whole sentence below a line is only the next part of the form. */
+function isCaption({ text, x, width }: Rule & { text: string }, gap: Rule): boolean {
+  const { length } = text.split(/\s+/);
+  if (text.endsWith(':')) return false;
+  if (length <= MOST_IN_CAPTION.usual) return true;
+  const near = text.toLowerCase();
+  const isAsWide = x >= gap.x - TOUCHES && x + width <= gap.x + gap.width + TOUCHES;
+  const isAboutSigning = SIGNATURE.test(near) || TENANT.test(near) || LANDLORD.test(near);
+  return length <= MOST_IN_CAPTION.signing && isAsWide && isAboutSigning && !text.endsWith('.');
+}
+
 /** The words right under a line, such as "Tenant" or "Date". */
 function wordsBelow({ words }: PageContent, gap: Rule, measure: Measure): string {
-  return (
-    words
-      .filter(({ y, text }) => y > gap.y + SAME_LINE && y <= gap.y + CAPTION_WITHIN && isWords(text))
-      .flatMap((one) =>
-        // One piece of text can have the words for two lines, with room between them.
-        [...one.text.matchAll(/\S+(?: \S+)*/g)].flatMap(({ 0: text, index }) => {
-          const part = partOf(one, index, index + text.length, measure);
-          return overlaps(part, gap) ? [{ text, y: one.y }] : [];
-        }),
-      )
-      .sort((a, b) => a.y - b.y)
-      .slice(0, 1)
-      .map(({ text }) => text)
-      // A whole sentence below a line is only the next part of the form.
-      .filter((text) => text.split(/\s+/).length <= MOST_IN_CAPTION && !text.endsWith(':'))
-      .join('')
-  );
+  return words
+    .filter(({ y, text }) => y > gap.y + SAME_LINE && y <= gap.y + CAPTION_WITHIN && isWords(text))
+    .flatMap((one) => runsOf(one, measure))
+    .filter((run) => overlaps(run, gap))
+    .sort((a, b) => a.y - b.y)
+    .slice(0, 1)
+    .filter((run) => isCaption(run, gap))
+    .map(({ text }) => text)
+    .join('');
 }
 
 /** The words after a small box, up to the next one. */
@@ -235,15 +254,14 @@ function joined(rules: readonly Rule[]): Rule[] {
 const isSpace = ({ text, width, size }: Words): boolean => text === LOST && width <= size * WIDEST_SPACE;
 
 /** Whether something stands on it already: an answer, or a heading that it underlines. */
-const isTaken = (gap: Rule, words: readonly Words[]): boolean =>
-  words.some(
-    (one) =>
-      isInk(one.text) &&
-      !isSpace(one) &&
-      Math.min(gap.x + gap.width, one.x + one.width) - Math.max(gap.x, one.x) > TOUCHES &&
-      one.y <= gap.y + 1 &&
-      gap.y - one.y <= STANDS_WITHIN,
-  );
+const isTaken = (gap: Rule, words: readonly Words[], measure: Measure): boolean =>
+  words
+    .filter((one) => !isSpace(one) && one.y <= gap.y + 1 && gap.y - one.y <= STANDS_WITHIN)
+    .flatMap((one) => runsOf(one, measure))
+    .some(
+      ({ text, x, width }) =>
+        isInk(text) && Math.min(gap.x + gap.width, x + width) - Math.max(gap.x, x) > TOUCHES,
+    );
 
 /** Such as "(date)" right behind a line, which says what goes on it. */
 const BRACKETS = /^\s*\(([^)]{1,30})\)/;
@@ -289,17 +307,50 @@ function questionOn({ words }: PageContent, gap: Rule, all: readonly Found[]): s
     .join(' ');
 }
 
-/** A long line with nothing before it only parts the page, unless it goes on from the line above. */
-function isToFill(gap: Gap, above: readonly Gap[], page: PageContent): boolean {
-  const { isTick, before, below, width, y } = gap;
-  if (isTick || isInk(before) || isWords(below) || width < page.width / 2) return true;
-  return above.some(
-    (one) => !one.isTick && y - one.y > 0 && y - one.y <= NEXT_LINE_WITHIN && overlaps(one, gap),
-  );
+/** An answer behind its box, with the next question behind it: "no Pets?" */
+const ANSWER_AND_MORE = /^\s*(yes|no|n\/a)[\s,]+(\S.*[?:])\s*$/i;
+
+/** What each box is about: the words before the first one on its line, or a question that came since. */
+function withQuestions(ticks: readonly Gap[], firstOn: (gap: Gap) => string): Gap[] {
+  let last: Gap | null = null;
+  let question = '';
+  return [...ticks].sort(inReadingOrder).map((gap) => {
+    if (!last || Math.abs(last.y - gap.y) > SAME_LINE) question = firstOn(gap);
+    last = gap;
+    const asked = question;
+    const [, answer = gap.before, next] = ANSWER_AND_MORE.exec(gap.before) ?? [];
+    if (next) question = next;
+    else if (/[?:]\s*$/.test(gap.before)) question = gap.before;
+    return { ...gap, before: answer, question: asked };
+  });
 }
 
-function gapsOn(page: PageContent, measure: Measure): Gap[] {
-  const { words, rules, uprights, squares, fields } = page;
+const inReadingOrder = (a: Rule, b: Rule): number =>
+  Math.abs(a.y - b.y) <= SAME_LINE ? a.x - b.x : a.y - b.y;
+
+const isRightAbove = (one: Rule, gap: Rule): boolean =>
+  gap.y - one.y > SAME_LINE && gap.y - one.y <= NEXT_LINE_WITHIN && overlaps(one, gap);
+
+/** A long line with nothing before it only parts the page, unless it goes on from the line above. */
+function isToFill(gap: Gap, above: readonly Gap[], page: PageContent): boolean {
+  const { isTick, before, below, width } = gap;
+  if (isTick || isInk(before) || isWords(below) || width < page.width / 2) return true;
+  return above.some((one) => !one.isTick && isRightAbove(one, gap));
+}
+
+/** Some PDFs have the whole line as one piece of text, with spaces where the boxes are. */
+const cutAtBoxes = (words: readonly Words[], boxes: readonly Area[], measure: Measure): Words[] =>
+  words.flatMap((one) =>
+    boxes.some((box) => covers(box, one) && box.x > one.x)
+      ? runsOf(one, measure).map((run) => ({ ...one, ...run }))
+      : [one],
+  );
+
+function gapsOn(content: PageContent, measure: Measure): Gap[] {
+  const { rules, uprights, squares, fields } = content;
+  const boxes = [...squares, ...squaresFrom(uprights)];
+  const words = cutAtBoxes(content.words, boxes, measure);
+  const page = { ...content, words };
   const typed = words.flatMap((one) => {
     const others = words.filter((other) => other !== one);
     const placesOf = (pattern: RegExp, isTick: boolean) =>
@@ -307,57 +358,73 @@ function gapsOn(page: PageContent, measure: Measure): Gap[] {
         ...partOf(one, index, index + length, measure),
         isTick,
       }));
-    return [...placesOf(LINE, false), ...placesOf(TICK, true)].filter((gap) => !isTaken(gap, others));
+    return [...placesOf(LINE, false), ...placesOf(TICK, true)].filter(
+      (gap) => !isTaken(gap, others, measure),
+    );
   });
+  const inTables = uprights.filter((one) => !boxes.some((box) => isSideOf(one, box)));
   const drawn = [
     ...joined(rules)
-      .filter((rule) => rule.width >= SHORTEST_RULE && !isInTable(rule, uprights) && !isTaken(rule, words))
+      .filter((rule) => rule.width >= SHORTEST_RULE && !isInTable(rule, inTables))
       .map((rule) => ({ ...rule, isTick: false })),
-    ...[...squares, ...squaresFrom(uprights)]
-      .map(({ x, y, width, height }) => ({ x, y: y + height, width, isTick: true }))
-      .filter((square) => !isTaken(square, words)),
-  ];
+    ...boxes.map(({ x, y, width, height }) => ({ x, y: y + height, width, isTick: true })),
+  ].filter((gap) => !isTaken(gap, words, measure));
   const isOnPage = ({ x, y, width }: Rule): boolean =>
     x >= 0 && x + width <= page.width && y > 0 && y <= page.height;
   const all = [...typed, ...drawn].filter((gap) => !fields.some((field) => covers(field, gap)));
-  const described = all.map(({ isTick, ...gap }) => ({
+  const isBehindTick = (gap: Rule): boolean =>
+    all.some(({ isTick, x, y }) => isTick && Math.abs(y - gap.y) <= SAME_LINE && x < gap.x);
+  const beforeLine = (gap: Found): string => {
+    const said = wordsBefore(sinceLastTick(page, gap, all), gap, measure).replace(BRACKETS, '');
+    return (isBehindTick(gap) && ANSWER_AND_MORE.exec(said)?.[2]) || said;
+  };
+  const described: Gap[] = all.map(({ isTick, ...gap }) => ({
     ...gap,
     isTick,
     pageHeight: page.height,
     height: isTick ? gap.width : SIZE.text,
-    before: isTick
-      ? wordsAfter(upToNext(page, gap, all), gap, measure)
-      : wordsBefore(sinceLastTick(page, gap, all), gap, measure).replace(BRACKETS, ''),
+    before: isTick ? wordsAfter(upToNext(page, gap, all), gap, measure) : beforeLine({ ...gap, isTick }),
     after: isTick ? '' : (BRACKETS.exec(wordsAfter(page, gap, measure))?.[1] ?? ''),
     row: rowOf(page, gap),
-    question: isTick ? questionOn(page, gap, all) : '',
+    question: '',
     below: isTick ? '' : wordsBelow(page, gap, measure),
   }));
+  const asked = [
+    ...described.filter(({ isTick }) => !isTick),
+    ...withQuestions(
+      described.filter(({ isTick }) => isTick),
+      (gap) => questionOn(page, gap, all),
+    ),
+  ];
   const found: Gap[] = [];
-  for (const gap of described.sort((a, b) => a.y - b.y)) if (isToFill(gap, found, page)) found.push(gap);
+  for (const gap of asked.sort((a, b) => a.y - b.y)) if (isToFill(gap, found, page)) found.push(gap);
   const named = fields.map(({ name, ...field }) => ({
     ...field,
     y: field.y + field.height,
     pageHeight: page.height,
-    before: name,
+    before: inWords(name),
     after: '',
     row: '',
     question: '',
     below: '',
   }));
-  const gaps = [...found, ...named]
-    .filter(isOnPage)
-    .sort((a, b) => (Math.abs(a.y - b.y) <= SAME_LINE ? a.x - b.x : a.y - b.y));
+  const gaps = [...found, ...named].filter(isOnPage).sort(inReadingOrder);
   return gaps.map((gap) => ({ ...gap, height: Math.min(gap.height, roomAbove(gap, gaps)) }));
 }
+
+/** Such as "Tenant Signature 1" for a field called "TenantSignature1" or "Tenant_Signature_1". */
+const inWords = (name: string): string => name.replace(/_+/g, ' ').replace(/([a-z])(?=[A-Z0-9])/g, '$1 ');
 
 const SIGNATURE = /\bsignatures?\b|\bsigned( by)?\W*$|\bsigns?( here)?\W*$/;
 const LANDLORD = /landlord|owner|lessor|manager|agent/;
 const TENANT = /tenant|resident|lessee|renter|occupant|applicant/;
+/** Nothing but who it is, such as "& Landlord" or "Landlord or Landlord's Representative". */
+const ONLY_NAMES =
+  /^((and|or|the|s|authorized|representative|((co-?)?(tenant|applicant)|resident|lessee|renter|landlord|owner|lessor|manager|agent)s?)( |$))+$/;
 
 /** About somebody or something else than this rental and its lease. A question is better than a wrong answer. */
 const NOT_THIS =
-  /\b(pets?|late|fees?|keys?|clean\w*|animals?|emergency|guarantor|parking|vehicles?|employ\w*|income|previous|prior|former|current|supervisor|birth|moved?|reason|other|bank|references?|relationship|license|agent|manager|applicant|co-applicant|forwarding|mailing)\b/;
+  /\b(pets?|late|fees?|keys?|clean\w*|animals?|emergency|guarantor|parking|vehicles?|employ\w*|income|previous|prior|former|current|supervisor|birth|moved?|reason|other|bank|references?|relationship|license|agent|manager|applicant|co-applicant|forwarding|mailing)\b(?!(?<=\bmove)[- ]in\b)/;
 const NOT_THIS_ROW = /\b(moved|move-out|employ\w*|income|previous|former|emergency|supervisor)\b/;
 
 /** In this order. Names only count right before a line, because they come up in every other sentence. */
@@ -368,7 +435,7 @@ const FACT_FOR: [RegExp, FactId][] = [
   [/\b(due on|day of (the|each) month|due day)\b/, 'dueDay'],
   [/\bdeposit\b/, 'deposit'],
   [/\brent(al)?\b(?! (home|unit|address|property))/, 'rent'],
-  [/\b(begin\w*|commenc\w*|start\w*|from|move-?in date)\b/, 'startsOn'],
+  [/\b(begin\w*|commenc\w*|start\w*|from|move[- ]?in date|date of move[- ]?in)\b/, 'startsOn'],
   [/\b(end|ends|ending|expir\w*|terminat\w*|until|through)\b/, 'endsOn'],
   [/^zip( code)?$/, 'zip'],
   [/^city$/, 'city'],
@@ -396,6 +463,7 @@ function factFor(near: string, row: string): FactId | null {
 }
 
 const MOST_WORDS = 6;
+const LONGEST_LABEL = 100;
 
 /** Such as "Lawn care is done by" for "3. Lawn care is done by: ". */
 const labelFrom = (text: string): string =>
@@ -407,7 +475,11 @@ const labelFrom = (text: string): string =>
     .split(/\s+/)
     .slice(-MOST_WORDS)
     .join(' ')
-    .slice(0, 100);
+    .slice(0, LONGEST_LABEL);
+
+/** Shortens the start and not the ending, so that two labels never turn into the same one. */
+const labelWith = (start: string, ending: string): string =>
+  start.slice(0, LONGEST_LABEL - ending.length) + ending;
 
 const ENDS_SENTENCE = /[.;?!]\s+(?=\S)/;
 /** The words before a line end there, and the ones after a box to tick start there. */
@@ -473,11 +545,11 @@ class Signers {
 function tickLabel({ before, question }: Gap): string {
   const label = labelFrom(firstSentence(before));
   const isAnswer = /^(yes|no|n\/a)$/i.test(label);
-  return isAnswer && isWords(question) ? `${labelFrom(lastSentence(question))} ${label}` : label;
+  return isAnswer && isWords(question) ? labelWith(labelFrom(lastSentence(question)), ` ${label}`) : label;
 }
 
 const wordsFor = ({ after }: Gap, said: string): string =>
-  [labelFrom(lastSentence(said)), after && `(${after})`].filter(Boolean).join(' ');
+  labelWith(labelFrom(lastSentence(said)), after && ` (${after})`).trim();
 
 function guess(gap: Gap, page: number, signers: Signers): Goes {
   if (gap.isTick) return { kind: 'tick', label: tickLabel(gap) };
@@ -491,7 +563,7 @@ function guess(gap: Gap, page: number, signers: Signers): Goes {
   const last = signers.initialsBefore(spot);
   const isBehindMore = isUnread && last !== null && gap.before.trim().length > FOOTER.betweenTwo;
   const side = isWords(near) ? sideOf(near) : isBehindMore ? 'landlord' : (last ?? 'tenant');
-  const isNamed = TENANT.test(near) || LANDLORD.test(near);
+  const isNamed = ONLY_NAMES.test(inPlain(near));
   const isNext = !isWords(near) && last !== null;
   if (/\binitials?\b/.test(near) || isNext || isUnread || (isInFooter && hasBefore && isNamed)) {
     return { kind: 'initials', who: signers.initials(spot, side) };
@@ -541,10 +613,23 @@ export function canRead(pages: readonly PageContent[]): boolean {
 }
 
 /** What services for signing add to a PDF. */
-const SIGNED = /audit (trail|report)|envelope id|certificate of completion/i;
+const SIGNED =
+  /^\W*((docusign )?envelope id\b|(.*\bfinal )?audit (trail|report)\W*$|certificate of completion\W*$)/i;
 
 export const looksSigned = (pages: readonly PageContent[]): boolean =>
   pages.some(({ words }) => words.some(({ text }) => SIGNED.test(text)));
+
+interface Line {
+  gap: Gap;
+  label: string;
+  /** Which line of the same answer it is. */
+  line: number;
+}
+
+const lineAbove = (gap: Gap, lines: readonly Line[]): Line | undefined =>
+  lines
+    .filter((one) => isRightAbove(one.gap, gap))
+    .reduce<Line | undefined>((most, one) => (most && most.gap.y >= one.gap.y ? most : one), undefined);
 
 /** A first guess at what goes where, from form fields, empty lines, and small boxes. The owner checks each one. */
 export function suggestBoxes(pages: readonly PageContent[], measure: Measure): Box[] {
@@ -552,21 +637,19 @@ export function suggestBoxes(pages: readonly PageContent[], measure: Measure): B
   return pages
     .flatMap((content, page) => {
       const gaps = looksSigned([content]) ? [] : gapsOn(content, measure);
-      let last: { gap: Gap; label: string; line: number } | null = null;
+      const lines: Line[] = [];
       return gaps.map((gap) => {
         const goes = guess(gap, page, signers);
-        const isMore = goes.kind === 'text' && goes.fact === null && goes.label === '' && last !== null;
-        if (isMore && last && gap.y - last.gap.y > SAME_LINE && gap.y - last.gap.y <= NEXT_LINE_WITHIN) {
-          const line: number = last.line + 1;
-          last = { gap, label: last.label, line };
-          return {
-            ...placeOf(gap, goes, page, content),
-            goes: { ...goes, label: `${last.label}, line ${line}` },
-          };
+        const place = placeOf(gap, goes, page, content);
+        if (goes.kind !== 'text') return { ...place, goes };
+        const above = goes.fact === null && goes.label === '' ? lineAbove(gap, lines) : undefined;
+        if (above?.label) {
+          const line = above.line + 1;
+          lines.push({ gap, label: above.label, line });
+          return { ...place, goes: { ...goes, label: labelWith(above.label, `, line ${line}`) } };
         }
-        const label = goes.kind === 'text' ? goes.label || (goes.fact ? FACTS[goes.fact] : '') : '';
-        last = label === '' ? null : { gap, label, line: 1 };
-        return { ...placeOf(gap, goes, page, content), goes };
+        lines.push({ gap, label: goes.label || (goes.fact ? FACTS[goes.fact] : ''), line: 1 });
+        return { ...place, goes };
       });
     })
     .slice(0, MOST_BOXES)

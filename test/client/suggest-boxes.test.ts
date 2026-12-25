@@ -30,6 +30,7 @@ describe('what ypuf suggests for a PDF', () => {
     ['Pet deposit: $__________', 'Pet deposit'],
     ['Lawn care is done by: ______________', 'Lawn care is done by'],
     ['Tenant’s phone: __________', 'tenantPhones'],
+    ['Move-in date: __________', 'startsOn'],
   ])('reads “%s”', (text, expected) => {
     expect(goesOn(page({ words: [say(text, 100)] })).map(known)).toEqual([expected]);
   });
@@ -117,6 +118,28 @@ describe('what ypuf suggests for a PDF', () => {
     ]);
   });
 
+  it('knows a signature by a longer caption, too', () => {
+    const words = [say('Signature of Landlord or Agent', 512), say('Date', 512, 400)];
+    const rules = [
+      { x: 50, y: 500, width: 250 },
+      { x: 400, y: 500, width: 120 },
+    ];
+    expect(goesOn(page({ words, rules }))).toEqual([
+      { kind: 'signature', who: 'landlord1' },
+      { kind: 'signed_on', who: 'landlord1' },
+    ]);
+  });
+
+  it('doesn’t take the sentence below a line for its caption', () => {
+    const words = [
+      say('Other terms:', 500),
+      say('Tenant agrees to give Landlord a signature on the date of any change.', 512),
+    ];
+    expect(goesOn(page({ words, rules: [{ x: 120, y: 501, width: 200 }] })).map(known)).toEqual([
+      'Other terms',
+    ]);
+  });
+
   it('doesn’t take a printed name for another signature', () => {
     const rows = [500, 560].flatMap((y) =>
       [
@@ -166,6 +189,12 @@ describe('what ypuf suggests for a PDF', () => {
     ]);
   });
 
+  it('asks what belongs on a short line at the bottom that isn’t for initials', () => {
+    const words = [say('Number of occupants:', 740)];
+    const rules = [{ x: 155, y: 741, width: 40 }];
+    expect(goesOn(page({ words, rules })).map(known)).toEqual(['Number of occupants']);
+  });
+
   it('names a box to tick after the words behind it', () => {
     const words = [say('Pets: [ ] allowed [ ] not allowed', 100)];
     expect(goesOn(page({ words }))).toEqual([
@@ -187,6 +216,30 @@ describe('what ypuf suggests for a PDF', () => {
     expect(goesOn(page({ words })).map((goes) => 'label' in goes && goes.label)).toEqual([
       'Any pets? yes',
       'Any pets? no',
+    ]);
+  });
+
+  it('tells two questions on one line apart', () => {
+    const words = [say('Smoker? [ ] yes [ ] no Pets? [ ] yes [ ] no', 100)];
+    expect(goesOn(page({ words })).map((goes) => 'label' in goes && goes.label)).toEqual([
+      'Smoker? yes',
+      'Smoker? no',
+      'Pets? yes',
+      'Pets? no',
+    ]);
+  });
+
+  it('leaves the last answer out of the words for the line behind it', () => {
+    const words = [say('Pets? [ ] yes [ ] no Which: ______________', 100)];
+    expect(goesOn(page({ words })).at(-1)).toEqual({ kind: 'text', fact: null, label: 'Which' });
+  });
+
+  it('knows drawn boxes in the gaps of one piece of text', () => {
+    const words = [say('Insured?      yes      no', 100)];
+    const squares = [100, 145].map((x) => ({ x, y: 92, width: 8, height: 8 }));
+    expect(goesOn(page({ words, squares })).map((goes) => 'label' in goes && goes.label)).toEqual([
+      'Insured? yes',
+      'Insured? no',
     ]);
   });
 
@@ -256,6 +309,36 @@ describe('what ypuf suggests for a PDF', () => {
     expect(goesOn(page({ words, fields })).map(known)).toEqual(['tenants']);
   });
 
+  it.each(['Signature1', 'Signature_2', 'TenantSignature'])('has somebody sign in the field “%s”', (name) => {
+    const fields = [{ name, isTick: false, x: 90, y: 88, width: 160, height: 20 }];
+    expect(goesOn(page({ fields })).map(known)).toEqual(['signature']);
+  });
+
+  it('never makes a label too long to save', () => {
+    const words = [say(`Terms${'.'.repeat(120)}`, 100, 0), say(`(${'x'.repeat(28)})`, 100, 890)];
+    const rules = [
+      { x: 640, y: 101, width: 240 },
+      { x: 640, y: 114, width: 240 },
+    ];
+    const labels = goesOn(page({ width: 1200, words, rules })).map(known);
+    expect([
+      labels.length,
+      labels.every((label) => label.length <= 100),
+      labels[1]?.endsWith(', line 2'),
+    ]).toEqual([2, true, true]);
+  });
+
+  it('goes on with the line right above, not with the last one in the row', () => {
+    const words = [say('Name:', 100), say('Age:', 100, 350)];
+    const rules = [
+      { x: 80, y: 101, width: 200 },
+      { x: 375, y: 101, width: 100 },
+      { x: 80, y: 117, width: 200 },
+      { x: 375, y: 117, width: 100 },
+    ];
+    expect(goesOn(page({ words, rules })).map(known)).toEqual(['Name', 'Age', 'Name, line 2', 'Age, line 2']);
+  });
+
   it('leaves a line alone that only underlines words, or parts the page', () => {
     const words = [say('IMPORTANT', 100)];
     const rules = [
@@ -269,6 +352,14 @@ describe('what ypuf suggests for a PDF', () => {
     const words = [say('Room', 100)];
     const rules = [{ x: 50, y: 110, width: 200 }];
     const uprights = [{ x: 150, y: 80, height: 90 }];
+    expect(goesOn(page({ words, rules, uprights }))).toEqual([]);
+  });
+
+  it('leaves a table alone that was drawn row by row', () => {
+    const rows = [100, 114, 128, 142];
+    const words = [say('Room', 111, 55), say('Condition', 111, 205)];
+    const rules = rows.map((y) => ({ x: 50, y, width: 300 }));
+    const uprights = rows.slice(0, -1).flatMap((y) => [50, 200, 350].map((x) => ({ x, y, height: 14 })));
     expect(goesOn(page({ words, rules, uprights }))).toEqual([]);
   });
 
@@ -341,6 +432,10 @@ describe('what ypuf suggests for a PDF', () => {
   it.each([
     ['Audit Trail', true],
     ['Envelope ID: 1234', true],
+    ['DocuSign Envelope ID: 1234', true],
+    ['Lease - Final Audit Report', true],
+    ['certificate of completion to Owner by __________', false],
+    ['Owner keeps an audit report', false],
     ['Tenant signature', false],
   ])('knows from “%s” whether somebody signed it already', (text, expected) => {
     expect(looksSigned([page({ words: [say(text, 40)] })])).toBe(expected);
