@@ -176,8 +176,13 @@ const DONE: Record<string, string> = {
   Take: 'Took',
   Transfer: 'Transferred',
   Turn: 'Turned',
+  Undo: 'Undid',
   Write: 'Wrote',
 };
+
+/** Such as "2:14 PM", where the person is. */
+export const timeOfDay = (moment: string): string =>
+  new Date(moment).toLocaleTimeString(pageLocale(), { hour: 'numeric', minute: '2-digit' });
 
 /** A change is described the way it is asked for ("Add bill"). In the log it has already happened. */
 export function asDone(summary: string): string {

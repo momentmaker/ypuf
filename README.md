@@ -39,6 +39,7 @@
 - **Photos and papers** kept with each property (JPEG, PNG, WebP, HEIC, PDF).
 - **Your agent.** Connect any MCP client to `/mcp`. It can do what you can, within your role. Booking a repair, writing to a tenant, deleting, inviting, and changing access wait for you to approve them.
 - **ypuf writes to your tenants for you.** Turn on a rule once, and it emails them by itself, in your name: rent that's late, who's coming for a repair, or a hard freeze. No AI needed. Before you turn one on, it shows you who it would write to right now, and every word. Rather text? A late tenant has a button on your street that opens your own texting app with the words filled in.
+- **Undo for your AI.** See everything it changed, visit by visit, and take back one thing or all of it, for 90 days. What you changed since stays.
 - **House rules for your AI.** "Repairs up to $200 with my plumber, go ahead." Write them once, and ypuf holds every AI to them. It keeps a list of what went ahead without asking.
 - **Your AI can text for you.** ypuf has no phone, so it hands an AI that does the numbers and the exact words, once you or your house rules say yes. It keeps a record of what went out.
 - **An AI you text works, too.** Instinct and others like it have a phone number and a vault, but no place to add a connector. Make yours a login of its own in Settings, save it in its vault, and it signs in on a page made for AIs. It never sees the password, and you can cut it off at any time.

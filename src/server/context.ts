@@ -15,6 +15,10 @@ export const YPUF_NAME = 'ypuf';
 /** Names in the log that are nobody's AI. */
 export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME, YPUF_NAME];
 
+/** Whether somebody's AI is doing this, and not the person or ypuf itself. */
+export const isAgent = ({ agentName }: Pick<Actor, 'agentName'>): boolean =>
+  agentName !== null && !NOT_AGENTS.includes(agentName);
+
 export interface Actor {
   userId: string;
   /** Set when an AI agent is acting for this person, or when a record came in on its own. */

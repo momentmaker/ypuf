@@ -32,7 +32,7 @@ export function PrivacyPage() {
                 {tx`${<strong>{t`What you put in:`}</strong>} properties, owners, tenants, leases, rent, bank lines, expenses, repairs, photos, and papers. That includes what your AI adds for you.`}
               </li>
               <li>
-                {tx`${<strong>{t`A log of changes:`}</strong>} who changed what, when, and what it said before.`}
+                {tx`${<strong>{t`A log of changes:`}</strong>} who changed what, when, and what it said before. For what your AI changes, we keep all of it for 90 days, so that you can undo it.`}
               </li>
               <li>
                 {tx`${<strong>{t`Your sign-ins:`}</strong>} the network address and kind of browser. A sign-in ends when you sign out, or a week or so after you last came by, and we delete this within about an hour of that. To stop people from guessing codes, we also count tries from each network address, for a day.`}

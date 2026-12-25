@@ -100,6 +100,13 @@ export const PLACES: Place[] = [
     shownIn: 'more',
   },
   {
+    to: '/ai-changes',
+    label: t`What your AI did`,
+    icon: 'undo',
+    about: t`Everything it changed, and a way to take it back`,
+    shownIn: 'more',
+  },
+  {
     to: '/settings',
     label: t`Settings`,
     icon: 'settings',

@@ -8,6 +8,7 @@ import { emailSender, senderName } from './email.ts';
 import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
 import { sendWhatRulesAllow } from './house-messages.ts';
 import { receiveEmail } from './inbox.ts';
+import { forgetOldNotes } from './operations/ai-changes.ts';
 import { forgetUnconfirmed, sendDueReminders } from './reminders.ts';
 import { sendDueReports } from './report-emails.ts';
 import { readSettings } from './settings.ts';
@@ -58,6 +59,7 @@ export default {
       sweepDeletedFiles(env.DB, env.FILES),
       removeExpiredUploadLinks(env.DB, now),
       forgetOldVisits(env.DB, now),
+      forgetOldNotes(env.DB, now),
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
       addTaxBills(baseContext(env, dependencies)),
       payDueBills(baseContext(env, dependencies)),

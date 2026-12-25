@@ -1,3 +1,4 @@
+import type { AiChange } from '../shared/ai-changes.ts';
 import type { BillComparison } from '../shared/bill-changes.ts';
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
 import type { Home } from '../shared/home.ts';
@@ -74,6 +75,7 @@ export interface Reads {
   list_bills: Bill[];
   compare_bills: BillComparison;
   search: SearchResult;
+  list_ai_changes: AiChange[];
   list_leases: Lease[];
   get_lease: LeaseDetail;
   summarize_rent: RentReceived;

@@ -2586,3 +2586,29 @@ mark {
 .wanted td {
   background: var(--selected);
 }
+
+/* What an AI did */
+
+.visit {
+  margin-top: 40px;
+}
+
+.taken-back {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+
+.undone {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.undone ul {
+  display: grid;
+  gap: 4px;
+  padding-left: 20px;
+}

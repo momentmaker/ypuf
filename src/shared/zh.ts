@@ -1200,6 +1200,22 @@ export const zh: Dictionary = {
     'ypuf isn’t answering. Your signal may be weak.': 'ypuf 没有回应。可能是信号太弱。',
     '{0} on this device. They go up once there’s a signal.': '这台设备上有 {0}。有信号了会自己上传。',
     'Only on this device so far': '还只在这台设备上',
+    'Take back one thing, or everything from a visit. What you changed since stays, and so does what you said yes to, such as a booked repair. After {0} days it’s too late.':
+      '可以撤销一件事，也可以撤销一次来访做的所有事。你之后改过的会保留，你点头同意过的也会保留，比如预约好的维修。过了 {0} 天就不能撤销了。',
+    'Nothing yet. {0}, and what it does shows up here.': '还没有。{0}，它做的事就会出现在这里。',
+    'Undo all of it': '全部撤销',
+    'Take back {0}?': '撤销 {0}？',
+    'Undo them': '撤销',
+    'What you changed since stays the way it is. This can’t be undone itself.':
+      '你之后改过的会保持原样。撤销之后就不能再恢复。',
+    '{0} at {1}, for {2}': '{0} {1}，替 {2} 做的',
+    '{0} taken back.': '撤销了 {0}。',
+    '{0} stayed:': '保留了 {0}：',
+    'Taken back': '已撤销',
+    'Undo: {0}': '撤销：{0}',
+    '{0} change': '{0} 处改动',
+    'See what it did, and undo it': '看看它做了什么，也可以撤销',
+    'Everything it changed, and a way to take it back': '它改过的所有东西，以及怎么撤销',
     Search: '搜索',
     'A name, a street, an amount…': '名字、街道、金额……',
     'Finds expenses, tenants, vendors, repairs, bills, and papers. Try a store, a phone number, 86.42, or 2026-06-15.':
@@ -1283,7 +1299,8 @@ export const zh: Dictionary = {
     '{0} properties, owners, tenants, leases, rent, bank lines, expenses, repairs, photos, and papers. That includes what your AI adds for you.':
       '{0}房产、业主、租客、租约、房租、银行流水、支出、维修、照片和文件，包括你的 AI 帮你添加的。',
     'What you put in:': '你放进来的东西：',
-    '{0} who changed what, when, and what it said before.': '{0}谁在什么时候改了什么，以及原来是什么样。',
+    '{0} who changed what, when, and what it said before. For what your AI changes, we keep all of it for 90 days, so that you can undo it.':
+      '{0}谁在什么时候改了什么，以及原来是什么样。你的 AI 改动的内容，我们会完整保留 90 天，好让你撤销。',
     'A log of changes:': '改动记录：',
     '{0} the network address and kind of browser. A sign-in ends when you sign out, or a week or so after you last came by, and we delete this within about an hour of that. To stop people from guessing codes, we also count tries from each network address, for a day.':
       '{0}网络地址和浏览器种类。你退出后，或者大约一周没来，登录就会失效，之后一小时左右我们就会删掉这些。为了防止有人猜验证码，我们还会按网络地址统计尝试次数，保留一天。',
@@ -2659,6 +2676,10 @@ export const zh: Dictionary = {
       '这个月能帮你读的收据已经读完了，下个月接着读。',
     'This ypuf isn’t set up to read receipts.': '这个 ypuf 还没有设置读收据。',
     'ypuf only reads receipts.': 'ypuf 只读收据。',
+    'That was taken back already, or it’s too long ago.': '这个已经撤销过了，或者时间太久了。',
+    'Somebody changed it since, so it stays the way it is now.': '之后有人改过，所以保持现在的样子。',
+    'Something else hangs on it by now, so it stays.': '现在有别的东西跟它连着，所以保留。',
+    'Files were deleted with it, and those are gone for good.': '有文件跟着一起删除了，那些再也找不回来。',
     'Whoever added this receipt doesn’t want it read. You can type it in.':
       '添加这张收据的人不想让它被读。你可以自己填。',
     'ypuf can’t read receipts right now. You can type this one in.':
@@ -2883,6 +2904,9 @@ export const zh: Dictionary = {
     'Change the name “{0}”{1}': '修改叫法“{0}”{1}',
     'Remove the name “{0}”': '移除叫法“{0}”',
     'Remove the name “{0}”{1}': '移除叫法“{0}”{1}',
+    'Undo “{0}”': '撤销“{0*}”',
+    'Undo {0} change by {1}': '撤销 {1} 的 {0} 处改动',
+    'Undo {0} changes by {1}': '撤销 {1} 的 {0} 处改动',
     'Add expense {0}': '添加支出 {0}',
     'Edit expense {0}': '修改支出 {0}',
     'Delete expense {0}': '删除支出 {0}',

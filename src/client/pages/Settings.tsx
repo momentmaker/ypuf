@@ -137,6 +137,9 @@ function YourAi() {
       <p className="after">
         <Link to="/bring-in">{t`Bring in old records with it`}</Link>
       </p>
+      <p>
+        <Link to="/ai-changes">{t`See what it did, and undo it`}</Link>
+      </p>
       <Problem error={error} />
     </Section>
   );

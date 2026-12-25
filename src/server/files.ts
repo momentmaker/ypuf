@@ -140,7 +140,9 @@ export async function receiveUpload(
     targetId: file.id,
     result: null,
   };
-  await keepFile(base.files, file, bytes, () => applyChange(ctx, 'create_upload', change, link.clusterId));
+  await keepFile(base.files, file, bytes, () =>
+    applyChange(ctx, 'create_upload', change, link.clusterId, { canBeUndone: true }),
+  );
   return file;
 }
 

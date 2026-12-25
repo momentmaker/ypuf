@@ -1,6 +1,7 @@
 import type { Operation } from '../operation.ts';
 import { accountOperations } from './account.ts';
 import { activityOperations } from './activity.ts';
+import { aiChangeOperations } from './ai-changes.ts';
 import { decideApproval, getApproval, listApprovals } from './approvals.ts';
 import { backupOperations } from './backups.ts';
 import { bankOperations } from './bank.ts';
@@ -74,6 +75,7 @@ const all: Operation[] = [
   ...listingOperations,
   ...draftOperations,
   ...activityOperations,
+  ...aiChangeOperations,
   listApprovals,
   getApproval,
   decideApproval((name) => operations.get(name)),

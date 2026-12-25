@@ -8,6 +8,7 @@ import { DemoAi } from './demo/DemoAi.tsx';
 import { followAccount } from './language.ts';
 import { type Me, meIn, rememberMe, whoWasHere } from './me.ts';
 import { openWithoutSignal } from './offline.ts';
+import { AiChangesPage } from './pages/AiChanges.tsx';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
 import { BankPage } from './pages/Bank.tsx';
@@ -112,6 +113,7 @@ export function App() {
               <Route path="approvals/:approvalId" element={<ApprovalPage />} />
               <Route path="connect" element={<ConnectPage />} />
               <Route path="rules" element={<HouseRulesPage />} />
+              <Route path="ai-changes" element={<AiChangesPage />} />
               <Route path="freeze" element={<FreezePage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="report" element={<ReportPage />} />

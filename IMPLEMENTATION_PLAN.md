@@ -82,13 +82,22 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 Owner (2026-12-24): "anything else you think we can take away from ../pancakemaker that would be awesome to have here?", then "ok yeah let's all of them". Built on this computer first.
 
-| Slice        | What                                                                                                         | Status      |
-| ------------ | ------------------------------------------------------------------------------------------------------------ | ----------- |
-| Tax pack     | One ZIP for a tax year: a page to open first, the worksheet, every expense, rent received, and every receipt | Built       |
-| On the phone | An icon on the home screen, and receipts that wait on the phone when there is no signal                      | Built       |
-| What went up | A repeating bill that costs more than last time says so, and what next year will cost                        | Built       |
-| Search       | One box for expenses, tenants, vendors, repairs, bills, and papers                                           | Built       |
-| Undo for AI  | Take back what an AI did, one change or a whole visit, and keep what a person changed since                  | Not started |
+| Slice        | What                                                                                                         | Status |
+| ------------ | ------------------------------------------------------------------------------------------------------------ | ------ |
+| Tax pack     | One ZIP for a tax year: a page to open first, the worksheet, every expense, rent received, and every receipt | Built  |
+| On the phone | An icon on the home screen, and receipts that wait on the phone when there is no signal                      | Built  |
+| What went up | A repeating bill that costs more than last time says so, and what next year will cost                        | Built  |
+| Search       | One box for expenses, tenants, vendors, repairs, bills, and papers                                           | Built  |
+| Undo for AI  | Take back what an AI did, one change or a whole visit, and keep what a person changed since                  | Built  |
+
+**How it works**
+
+- **Tax pack:** `/api/tax-pack/:cluster/:year`, always in English. Its page has no scripts, loads nothing, and names what is missing instead of leaving it out.
+- **Phone:** each receipt is saved in the browser first (`outbox.ts`) and sent from there, because a photo taken in the browser isn't in the phone's library. An upload link works once, so a lost answer can't leave two. `public/sw.js` keeps the empty page and its scripts, never anything from `/api`.
+- **What went up:** by what was really paid. A monthly bill has to be steady for three payments first, so water bills stay quiet. When a yearly bill is new, last year's payment comes from the expenses, if only one fits.
+- **Search:** no patterns, because D1 refuses long ones. The words stay out of the address and so out of the logs.
+- **Undo:** while an agent's change runs, triggers note each row before and after, in the same transaction (`0028_undo.sql`). `planUndo` puts them back, newest first, and keeps whatever somebody changed or built on. Only for what an agent did without asking. A test makes every such change, takes it back, and compares the whole cluster.
+- A migration that adds a column needs new triggers for that table: `node scripts/undo-triggers.ts <table>`. A test says so.
 
 Left out: purchase reviews, the pancake chart, keyboard shortcuts, and currencies. They wouldn't help a landlord much.
 
@@ -341,7 +350,7 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 - Moving a property to another cluster. Until then, someone who leaves a shared cluster has to transfer or delete their properties there first.
 - Receipts attached to imported expenses. An agent can attach them after the owner adds the expenses, but not to the drafts.
 - Taking back a whole import at once. Until then, its expenses are deleted one by one.
-- An undo button. Edits and deletions already record what they replaced, except the bytes of deleted files.
+- An undo button for what people do themselves. What an AI did can be taken back.
 - Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
 - Exports and backups on Cloudflare's free plan, which stops a request after 10 ms of computing. Measured on our own computer on 2026-12-24, with the simulated database included: pages and agent requests 3 to 7 ms, one backup step 30 to 50 ms, an export of 53 files 40 ms. So everyday use fits, and those two probably don't.
 - Photos and receipts in a backup to a real bucket, and a restore from one. The records reached a real Backblaze B2 bucket on 2026-12-24. Files have only gone to a local S3 server so far.

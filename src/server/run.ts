@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import { type Role, roleAllows } from '../shared/roles.ts';
-import type { AccountContext, ClusterContext } from './context.ts';
+import { type AccountContext, type ClusterContext, isAgent } from './context.ts';
 import { AppError, notFound } from './errors.ts';
 import type { Change, ClusterOperation, Operation } from './operation.ts';
+
+/** Forgetting that a message went out could send it twice. */
+const HAPPENED_ANYWAY = ['mark_message_sent'];
 
 const APPROVAL_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -24,13 +27,14 @@ export async function runOperation(
   const { change } = prepared;
   const { agentName } = ctx.actor;
   if (operation.access !== 'approval' || agentName === null || options.approved) {
-    return applyChange(ctx, operation.name, change, clusterCtx.clusterId);
+    const canBeUndone = operation.access === 'write' && !HAPPENED_ANYWAY.includes(operation.name);
+    return applyChange(ctx, operation.name, change, clusterCtx.clusterId, { canBeUndone });
   }
   const houseRule = (await operation.houseRule?.(clusterCtx, input)) ?? null;
   if (houseRule === null) {
     return requestApproval(clusterCtx, operation, input, change.summary ?? operation.name, agentName);
   }
-  const result = await applyChange(ctx, operation.name, change, clusterCtx.clusterId, houseRule);
+  const result = await applyChange(ctx, operation.name, change, clusterCtx.clusterId, { houseRule });
   return { ...(result as object), houseRule };
 }
 
@@ -85,28 +89,50 @@ export async function applyChange(
   operationName: string,
   change: Change<unknown>,
   clusterId: string | null,
-  houseRule: string | null = null,
+  { houseRule = null, canBeUndone = false }: ApplyOptions = {},
 ): Promise<unknown> {
   const [first, ...rest] = change.statements;
+  const { summary } = change;
+  const changeId = crypto.randomUUID();
   const log =
-    change.summary === null
+    summary === null
       ? []
-      : [logEntry(ctx, operationName, change, change.summary, clusterId, houseRule)];
-  const [outcome] = await ctx.db.batch([first, ...log, ...rest]);
-  if (!outcome?.meta.changes) throw change.refused;
+      : [logEntry(ctx, { changeId, operationName, change, summary, clusterId, houseRule })];
+  const isNoted = canBeUndone && isAgent(ctx.actor) && summary !== null && clusterId !== null;
+  const [start, end] = isNoted ? noting(ctx.db, changeId) : [[], []];
+  const outcomes = await ctx.db.batch([...start, first, ...log, ...rest, ...end]);
+  if (!outcomes[start.length]?.meta.changes) throw change.refused;
   await change.afterwards?.();
   return change.result;
 }
 
+interface ApplyOptions {
+  /** The house rule that let an agent do it without asking. */
+  houseRule?: string | null;
+  /** Notes what an agent does to each row, so that a person can take it back. */
+  canBeUndone?: boolean;
+}
+
+/** While this is there, triggers write down every row that changes. See migrations/0028_undo.sql. */
+function noting(db: D1Database, changeId: string): [D1PreparedStatement[], D1PreparedStatement[]] {
+  return [
+    [db.prepare('INSERT INTO noting (change_id) VALUES (?)').bind(changeId)],
+    [db.prepare('DELETE FROM noting')],
+  ];
+}
+
+interface LogEntry {
+  changeId: string;
+  operationName: string;
+  change: Change<unknown>;
+  summary: string;
+  clusterId: string | null;
+  houseRule: string | null;
+}
+
 /** A deleted account leaves no user to point at, so the user id is looked up as it is written. */
-function logEntry(
-  ctx: Logging,
-  operationName: string,
-  change: Change<unknown>,
-  summary: string,
-  clusterId: string | null,
-  houseRule: string | null,
-): D1PreparedStatement {
+function logEntry(ctx: Logging, entry: LogEntry): D1PreparedStatement {
+  const { changeId, operationName, change, summary, clusterId, houseRule } = entry;
   return ctx.db
     .prepare(
       `INSERT INTO activity_log
@@ -114,7 +140,7 @@ function logEntry(
        SELECT ?, ?, (SELECT id FROM "user" WHERE id = ?), ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
     )
     .bind(
-      crypto.randomUUID(),
+      changeId,
       change.logClusterId === undefined ? clusterId : change.logClusterId,
       ctx.actor.userId,
       ctx.actor.agentName,
