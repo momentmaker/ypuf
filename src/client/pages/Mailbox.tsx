@@ -16,6 +16,7 @@ import { type Doubt, type Doubts, doubtsAbout, fillIn } from '../receipt-draft.t
 import { tx } from '../rich.tsx';
 import { MailboxOnStrip } from '../street/scenes.tsx';
 import { isMailEmpty } from '../street/words.ts';
+import { AddReceipt } from '../ui/AddReceipt.tsx';
 import { DeleteFile } from '../ui/DeleteFile.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from '../ui/ExpenseInputs.tsx';
@@ -48,6 +49,11 @@ export function MailboxPage() {
   return (
     <Page title={t`Mailbox`} back={{ to: '/', label: t`Home` }} scene={<MailboxOnStrip />}>
       <Problem error={error} />
+      {clusters.length > 0 && (
+        <div className="toolbar">
+          <AddReceipt className="button quiet for-computers" canDrop />
+        </div>
+      )}
       {mailbox && isMailEmpty(mailbox) && waiting.length === 0 && (
         <p className="nothing">{t`Empty. The cat checked.`}</p>
       )}

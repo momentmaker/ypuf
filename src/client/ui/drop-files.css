@@ -1,3 +1,8 @@
+/* Takes no room until there is something to say. */
+.drop-note:empty {
+  position: absolute;
+}
+
 /* Covers the page while files are over it, and never catches the drop itself. */
 .drop-here {
   position: fixed;

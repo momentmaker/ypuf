@@ -1616,6 +1616,12 @@ form + .section,
   margin-top: 28px;
 }
 
+@media (min-width: 761px) {
+  .toolbar + .section {
+    margin-top: 40px;
+  }
+}
+
 /* Move-in and move-out get the same room, so that their photos are the same size. */
 .rooms {
   table-layout: fixed;

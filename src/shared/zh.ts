@@ -3190,6 +3190,11 @@ export const zh: Dictionary = {
     '{0} of {1} files didn’t arrive. {2}': '{1} 个文件里有 {0} 个没有传上来。{2*}',
     Deleted: '已删除',
     'Pick several': '选择多个',
+    'Add its receipt': '添加收据',
+    'Sending the receipt…': '正在上传收据…',
+    'your mailbox': '你的信箱',
+    'The expense is in, but not its receipt. {0} Add it again in the Receipt column.':
+      '支出已添加，但收据没有传上来。{0*}请在“收据”一栏重新添加。',
     'Deleted files wait here for {0} days and take no room. When you need the room, the oldest go first.':
       '删除的文件会在这里保留 {0} 天，不占你的空间。空间不够用时，最早删除的会先清掉。',
     'Nothing was deleted.': '没有删除过文件。',

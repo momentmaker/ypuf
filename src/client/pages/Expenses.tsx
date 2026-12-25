@@ -13,6 +13,7 @@ import { NO_NAME } from '../links.ts';
 import { usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { TableOfReceipts } from '../street/scenes.tsx';
+import { AddReceipt } from '../ui/AddReceipt.tsx';
 import { lineLabel } from '../ui/ExpenseInputs.tsx';
 import { type Added, ExpenseTable, NewExpenseRow } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -196,7 +197,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           </p>
         )}
       </div>
-      <p className="status" role="status">
+      <div className="status" role="status">
         {!lastAdded && alsoOnly.length > 0 && (
           <span className="soft">{tx`Only those ${listOf(alsoOnly)}.`}</span>
         )}
@@ -211,11 +212,12 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
             >{t`Undo`}</button>
           </>
         )}
-        <span className="elsewhere">
+        <div className="elsewhere">
+          {canWrite && <AddReceipt className="text-button for-computers" canDrop />}
           <Link className="text-button" to={`/expenses/names?cluster=${cluster.id}`}>{t`Your names`}</Link>
           <Link className="text-button" to={`/tax-time?cluster=${cluster.id}`}>{t`Tax time`}</Link>
-        </span>
-      </p>
+        </div>
+      </div>
       <Problem error={undo.error ?? error} />
       {error && !data && (
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>

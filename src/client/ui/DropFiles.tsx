@@ -83,7 +83,7 @@ export function DropFiles({ where, isBusy, onDrop }: DropFilesProps) {
   }, []);
   return (
     <>
-      <p className="hint" role="status">
+      <p className="hint drop-note" role="status">
         {note}
       </p>
       {isOver && (

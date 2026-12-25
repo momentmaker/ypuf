@@ -9,18 +9,31 @@ import { aFewAtATime } from '../many.ts';
 import { type Me, meIn } from '../me.ts';
 import type { Owner } from '../outbox.ts';
 import { lighter } from '../photos.ts';
+import { DropFiles } from './DropFiles.tsx';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 
-/** Takes a photo now and files it later. New receipts go to the mailbox. */
-export function AddReceipt({ className }: { className: string }) {
-  const navigate = useNavigate();
-  return <TakeReceipts me={meIn(useAccount())} className={className} onTaken={() => navigate('/mailbox')} />;
+interface AddReceiptProps {
+  className: string;
+  /** Also takes what somebody drags onto the page. Only once on each page. */
+  canDrop?: boolean;
 }
 
-interface TakeReceiptsProps {
+/** Takes a photo now and files it later. New receipts go to the mailbox. */
+export function AddReceipt({ className, canDrop = false }: AddReceiptProps) {
+  const navigate = useNavigate();
+  return (
+    <TakeReceipts
+      me={meIn(useAccount())}
+      className={className}
+      canDrop={canDrop}
+      onTaken={() => navigate('/mailbox')}
+    />
+  );
+}
+
+interface TakeReceiptsProps extends AddReceiptProps {
   me: Me;
-  className: string;
   onTaken?: () => void;
   /** There is nobody to send them to right now. True while someone is taking one, so that nothing gets in the way. */
   whenNoSignal?: (isTaking: boolean) => void;
@@ -45,7 +58,7 @@ async function keepUntilLater(owner: Owner, files: File[]): Promise<void> {
 }
 
 /** Keeps each receipt on this device first, so that no signal or a closed app can't lose it. */
-export function TakeReceipts({ me, className, onTaken, whenNoSignal }: TakeReceiptsProps) {
+export function TakeReceipts({ me, className, canDrop, onTaken, whenNoSignal }: TakeReceiptsProps) {
   const { userId, clusters } = me;
   const dialog = useRef<HTMLDialogElement>(null);
   const [taken, setTaken] = useState<File[]>([]);
@@ -88,6 +101,7 @@ export function TakeReceipts({ me, className, onTaken, whenNoSignal }: TakeRecei
         onOpen={() => whenNoSignal?.(true)}
         onCancel={finish}
       >{t`Add receipt`}</FilePicker>
+      {canDrop && <DropFiles where={t`your mailbox`} isBusy={send.isBusy} onDrop={pick} />}
       <dialog ref={dialog} className="dialog" aria-label={t`Add receipt`} onClose={finish}>
         {send.error ? (
           <Problem error={send.error} />

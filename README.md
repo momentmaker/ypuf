@@ -17,7 +17,7 @@
 - **One payment, several lines.** Split a mortgage payment into interest, principal, taxes, and insurance, and it's still one payment with one receipt.
 - **Tax time.** Your year laid out like Schedule E, with depreciation worked out, a list of what to check before you file, and plain answers to "is this a repair or an improvement?" Print it, or get the tax pack: one ZIP for your tax preparer with the worksheet, every expense, and every receipt, filed by rental and tax line. It's a worksheet for you and your tax preparer: not tax advice, and nothing gets filed.
 - **Your old records, brought in for you.** Your AI goes through your spreadsheets, email, and folders and drafts every property and expense, with where it found each one. You tick what's right, and only that counts.
-- **A mailbox for receipts.** Snap them on site, file them later. It notices when a receipt matches an expense you already entered.
+- **A mailbox for receipts.** Snap them on site, or drop them on the page from your computer, and file them later. Typing an expense in yourself? Its receipt goes along. It notices when a receipt matches an expense you already entered.
 - **Receipts that fill themselves in.** Turn it on, and Claude reads each one: the store, date, amount, tax line, and which rental it was for. What it isn't sure about is marked, and nothing counts until you file it. Off until you say so. (When you host ypuf yourself, it takes a key.)
 - **An app on your phone.** Put ypuf on your home screen. With no signal it still opens and takes receipts. They wait on your phone and go up by themselves.
 - **Receipts by email.** Get your own address and forward receipts to it. Their PDFs and photos wait in your mailbox. (When you host ypuf yourself, this is a setting.)

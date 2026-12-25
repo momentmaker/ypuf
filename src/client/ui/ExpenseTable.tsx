@@ -11,6 +11,7 @@ import { tx } from '../rich.tsx';
 import { Confirm } from './Confirm.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from './ExpenseInputs.tsx';
 import { Problem } from './Field.tsx';
+import { NewReceipts, useNewReceipts } from './NewReceipts.tsx';
 import { Receipts } from './Receipts.tsx';
 import { type SplitDone, SplitPayment } from './SplitPayment.tsx';
 import { OfferWorkAdvice } from './WorkAdvice.tsx';
@@ -228,7 +229,12 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
   const formId = useId();
   const vendor = useRef<HTMLInputElement>(null);
   const isFocused = useRef(false);
+  const [receipts, setReceipts] = useState<File[]>([]);
+  const send = useNewReceipts(clusterId);
   const startNext = (added: Added) => {
+    if (receipts.length > 0) void send.run(receipts, added.id);
+    else send.clearError();
+    setReceipts([]);
     setDraft(nextDraft({ ...draft, spentOn: added.spentOn }));
     // A dialog that closes gives the focus back to its button first.
     requestAnimationFrame(() => vendor.current?.focus());
@@ -272,7 +278,9 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
         </td>
       </tr>
       <tr className={`entry-more new ${waiting}`}>
-        <td colSpan={COLUMNS_BEFORE_NAME} className="entry-note" />
+        <td colSpan={COLUMNS_BEFORE_NAME} className="entry-note">
+          <NewReceipts receipts={receipts} onChange={setReceipts} isSending={send.isBusy} />
+        </td>
         <td colSpan={COLUMN_COUNT - COLUMNS_BEFORE_NAME}>
           <div className="entry-tools">
             <TaxLineInputs draft={draft} onChange={setDraft} form={formId} />
@@ -285,7 +293,7 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
               onDone={async (done) => startNext(done)}
             />
             <span className="entry-submit">{button}</span>
-            <Problem error={add.error} />
+            <Problem error={add.error ?? send.error} />
           </div>
         </td>
       </tr>
