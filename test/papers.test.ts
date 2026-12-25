@@ -276,6 +276,10 @@ describe('the flood notice of a renewal', () => {
   ])('%s', (_, answers, isThere) => {
     expect(wordsIn('renewal', answers).includes('100-year floodplain')).toBe(isThere);
   });
+
+  it('says what the owner knows once it’s added', () => {
+    expect(wordsIn('renewal', { flood: 'yes', floodplain: 'no' })).toContain('( X ) is not aware');
+  });
 });
 
 describe('every paper', () => {

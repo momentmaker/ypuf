@@ -9,6 +9,7 @@ import {
   askTerm,
   askWhoAndWhere,
   datesProblem,
+  FLOOD_QUESTIONS,
   floodNotice,
   isNone,
   landlordLine,
@@ -299,7 +300,7 @@ export const RENEWAL: PaperForm = {
   title: t`Lease renewal`,
   about: t`New dates and a new rent on one page. Everything else stays as it was`,
   when: 'staying',
-  questions(facts) {
+  questions(facts, typed = {}) {
     const { lease, today } = facts;
     const start = lease?.endsOn ? daysAfter(lease.endsOn, 1) : '';
     const aMonthBefore = start === '' ? '' : daysAfter(start, -30);
@@ -334,6 +335,7 @@ export const RENEWAL: PaperForm = {
         ],
         usual: 'no',
       },
+      ...(typed.flood === 'yes' ? FLOOD_QUESTIONS.map((ask) => ask(facts)) : []),
       askSpecial(facts),
     ];
   },

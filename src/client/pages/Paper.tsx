@@ -164,7 +164,7 @@ function Desk({ id, about, facts, start }: DeskProps) {
         <Section title={t`Fill it in`}>
           <p className="hint">{t`What you leave empty becomes a line to write on, and 0 means none. The paper is in English, whatever language you read this in.`}</p>
           <div className="desk-questions">
-            {questions(facts).map((question) => (
+            {questions(facts, typed).map((question) => (
               <Ask
                 key={question.id}
                 question={question}

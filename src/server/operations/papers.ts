@@ -281,7 +281,7 @@ export const paperOperations = [
       const form = PAPERS[paper];
       return {
         facts,
-        questions: form.questions(facts),
+        questions: form.questions(facts, typed),
         problems: problemsWith(paper, facts, typed),
         tips: form.tips,
         paper: writePaper(paper, facts, typed),

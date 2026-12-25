@@ -102,7 +102,8 @@ export interface PaperForm {
   about: string;
   /** When in a tenancy it's needed. */
   when: 'before' | 'moving_in' | 'staying' | 'trouble';
-  questions: (facts: PaperFacts) => Question[];
+  /** `typed` is for one that only makes sense after another. */
+  questions: (facts: PaperFacts, typed?: Answers) => Question[];
   tips: Tip[];
   /** What in the answers goes past what the law allows, as far as ypuf can tell. */
   problems?: (answers: Answers) => string[];

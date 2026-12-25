@@ -54,7 +54,7 @@ function readAnswer(
 /** What somebody typed, on top of what ypuf knows. Never an old answer in place of one that ypuf can't read. */
 export function answersFor(id: PaperId, facts: PaperFacts, typed: Answers): Answers {
   return Object.fromEntries(
-    PAPERS[id].questions(facts).map((question) => {
+    PAPERS[id].questions(facts, typed).map((question) => {
       const answer = typed[question.id];
       return [question.id, answer === undefined ? question.usual : (readAnswer(question, answer) ?? '')];
     }),
@@ -63,7 +63,7 @@ export function answersFor(id: PaperId, facts: PaperFacts, typed: Answers): Answ
 
 export function problemsWith(id: PaperId, facts: PaperFacts, typed: Answers): string[] {
   const { questions, problems } = PAPERS[id];
-  const unread = questions(facts).flatMap((question) => {
+  const unread = questions(facts, typed).flatMap((question) => {
     const answer = typed[question.id];
     return answer === undefined || readAnswer(question, answer) !== null
       ? []

@@ -40,7 +40,7 @@ const BOX_INDENT = 28;
 const LABEL_SHARE = 0.36;
 const CELL = { side: 7, top: 6 };
 const WRITING_LINE = 24;
-const SIGNATURE = { height: 50, date: 0.3, gap: 18 };
+const SIGNATURE = { height: 35, date: 0.3, gap: 18 };
 
 const INK = rgb(0.1, 0.1, 0.12);
 const LINE = rgb(0.6, 0.6, 0.64);
@@ -87,6 +87,17 @@ function wrap(text: string, { font, size }: Type, width: number): string[] {
     }
     return [...lines, line];
   });
+}
+
+/** As many as fit on one page below the head of a table. */
+const MOST_LINES = Math.floor((ROOM - 4 * BODY.line) / BODY.line);
+
+/** Cells beside each other, cut at the same height when one of them is longer than a page. */
+function inParts(cells: string[][]): string[][][] {
+  const longest = Math.max(...cells.map((lines) => lines.length));
+  return Array.from({ length: Math.ceil(longest / MOST_LINES) }, (_, i) =>
+    cells.map((lines) => lines.slice(i * MOST_LINES, (i + 1) * MOST_LINES)),
+  );
 }
 
 interface Fonts {
@@ -142,66 +153,84 @@ function piecesFor({ regular, bold, title }: Fonts) {
       : [part(lines, true)];
   };
 
-  const fact = ([label, value]: [string, string], i: number): Piece => {
+  const fact = ([label, value]: [string, string], i: number): Piece[] => {
     const left = WIDTH * LABEL_SHARE;
-    const labels = wrap(label, body, left - 12);
-    const values = wrap(value, strong, WIDTH - left);
-    const height = Math.max(labels.length, values.length) * BODY.line + 5;
-    return {
-      gap: i === 0 ? 8 : 3,
-      height,
-      draw(page, top) {
-        write(page, labels, body, MARGIN.side, top);
-        write(page, values, strong, MARGIN.side + left, top);
-        rule(page, MARGIN.side + left, top - height + 1, WIDTH - left);
-      },
-    };
-  };
-
-  const table = ({ head, rows }: Extract<Block, { kind: 'table' }>): Piece[] => {
-    const first = head.length === 2 ? 0.7 : 0.26;
-    const widths = head.map((_, i) => WIDTH * (i === 0 ? first : (1 - first) / (head.length - 1)));
-    return [head, ...rows].map((row, i): Piece => {
-      const cells = row.map((cell, column) => {
-        const type = i === 0 || column === 0 ? strong : body;
-        return { type, lines: wrap(cell, type, (widths[column] ?? 0) - 2 * CELL.side) };
-      });
-      const height = Math.max(...cells.map(({ lines }) => lines.length)) * BODY.line + 2 * CELL.top;
+    const cells = [wrap(label, body, left - 12), wrap(value, strong, WIDTH - left)];
+    return inParts(cells).map(([labels = [], values = []], part) => {
+      const height = Math.max(labels.length, values.length) * BODY.line + 5;
       return {
-        gap: i === 0 ? 10 : 0,
+        gap: part > 0 ? 0 : i === 0 ? 8 : 3,
         height,
-        staysWithNext: i === 0,
         draw(page, top) {
-          let x = MARGIN.side;
-          cells.forEach(({ type, lines }, column) => {
-            const width = widths[column] ?? 0;
-            page.drawRectangle({ x, y: top - height, width, height, borderColor: LINE, borderWidth: 0.6 });
-            write(page, lines, type, x + CELL.side, top - CELL.top);
-            x += width;
-          });
+          write(page, labels, body, MARGIN.side, top);
+          write(page, values, strong, MARGIN.side + left, top);
+          rule(page, MARGIN.side + left, top - height + 1, WIDTH - left);
         },
       };
     });
   };
 
-  /** All of them on the same page, so that nobody signs a page with nothing else on it but one line. */
-  const signatures = ({ people }: Extract<Block, { kind: 'signatures' }>): Piece => {
+  const table = ({ head, rows }: Extract<Block, { kind: 'table' }>): Piece[] => {
+    const first = head.length === 2 ? 0.7 : 0.26;
+    const widths = head.map((_, i) => WIDTH * (i === 0 ? first : (1 - first) / (head.length - 1)));
+    return [head, ...rows].flatMap((row, i): Piece[] => {
+      const typeOf = (column: number) => (i === 0 || column === 0 ? strong : body);
+      const cells = row.map((cell, column) =>
+        wrap(cell, typeOf(column), (widths[column] ?? 0) - 2 * CELL.side),
+      );
+      return inParts(cells).map((some, part) => {
+        const height = Math.max(...some.map((lines) => lines.length)) * BODY.line + 2 * CELL.top;
+        return {
+          gap: i === 0 && part === 0 ? 10 : 0,
+          height,
+          staysWithNext: i === 0,
+          draw(page, top) {
+            let x = MARGIN.side;
+            some.forEach((lines, column) => {
+              const width = widths[column] ?? 0;
+              page.drawRectangle({ x, y: top - height, width, height, borderColor: LINE, borderWidth: 0.6 });
+              write(page, lines, typeOf(column), x + CELL.side, top - CELL.top);
+              x += width;
+            });
+          },
+        };
+      });
+    });
+  };
+
+  /** All of them on the same page when they fit on one, so that nobody signs apart from the others. */
+  const signatures = ({ people }: Extract<Block, { kind: 'signatures' }>): Piece[] => {
     const date = WIDTH * SIGNATURE.date;
     const sign = WIDTH - date - SIGNATURE.gap;
-    return {
-      gap: 8,
-      height: people.length * SIGNATURE.height,
-      draw(page, top) {
-        people.forEach(({ name, role }, i) => {
-          const y = top - (i + 1) * SIGNATURE.height + BODY.line + 2;
-          const [who = ''] = wrap(name ? `${name}, ${role}` : role, body, sign);
+    const each = people.map(({ name, role }): Piece => {
+      const who = wrap(name ? `${name}, ${role}` : role, body, sign);
+      return {
+        gap: 0,
+        height: SIGNATURE.height + who.length * BODY.line,
+        draw(page, top) {
+          const y = top - SIGNATURE.height + 2;
           rule(page, MARGIN.side, y, sign, INK);
           rule(page, MARGIN.side + sign + SIGNATURE.gap, y, date, INK);
-          write(page, [who], body, MARGIN.side, y - 2);
+          write(page, who, body, MARGIN.side, y - 2);
           write(page, ['Date'], body, MARGIN.side + sign + SIGNATURE.gap, y - 2);
-        });
+        },
+      };
+    });
+    const height = each.reduce((sum, piece) => sum + piece.height, 0);
+    if (height > ROOM) return each;
+    return [
+      {
+        gap: 8,
+        height,
+        draw(page, top) {
+          let y = top;
+          for (const piece of each) {
+            piece.draw(page, y);
+            y -= piece.height;
+          }
+        },
       },
-    };
+    ];
   };
 
   const room = (lines: number): Piece[] =>
@@ -239,13 +268,13 @@ function piecesFor({ regular, bold, title }: Fonts) {
           paragraph(text, body, 5, { mark: isTicked ? '( X )' : '(    )', indent: BOX_INDENT }),
         );
       case 'facts':
-        return block.rows.map(fact);
+        return block.rows.flatMap(fact);
       case 'table':
         return table(block);
       case 'room':
         return room(block.lines);
       case 'signatures':
-        return [signatures(block)];
+        return signatures(block);
     }
   };
 

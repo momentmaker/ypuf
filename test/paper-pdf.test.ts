@@ -43,6 +43,22 @@ describe('a paper as a PDF', () => {
     expect(await pagesOf(paper({ kind: 'text', text }))).toBeGreaterThan(1);
   });
 
+  it('goes on with a cell that is longer than a page', async () => {
+    const table = {
+      kind: 'table' as const,
+      head: ['Room', 'Moving in', 'Moving out'],
+      rows: [['Kitchen', LONG.repeat(4), '']],
+    };
+    expect(await pagesOf(paper(table))).toBe(3);
+  });
+
+  it('has room for a long name under its line', async () => {
+    const people = (name: string) => Array.from({ length: 12 }, () => ({ name, role: 'Landlord' }));
+    const pages = (name: string) => pagesOf(paper({ kind: 'signatures', people: people(name) }));
+    const long = 'The Rivera and Andrews Family Revocable Living Trust of 2019, by its trustee Ana Rivera';
+    expect([await pages('Ana Rivera'), await pages(long)]).toEqual([1, 2]);
+  });
+
   it('draws names from most of Europe', async () => {
     const people = [{ name: 'José Řezníček', role: 'Tenant' }];
     expect(await pagesOf(paper({ kind: 'signatures', people }))).toBe(1);
