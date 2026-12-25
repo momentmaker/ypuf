@@ -28,6 +28,9 @@ export function TopBar({ name }: { name: string }) {
           </NavLink>
         ))}
       </nav>
+      <Link to="/search" className="to-search" aria-label={t`Search`}>
+        <Icon name="search" />
+      </Link>
       {canWrite && (
         <>
           <Link to="/expenses?add" className="button for-computers">{t`Add expense`}</Link>

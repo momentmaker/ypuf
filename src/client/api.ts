@@ -46,6 +46,7 @@ import type {
   Vendor,
 } from '../shared/repairs.ts';
 import type { WeekReport } from '../shared/report.ts';
+import type { SearchResult } from '../shared/search.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, PublicHome, TaxOverview } from '../shared/taxes.ts';
 import { pageLocale, plural, say, t } from '../shared/translate.ts';
@@ -72,6 +73,7 @@ export interface Reads {
   get_house_rules: HouseRules;
   list_bills: Bill[];
   compare_bills: BillComparison;
+  search: SearchResult;
   list_leases: Lease[];
   get_lease: LeaseDetail;
   summarize_rent: RentReceived;

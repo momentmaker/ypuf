@@ -226,6 +226,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           past={everything?.expenses ?? []}
           today={today}
           canWrite={canWrite}
+          wanted={params.get('expense')}
           entry={
             canWrite && (
               <NewExpenseRow

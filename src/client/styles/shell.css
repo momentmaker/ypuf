@@ -66,6 +66,16 @@
   white-space: nowrap;
 }
 
+/* As easy to hit as a button, and as quiet as the words beside it. */
+
+.to-search {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0 -10px;
+}
+
 .language-switch {
   min-height: 44px;
   text-decoration: underline;

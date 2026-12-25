@@ -28,6 +28,7 @@ const PATHS = {
   back: 'M14.5 5.5 8 12l6.5 6.5',
   forward: 'M9.5 5.5 16 12l-6.5 6.5',
   close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3 20 20',
 } as const;
 
 export type IconName = keyof typeof PATHS;

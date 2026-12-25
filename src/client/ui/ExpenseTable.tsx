@@ -25,11 +25,16 @@ interface ExpenseTableProps {
   past: Expense[];
   today: string;
   canWrite: boolean;
+  /** The one that somebody came here to see. */
+  wanted?: string | null;
   /** The first row, for typing in a new expense. */
   entry?: ReactElement | false | undefined;
 }
 
-export function ExpenseTable({ expenses, properties, past, today, canWrite, entry }: ExpenseTableProps) {
+const scrollHere = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'center' });
+
+export function ExpenseTable(props: ExpenseTableProps) {
+  const { expenses, properties, past, today, canWrite, wanted, entry } = props;
   const [editing, setEditing] = useState<string | null>(null);
   const nameOf = (id: string | null) =>
     id === null ? t`Shared by all` : (properties.find((property) => property.id === id)?.name ?? '');
@@ -65,7 +70,11 @@ export function ExpenseTable({ expenses, properties, past, today, canWrite, entr
               onClose={() => setEditing(null)}
             />
           ) : (
-            <tr key={id} className={`${isContinued ? 'continued' : ''} ${isSamePlace ? 'same-place' : ''}`}>
+            <tr
+              key={id}
+              ref={id === wanted ? scrollHere : undefined}
+              className={`${isContinued ? 'continued' : ''} ${isSamePlace ? 'same-place' : ''} ${id === wanted ? 'wanted' : ''}`}
+            >
               <td className="date">{dayName(expense.spentOn, today)}</td>
               <td className="property">{nameOf(expense.propertyId)}</td>
               <td className="vendor">{expense.vendor}</td>

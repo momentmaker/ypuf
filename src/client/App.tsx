@@ -43,6 +43,7 @@ import { RepairsPage } from './pages/Repairs.tsx';
 import { ReportPage } from './pages/Report.tsx';
 import { RestorePage } from './pages/Restore.tsx';
 import { RoomsPage } from './pages/Rooms.tsx';
+import { SearchPage } from './pages/Search.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
 import { StickersPage } from './pages/Stickers.tsx';
@@ -92,6 +93,7 @@ export function App() {
               <Route path="properties/:propertyId/stickers" element={<StickersPage />} />
               <Route path="repairs" element={<RepairsPage />} />
               <Route path="repairs/:repairId" element={<RepairPage />} />
+              <Route path="search" element={<SearchPage />} />
               <Route path="expenses" element={<ExpensesPage />} />
               <Route path="bills" element={<BillsPage />} />
               <Route path="listings" element={<ListingsPage />} />

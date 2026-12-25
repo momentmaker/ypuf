@@ -2546,3 +2546,43 @@ mark {
 .house-rules .form-actions {
   margin-top: 20px;
 }
+
+/* Search */
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 40rem;
+  padding: 0 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 99px;
+}
+
+.search:focus-within {
+  outline: 3px solid var(--link);
+  outline-offset: 1px;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1.125rem;
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.found {
+  margin-top: 36px;
+}
+
+.wanted td {
+  background: var(--selected);
+}

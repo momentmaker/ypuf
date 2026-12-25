@@ -310,6 +310,7 @@ const CLUSTER_RULES: Record<string, Rule> = {
 };
 
 const ACCOUNT_OPERATIONS = [
+  'search',
   'get_account',
   'get_home',
   'get_report',

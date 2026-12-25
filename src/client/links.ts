@@ -48,6 +48,8 @@ interface ExpenseFilter {
   name?: string | undefined;
   vendor?: string | undefined;
   receipt?: 'missing' | undefined;
+  /** The one to show first. */
+  expense?: string | undefined;
 }
 
 /** The expenses behind an amount. */

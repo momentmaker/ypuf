@@ -22,6 +22,7 @@
 - **An app on your phone.** Put ypuf on your home screen. With no signal it still opens and takes receipts. They wait on your phone and go up by themselves.
 - **Receipts by email.** Get your own address and forward receipts to it. Their PDFs and photos wait in your mailbox. (When you host ypuf yourself, this is a setting.)
 - **Bills that come back on their own.** Mortgage, insurance, HOA dues, lawn care. Pay one and the next is already there. A mortgage payment splits itself into interest, principal, and escrow. What the bank pays by itself just shows up in your books.
+- **Search.** One box for expenses, tenants, vendors, repairs, bills, and papers. A store, half a phone number, an amount, or a day will do.
 - **What went up.** When a repeating bill costs more than last time, ypuf says so, with what that adds up to in a year. It also adds up what every bill on your list will cost over the next 12 months.
 - **The property tax bill, before it comes.** Each fall, ypuf puts one on your list for every rental in Texas, due January 31, with about how much it will be. Type in the real amount when it arrives. If your lender pays it, say so once.
 - **Repairs**, from "the sink leaks" to who's coming to what it cost. Marking one as done records the expense.

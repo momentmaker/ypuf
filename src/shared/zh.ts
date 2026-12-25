@@ -1200,6 +1200,13 @@ export const zh: Dictionary = {
     'ypuf isn’t answering. Your signal may be weak.': 'ypuf 没有回应。可能是信号太弱。',
     '{0} on this device. They go up once there’s a signal.': '这台设备上有 {0}。有信号了会自己上传。',
     'Only on this device so far': '还只在这台设备上',
+    Search: '搜索',
+    'A name, a street, an amount…': '名字、街道、金额……',
+    'Finds expenses, tenants, vendors, repairs, bills, and papers. Try a store, a phone number, 86.42, or 2026-06-15.':
+      '可以找支出、租客、师傅、维修、账单和文件。试试商家名、电话号码、86.42 或 2026-06-15。',
+    'Nothing with “{0}” in it.': '没有找到包含“{0}”的内容。',
+    'There’s more under {0}. Add a word to find it.': '{0}里还有更多。多加一个词就能找到。',
+    'due {0}': '{0}到期',
     '{0} less a year': '每年少 {0}',
     '{0} more a year': '每年多 {0}',
     'What got cheaper': '哪些便宜了',
