@@ -1,6 +1,6 @@
 /** The part that somebody changes, and the ending that tells a computer what it is. */
 export function splitName(name: string): { words: string; ending: string } {
-  const [, words = name, ending = ''] = /^(.+)(\.[a-z0-9]{2,5})$/i.exec(name) ?? [];
+  const [, words = name, ending = ''] = /^(.+)(\.(?:jpe?g|png|webp|hei[cf]|pdf))$/i.exec(name) ?? [];
   return { words, ending };
 }
 

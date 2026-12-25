@@ -28,7 +28,8 @@ export function RenameFile({ file: { id: fileId, name }, onDone }: RenameFilePro
       onKeyDown={(event) => {
         // Escape would close the photo behind it, and the arrows would leaf through the photos.
         event.stopPropagation();
-        if (event.key !== 'Escape') return;
+        // While somebody types Chinese, Escape only puts away the suggestions.
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
         event.preventDefault();
         onDone();
       }}

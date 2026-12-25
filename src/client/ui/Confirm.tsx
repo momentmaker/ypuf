@@ -1,4 +1,5 @@
 import { type ReactNode, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
 import { Problem } from './Field.tsx';
@@ -16,7 +17,7 @@ interface ConfirmProps {
   onYes: () => Promise<unknown>;
 }
 
-/** Only for what cannot be undone. */
+/** Only for what cannot be undone. The question is outside whatever the button is in, so it always looks the same. */
 export function Confirm(props: ConfirmProps) {
   const { label, question, children, yes, no = t`Keep it`, isQuiet = false, onYes } = props;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,33 +36,36 @@ export function Confirm(props: ConfirmProps) {
       >
         {label}
       </button>
-      <dialog
-        ref={dialog}
-        className="dialog"
-        aria-labelledby={titleId}
-        // React hands these on to a dialog around this one, which would close with it or act on its keys.
-        onClose={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.stopPropagation()}
-      >
-        <h2 id={titleId}>{question}</h2>
-        <p>{children}</p>
-        <Problem error={action.error} />
-        <div className="choices">
-          <button
-            type="button"
-            className="button danger"
-            disabled={action.isBusy}
-            onClick={async () => {
-              if (await action.run()) close();
-            }}
-          >
-            {action.isBusy ? t`One moment…` : yes}
-          </button>
-          <button type="button" className="text-button" onClick={close}>
-            {no}
-          </button>
-        </div>
-      </dialog>
+      {createPortal(
+        <dialog
+          ref={dialog}
+          className="dialog"
+          aria-labelledby={titleId}
+          // React hands these on to a dialog around this one, which would close with it or act on its keys.
+          onClose={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          <h2 id={titleId}>{question}</h2>
+          <p>{children}</p>
+          <Problem error={action.error} />
+          <div className="choices">
+            <button
+              type="button"
+              className="button danger"
+              disabled={action.isBusy}
+              onClick={async () => {
+                if (await action.run()) close();
+              }}
+            >
+              {action.isBusy ? t`One moment…` : yes}
+            </button>
+            <button type="button" className="text-button" onClick={close}>
+              {no}
+            </button>
+          </div>
+        </dialog>,
+        document.body,
+      )}
     </>
   );
 }

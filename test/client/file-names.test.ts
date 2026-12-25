@@ -7,6 +7,9 @@ describe('the name of a file', () => {
     ['Lease, St. Elmo.pdf', 'Lease, St. Elmo', '.pdf'],
     ['Kitchen', 'Kitchen', ''],
     ['.jpg', '.jpg', ''],
+    ['IMG_0007.HEIC', 'IMG_0007', '.HEIC'],
+    ['Plumber 120.50', 'Plumber 120.50', ''],
+    ['Lease No.2024', 'Lease No.2024', ''],
   ])('has words and an ending in “%s”', (name, words, ending) => {
     expect(splitName(name)).toEqual({ words, ending });
   });

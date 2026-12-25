@@ -156,13 +156,32 @@ describe('files over the web', () => {
       return { sam, id };
     };
 
-    it('is small, and stays with the browser', async () => {
+    const smallKept = async (id: string) => (await env.FILES.head(`small/${id}`)) !== null;
+
+    it('is a WebP that the browser keeps no longer than the photo itself', async () => {
       const { sam, id } = await uploaded('small@example.com', await photoOf(1600, 1200));
-      const response = await sam.fetch(`/api/files/${id}/small`);
-      expect([response.headers.get('content-type'), response.headers.get('cache-control')]).toEqual([
+      const small = await sam.fetch(`/api/files/${id}/small`);
+      const photo = await sam.fetch(`/api/files/${id}`);
+      expect([small.headers.get('content-type'), small.headers.get('cache-control')]).toEqual([
         'image/webp',
-        'private, max-age=31536000, immutable',
+        photo.headers.get('cache-control'),
       ]);
+    });
+
+    it('is made once, and the same for everybody after that', async () => {
+      const { sam, id } = await uploaded('once@example.com', await photoOf(1600, 1200));
+      await sam.fetch(`/api/files/${id}/small`);
+      await env.FILES.put(`small/${id}`, 'the one from before');
+      const again = await sam.fetch(`/api/files/${id}/small`);
+      expect(await again.text()).toBe('the one from before');
+    });
+
+    it('goes away with the photo', async () => {
+      const { sam, id } = await uploaded('gone@example.com', await photoOf(1600, 1200));
+      await sam.fetch(`/api/files/${id}/small`);
+      const before = await smallKept(id);
+      await sam.op('delete_file', { fileId: id });
+      expect([before, await smallKept(id)]).toEqual([true, false]);
     });
 
     it('is the photo itself when it can’t be made smaller', async () => {

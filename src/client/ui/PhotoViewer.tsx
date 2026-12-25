@@ -55,6 +55,10 @@ export function PhotoViewer({ photos, startAt, canWrite, titleOf, onClose }: Pho
   useEffect(() => {
     strip.current?.children[at]?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [at]);
+  // An arrow at the end, or a finished rename, takes the focus with it, and then no key would get here.
+  useEffect(() => {
+    if (document.activeElement === document.body) stage.current?.focus({ preventScroll: true });
+  });
   const count = photos.length;
   useEffect(() => {
     if (count === 0) dialog.current?.close();
@@ -75,7 +79,14 @@ export function PhotoViewer({ photos, startAt, canWrite, titleOf, onClose }: Pho
     show(at + step);
   };
   return createPortal(
-    <dialog ref={dialog} className="viewer" aria-label={t`Photos`} onClose={onClose} onKeyDown={press}>
+    <dialog
+      ref={dialog}
+      className="viewer"
+      data-theme="night"
+      aria-label={t`Photos`}
+      onClose={onClose}
+      onKeyDown={press}
+    >
       <div className="viewer-top">
         <span className="viewer-count">{count > 1 && t`Photo ${at + 1} of ${count}`}</span>
         <button type="button" className="viewer-button" onClick={() => dialog.current?.close()}>
@@ -84,7 +95,7 @@ export function PhotoViewer({ photos, startAt, canWrite, titleOf, onClose }: Pho
         </button>
       </div>
       <div className="viewer-middle">
-        <ul className="viewer-stage" ref={stage} onScroll={notice}>
+        <ul className="viewer-stage" ref={stage} tabIndex={-1} onScroll={notice}>
           {photos.map((one, i) => (
             <Slide
               key={one.id}

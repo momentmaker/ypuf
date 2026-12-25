@@ -1,10 +1,5 @@
 /* A dark room by day and by night, so that the photo is the brightest thing in it. */
 .viewer {
-  --room: #0a1128;
-  --on-room: #f0f3fb;
-  --soft-on-room: #b4c1e0;
-  --focus: var(--soft-on-room);
-
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   width: 100vw;
   max-width: none;
@@ -12,20 +7,16 @@
   max-height: none;
   padding: 0;
   border: 0;
-  background: var(--room);
-  color: var(--on-room);
+  background: #0a1128;
+  color: var(--ink);
 }
 
 .viewer[open] {
   display: grid;
 }
 
-.viewer .dialog {
-  --focus: initial;
-}
-
 .viewer::backdrop {
-  background: var(--room);
+  background: #0a1128;
 }
 
 .viewer-top {
@@ -36,7 +27,7 @@
 }
 
 .viewer-count {
-  color: var(--soft-on-room);
+  color: var(--soft);
   font-variant-numeric: tabular-nums;
 }
 
@@ -46,7 +37,7 @@
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  color: var(--on-room);
+  color: var(--ink);
 }
 
 .viewer-button:hover {
@@ -68,9 +59,15 @@
   scrollbar-width: none;
 }
 
+/* It only holds the focus for the arrow keys, and a frame would cover the photo. */
+.viewer-stage:focus-visible {
+  outline: none;
+}
+
 .viewer-stage li {
   display: grid;
   flex: 0 0 100%;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   min-width: 0;
   height: 100%;
@@ -129,7 +126,7 @@
 }
 
 .viewer-title span {
-  color: var(--soft-on-room);
+  color: var(--soft);
 }
 
 .viewer-actions {
@@ -141,7 +138,7 @@
 
 .viewer-actions > :is(a, .text-button),
 .viewer-below .rename-file > .text-button {
-  color: var(--on-room);
+  color: var(--ink);
 }
 
 .viewer-strip {
@@ -176,7 +173,7 @@
 }
 
 .viewer-strip [aria-current] {
-  outline: 2px solid var(--on-room);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
   opacity: 1;
 }

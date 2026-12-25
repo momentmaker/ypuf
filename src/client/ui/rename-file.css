@@ -1,5 +1,6 @@
 .rename-file {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;

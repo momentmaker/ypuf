@@ -37,6 +37,7 @@ import {
   readSignedPaper,
   signByLink,
 } from './signing.ts';
+import { smallPhoto } from './small-photos.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { taxPack } from './tax-pack/pack.ts';
 import { checkAddress } from './taxes/public-check.ts';
@@ -154,8 +155,7 @@ export function createApp(dependencies: AppDependencies) {
     const content = await readIt();
     // The demo's pictures are small already, and every visitor has their own.
     if (!content.file.contentType.startsWith('image/') || ctx.settings.isDemo) return sendFile(content);
-    const small = await makeSmall(c.env.IMAGES, content.body.body);
-    return small ?? sendFile(await readIt());
+    return sendFile((await smallPhoto(c.env, content)) ?? (await readIt()));
   });
 
   /** The bytes of a file whose record came back with a backup, from that backup. */
@@ -446,26 +446,6 @@ function readTyped(input: string): unknown {
     return JSON.parse(input.trim() || '{}');
   } catch {
     throw new AppError('invalid_input', 'That is not valid JSON.');
-  }
-}
-
-const SMALL_SIDE = 640;
-
-/** Null when it can't be, such as for a damaged photo, or when this month's free share is used up. */
-async function makeSmall(images: ImagesBinding, photo: ReadableStream<Uint8Array>): Promise<Response | null> {
-  try {
-    const small = await images
-      .input(photo)
-      .transform({ width: SMALL_SIDE, height: SMALL_SIDE, fit: 'scale-down' })
-      .output({ format: 'image/webp', quality: 80 });
-    const response = new Response(small.response().body, small.response());
-    // A file never changes, only its name does.
-    response.headers.set('cache-control', 'private, max-age=31536000, immutable');
-    response.headers.set('x-content-type-options', 'nosniff');
-    return response;
-  } catch (error) {
-    console.warn('A photo stayed as big as it was', error instanceof Error ? error.message : 'unknown');
-    return null;
   }
 }
 
