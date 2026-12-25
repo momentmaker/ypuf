@@ -78,14 +78,14 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
-## Now: restoring a backup
+## Done: restoring a backup
 
 Owner (2026-12-24): "great let's do that. yeah we can use backblaze", when asked about loading a backup back into ypuf.
 
-| Slice   | What                                                                                                           | Migration                | Status                |
-| ------- | -------------------------------------------------------------------------------------------------------------- | ------------------------ | --------------------- |
-| Records | `look_at_backup` says what is missing, and `restore_backup` puts it back. One page, Settings, Restore a backup |                          | Complete, not shipped |
-| Files   | They come one at a time, from the ZIP, a folder, or the owner's bucket, and can come later                     | `0026_files_to_come.sql` | Complete, not shipped |
+| Slice   | What                                                                                                           | Migration                | Status   |
+| ------- | -------------------------------------------------------------------------------------------------------------- | ------------------------ | -------- |
+| Records | `look_at_backup` says what is missing, and `restore_backup` puts it back. One page, Settings, Restore a backup |                          | Complete |
+| Files   | They come one at a time, from the ZIP, a folder, or the owner's bucket, and can come later                     | `0026_files_to_come.sql` | Complete |
 
 **How it works**
 
@@ -125,7 +125,7 @@ Owner (2026-12-24), on whether to collect bills from each county: "is it better 
 
 | Slice                          | What                                                                                                                            | Migration            | Status                                                        |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------- |
-| The bill puts itself on        | From October 15, one for each Texas rental, due January 31, with about how much. Not when the lender pays or it's paid          | `0023_tax_bills.sql` | Complete, not shipped                                         |
+| The bill puts itself on        | From October 15, one for each Texas rental, due January 31, with about how much. Not when the lender pays or it's paid          | `0023_tax_bills.sql` | Complete                                                      |
 | Home values load by themselves | `pnpm counties new` loads what's new for Travis and Williamson. A GitHub job runs it on Mondays and Thursdays, April to October |                      | Complete. The job waits for a Cloudflare token from the owner |
 
 **How it works**
