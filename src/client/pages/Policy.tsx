@@ -6,7 +6,7 @@ import { PublicPage } from '../ui/PublicPage.tsx';
 import './policy.css';
 import { isEnglish, t } from '../../shared/translate.ts';
 
-const SINCE = t`December 24, 2026`;
+const SINCE = t`December 25, 2026`;
 
 /** Someone who can be named and written to. */
 export type RunSite = Site & { runBy: string; contactEmail: string };

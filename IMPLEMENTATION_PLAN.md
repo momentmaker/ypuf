@@ -80,7 +80,7 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ## Papers for Texas rentals
 
-Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "make sure they understand the docs are just a guide and they should use their own versions of it that's been reviewed by lawyers and that we hold no responsibility", and "i feel like we can make a library of these". Built on this computer first.
+Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "make sure they understand the docs are just a guide and they should use their own versions of it that's been reviewed by lawyers and that we hold no responsibility", and "i feel like we can make a library of these". Live on demo.ypuf.com and ypuf.com since 2026-12-25, with migrations 0032 and 0033.
 
 - **The nine PDFs were only a list of topics.** Seven are forms of Texas REALTORS or came out of its software, and most say that only members may use them. One is from eForms. They date from 2005 to 2022. So every sentence here is new, written from the law. A check found no run of seven words in common with any of them, apart from words that the law gives.
 - **Nine papers** at `/papers`: application (with how the owner chooses), rental history check, lease (with the flood notice, and the lead paint notice for a home built before 1978), pet agreement, guaranty, move-in condition, renewal, notice to pay rent or vacate, and notice to vacate. The code is in `src/shared/papers/`, one function for each.
@@ -98,6 +98,22 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 - **A tap on a line leads to its question.** `questionsBehind` finds out which by writing the paper once more with another answer, so a new paper needs no extra work for it.
 - The rest isn't saved. What somebody types stays in the tab, and goes when they sign out. Saving a filled-in paper comes with signing.
 - Only for rentals in Texas. Read the laws again each September, after a session of the legislature takes effect.
+
+---
+
+## After signing: five ideas the owner likes
+
+Owner (2026-12-25): "ooo i like them all". In this order, after signing.
+
+1. **Read my old lease.** Upload a signed lease, and Claude fills in the tenants, dates, rent, deposit, and pet rules, for the owner to check. The same reader, yes, and monthly limit as for receipts.
+2. **The law changed.** The owner said yes. A monthly job on GitHub downloads the chapters that the papers rely on (tcss.legis.texas.gov, and ecfr.gov for lead paint), takes out the sections, and compares them word for word with the ones that were read for `PAPERS_CHECKED_ON`. A change opens an issue with the old and new wording and the papers that use it. No AI, no cost. Try first whether the legislature's site answers GitHub's computers. It can't see court rulings or city rules.
+3. **Move-in day in one go.** Which papers this tenant needs, all signed in one sitting, and what is still missing. Needs signing.
+4. **Apply from the yard sign.** One QR code for each rental or unit, for good. It follows the ad and not whether someone lives there: when no ad is up, it says that the home isn't for rent now, never why.
+   - **When it's ready** is a guess, shown as "Around February 25": the end of the lease and the time that the owner usually needs for cleaning and repairs. The day itself only after the owner says it's ready.
+   - **No Social Security numbers.** The owner sends a link to a screening service. TransUnion SmartMove, read on its own site on 2026-12-25: the landlord only gives an email address, the applicant proves who they are and agrees there, the number isn't shown to the landlord, either side can pay, and it doesn't touch their credit score. $25 has no eviction or credit check, $42 has all three, $49 adds an ID check and an income estimate, and proof of income is $11 more. It can't screen someone without a US Social Security number, so ask those for something else, the same for all of them.
+   - **ID:** the owner looks at it and ypuf notes the day. No copy is kept.
+   - **Together or against each other:** adults who apply together are one group (a no to one is a no to all, Property Code 92.352(b)). Others are listed in the order they finished, each with 7 days for an answer (92.352(a)). The first who meets the written rules gets it. The page closes once somebody is chosen.
+5. **The proof folder.** One PDF for the judge: the lease, what was paid and when, messages, the notice, and a photo of how it was delivered.
 
 ---
 

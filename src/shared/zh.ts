@@ -1698,7 +1698,7 @@ export const zh: Dictionary = {
     'Every packet': '全部申诉材料',
     'Property taxes': '房产税',
     'Nothing here is worth protesting.': '这里没有值得申诉的。',
-    'December 24, 2026': '2026 年 12 月 24 日',
+    'December 25, 2026': '2026 年 12 月 25 日',
     'Whoever runs this ypuf hasn’t written one. Ask them before you put anything in.':
       '运营这个 ypuf 的人还没有写。放任何东西进来之前，先问问他们。',
     'Go to ypuf': '去 ypuf',
