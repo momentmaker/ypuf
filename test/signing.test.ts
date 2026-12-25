@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { AppError } from '../src/server/errors.ts';
 import { declineByLink, finishWhatIsSigned, readPaperToSign, signByLink } from '../src/server/signing.ts';
 import { isTurnOf, openPlaces, signersOf } from '../src/shared/signing.ts';
 import {
@@ -23,6 +24,13 @@ const signature = (name: string, strokes: number[][] | null = WAVE) => ({
   strokes,
   consentVersion: VERSION,
 });
+
+/** Like the real one, which has no Chinese letters. */
+async function onlyLatin(...paper: unknown[]): Promise<Uint8Array> {
+  const words = JSON.stringify(paper);
+  if (/\p{Script=Han}/u.test(words)) throw new AppError('invalid_input', 'The PDF can’t show these letters.');
+  return new TextEncoder().encode(`%PDF-1.7 ${words}`);
+}
 
 /** Two tenants with a lease that ends, and everything a renewal asks for. */
 async function setUp({ now = NOW, tools = {} }: { now?: Date; tools?: object } = {}) {
@@ -157,6 +165,18 @@ describe('sending a paper to sign', () => {
     ]);
   });
 
+  it('doesn’t go out with letters that the PDF can’t show', async () => {
+    const { send } = await setUp({ tools: { drawPaper: onlyLatin } });
+    const answers = {
+      startsOn: '2027-02-01',
+      endsOn: '2028-01-31',
+      rent: '1950',
+      signBy: '',
+      landlord: '王小明',
+    };
+    expect(await errorCode(send({ answers }))).toBe('invalid_input');
+  });
+
   it('isn’t for a lease that is renewed already', async () => {
     const { send, call, leaseId } = await setUp();
     await call('renew_lease', { leaseId, startsOn: '2027-02-01', endsOn: '2028-01-31' });
@@ -245,6 +265,24 @@ describe('signing by link', () => {
       answers: { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950', signBy: '2026-12-13' },
     });
     expect((await readPaperToSign(base, linkOf(dana))).expiresAt).toBe('2026-12-14T05:59:59.999Z');
+  });
+
+  it('shows what was signed for another month, and then nothing', async () => {
+    const { send, base, linkOf, dana } = await setUp();
+    await send();
+    const after = (days: number) => ({ ...base, now: new Date(NOW.getTime() + days * DAY) });
+    const link = linkOf(dana);
+    expect([
+      (await readPaperToSign(after(59), link)).status,
+      await errorCode(readPaperToSign(after(61), link)),
+    ]).toEqual(['expired', 'not_found']);
+  });
+
+  it('asks for a name that the PDF can show, so that it can be finished', async () => {
+    const { send, sign, detail, dana } = await setUp({ tools: { drawPaper: onlyLatin } });
+    const { id: signingId } = await send();
+    expect(await errorCode(sign(dana, '王小明'))).toBe('invalid_input');
+    expect((await detail(signingId)).signers[0].signedAt).toBeNull();
   });
 
   it('says in the email until when, by the date in Texas', async () => {
@@ -398,28 +436,37 @@ describe('once everyone has signed', () => {
     ]);
   });
 
-  it('tries again later when the PDF couldn’t be drawn', async () => {
-    // #given
-    let isBroken = true;
-    const drawPaper = async () => {
-      if (isBroken) throw new Error('No ink');
+  /** Everyone signed, and then something went wrong. */
+  const stuck = async () => {
+    const ink = { isOut: false };
+    const drawPaper = async (_: unknown, signatures: unknown[]) => {
+      if (ink.isOut && signatures.length > 0) throw new Error('No ink');
       return new TextEncoder().encode('%PDF-1.7');
     };
-    const { send, sign, signAsOwner, dana, lee, detail, base } = await setUp({ tools: { drawPaper } });
-    const { id } = await send();
-    await sign(dana, 'Dana Ruiz');
-    await sign(lee, 'Lee Park');
-    await signAsOwner(id).catch(() => {});
+    const all = await setUp({ tools: { drawPaper } });
+    const { id } = await all.send();
+    await all.sign(all.dana, 'Dana Ruiz');
+    await all.sign(all.lee, 'Lee Park');
+    ink.isOut = true;
+    await all.signAsOwner(id).catch(() => {});
+    return { ...all, id, ink };
+  };
+
+  it('tries again later when the PDF couldn’t be drawn', async () => {
+    const { detail, id, ink, base } = await stuck();
     const before = await detail(id);
-    // #when
-    isBroken = false;
+    ink.isOut = false;
     await finishWhatIsSigned(base);
-    // #then
     expect([before.status, before.signers[2].signedAt !== null, (await detail(id)).status]).toEqual([
       'out',
       true,
       'done',
     ]);
+  });
+
+  it('can’t be taken back while the PDF isn’t ready, either', async () => {
+    const { call, id } = await stuck();
+    expect(await errorCode(call('take_back_signing', { signingId: id }))).toBe('conflict');
   });
 
   it('can’t be taken back', async () => {

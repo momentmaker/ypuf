@@ -16,15 +16,24 @@ const paper = (...blocks: Paper['blocks']): Paper => ({ title: 'Lease renewal', 
 const pagesOf = async (one: Paper) => (await PDFDocument.load(await paperPdf(one, fonts))).getPageCount();
 const LONG = 'Tenant looks after the home and tells Landlord about a leak right away. '.repeat(9);
 
-/** How many straight lines the pages have, a drawn signature being many short ones. */
-async function linesIn(file: Uint8Array): Promise<number> {
+/** What the pages draw, in the PDF's own words. */
+async function drawnIn(file: Uint8Array): Promise<string> {
   const pdf = await PDFDocument.load(file);
-  const drawings = pdf.context
+  return pdf.context
     .enumerateIndirectObjects()
     .flatMap(([, object]) => (object instanceof PDFRawStream ? [decodePDFRawStream(object).decode()] : []))
-    .map((bytes) => new TextDecoder('latin1').decode(bytes));
-  return drawings.join('\n').match(/^[\d.-]+ [\d.-]+ l$/gm)?.length ?? 0;
+    .map((bytes) => new TextDecoder('latin1').decode(bytes))
+    .join('\n');
 }
+
+/** How many straight lines the pages have, a drawn signature being many short ones. */
+const linesIn = async (file: Uint8Array) => (await drawnIn(file)).match(/^[\d.-]+ [\d.-]+ l$/gm)?.length ?? 0;
+
+/** Letters are written as numbers of four digits, and zero is the empty box for one that a font lacks. */
+const boxesIn = async (file: Uint8Array) =>
+  [...(await drawnIn(file)).matchAll(/<([0-9A-F]+)> Tj/g)]
+    .flatMap(([, letters = '']) => letters.match(/.{4}/g) ?? [])
+    .filter((letter) => letter === '0000').length;
 
 describe('a paper as a PDF', () => {
   it('is on US Letter, with its title', async () => {
@@ -81,6 +90,14 @@ describe('a paper as a PDF', () => {
   it('draws names from most of Europe', async () => {
     const people = [{ name: 'José Řezníček', role: 'Tenant' }];
     expect(await pagesOf(paper({ kind: 'signatures', people }))).toBe(1);
+  });
+
+  it('draws a Vietnamese name in a heading and as a typed signature', async () => {
+    const name = 'Nguyễn Thị Hạnh';
+    const signed = { name, role: 'Tenant', typedName: name, signedOn: 'December 25, 2026', strokes: null };
+    const lines = { kind: 'signatures' as const, people: [{ name, role: 'Tenant' }] };
+    const file = await paperPdf(paper({ kind: 'heading', text: name }, lines), fonts, [signed]);
+    expect(await boxesIn(file)).toBe(0);
   });
 
   it('says which letters it can’t draw instead of leaving them out', async () => {

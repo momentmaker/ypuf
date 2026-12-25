@@ -3107,6 +3107,8 @@ export const zh: Dictionary = {
     'Pick the rental that it’s for first.': '请先选是哪个出租房。',
     'Something in the paper is still empty. Nobody can write on a screen, so fill in everything first.':
       '文件里还有空着的地方。屏幕上没法手写补填，请先全部填好。',
+    'The PDF can’t show these letters: {0}. Write the name in Latin letters.':
+      'PDF 显示不了这些字：{0}。姓名请用拉丁字母（拼音）写。',
     'The day to sign by is over already. Pick a later one.': '签字期限已经过了，请选一个更晚的日期。',
     'The rent has to be more than zero.': '房租必须大于零。',
     'Every tenant needs an email address, because the link goes there.':

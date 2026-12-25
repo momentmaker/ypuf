@@ -24,6 +24,7 @@ import {
   moveOn,
   presentSigning,
   type RenewalTerms,
+  requireDrawable,
   SELECT_SIGNER,
   SELECT_SIGNING,
   type SigningRow,
@@ -174,6 +175,10 @@ export const signingOperations = [
       if (expiresAt <= now) {
         throw new AppError('invalid_input', 'The day to sign by is over already. Pick a later one.');
       }
+      await ctx.drawPaper(
+        { ...content, blocks: [...content.blocks, { kind: 'text', text: facts.address }] },
+        [],
+      );
       const terms = termsOf(paper, all);
       const tenants = people.filter(({ role }) => role === 'Tenant');
       const links: { name: string; link: string }[] = [];
@@ -288,6 +293,7 @@ export const signingOperations = [
       const { signing, signers } = await requireSigning(ctx, signingId);
       const me = signers.find((signer) => signer.id === signerId);
       if (me?.role !== 'Landlord' || me.email !== null) throw notFound('line to sign');
+      await requireDrawable(ctx, signature.name);
       const account = await ctx.db
         .prepare('SELECT email FROM "user" WHERE id = ?')
         .bind(ctx.actor.userId)
@@ -359,7 +365,8 @@ export const signingOperations = [
         statements: [
           ctx.db
             .prepare(
-              "UPDATE signings SET status = 'taken_back' WHERE id = ? AND cluster_id = ? AND status IN ('out', 'declined')",
+              `UPDATE signings SET status = 'taken_back' WHERE id = ?1 AND cluster_id = ?2 AND (status = 'declined' OR (
+                 status = 'out' AND EXISTS (SELECT 1 FROM signers WHERE signing_id = ?1 AND signed_at IS NULL)))`,
             )
             .bind(signingId, ctx.clusterId),
         ],

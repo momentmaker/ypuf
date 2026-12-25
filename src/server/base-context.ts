@@ -58,7 +58,7 @@ export function baseContext(
     askRents: rentKey ? (question) => askRentCast(rentKey, question) : null,
     async drawPaper(paper, signatures) {
       // Drawing takes more code than everything else here, and few requests need it.
-      const { PAPER_FONT_PATHS, paperPdf } = await import('../shared/papers/pdf.ts');
+      const { LettersMissing, PAPER_FONT_PATHS, paperPdf } = await import('../shared/papers/pdf.ts');
       const readFont = async (path: string) => {
         const response = await env.ASSETS.fetch(new URL(path, env.APP_URL));
         if (!response.ok) throw new Error(`${path} answered ${response.status}`);
@@ -69,7 +69,15 @@ export function baseContext(
         readFont(PAPER_FONT_PATHS.bold),
         readFont(PAPER_FONT_PATHS.title),
       ]);
-      return paperPdf(paper, { regular, bold, title }, signatures);
+      try {
+        return await paperPdf(paper, { regular, bold, title }, signatures);
+      } catch (error) {
+        if (!(error instanceof LettersMissing)) throw error;
+        throw new AppError(
+          'invalid_input',
+          `The PDF can’t show these letters: ${error.letters}. Write the name in Latin letters.`,
+        );
+      }
     },
     async readGovernmentRents(zip) {
       const response = await env.ASSETS.fetch(new URL(areaPath(zip), env.APP_URL));

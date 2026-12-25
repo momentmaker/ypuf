@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { dayName, dayOf, localDate } from '../../shared/format.ts';
-import { isTurnOf, type Signer, type SigningDetail } from '../../shared/signing.ts';
+import { hasEveryone, isTurnOf, type Signer, type SigningDetail } from '../../shared/signing.ts';
 import { known, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op, type Signature } from '../api.ts';
@@ -93,7 +93,9 @@ function Follow({ signing }: { signing: SigningDetail }) {
       <PaperSheet paper={signing.content} signers={signers} />
       <div className="signing-act">
         {canWrite && isOut && mine && <MyTurn key={mine.id} signing={signing} signer={mine} />}
-        {canWrite && (status === 'out' || status === 'declined') && <TakeBack signing={signing} />}
+        {canWrite && (status === 'declined' || (status === 'out' && !hasEveryone(signers))) && (
+          <TakeBack signing={signing} />
+        )}
       </div>
     </div>
   );

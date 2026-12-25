@@ -33,6 +33,8 @@ import { newToken } from './sticker.ts';
 
 type Base = Omit<AccountContext, 'actor'>;
 
+/** How long a link still shows the paper after nobody can sign it anymore. */
+const SIGNED_SHOWN_DAYS = 30;
 const LONGEST_BROWSER = 200;
 
 /** What a renewal changes in the records once everyone has signed. */
@@ -170,7 +172,7 @@ export async function loadSigning(db: D1Database, signingId: string): Promise<Lo
 const noSuchLink = () =>
   new AppError('not_found', 'This link doesn’t work anymore. Ask the person who sent it for a new one.');
 
-async function loadByLink(db: D1Database, token: string): Promise<Loaded & { me: SignerRow }> {
+async function loadByLink({ db, now }: Base, token: string): Promise<Loaded & { me: SignerRow }> {
   const hash = await hashToken(token);
   const signingId = await db
     .prepare('SELECT signing_id FROM signers WHERE token_hash = ?')
@@ -179,12 +181,14 @@ async function loadByLink(db: D1Database, token: string): Promise<Loaded & { me:
   if (signingId === null) throw noSuchLink();
   const loaded = await loadSigning(db, signingId);
   const me = loaded.signers.find(({ tokenHash }) => tokenHash === hash);
-  if (!me || loaded.signing.status === 'taken_back') throw noSuchLink();
+  const isOver = expiryFrom(new Date(loaded.signing.expiresAt), SIGNED_SHOWN_DAYS) <= now.toISOString();
+  if (!me || isOver || loaded.signing.status === 'taken_back') throw noSuchLink();
   return { ...loaded, me };
 }
 
-export async function readPaperToSign({ db, now }: Base, token: string): Promise<PaperToSign> {
-  const { signing, signers, me } = await loadByLink(db, token);
+export async function readPaperToSign(base: Base, token: string): Promise<PaperToSign> {
+  const { now } = base;
+  const { signing, signers, me } = await loadByLink(base, token);
   const { title, status, expiresAt, state, zip, senderName, senderEmail } = signing;
   const isExpired = status === 'out' && expiresAt <= now.toISOString();
   return {
@@ -210,11 +214,11 @@ export async function readPaperToSign({ db, now }: Base, token: string): Promise
 
 /** The signed PDF, for whoever signed it. */
 export async function readSignedPaper(
-  { db, files }: Base,
+  base: Base,
   token: string,
 ): Promise<{ body: ReadableStream; name: string }> {
-  const { signing } = await loadByLink(db, token);
-  const file = signing.fileId === null ? null : await files.get(signing.fileId);
+  const { signing } = await loadByLink(base, token);
+  const file = signing.fileId === null ? null : await base.files.get(signing.fileId);
   if (!file) throw notFound('paper');
   return { body: file.body, name: fileNameOf(signing) };
 }
@@ -230,7 +234,11 @@ export interface Origin {
 
 export const originOf = (headers: Headers): Origin => ({
   ip: headers.get('cf-connecting-ip'),
-  browser: headers.get('user-agent')?.slice(0, LONGEST_BROWSER) ?? null,
+  browser:
+    headers
+      .get('user-agent')
+      ?.replace(/[^ -~]/g, '')
+      .slice(0, LONGEST_BROWSER) ?? null,
 });
 
 const lower = (title: string): string => title.charAt(0).toLowerCase() + title.slice(1);
@@ -239,6 +247,11 @@ const lower = (title: string): string => title.charAt(0).toLowerCase() + title.s
 function actingFor(base: Base, { createdBy }: SigningRow, name: string): AccountContext {
   if (createdBy === null) throw noSuchLink();
   return { ...base, actor: { userId: createdBy, agentName: name, canWrite: true } };
+}
+
+/** Finds out before someone signs, because afterwards the PDF could never be made. */
+export async function requireDrawable({ drawPaper }: Pick<Base, 'drawPaper'>, name: string): Promise<void> {
+  await drawPaper({ title: 'Signature', blocks: [{ kind: 'text', text: name }] }, []);
 }
 
 const tooLate = () =>
@@ -272,7 +285,8 @@ export async function signByLink(
 ): Promise<PaperToSign> {
   const parsed = Signature.safeParse(body);
   if (!parsed.success) throw new AppError('invalid_input', 'Type your name first, and tick the box.');
-  const { signing, me } = await loadByLink(base.db, token);
+  await requireDrawable(base, parsed.data.name);
+  const { signing, me } = await loadByLink(base, token);
   const change = {
     statements: [signStatement(base, me.id, parsed.data, origin)] as [D1PreparedStatement],
     refused: tooLate(),
@@ -288,7 +302,7 @@ export async function signByLink(
 export async function declineByLink(base: Base, token: string, body: unknown): Promise<PaperToSign> {
   const parsed = Refusal.safeParse(body);
   if (!parsed.success) throw new AppError('invalid_input', 'That’s too long. Write a little less.');
-  const { signing, me } = await loadByLink(base.db, token);
+  const { signing, me } = await loadByLink(base, token);
   const at = base.now.toISOString();
   const reason = parsed.data.reason || null;
   const change = {
@@ -575,13 +589,14 @@ async function finish(base: Base, loaded: Loaded): Promise<void> {
     targetId: signing.id,
     result: null,
   };
+  // First, so that a renewal still happens when this stops halfway and starts over an hour later.
+  await renewLease(ctx, signing);
   try {
     await keepFile(base.files, file, bytes, () => applyChange(ctx, 'sign_paper', change, signing.clusterId));
   } catch (error) {
     if (error === isAlreadyDone) return;
     throw error;
   }
-  await renewLease(ctx, signing);
   const attachment = {
     filename: name,
     content: Buffer.from(bytes).toString('base64'),
@@ -620,7 +635,13 @@ export async function finishWhatIsSigned(base: Base): Promise<void> {
          AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL) LIMIT 20`,
     )
     .all<{ id: string }>();
-  for (const { id } of results) await moveOn(base, id);
+  for (const { id } of results) {
+    try {
+      await moveOn(base, id);
+    } catch (error) {
+      console.error('A signed paper is still not finished', error instanceof Error ? error.name : 'unknown');
+    }
+  }
 }
 
 export const expiryFrom = (now: Date, days: number): string =>

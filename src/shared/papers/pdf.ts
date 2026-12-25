@@ -132,6 +132,10 @@ const pathOf = (stroke: readonly number[], scale: number): string =>
 function piecesFor({ regular, bold, title }: Fonts, everyone: readonly SignedAs[]) {
   const body: Type = { font: regular, ...BODY };
   const strong: Type = { font: bold, ...BODY };
+  const inTitle = new Set(title.getCharacterSet());
+  /** The font of the headings has fewer letters than the other two, and none for a Vietnamese name. */
+  const headingFont = (text: string): PDFFont =>
+    [...text].every((letter) => inTitle.has(letter.codePointAt(0) ?? 0)) ? title : regular;
 
   const write = (page: PDFPage, lines: string[], type: Type, x: number, top: number) => {
     lines.forEach((line, i) => {
@@ -143,7 +147,7 @@ function piecesFor({ regular, bold, title }: Fonts, everyone: readonly SignedAs[
     page.drawLine({ start: { x, y }, end: { x: x + width, y }, thickness: 0.6, color });
 
   const titled = (text: string, startsPage: boolean): Piece => {
-    const type = { font: title, ...TITLE };
+    const type = { font: headingFont(text), ...TITLE };
     const lines = wrap(text, type, WIDTH);
     return {
       gap: 0,
@@ -224,7 +228,7 @@ function piecesFor({ regular, bold, title }: Fonts, everyone: readonly SignedAs[
 
   const putSignature = (page: PDFPage, { strokes, typedName }: SignedAs, x: number, y: number) => {
     if (strokes === null) {
-      page.drawText(typedName, { x, y: y + 5, size: TYPED_SIZE, font: title, color: INK });
+      page.drawText(typedName, { x, y: y + 5, size: TYPED_SIZE, font: headingFont(typedName), color: INK });
       return;
     }
     const scale = DRAWN_WIDTH / 1000;
@@ -286,7 +290,7 @@ function piecesFor({ regular, bold, title }: Fonts, everyone: readonly SignedAs[
     }));
 
   const heading = (text: string): Piece => {
-    const type = { font: title, ...HEADING };
+    const type = { font: headingFont(text), ...HEADING };
     const lines = wrap(text, type, WIDTH);
     return {
       gap: 16,
