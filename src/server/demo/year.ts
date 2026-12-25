@@ -107,6 +107,15 @@ const SKIPPED_MONTHS_AGO = 4;
 
 const NOW_AND_THEN: Spent[] = [
   {
+    // The bills above all come before the 19th, so this week would be empty at the end of a month.
+    daysAgo: 5,
+    home: 'cedar',
+    amount: '89.00',
+    category: 'cleaning_maintenance',
+    vendor: 'Clear Vents',
+    what: 'Cleaned the dryer vent',
+  },
+  {
     daysAgo: 61,
     home: 'cedar',
     amount: '1149.00',

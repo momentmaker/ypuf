@@ -94,7 +94,9 @@ Owner (2026-12-24): "great anything else you can dream up that will make our app
 - **House book:** a repair finds its thing by the kind of work or by the words in its title, so nobody has to link them. How long things last comes from InterNACHI's chart, and 10 years for smoke alarms from NFPA. Reading a label uses the same yes, key, and monthly limit as receipts. It takes only a printed date: Claude worked one out from a serial number and was six years off.
 - **The new rent:** similar homes come from RentCast when the owner taps for them, never by themselves. It gets the address, kind, rooms, and size, and no names. Each answer is kept for 30 days. Its free plan charges for the 51st request in a billing month without asking, so ypuf stops at 45 in any 31 days for everyone together.
 - These are asking rents. How long a home was listed says whether the price worked.
-- RentCast's own example address answered 403 on 2026-12-24, because the owner's key had no plan yet. So its answers are only known from its documentation so far.
+- RentCast's own example address answered 403 on 2026-12-24, because the owner's key had no plan yet. Since 2026-12-25, `rentcast.ts` is checked against the sample answers in RentCast's own Postman collection (github.com/RentCast/api-resources), which costs no request. RentCast has no test server, so one real request is left to do once the plan is on.
+- Owner (2026-12-25): the demo must never use up requests, and nobody should ever pay for the 51st. The demo never asks, even with a key, and 45 in any 31 days leaves 5 to spare. The key is not in `.dev.vars`, because the local app keeps its own count.
+- The demo's bills all came before the 19th of a month, so its week had no spending from the 25th to the 4th, and a test failed on those days. One bill is now always five days old.
 - The government's rents by ZIP code are in `public/rents/`, from HUD's open data service (`pnpm rents`). HUD's own website turns scripts away, so we don't use it. They need no key, so every ypuf has them.
 
 ---

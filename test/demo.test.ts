@@ -11,6 +11,7 @@ import { CLUSTER_TABLES } from '../src/server/export.ts';
 import { sweepDeletedFiles } from '../src/server/files.ts';
 import { DEMO_ASK_IDS, type DemoAnswer, type DemoAskId } from '../src/shared/demo.ts';
 import type { Home } from '../src/shared/home.ts';
+import type { WeekReport } from '../src/shared/report.ts';
 import type { TaxOverview } from '../src/shared/taxes.ts';
 import { connectAgent } from './agent.ts';
 import { browser, sentEmails } from './browser.ts';
@@ -86,6 +87,17 @@ describe('a regular install', () => {
   it('says whether receipts go to Claude, for the privacy policy', async () => {
     const site = await (await browser({ ANTHROPIC_API_KEY: 'a test key' }).fetch('/api/site')).json();
     expect(site).toMatchObject({ readsReceipts: true });
+  });
+
+  it('says whether addresses go to RentCast, too', async () => {
+    const site = await (await browser({ RENTCAST_API_KEY: 'a test key' }).fetch('/api/site')).json();
+    expect(site).toMatchObject({ looksUpRents: true });
+  });
+
+  it('never spends the owner’s money in a demo, even when it has the keys', async () => {
+    const keys = { ANTHROPIC_API_KEY: 'a test key', RENTCAST_API_KEY: 'a test key' };
+    const site = await (await browser({ ...DEMO, ...keys }).fetch('/api/site')).json();
+    expect(site).toMatchObject({ readsReceipts: false, looksUpRents: false });
   });
 
   it('says where its code is, once its owner has put it somewhere', async () => {
@@ -436,27 +448,45 @@ describe('the sample’s books', () => {
 describe('the sample on any day of the year', () => {
   const DAYS = ['2027-01-01', '2027-02-28', '2027-03-31', '2027-07-04'];
 
+  const sampleOn = async (day: string) => {
+    const now = new Date(`${day}T15:00:00Z`);
+    await env.DB.prepare("UPDATE demo_accounts SET is_ready = 0 WHERE kind = 'sample'").run();
+    await refreshSample(demoAt(now));
+    const { userId, clusterId } = await newestSample();
+    const { execute } = await import('../src/server/execute.ts');
+    const { actor: _, ...base } = contextFor(nobody, now);
+    const ctx = { ...base, actor: { userId, agentName: null, canWrite: true } };
+    return { clusterId, read: (name: string, input: object) => execute(ctx, name, input) };
+  };
+
   it.each(DAYS)(
     'has one tenant who is late and one who paid half on %s',
     async (day) => {
       // #given
-      const now = new Date(`${day}T15:00:00Z`);
-      await refreshSample(demoAt(now));
-      const { userId, clusterId } = await newestSample();
-      const { execute } = await import('../src/server/execute.ts');
-      const { actor: _, ...base } = contextFor(nobody, now);
+      const { clusterId, read } = await sampleOn(day);
       // #when
-      const leases = (await execute(
-        { ...base, actor: { userId, agentName: null, canWrite: true } },
-        'list_leases',
-        { clusterId },
-      )) as { tenants: { name: string }[]; balance: string; isLate: boolean }[];
+      const leases = (await read('list_leases', { clusterId })) as {
+        tenants: { name: string }[];
+        balance: string;
+        isLate: boolean;
+      }[];
       // #then
       const late = leases.filter(({ isLate }) => isLate);
       expect(late.map(({ tenants, balance }) => [tenants[0]?.name, balance])).toEqual([
         ['Marcus Bell', '1450.00'],
         ['Priya Shah', '745.00'],
       ]);
+    },
+    60_000,
+  );
+
+  it.each(['2026-12-25', '2027-01-04', ...DAYS])(
+    'has a week worth reading about on %s',
+    async (day) => {
+      const { read } = await sampleOn(day);
+      const { rent, spent, repairs, agents, open } = (await read('get_report', {})) as WeekReport;
+      const counts = [rent.count, spent.count, repairs.count, agents.count, open.length];
+      expect(Math.min(...counts)).toBeGreaterThan(0);
     },
     60_000,
   );

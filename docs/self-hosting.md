@@ -147,7 +147,8 @@ Good to know:
 
 - RentCast charges $0.20 for each request past the free 50, without asking (December 2026). So ypuf stops at 45 in any 31 days, for everyone together. With a bigger plan, raise `rentLookupsPerMonth`.
 - One person gets up to 15 of those, and the same rental can be looked up again after 30 days.
-- To try it while developing, put the same line in `.dev.vars`.
+- A demo never asks RentCast, even when it has a key.
+- To try it while developing, put the same line in `.dev.vars`. Those requests come out of the same 50, but your computer and your website each keep their own count, so take the line out again when you’re done.
 
 The government's rents come with ypuf, in `public/rents`. HUD puts out new ones every October. `pnpm rents` fetches them from its open data service, which can be a few months behind.
 
