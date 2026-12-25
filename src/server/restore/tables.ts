@@ -431,7 +431,7 @@ export const TABLES: Record<TableName, Table> = {
       landlords_told_at: maybeMoment,
       done_at: maybeMoment,
       file_id: maybeId,
-      is_copy_due: whole,
+      is_copy_due: flag.default(0),
     }),
     partOf: { property_id: 'properties' },
     pointsTo: { lease_id: 'leases', file_id: 'files' },
@@ -461,7 +461,7 @@ export const TABLES: Record<TableName, Table> = {
       browser: maybeText,
       declined_at: maybeMoment,
       reason: maybeText,
-      is_copy_due: whole,
+      is_copy_due: flag.default(0),
     }),
     partOf: { signing_id: 'signings' },
     // Nobody's link comes back.

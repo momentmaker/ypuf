@@ -2,8 +2,8 @@ import { dayName, dayOf, listOf, localDate } from '../shared/format.ts';
 import { hasEveryone, isTurnOf, type Signing } from '../shared/signing.ts';
 import { t } from '../shared/translate.ts';
 
-export const isExpired = ({ status, expiresAt }: Signing, now: Date): boolean =>
-  status === 'out' && expiresAt <= now.toISOString();
+export const isExpired = ({ status, expiresAt, signers }: Signing, now: Date): boolean =>
+  status === 'out' && expiresAt <= now.toISOString() && !hasEveryone(signers);
 
 /** Where it stands, in one line. */
 export function signingWords(signing: Signing, now: Date): string {

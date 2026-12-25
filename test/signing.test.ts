@@ -2,7 +2,14 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import type { EmailMessage } from '../src/server/context.ts';
 import { AppError } from '../src/server/errors.ts';
-import { declineByLink, finishWhatIsSigned, readPaperToSign, signByLink } from '../src/server/signing.ts';
+import {
+  declineByLink,
+  finishWhatIsSigned,
+  loadSigning,
+  readPaperToSign,
+  sendLink,
+  signByLink,
+} from '../src/server/signing.ts';
 import { isTurnOf, openPlaces, signersOf } from '../src/shared/signing.ts';
 import {
   addMember,
@@ -296,6 +303,51 @@ describe('signing by link', () => {
     ]);
   });
 
+  it('doesn’t count the times when no email went out', async () => {
+    // #given
+    let isDown = false;
+    const sendEmail = async (message: EmailMessage) => {
+      if (isDown) throw new Error('No email today');
+      sentEmails.push(message);
+    };
+    const { send, call, detail } = await setUp({ tools: { sendEmail } });
+    const { id: signingId } = await send();
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    const again = () => errorCode(call('send_signing_again', { signingId, signerId }));
+    // #when
+    isDown = true;
+    for (let i = 0; i < 20; i += 1) await again();
+    isDown = false;
+    // #then
+    expect(await again()).toBe('no error');
+  });
+
+  it('keeps the newest link when two people send one at the same time', async () => {
+    // #given
+    const { send, call, base, linkOf, dana } = await setUp();
+    const { id: signingId } = await send();
+    const { signing, signers } = await loadSigning(env.DB, signingId);
+    const [stale] = signers;
+    if (!stale) throw new Error('Nobody signs this');
+    // #when
+    await call('send_signing_again', { signingId, signerId: stale.id });
+    const attempt = await errorCode(sendLink(base, signing, stale));
+    // #then
+    const { me } = await readPaperToSign(base, linkOf(dana));
+    expect([attempt, me.name]).toEqual(['conflict', 'Dana Ruiz']);
+  });
+
+  it('draws nothing for a link that nobody got', async () => {
+    let drawings = 0;
+    const drawPaper = async () => {
+      drawings += 1;
+      return new Uint8Array();
+    };
+    const { base } = await setUp({ tools: { drawPaper } });
+    const attempt = await errorCode(signByLink(base, 'made-up', signature('Dana Ruiz'), ORIGIN));
+    expect([attempt, drawings]).toEqual(['not_found', 0]);
+  });
+
   it('can’t be sent again and again to anyone', async () => {
     const { send, call, detail } = await setUp();
     const { id: signingId } = await send();
@@ -552,6 +604,17 @@ describe('once everyone has signed', () => {
     ]);
   });
 
+  it('still counts as signed in time when the PDF isn’t ready by the deadline', async () => {
+    const { sam, dana, linkOf, base } = await stuck();
+    const now = new Date(NOW.getTime() + 31 * DAY);
+    const { homes } = await asPerson(sam, { now })('get_home');
+    const titles = homes[0].needs.map(({ title }: { title: string }) => title);
+    expect([(await readPaperToSign({ ...base, now }, linkOf(dana))).status, titles]).toEqual([
+      'out',
+      expect.not.arrayContaining(['Not everyone signed the lease renewal in time']),
+    ]);
+  });
+
   it('can’t be taken back while the PDF isn’t ready, either', async () => {
     const { call, id } = await stuck();
     expect(await errorCode(call('take_back_signing', { signingId: id }))).toBe('conflict');
@@ -603,6 +666,46 @@ describe('once everyone has signed', () => {
     expect(mailTo(sam.email).map(({ subject }) => subject)).toContain(
       'The new term isn’t in your records yet',
     );
+  });
+
+  it('tells the owner when somebody renewed it by hand with other terms', async () => {
+    const { send, sign, signAsOwner, call, dana, lee, leaseId, sam, mailTo } = await setUp();
+    const { id } = await send();
+    await call('renew_lease', { leaseId, startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '2000.00' });
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    await signAsOwner(id);
+    expect(mailTo(sam.email).map(({ subject }) => subject)).toContain(
+      'The new term isn’t in your records yet',
+    );
+  });
+
+  it('says so once, however often the PDF can’t be kept', async () => {
+    // #given
+    let isFull = true;
+    const files = {
+      get: (key: string) => env.FILES.get(key),
+      delete: (key: string) => env.FILES.delete(key),
+      put: async (key: string, bytes: Uint8Array) => {
+        if (isFull) throw new Error('No room');
+        return env.FILES.put(key, bytes);
+      },
+    } as unknown as R2Bucket;
+    const { send, sign, signAsOwner, call, dana, lee, leaseId, sam, mailTo, base } = await setUp({
+      tools: { files },
+    });
+    const { id } = await send();
+    await call('update_lease', { leaseId, startsOn: '2027-02-15', endsOn: '2027-12-31' });
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    // #when
+    await signAsOwner(id).catch(() => {});
+    await finishWhatIsSigned(base);
+    isFull = false;
+    await finishWhatIsSigned(base);
+    // #then
+    const told = mailTo(sam.email).filter(({ subject }) => subject.startsWith('The new term'));
+    expect(told).toHaveLength(1);
   });
 
   it('goes on with another manager when whoever sent it is gone', async () => {

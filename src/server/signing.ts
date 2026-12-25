@@ -3,6 +3,7 @@ import { placeWords, unitWords } from '../shared/buildings.ts';
 import { daysAfter, longDate, MS_PER_DAY } from '../shared/dates.ts';
 import { dayOf } from '../shared/format.ts';
 import { firstNamesOf } from '../shared/letters.ts';
+import { toCents } from '../shared/money.ts';
 import type { Block, Paper } from '../shared/papers/paper.ts';
 import type { SignedAs } from '../shared/papers/pdf.ts';
 import { HOME_TIME_ZONE } from '../shared/report.ts';
@@ -210,7 +211,7 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
   const { now } = base;
   const { signing, signers, me } = await loadByLink(base, token);
   const { title, status, expiresAt, state, zip, senderName, senderEmail } = signing;
-  const isExpired = status === 'out' && expiresAt <= now.toISOString();
+  const isExpired = status === 'out' && expiresAt <= now.toISOString() && !hasEveryone(signers);
   return {
     title,
     content: JSON.parse(signing.paperJson) as Paper,
@@ -305,8 +306,9 @@ export async function signByLink(
 ): Promise<PaperToSign> {
   const parsed = Signature.safeParse(body);
   if (!parsed.success) throw new AppError('invalid_input', 'Type your name first, and tick the box.');
+  const { signing, signers, me } = await loadByLink(base, token);
+  if (!isTurnOf(me, signers)) throw tooLate();
   await requireDrawable(base, parsed.data.name);
-  const { signing, me } = await loadByLink(base, token);
   const change = {
     statements: [signStatement(base, me.id, parsed.data, origin)] as [D1PreparedStatement],
     refused: tooLate(),
@@ -418,10 +420,15 @@ export async function sendLink(
   const token = newToken();
   const hash = await hashToken(token);
   const link = new URL(`/sign/${token}`, base.settings.appUrl).toString();
-  await base.db
-    .prepare('UPDATE signers SET token_hash = ?, email = ? WHERE id = ? AND signed_at IS NULL')
-    .bind(hash, to, id)
+  const replaced = await base.db
+    .prepare(
+      'UPDATE signers SET token_hash = ?, email = ? WHERE id = ? AND signed_at IS NULL AND token_hash IS ?',
+    )
+    .bind(hash, to, id, tokenHash)
     .run();
+  if (replaced.meta.changes === 0) {
+    throw new AppError('conflict', 'This changed just now. Reload the page to see where it stands.');
+  }
   try {
     if (to !== null) await base.sendEmail(askEmail(signing, { name, email: to }, link));
   } catch (error) {
@@ -519,7 +526,7 @@ function notRenewedEmail({ settings }: Base, to: string, signing: SigningRow): E
     subject: t`The new term isn’t in your records yet`,
     ...letter(
       [
-        t`Everyone signed the renewal for ${place}, so it counts. But the lease in ypuf changed in the meantime, and the new term doesn’t fit it anymore. Open the lease and renew it there.`,
+        t`Everyone signed the renewal for ${place}, so it counts. But the lease in ypuf changed in the meantime, so the new term isn’t in there. Open the lease and check it.`,
       ],
       { url: new URL(`/leases/${signing.leaseId}`, settings.appUrl).toString(), label: t`Open it` },
     ),
@@ -653,13 +660,14 @@ async function finish(base: Base, loaded: Loaded): Promise<void> {
     result: null,
   };
   // First, so that a renewal still happens when this stops halfway and starts over an hour later.
-  await renewLease(ctx, signing);
+  const isInRecords = await renewLease(ctx, signing);
   try {
     await keepFile(base.files, file, bytes, () => applyChange(ctx, 'sign_paper', change, signing.clusterId));
   } catch (error) {
     if (error === isAlreadyDone) return;
     throw error;
   }
+  if (!isInRecords) await tellOwner(base, signing, (owner) => notRenewedEmail(base, owner, signing));
   await sendCopies(base, signing.id);
 }
 
@@ -705,16 +713,22 @@ export async function requireRenewable(
   await renewOperation().prepare(ctx, { leaseId, ...terms });
 }
 
-/** The signatures were the yes. When somebody renewed it by hand in the meantime, that stands. */
-async function renewLease(ctx: AccountContext, signing: SigningRow): Promise<void> {
-  const { leaseId, termsJson } = signing;
-  if (leaseId === null || termsJson === null) return;
+/** The signatures were the yes. Says whether the new term is in the records, also when somebody put it there by hand. */
+async function renewLease(ctx: AccountContext, { leaseId, termsJson }: SigningRow): Promise<boolean> {
+  if (leaseId === null || termsJson === null) return true;
+  const terms = Terms.parse(JSON.parse(termsJson));
   try {
-    await runOperation(ctx, renewOperation(), { leaseId, ...Terms.parse(JSON.parse(termsJson)) });
+    await runOperation(ctx, renewOperation(), { leaseId, ...terms });
+    return true;
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
-    if (error.code !== 'conflict')
-      await tellOwner(ctx, signing, (owner) => notRenewedEmail(ctx, owner, signing));
+    const same = await ctx.db
+      .prepare(
+        'SELECT 1 FROM leases WHERE renews_id = ? AND starts_on = ? AND ends_on IS ? AND rent_cents = ?',
+      )
+      .bind(leaseId, terms.startsOn, terms.endsOn, toCents(terms.rent))
+      .first();
+    return same !== null;
   }
 }
 

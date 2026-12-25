@@ -53,6 +53,14 @@ const SENT_LATELY = `
 const tooMany = () =>
   new AppError('limit_reached', `ypuf sends up to ${SENDS_A_DAY} papers a day to be signed. Try tomorrow.`);
 
+/** When no email went out, it isn't in the log and doesn't count toward the limit. */
+async function forgetSending(ctx: ClusterContext, operation: string, signingId: string): Promise<void> {
+  await ctx.db
+    .prepare('DELETE FROM activity_log WHERE operation = ? AND target_id = ? AND created_at = ?')
+    .bind(operation, signingId, ctx.now.toISOString())
+    .run();
+}
+
 const aDayBefore = (now: Date): string => new Date(now.getTime() - MS_PER_DAY).toISOString();
 
 const emails = z
@@ -96,7 +104,8 @@ export const signingNeeds: NeedSource = {
                 (SELECT name FROM signers WHERE signing_id = s.id AND declined_at IS NOT NULL) AS declinedBy
          FROM signings s
          WHERE s.cluster_id IN (${MINE})
-           AND (s.status = 'declined' OR (s.status = 'out' AND (s.expires_at <= ?2 OR (
+           AND (s.status = 'declined' OR (s.status = 'out' AND (
+             (s.expires_at <= ?2 AND EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL)) OR (
              EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND role = 'Landlord' AND email IS NULL
                        AND signed_at IS NULL)
              AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND role = 'Tenant'
@@ -255,6 +264,7 @@ export const signingOperations = [
               .prepare("UPDATE signings SET status = 'taken_back' WHERE id = ?")
               .bind(signingId)
               .run();
+            if (links.length === 0) await forgetSending(ctx, 'send_for_signing', signingId);
             throw new AppError(
               'unavailable',
               'The email didn’t go out, so nobody can sign it. Try again later.',
@@ -377,6 +387,8 @@ export const signingOperations = [
           try {
             links.push({ name: signer.name, link: await sendLink(ctx, signing, signer, to) });
           } catch (error) {
+            await forgetSending(ctx, 'send_signing_again', signingId);
+            if (error instanceof AppError) throw error;
             console.error('A link to sign did not go out', error instanceof Error ? error.name : 'unknown');
             throw new AppError(
               'unavailable',

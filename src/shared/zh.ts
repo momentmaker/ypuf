@@ -3100,8 +3100,8 @@ export const zh: Dictionary = {
       '{0} 签好了 {1} 的文件。你也签了就正式生效。',
     'Sign it': '去签字',
     'The new term isn’t in your records yet': '新租期还没有记进你的记录',
-    'Everyone signed the renewal for {0}, so it counts. But the lease in ypuf changed in the meantime, and the new term doesn’t fit it anymore. Open the lease and renew it there.':
-      '{0} 的续租文件大家都签好了，已经生效。但 ypuf 里的租约在这期间改过，新租期对不上了。请打开租约，在那里续租。',
+    'Everyone signed the renewal for {0}, so it counts. But the lease in ypuf changed in the meantime, so the new term isn’t in there. Open the lease and check it.':
+      '{0} 的续租文件大家都签好了，已经生效。但 ypuf 里的租约在这期间改过，所以新租期没有记进去。请打开租约看一下。',
     '{0} signature': '{0} 份签字',
     '{0} didn’t sign': '{0} 没有签',
     '{0} said no to the paper for {1}.': '{0} 不同意签 {1} 的文件。',
@@ -3120,6 +3120,7 @@ export const zh: Dictionary = {
     'Up to {0} people can sign a paper on a screen.': '一份文件最多可以有 {0} 个人在屏幕上签字。',
     'The email didn’t go out. A link they already have still works.':
       '邮件没有发出去。对方已有的链接仍然可用。',
+    'This changed just now. Reload the page to see where it stands.': '刚刚有变动。请刷新页面看看进展。',
     'The day to sign by is over already. Pick a later one.': '签字期限已经过了，请选一个更晚的日期。',
     'The rent has to be more than zero.': '房租必须大于零。',
     'Every tenant needs an email address, because the link goes there.':
