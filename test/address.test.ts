@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { homeAt, isSameAddress } from '../src/shared/address.ts';
+import { homeAt, isSameAddress, unitIn } from '../src/shared/address.ts';
 
 const at = (street: string, zip = '78664') => ({ street, zip });
 
@@ -59,5 +59,20 @@ describe('finding the home that a receipt is for', () => {
     ['the owner’s own house', { street: '9 Elsewhere Ln', zip: null }],
   ])('doesn’t guess with %s', (_, written) => {
     expect(homeAt(written, homes)).toBeUndefined();
+  });
+});
+
+describe('the unit in an address', () => {
+  const units = [{ name: 'A' }, { name: 'B' }, { name: 'Unit 12' }, { name: 'Garage apartment' }];
+
+  it.each([
+    ['118 Cedar Bend, Unit B', 'B'],
+    ['118 Cedar Bend Apt. b', 'B'],
+    ['118 Cedar Bend #12', 'Unit 12'],
+    ['118 Cedar Bend, Apto. A', 'A'],
+    ['118 Cedar Bend', undefined],
+    ['118 Cedar Bend, Unit C', undefined],
+  ])('is found by its name in “%s”', (written, expected) => {
+    expect(unitIn(written, units)?.name).toBe(expected);
   });
 });

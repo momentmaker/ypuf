@@ -86,6 +86,12 @@ export function longDay(date: string, today: string): string {
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;
 }
 
+/** With its year, for a day that somebody could take for another one. */
+export function wholeDay(date: string): string {
+  const { year, month, day } = parts(date);
+  return isEnglish() ? `${month} ${day}, ${year}` : dayElsewhere(date, true);
+}
+
 export const weekday = (date: string): string =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
 

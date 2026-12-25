@@ -1,6 +1,7 @@
 import { PAPER_FONT_PATHS } from '../shared/papers/font-paths.ts';
 import type { AccountContext, EmailMessage } from './context.ts';
 import type { DemoBase } from './demo/account.ts';
+import { OLD_LEASE_READ } from './demo/old-lease.ts';
 import { AppError } from './errors.ts';
 import { areaPath } from './government-rents.ts';
 import { askRentCast } from './rentcast.ts';
@@ -111,6 +112,7 @@ export function baseContext(
     sendToBucket: (request) => fetch(request),
     askWeather,
     ...readersWith(claudeKey, env.IMAGES),
+    ...(settings.isDemo && { readLease: async () => OLD_LEASE_READ }),
     askRents: rentKey ? (question) => askRentCast(rentKey, question) : null,
     ...pdfToolsWith(env),
     async readGovernmentRents(zip) {

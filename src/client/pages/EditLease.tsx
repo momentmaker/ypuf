@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
@@ -5,11 +6,12 @@ import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useRead } from '../data.ts';
+import { leaseFields, typedLease } from '../lease-draft.ts';
 import { namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Field } from '../ui/Field.tsx';
-import { LeaseForm, leaseFields, typedLease } from '../ui/LeaseForm.tsx';
+import { LeaseForm } from '../ui/LeaseForm.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
@@ -25,6 +27,7 @@ function EditLease({ lease }: { lease: LeaseDetail }) {
   const { id: leaseId, tenants, place, clusterId } = lease;
   const { canWrite, isAdmin } = useRole(clusterId);
   const navigate = useNavigate();
+  const [typed, setTyped] = useState(() => typedLease(lease));
   const here = { to: `/leases/${leaseId}`, label: namesOf(tenants) };
   if (!canWrite) {
     return (
@@ -36,24 +39,25 @@ function EditLease({ lease }: { lease: LeaseDetail }) {
   return (
     <Page title={t`Edit the lease`} subtitle={place} back={here}>
       <LeaseForm
-        start={typedLease(lease)}
+        typed={typed}
+        onChange={setTyped}
         save={t`Save`}
-        onSave={async (typed) => {
+        onSave={async () => {
           await op('update_lease', { leaseId, ...leaseFields(typed), rekeyedOn: typed.rekeyedOn || null });
           navigate(here.to);
         }}
-        more={({ rekeyedOn }, change) => (
+        more={
           <Field label={t`Locks changed on`}>
             {(ids) => (
               <input
                 {...ids}
                 type="date"
-                value={rekeyedOn}
-                onChange={(event) => change({ rekeyedOn: event.target.value })}
+                value={typed.rekeyedOn}
+                onChange={(event) => setTyped({ ...typed, rekeyedOn: event.target.value })}
               />
             )}
           </Field>
-        )}
+        }
       />
       {isAdmin && (
         <Section title={t`Delete it`}>

@@ -18,18 +18,13 @@ import { MailboxOnStrip } from '../street/scenes.tsx';
 import { isMailEmpty } from '../street/words.ts';
 import { AddReceipt } from '../ui/AddReceipt.tsx';
 import { DeleteFile } from '../ui/DeleteFile.tsx';
+import { DoubtMark } from '../ui/DoubtMark.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
-import {
-  DoubtMark,
-  OfferReading,
-  type Reader,
-  ReadingNote,
-  useReceiptReader,
-} from '../ui/ReceiptReading.tsx';
+import { OfferReading, type Reader, ReadingNote, useReceiptReader } from '../ui/ReceiptReading.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SplitPayment } from '../ui/SplitPayment.tsx';

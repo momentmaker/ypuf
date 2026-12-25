@@ -1,95 +1,52 @@
-import { type FormEvent, type ReactNode, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { ordinal } from '../../shared/dates.ts';
-import type { Lease, Tenant } from '../../shared/records.ts';
+import type { LeaseField } from '../../shared/lease-reading.ts';
 import { t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
-import { typedPrice } from '../rent.ts';
+import { type Found, newTenant, type TypedLease, type TypedTenant } from '../lease-draft.ts';
+import { DoubtMark } from './DoubtMark.tsx';
 import { Field, Problem } from './Field.tsx';
-
-interface TypedTenant {
-  key: string;
-  name: string;
-  email: string;
-  phone: string;
-}
-
-/** A lease as it is being typed. Empty text means not filled in. */
-export interface TypedLease {
-  tenants: TypedTenant[];
-  startsOn: string;
-  endsOn: string;
-  rent: string;
-  dueDay: string;
-  graceDays: string;
-  deposit: string;
-  rekeyedOn: string;
-  notes: string;
-}
-
-const newTenant = (): TypedTenant => ({ key: crypto.randomUUID(), name: '', email: '', phone: '' });
-
-export const emptyLease = (): TypedLease => ({
-  tenants: [newTenant()],
-  startsOn: '',
-  endsOn: '',
-  rent: '',
-  dueDay: '1',
-  graceDays: '3',
-  deposit: '',
-  rekeyedOn: '',
-  notes: '',
-});
-
-export const typedLease = (lease: Lease): TypedLease => ({
-  tenants: lease.tenants.map(({ name, email, phone }) => ({
-    ...newTenant(),
-    name,
-    email: email ?? '',
-    phone: phone ?? '',
-  })),
-  startsOn: lease.startsOn,
-  endsOn: lease.endsOn ?? '',
-  rent: lease.rent,
-  dueDay: String(lease.dueDay),
-  graceDays: String(lease.graceDays),
-  deposit: lease.deposit === '0.00' ? '' : lease.deposit,
-  rekeyedOn: lease.rekeyedOn ?? '',
-  notes: lease.notes ?? '',
-});
-
-const textOrNull = (typed: string) => typed.trim() || null;
-
-export function leaseFields(typed: TypedLease) {
-  return {
-    tenants: typed.tenants.map(
-      ({ name, email, phone }): Tenant => ({ name, email: textOrNull(email), phone: textOrNull(phone) }),
-    ),
-    startsOn: typed.startsOn,
-    endsOn: textOrNull(typed.endsOn),
-    rent: typedPrice(typed.rent, 'rent'),
-    dueDay: Number(typed.dueDay),
-    graceDays: Number(typed.graceDays),
-    deposit: typed.deposit.trim() === '' ? '0.00' : typedPrice(typed.deposit, 'deposit'),
-    notes: textOrNull(typed.notes),
-  };
-}
 
 const DUE_DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
 
 interface LeaseFormProps {
-  start: TypedLease;
+  typed: TypedLease;
+  onChange: (typed: TypedLease) => void;
   save: string;
-  onSave: (typed: TypedLease) => Promise<unknown>;
+  onSave: () => Promise<unknown>;
+  /** What the lease itself says about each field, once ypuf has read it. */
+  found?: Partial<Record<LeaseField, Found>>;
+  /** Opens the lease at that page. */
+  linkTo?: (page: number) => string | undefined;
   /** What comes before the tenants, such as which rental it is for. */
   children?: ReactNode;
   /** Fields that only one of the two forms has, at the end. */
-  more?: (typed: TypedLease, change: (part: Partial<TypedLease>) => void) => ReactNode;
+  more?: ReactNode;
 }
 
-export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProps) {
-  const [typed, setTyped] = useState(start);
-  const saving = useAction(() => onSave(typed));
-  const change = (part: Partial<TypedLease>) => setTyped((all) => ({ ...all, ...part }));
+export function LeaseForm(props: LeaseFormProps) {
+  const { typed, onChange, save, onSave, found = {}, linkTo, children, more } = props;
+  const saving = useAction(onSave);
+  const change = (part: Partial<TypedLease>) => onChange({ ...typed, ...part });
+  const from = (field: LeaseField) => {
+    const about = found[field];
+    if (!about) return {};
+    const { page, doubt } = about;
+    const link = page === undefined ? undefined : linkTo?.(page);
+    return {
+      className: doubt ? 'doubtful' : '',
+      aside: (
+        <>
+          {link && (
+            <a href={link} target="_blank" rel="noreferrer" className="soft">
+              {t`Page ${page ?? 0}`}
+            </a>
+          )}
+          <DoubtMark doubt={doubt} />
+        </>
+      ),
+    };
+  };
   const typeInto = (part: Exclude<keyof TypedLease, 'tenants'>) => ({
     value: typed[part],
     onChange: (event: { target: { value: string } }) => change({ [part]: event.target.value }),
@@ -101,17 +58,17 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
   return (
     <form className="form narrow" onSubmit={submit}>
       {children}
-      <Tenants tenants={typed.tenants} onChange={(tenants) => change({ tenants })} />
+      <Tenants tenants={typed.tenants} from={from('tenants')} onChange={(tenants) => change({ tenants })} />
       <div className="form-row">
-        <Field label={t`First day of the lease`}>
+        <Field label={t`First day of the lease`} {...from('startsOn')}>
           {(ids) => <input {...ids} {...typeInto('startsOn')} type="date" required />}
         </Field>
-        <Field label={t`Last day`} hint={t`Leave empty if it’s month to month.`}>
+        <Field label={t`Last day`} hint={t`Leave empty if it’s month to month.`} {...from('endsOn')}>
           {(ids) => <input {...ids} {...typeInto('endsOn')} type="date" min={typed.startsOn} />}
         </Field>
       </div>
       <div className="form-row">
-        <Field label={t`Rent a month`}>
+        <Field label={t`Rent a month`} {...from('rent')}>
           {(ids) => (
             <input
               {...ids}
@@ -123,7 +80,7 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
             />
           )}
         </Field>
-        <Field label={t`Deposit you hold`}>
+        <Field label={t`Deposit you hold`} {...from('deposit')}>
           {(ids) => (
             <input
               {...ids}
@@ -136,7 +93,7 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
         </Field>
       </div>
       <div className="form-row">
-        <Field label={t`Rent is due on the`}>
+        <Field label={t`Rent is due on the`} {...from('dueDay')}>
           {(ids) => (
             <select {...ids} {...typeInto('dueDay')}>
               {DUE_DAYS.map((day) => (
@@ -147,11 +104,11 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
             </select>
           )}
         </Field>
-        <Field label={t`Days before you call it late`}>
+        <Field label={t`Days before you call it late`} {...from('graceDays')}>
           {(ids) => <input {...ids} {...typeInto('graceDays')} type="number" min={0} max={28} required />}
         </Field>
       </div>
-      {more?.(typed, change)}
+      {more}
       <Field label={t`Notes`}>{(ids) => <textarea {...ids} {...typeInto('notes')} maxLength={5000} />}</Field>
       <Problem error={saving.error} />
       <div className="form-actions">
@@ -163,13 +120,13 @@ export function LeaseForm({ start, save, onSave, children, more }: LeaseFormProp
   );
 }
 
-function Tenants({
-  tenants,
-  onChange,
-}: {
+interface TenantsProps {
   tenants: TypedTenant[];
+  from: { className?: string; aside?: ReactNode };
   onChange: (tenants: TypedTenant[]) => void;
-}) {
+}
+
+function Tenants({ tenants, from, onChange }: TenantsProps) {
   const change = (key: string, part: Partial<TypedTenant>) =>
     onChange(tenants.map((tenant) => (tenant.key === key ? { ...tenant, ...part } : tenant)));
   return (
@@ -177,7 +134,7 @@ function Tenants({
       <legend className="unseen">{t`Tenants`}</legend>
       {tenants.map((tenant, i) => (
         <div key={tenant.key} className="form-row">
-          <Field label={i === 0 ? t`Tenant` : t`And`}>
+          <Field label={i === 0 ? t`Tenant` : t`And`} {...(i === 0 ? from : {})}>
             {(ids) => (
               <input
                 {...ids}

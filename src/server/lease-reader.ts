@@ -1,9 +1,11 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
+import { daysBetween, monthsAfter } from '../shared/dates.ts';
 import { readAmount } from '../shared/format.ts';
 import { LEASE_FIELDS, type LeaseField, type LeaseRead } from '../shared/lease-reading.ts';
 import { AMOUNT_PATTERN, fromCents, toCents } from '../shared/money.ts';
 import type { Tenant } from '../shared/records.ts';
+import { dollarsInWords } from '../shared/spelled-out.ts';
 import { oneLine, type Picture, readPicture } from './picture-reader.ts';
 
 /** One PDF, or photos of the pages in their order. */
@@ -41,7 +43,9 @@ const Answer = z.object({
   ),
   first_day: z.string().nullable(),
   last_day: z.string().nullable(),
+  term_months: z.number().int().nullable(),
   rent: z.string().nullable(),
+  rent_in_words: z.string().nullable(),
   due_day: z.number().int().nullable(),
   last_day_on_time: z.number().int().nullable(),
   security_deposit: z.string().nullable(),
@@ -66,7 +70,9 @@ Fields:
 - tenants: every adult who rents the home and signs as a tenant, in the order of the lease. Not the landlord, a manager, a guarantor, an emergency contact, or children who live there. name: first and last name in normal capitals, such as "Marcus Bell". email and phone: only their own, or null.
 - first_day: the first day of the lease term, as YYYY-MM-DD. Not the day it was signed, and not an earlier day when they may move in.
 - last_day: the last day of the term, as YYYY-MM-DD. Null if it goes from month to month from the start.
+- term_months: how many months the lease says the term has, in its own words, such as 12 for "one year" or "twelve (12) months". Don't work it out from the days. Null if it doesn't say.
 - rent: the full rent for one month, in US dollars as plain digits with a dot, such as "1850.00". Not a prorated month. When the rent changes during the term, the one that applies today. If the term is over, the last one, and if it hasn't begun, the first one.
+- rent_in_words: the words next to that rent when the lease also spells it out, such as "one thousand eight hundred fifty dollars". Copy them letter by letter, also when they don't match the digits. Null if it isn't spelled out.
 - due_day: the day of the month when rent is due, from 1 to 31.
 - last_day_on_time: the last day of the month when rent can be paid without a late charge. For "late if not received by the 3rd" it is 3. For "a late charge after the 5th" it is 5. Null if the lease doesn't say.
 - security_deposit: the security deposit that has to be returned, in the same form as rent. "0.00" if the lease says there is none.
@@ -122,7 +128,10 @@ function toRead(answer: LeaseAnswer): Omit<LeaseRead, 'leftOut'> {
   const startsOn = dayIn(answer.first_day);
   const lastDay = dayIn(answer.last_day);
   const endsOn = lastDay !== null && startsOn !== null && lastDay < startsOn ? null : lastDay;
-  if (endsOn !== lastDay) unsure.add('endsOn');
+  if (endsOn !== lastDay || isOtherTerm(answer.term_months, startsOn, endsOn)) unsure.add('endsOn');
+  const rent = amountIn(answer.rent) || null;
+  const inWords = dollarsInWords(answer.rent_in_words ?? '');
+  if (inWords !== null && rent !== null && inWords !== Math.floor(toCents(rent) / 100)) unsure.add('rent');
   const dueDay = answer.due_day;
   const isUsualDueDay = dueDay !== null && dueDay >= 1 && dueDay <= LAST_DUE_DAY;
   const [security, pet] = [amountIn(answer.security_deposit), amountIn(answer.pet_deposit)];
@@ -131,7 +140,7 @@ function toRead(answer: LeaseAnswer): Omit<LeaseRead, 'leftOut'> {
     tenants: answer.tenants.slice(0, MOST_TENANTS).flatMap(tenantFrom),
     startsOn,
     endsOn,
-    rent: amountIn(answer.rent) || null,
+    rent,
     dueDay: isUsualDueDay ? dueDay : null,
     graceDays: isUsualDueDay ? graceIn(answer.last_day_on_time, dueDay) : null,
     deposit: security === null ? null : fromCents(toCents(security) + toCents(pet ?? '0.00')),
@@ -142,6 +151,14 @@ function toRead(answer: LeaseAnswer): Omit<LeaseRead, 'leftOut'> {
     pages: pagesFrom(answer.pages),
     unsure: LEASE_FIELDS.filter((field) => unsure.has(field)),
   };
+}
+
+/** A term can start in the middle of a month, so only half a month or more is a contradiction. */
+const MOST_DAYS_OFF = 15;
+
+function isOtherTerm(months: number | null, startsOn: string | null, endsOn: string | null): boolean {
+  if (months === null || startsOn === null || endsOn === null) return false;
+  return Math.abs(daysBetween(monthsAfter(startsOn, months), endsOn)) > MOST_DAYS_OFF;
 }
 
 const dayIn = (written: string | null): string | null => z.iso.date().safeParse(written).data ?? null;

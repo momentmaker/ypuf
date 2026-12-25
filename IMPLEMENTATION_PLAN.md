@@ -105,7 +105,11 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 Owner (2026-12-25): "ooo i like them all". In this order, after signing.
 
-1. **Read my old lease.** Upload a signed lease, and Claude fills in the tenants, dates, rent, deposit, and pet rules, for the owner to check. The same reader, yes, and monthly limit as for receipts.
+1. **Read my old lease.** Built 2026-12-25, not live yet. On the new-lease page, a PDF or photos of the pages fill in the tenants, dates, rent, days of grace, deposit, and notes (`src/server/lease-reader.ts`), with the page of each answer.
+   - **The yes is for one lease.** Picking the file is the yes, and it says first that the whole lease goes to Claude. A yes for receipts doesn't cover it. It counts with the receipts (`0037_lease_reading.sql`).
+   - **Private numbers:** Claude is told to leave out IDs, birthdays, bank numbers, and children's names. ypuf also drops any note with a long number. What was read isn't kept anywhere but in the form.
+   - **What the lease says twice:** ypuf itself compares the rent in digits and in words, and the length of the term with its dates.
+   - **Tried on made-up leases:** seven pages with an addendum that changes the rent, a crooked scan and photos of it, a locked PDF, a form filled in by hand, one in Spanish, and one that contradicts itself. All fields were right. Not tried on a real lease, because that would send a tenant's details to Claude, so the owner has to ask for it.
 2. **The law changed.** The owner said yes. A monthly job on GitHub downloads the chapters that the papers rely on (tcss.legis.texas.gov, and ecfr.gov for lead paint), takes out the sections, and compares them word for word with the ones that were read for `PAPERS_CHECKED_ON`. A change opens an issue with the old and new wording and the papers that use it. No AI, no cost. Try first whether the legislature's site answers GitHub's computers. It can't see court rulings or city rules.
 3. **Move-in day in one go.** Which papers this tenant needs, all signed in one sitting, and what is still missing. Needs signing.
 4. **Apply from the yard sign.** One QR code for each rental or unit, for good. It follows the ad and not whether someone lives there: when no ad is up, it says that the home isn't for rent now, never why.

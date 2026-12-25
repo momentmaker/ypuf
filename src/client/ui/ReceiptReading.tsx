@@ -4,10 +4,8 @@ import type { ListedFile } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { type ApiError, op } from '../api.ts';
 import { asApiError, useAction, useRead } from '../data.ts';
-import type { Doubt } from '../receipt-draft.ts';
 import { tx } from '../rich.tsx';
 import { Problem } from './Field.tsx';
-import { LitWindow } from './Icon.tsx';
 import { Section } from './Section.tsx';
 
 const choose = (isOn: boolean) => op('set_receipt_reading', { isOn });
@@ -58,6 +56,7 @@ export function ReadingChoice() {
         {t`Read them and fill in the form`}
       </label>
       <p className="hint">{t`Each receipt in your mailbox, and each label you take a photo of for the house book, goes to Claude, an AI made by Anthropic, which doesn’t train on it. You look over what it found before it counts.`}</p>
+      <p className="hint">{t`A lease is only read when you pick one and ask for it.`}</p>
       {isOn && left !== null && perMonth !== null && (
         <p className="hint">{tx`${left} of ${perMonth} left this month.`}</p>
       )}
@@ -164,17 +163,4 @@ function wordsFor({ problem }: ReceiptRead, hasDoubts: boolean): string {
   return hasDoubts
     ? t`Filled in from the receipt. Check what’s marked, then file it.`
     : t`Filled in from the receipt. Look it over, then file it.`;
-}
-
-const DOUBT_WORDS: Record<Doubt, string> = { check: t`Check this`, missing: t`Couldn’t find it` };
-
-/** Sits in the label, so that a screen reader says it, too. */
-export function DoubtMark({ doubt }: { doubt: Doubt | undefined }) {
-  if (!doubt) return null;
-  return (
-    <span className="doubt">
-      <LitWindow />
-      {DOUBT_WORDS[doubt]}
-    </span>
-  );
 }

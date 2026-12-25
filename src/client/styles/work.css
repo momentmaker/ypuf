@@ -1055,6 +1055,38 @@ form + .section,
   gap: 12px;
 }
 
+.field-aside {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  /* Two fields share a line there, so what belongs to one goes below it. */
+  .field:has(> .with-doubt > .field-aside) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .field > .with-doubt:has(> .field-aside) {
+    display: contents;
+  }
+
+  .field .field-aside {
+    order: 1;
+    margin-top: 5px;
+  }
+
+  .field .field-aside ~ .hint,
+  .field > .with-doubt ~ .hint {
+    order: 2;
+  }
+}
+
 .doubt {
   display: inline-flex;
   align-items: center;

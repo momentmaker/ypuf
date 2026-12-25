@@ -22,7 +22,9 @@ const OLD_LEASE = {
   ],
   first_day: '2019-02-01',
   last_day: '2021-01-31',
+  term_months: 24,
   rent: '1825.00',
+  rent_in_words: null,
   due_day: 1,
   last_day_on_time: 5,
   security_deposit: '1795.00',
@@ -144,6 +146,25 @@ describe('reading a lease', () => {
       'rent',
       'graceDays',
     ]);
+  });
+
+  it.each([
+    [
+      'the rent in words is another one',
+      { rent_in_words: 'one thousand seven hundred twenty-five dollars' },
+      ['rent'],
+    ],
+    [
+      'the rent in words is the same',
+      { rent_in_words: 'One Thousand Eight Hundred Twenty-Five Dollars' },
+      [],
+    ],
+    ['the term is longer than its dates', { term_months: 36 }, ['endsOn']],
+    ['the term is as long as its dates', { term_months: 24 }, []],
+    ['the term is a few days off', { first_day: '2019-02-03' }, []],
+    ['it doesn’t say how long the term is', { term_months: null }, []],
+  ])('compares what the lease says twice: %s', async (_what, answer, expected) => {
+    expect((await reading(answer)).read.unsure).toEqual(expected);
   });
 
   it('makes nothing of an empty form', async () => {

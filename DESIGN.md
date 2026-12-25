@@ -233,6 +233,9 @@ A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wid
 ### Flagged words
 `mark` points out words to change: the `--selected` tint with a 2px `--danger` underline. A list beside it always says which words, why, and what to write instead, so the color is never the only sign.
 
+### Filled in from paper
+When ypuf reads a lease or a receipt, the form looks the same, and every answer can be checked. A `Field` takes an `aside`: a link to the page that says so, and a lit window with "Check this" or "Couldn't find it". Those fields get the `--selected` tint. Next to the label on a computer, below the field on a phone. The marks go once somebody changes the answer.
+
 ### Confirm
 `Confirm` opens a dialog that says what is lost. Use it only for what can't be undone; otherwise finish the action and offer Undo.
 

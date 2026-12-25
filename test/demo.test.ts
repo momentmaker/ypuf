@@ -4,6 +4,7 @@ import madeUpHomes from '../scripts/counties/made-up.example.json';
 import { type MadeUpHome, madeUpSql } from '../scripts/counties/made-up.ts';
 import type { DemoBase } from '../src/server/demo/account.ts';
 import { removeOldGuests } from '../src/server/demo/guests.ts';
+import { OLD_LEASE_READ } from '../src/server/demo/old-lease.ts';
 import { refreshSample } from '../src/server/demo/sample.ts';
 import { openStage } from '../src/server/demo/stage.ts';
 import { firstDayOfBooks } from '../src/server/demo/year.ts';
@@ -15,6 +16,7 @@ import type { WeekReport } from '../src/shared/report.ts';
 import type { TaxOverview } from '../src/shared/taxes.ts';
 import { connectAgent } from './agent.ts';
 import { browser, sentEmails } from './browser.ts';
+import { ownLease } from './own-pdfs.ts';
 import { pictureOf } from './samples.ts';
 import { contextFor, createUser, PAINT_READ } from './support.ts';
 
@@ -174,6 +176,25 @@ describe('a visitor', () => {
     // #then
     expect(files).toMatchObject([{ read: { vendor: 'Hill Country Paint', amount: '86.42' } }]);
     expect(answer).toEqual({ reading: null });
+  });
+
+  it('has a made-up lease read, and sends it nowhere', async () => {
+    // #given
+    const { visitor } = await visit();
+    const clusterId = await clusterOf(visitor);
+    const { body: link } = await visitor.op('create_upload', {
+      clusterId,
+      kind: 'document',
+      name: 'Old lease',
+    });
+    const sent = await visitor.fetch(link.uploadUrl, { method: 'PUT', body: await ownLease() });
+    const { id } = await sent.json<{ id: string }>();
+
+    // #when
+    const { body: read } = await visitor.op('read_lease', { fileIds: [id] });
+
+    // #then
+    expect(read).toEqual(OLD_LEASE_READ);
   });
 
   it('has nothing that points back to the sample', async () => {

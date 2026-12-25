@@ -1,0 +1,19 @@
+.read-lease {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 720px;
+  margin-bottom: 36px;
+  padding: 24px 26px;
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.read-lease h2 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.read-lease .button {
+  margin-top: 6px;
+}

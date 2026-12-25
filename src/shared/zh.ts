@@ -1751,8 +1751,6 @@ export const zh: Dictionary = {
     '{0} once you connect it. What it reads goes to the company that makes it, and their privacy policy covers it from there. Settings cuts it off at once.':
       '{0}在你连接之后。它读到的内容会传到开发它的公司，之后就按那家公司的隐私政策处理。在设置里可以马上断开。',
     'Anthropic,': 'Anthropic，',
-    '{0} if you let ypuf read receipts and labels, or someone you share your rentals with does. Its AI, Claude, gets a copy of each receipt in the mailbox, each photo of a label for the house book, and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until one of you turns it on. If you say no, the ones you add are never sent.':
-      '{0}前提是你或跟你共享出租房的人让 ypuf 读收据。它的 AI Claude 会收到信箱里每张收据、每张房屋手册里的标签照片的副本和当天的日期。照片里不带拍摄地点。Anthropic 不得拿它来训练，通常会在 30 天内删除。你们当中有人打开之前，它一直是关着的。如果你选了不用，你添加的收据绝不会发出去。',
     'Your AI,': '你的 AI，',
     '{0} if you set up backups.': '{0}如果你设置了备份。',
     'Your own storage,': '你自己的存储，',
@@ -3190,6 +3188,41 @@ export const zh: Dictionary = {
     '{0} of {1} files didn’t arrive. {2}': '{1} 个文件里有 {0} 个没有传上来。{2*}',
     Deleted: '已删除',
     'Pick several': '选择多个',
+    'Page {0}': '第 {0} 页',
+    'ypuf couldn’t make this one out, so type it in yourself. The file goes with the lease anyway.':
+      'ypuf 看不清这一份，请自己填写。文件仍会和租约放在一起。',
+    'This one is too long for ypuf to read, so type it in yourself. The file goes with the lease anyway.':
+      '这一份太长，ypuf 读不了，请自己填写。文件仍会和租约放在一起。',
+    'Filled in from your lease. Look it over, then add it.': '已按你的租约填好。请核对，然后添加。',
+    'The lease is for {0}, which isn’t one of your rentals here. Check which one you picked.':
+      '租约上的地址是 {0}，不在你这里的出租房里。请看看你选的是哪一处。',
+    'It ended on {0}. If they still live there, it goes on from month to month. Check that the rent is what they pay now.':
+      '它已在{0}到期。如果他们还住在那里，租约就按月延续。请确认租金是他们现在付的数目。',
+    'They still live there': '他们还住在那里',
+    'It’s for {0}, so that’s the one picked now.': '这份租约是 {0} 的，所以现在选的是那一处。',
+    'The deposit is {0} and {1} for a pet. You hold both until they leave.':
+      '押金是 {0}，另有宠物押金 {1}。两笔都由你保管到他们搬走。',
+    'ypuf didn’t look at the last {0} pages.': '最后 {0} 页 ypuf 没有看。',
+    'Up to {0} photos. Leave out pages without names, dates, or amounts.':
+      '最多 {0} 张照片。没有姓名、日期或金额的页可以不拍。',
+    'Read a signed lease': '读取已签的租约',
+    'Have a signed lease already?': '已经有签好的租约了吗？',
+    'Add the PDF, or photos of its pages, and ypuf fills this in. You look it over before it counts.':
+      '添加 PDF 或各页的照片，ypuf 会帮你填好。你核对之后才算数。',
+    'The whole lease goes to Claude, an AI made by Anthropic, which doesn’t train on it. ypuf only takes what this form asks for, and leaves out ID, birthday, and bank numbers.':
+      '整份租约会发给 Anthropic 的 AI Claude，它不会拿来训练。ypuf 只取这张表要填的内容，不取证件、生日和银行号码。',
+    'ypuf has read all it can for you this month. It goes on next month.':
+      'ypuf 这个月能帮你读的已经读完了，下个月继续。',
+    'Reading your lease… about 20 seconds': '正在读取租约… 大约 20 秒',
+    'Read another one': '换一份来读',
+    'A lease is only read when you pick one and ask for it.': '租约只有在你选了一份并要求读取时才会读。',
+    'The demo has a made-up lease to try. Claude read it once before, and nothing goes out from here.':
+      '演示里有一份虚构的租约可以试。Claude 之前读过一次，这里不会往外发任何东西。',
+    'Reading the lease…': '正在读取租约…',
+    'Read the made-up lease': '读取这份虚构的租约',
+    'Read my lease': '读取我的租约',
+    '{0} if you let ypuf read receipts and labels, or someone you share your rentals with does. Its AI, Claude, gets a copy of each receipt in the mailbox, each photo of a label for the house book, and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until one of you turns it on. If you say no, the ones you add are never sent. A signed lease is different: it goes there whole, with everything that’s in it, and only when somebody picks one and asks ypuf to read it.':
+      '{0}前提是你或跟你共享出租房的人让 ypuf 读收据。它的 AI Claude 会收到信箱里每张收据、每张房屋手册里的标签照片的副本和当天的日期。照片里不带拍摄地点。Anthropic 不得拿它来训练，通常会在 30 天内删除。你们当中有人打开之前，它一直是关着的。如果你选了不用，你添加的收据绝不会发出去。已签的租约不一样：整份连同里面的所有内容都会发过去，但只有在有人选了一份并让 ypuf 读取时才会发。',
     'Add its receipt': '添加收据',
     'Sending the receipt…': '正在上传收据…',
     'your mailbox': '你的信箱',
@@ -3659,6 +3692,10 @@ export const zh: Dictionary = {
     'Put back {0}': '放回 {0}',
     'Delete {0} for good': '永久删除 {0}',
     'Up to {0} files can be downloaded at a time.': '一次最多下载 {0} 个文件。',
+    'Attach a file to one expense, one property, one repair, or one lease.':
+      '一个文件只能附在一笔支出、一处房产、一项维修或一份租约上。',
+    'Add one PDF, or photos of the pages.': '请添加一个 PDF，或各页的照片。',
+    'This ypuf isn’t set up to read leases.': '这个 ypuf 没有设置读取租约。',
     'Delete document {0}': '删除文件 {0}',
     'Add receipt {0}, emailed by {1}': '添加收据 {0}，由 {1} 用邮件发来',
     'Change the house rules': '修改家规',

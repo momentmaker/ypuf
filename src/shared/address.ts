@@ -31,6 +31,7 @@ const SHORT_FORMS: Record<string, string> = {
   southwest: 'sw',
   apartment: 'unit',
   apt: 'unit',
+  apto: 'unit',
   suite: 'unit',
   ste: 'unit',
 };
@@ -57,6 +58,17 @@ const withoutUnit = (short: string) => short.replace(/ unit .*$/, '');
 /** Whether a whole address, with its city, is at this street and number, whichever unit it names. */
 export function isOnPremises(address: string, street: string): boolean {
   return `${shorten(address)} `.startsWith(`${withoutUnit(shorten(street))} `);
+}
+
+/** Which of a building's units an address names, such as the one called "B" in "118 Cedar Bend, Apt. B". */
+export function unitIn<Unit extends { name: string }>(
+  written: string,
+  units: readonly Unit[],
+): Unit | undefined {
+  const [, named] = / unit (.+)$/.exec(shorten(written)) ?? [];
+  return named === undefined
+    ? undefined
+    : units.find(({ name }) => shorten(name).replace(/^unit /, '') === named);
 }
 
 /** Leaves the street's own name alone, such as 100 Round Rock Ave. */
