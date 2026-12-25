@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import {
   type Box,
   FACT_IDS,
@@ -12,8 +12,9 @@ import {
   type SignerPlace,
 } from '../../shared/own-papers.ts';
 import { plural, t } from '../../shared/translate.ts';
-import { op } from '../api.ts';
-import { useAction, useRead } from '../data.ts';
+import { type ApiError, op } from '../api.ts';
+import { asApiError, refresh, useAction, useRead } from '../data.ts';
+import { LatestSaver } from '../latest-saver.ts';
 import { copyOf, movedBy, nameOfBox, newBox, SIGNERS, sizedBy, TOOLS, type Tool } from '../own-boxes.ts';
 import type { OpenPdf, PdfPage } from '../pdf-viewer.ts';
 import { suggestBoxes } from '../suggest-boxes.ts';
@@ -28,45 +29,42 @@ import './own-paper.css';
 /** Where the owner says once what goes where on a PDF of their own. */
 export function OwnPaperBoxesPage() {
   const { ownPaperId = '' } = useParams();
+  const { search } = useLocation();
   const { data: own, error, reload } = useRead('get_own_paper', { ownPaperId });
   if (error && !own) return <Failed error={error} onRetry={reload} />;
   return (
     <Page
       title={t`What goes where`}
       {...(own && { subtitle: own.name })}
-      back={{ to: `/papers/own/${ownPaperId}`, label: own?.name ?? t`Papers` }}
+      back={{ to: `/papers/own/${ownPaperId}${search}`, label: own?.name ?? t`Papers` }}
     >
       {own && <Editor key={own.id} own={own} />}
     </Page>
   );
 }
 
-const SAVED_AFTER_MS = 700;
-
-/** Saves a moment after the last change, and right away when somebody leaves. */
-function useSaved(ownPaperId: string, boxes: Box[]) {
-  const save = useAction((next: Box[]) => op('save_own_paper', { ownPaperId, boxes: next }));
-  const saved = useRef(boxes);
-  const waiting = useRef<Box[] | null>(null);
-  const { run } = save;
-  const runNow = useRef(run);
-  runNow.current = run;
-  useEffect(() => {
-    if (boxes === saved.current) return;
-    waiting.current = boxes;
-    const timer = setTimeout(async () => {
-      waiting.current = null;
-      if (await runNow.current(boxes)) saved.current = boxes;
-    }, SAVED_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, [boxes]);
+/** Saves by itself, and says how that is going. */
+function useSaver(ownPaperId: string) {
+  const [error, setError] = useState<ApiError | null>(null);
+  const [isSaved, setSaved] = useState(true);
+  const [saver] = useState(() => {
+    const one: LatestSaver<Box[]> = new LatestSaver<Box[]>(
+      (boxes) => op('save_own_paper', { ownPaperId, boxes }),
+      (failure) => {
+        setSaved(one.isSaved);
+        setError(failure === null ? null : asApiError(failure));
+      },
+    );
+    return one;
+  });
+  // Whoever leaves with the back button still has everything saved, and the next page shows it.
   useEffect(
     () => () => {
-      if (waiting.current) op('save_own_paper', { ownPaperId, boxes: waiting.current }).catch(console.error);
+      saver.flush().then(refresh, console.error);
     },
-    [ownPaperId],
+    [saver],
   );
-  return { ...save, isSaved: !save.isBusy && boxes === saved.current };
+  return { saver, error, isSaved };
 }
 
 const ruler = () => {
@@ -77,22 +75,35 @@ const ruler = () => {
 
 function Editor({ own }: { own: OwnPaperDetail }) {
   const { id: ownPaperId, fileId } = own;
-  const { state } = useLocation();
+  const { state, search } = useLocation();
   const isLocked = (state as { isLocked?: boolean } | null)?.isLocked === true;
   const [boxes, setBoxes] = useState<Box[]>(own.boxes);
   const [found, setFound] = useState<number | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const saving = useSaved(ownPaperId, boxes);
+  const { saver, error, isSaved } = useSaver(ownPaperId);
+  const navigate = useNavigate();
+  const latest = useRef(boxes);
+  const change = (next: Box[]) => {
+    latest.current = next;
+    setBoxes(next);
+    saver.change(next);
+  };
   const selected = boxes.find(({ id }) => id === selectedId);
-  const change = (next: Box) => setBoxes((all) => all.map((one) => (one.id === next.id ? next : one)));
+  const isFull = boxes.length >= MOST_BOXES;
+  const changeOne = (next: Box) => change(latest.current.map((one) => (one.id === next.id ? next : one)));
   const add = (box: Box) => {
-    setBoxes((all) => [...all, box]);
+    if (isFull) return;
+    change([...latest.current, box]);
     setSelectedId(box.id);
     setTool(null);
   };
+  const leave = useAction(async () => {
+    await saver.flush();
+    navigate(`/papers/own/${ownPaperId}${search}`);
+  });
   const remove = (id: string) => {
-    setBoxes((all) => all.filter((one) => one.id !== id));
+    change(latest.current.filter((one) => one.id !== id));
     setSelectedId(null);
   };
   const guess = async (pdf: OpenPdf) => {
@@ -101,7 +112,7 @@ function Editor({ own }: { own: OwnPaperDetail }) {
     const guesses = suggestBoxes(pages, ruler());
     setFound(guesses.length);
     // Whoever was quicker than the guessing keeps what they placed.
-    setBoxes((all) => (all.length > 0 ? all : guesses));
+    if (latest.current.length === 0 && guesses.length > 0) change(guesses);
   };
   if (fileId === null) {
     return <p>{t`The PDF of this paper isn’t back from the backup yet.`}</p>;
@@ -129,7 +140,7 @@ function Editor({ own }: { own: OwnPaperDetail }) {
               type="button"
               className="own-tool"
               aria-pressed={tool === one}
-              disabled={boxes.length >= MOST_BOXES}
+              disabled={isFull}
               onClick={() => setTool(tool === one ? null : one)}
             >
               {TOOLS[one]}
@@ -137,13 +148,13 @@ function Editor({ own }: { own: OwnPaperDetail }) {
           ))}
         </div>
         <span className="own-saved soft" role="status">
-          {tool ? t`Tap where it goes` : saving.isSaved ? t`Saved` : t`Saving…`}
+          {tool ? t`Tap where it goes` : isSaved ? t`Saved` : t`Saving…`}
         </span>
-        <Link to={`/papers/own/${ownPaperId}`} className="button">
+        <button type="button" className="button" disabled={leave.isBusy} onClick={() => leave.run()}>
           {t`Done`}
-        </Link>
+        </button>
       </div>
-      <Problem error={saving.error} />
+      <Problem error={error} />
       <div className="own-editor">
         <PdfPages startsBig url={fileUrl(fileId)} onOpen={(pdf) => void guess(pdf).catch(console.error)}>
           {(index, page) => (
@@ -155,7 +166,7 @@ function Editor({ own }: { own: OwnPaperDetail }) {
               selectedId={selectedId}
               onAdd={add}
               onSelect={setSelectedId}
-              onChange={change}
+              onChange={changeOne}
               onRemove={remove}
             />
           )}
@@ -165,13 +176,13 @@ function Editor({ own }: { own: OwnPaperDetail }) {
             <Inspector
               key={selected.id}
               box={selected}
-              onChange={change}
-              onCopy={() => add(copyOf(selected))}
+              onChange={changeOne}
+              {...(!isFull && { onCopy: () => add(copyOf(selected)) })}
               onRemove={() => remove(selected.id)}
               onClose={() => setSelectedId(null)}
             />
           ) : (
-            <Overall own={own} count={boxes.length} onClear={() => setBoxes([])} />
+            <Overall own={own} count={boxes.length} onClear={() => change([])} />
           )}
         </aside>
       </div>
@@ -359,7 +370,8 @@ function OneBox({ box, isSelected, onSelect, onChange, onRemove }: OneBoxProps) 
 interface InspectorProps {
   box: Box;
   onChange: (box: Box) => void;
-  onCopy: () => void;
+  /** Left out when there is no room for another. */
+  onCopy?: () => void;
   onRemove: () => void;
   onClose: () => void;
 }
@@ -444,7 +456,7 @@ function Inspector({ box, onChange, onCopy, onRemove, onClose }: InspectorProps)
         </Field>
       )}
       <div className="form-actions">
-        <button type="button" className="text-button" onClick={onCopy}>{t`Copy it`}</button>
+        {onCopy && <button type="button" className="text-button" onClick={onCopy}>{t`Copy it`}</button>}
         <button type="button" className="text-button danger" onClick={onRemove}>{t`Remove it`}</button>
         <button
           type="button"

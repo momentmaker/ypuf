@@ -340,6 +340,12 @@ export const signingOperations = [
                  status = 'out' AND EXISTS (SELECT 1 FROM signers WHERE signing_id = ?1 AND signed_at IS NULL)))`,
             )
             .bind(signingId, ctx.clusterId),
+          ctx.db
+            .prepare(
+              `DELETE FROM files WHERE id = (
+                 SELECT sent_file_id FROM signings WHERE id = ? AND cluster_id = ? AND status = 'taken_back')`,
+            )
+            .bind(signingId, ctx.clusterId),
         ],
         refused: new AppError('conflict', 'Everyone has signed this already.'),
         summary: `Take back ${nameFor(signing)}`,

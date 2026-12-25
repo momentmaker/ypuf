@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
 import {
   emptyBoxes,
@@ -20,13 +20,14 @@ import { useAccount, useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { answersBefore, keepAnswers } from '../paper-answers.ts';
+import type { PdfPage } from '../pdf-viewer.ts';
 import { pdfNameFor, savePdf } from '../save-pdf.ts';
 import { AboutSelect } from '../ui/AboutSelect.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { fileUrl } from '../ui/FileThumb.tsx';
 import { MarkSpots } from '../ui/MarkSpots.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
-import { PdfInk } from '../ui/PdfInk.tsx';
+import { isTooLong, PdfInk } from '../ui/PdfInk.tsx';
 import { PdfPages } from '../ui/PdfPages.tsx';
 import { Section } from '../ui/Section.tsx';
 import { SendToSign } from '../ui/SendToSign.tsx';
@@ -85,7 +86,13 @@ function FillIn({ own, about, where }: FillInProps) {
   const marks = marksFor(boxes, people);
   const end = signaturePage(name, people, marks);
   const empty = emptyBoxes(boxes, known, typed);
-  const change = `/papers/own/${ownPaperId}/boxes`;
+  const [pages, setPages] = useState<PdfPage[]>([]);
+  const tooLong = filled.filter((box) => {
+    const page = pages[box.page];
+    return page !== undefined && isTooLong(box, page);
+  });
+  const { search } = useLocation();
+  const change = `/papers/own/${ownPaperId}/boxes${search}`;
   if (fileId === null) return <p>{t`The PDF of this paper isn’t back from the backup yet.`}</p>;
   if (boxes.length === 0 && canWrite) {
     return (
@@ -153,6 +160,13 @@ function FillIn({ own, about, where }: FillInProps) {
             </span>
           )}
         </div>
+        <div role="status">
+          {tooLong.map(({ text }) => (
+            <p key={text} className="problem">
+              {t`“${text.slice(0, 40)}” is too long for its box. Write less, or make the box bigger.`}
+            </p>
+          ))}
+        </div>
         {canWrite && (
           <SendToSign
             key={signatories.map((one) => one.name).join()}
@@ -170,7 +184,7 @@ function FillIn({ own, about, where }: FillInProps) {
             }
           />
         )}
-        <PdfPages url={fileUrl(fileId)}>
+        <PdfPages url={fileUrl(fileId)} onOpen={(pdf) => setPages(pdf.pages)}>
           {(index, page) => (
             <>
               <PdfInk index={index} page={page} filled={filled} />

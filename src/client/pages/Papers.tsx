@@ -75,7 +75,12 @@ function Shelf({ agreedOn }: { agreedOn: string }) {
         ))}
       </div>
       {clusters.map((cluster) => (
-        <OwnPapers key={cluster.id} cluster={cluster} about={about} hasOthers={clusters.length > 1} />
+        <OwnPapers
+          key={cluster.id}
+          cluster={cluster}
+          about={params.get('cluster') === cluster.id ? about : ''}
+          hasOthers={clusters.length > 1}
+        />
       ))}
       <div className="papers-shelf">
         {[...byWhen].map(([when, ids]) => (

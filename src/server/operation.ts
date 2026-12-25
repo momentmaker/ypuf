@@ -25,6 +25,10 @@ export interface Change<Result> {
   before?: unknown;
   /** Where to log it, when that is not the cluster the operation ran in. Null logs to the account. */
   logClusterId?: string | null;
+  /** Before anything is written, such as storing the bytes of a file that a row will point to. */
+  beforehand?: () => Promise<void>;
+  /** Takes `beforehand` back when the change didn't happen. */
+  otherwise?: () => Promise<void>;
   afterwards?: () => Promise<void>;
   result: Result;
 }

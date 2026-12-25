@@ -321,9 +321,11 @@ export const fileOperations = [
       const before = await findFile(ctx, fileId);
       return {
         statements: [
-          ctx.db.prepare('DELETE FROM files WHERE id = ? AND cluster_id = ?').bind(fileId, ctx.clusterId),
+          ctx.db
+            .prepare(`DELETE FROM files WHERE id = ? AND cluster_id = ? AND ${isOnShow('files')}`)
+            .bind(fileId, ctx.clusterId),
         ],
-        refused: notFound('file'),
+        refused: new AppError('conflict', 'One of your papers needs this PDF. Delete the paper instead.'),
         summary: `Delete ${before.kind} ${before.name}`,
         targetId: fileId,
         before,

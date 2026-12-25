@@ -695,6 +695,12 @@ async function finish(base: Base, loaded: Loaded): Promise<void> {
       base.db
         .prepare('UPDATE signers SET is_copy_due = 1 WHERE signing_id = ? AND email IS NOT NULL')
         .bind(signing.id),
+      // The signed PDF has everything that was in the one that went out.
+      base.db
+        .prepare(
+          "DELETE FROM files WHERE id = (SELECT sent_file_id FROM signings WHERE id = ? AND status = 'done')",
+        )
+        .bind(signing.id),
     ] as [D1PreparedStatement, ...D1PreparedStatement[]],
     refused: isAlreadyDone,
     summary: `Keep ${nameFor(signing)} with everyone’s signatures`,

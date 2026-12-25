@@ -479,41 +479,30 @@ describe('the files of a backup', () => {
     expect([before, await photoIds()]).toEqual([[null], [photo.id]]);
   });
 
-  it('go back to the owner’s own papers, and to what went out to sign', async () => {
+  it('go back to the owner’s own papers', async () => {
     // #given
-    const { sam, call, clusterId, property, upload } = await setUp();
-    const [own, sent] = [await upload('lease.jpg'), await upload('sent.jpg')];
+    const { sam, call, clusterId, upload } = await setUp();
+    const pdf = await upload('lease.jpg');
     const now = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO own_papers (id, cluster_id, name, file_id, boxes_json, created_at, updated_at) VALUES (?, ?, 'Lease', ?, '[]', ?, ?)",
-      ).bind(crypto.randomUUID(), clusterId, own.id, now, now),
-      env.DB.prepare(
-        `INSERT INTO signings (id, cluster_id, property_id, paper, title, paper_json, marks_json, status, created_at,
-                               expires_at, sent_file_id)
-         VALUES (?1, ?2, ?3, 'own', 'Lease', '{"title":"Lease","blocks":[]}', '[]', 'done', ?4, ?4, ?5)`,
-      ).bind(crypto.randomUUID(), clusterId, property.id, now, sent.id),
-    ]);
-    const fileIds = async () => {
-      const { own_papers, signings } = await recordsIn(clusterId);
-      return [own_papers?.[0]?.file_id, signings?.[0]?.sent_file_id];
-    };
+    await env.DB.prepare(
+      "INSERT INTO own_papers (id, cluster_id, name, file_id, boxes_json, created_at, updated_at) VALUES (?, ?, 'Lease', ?, '[]', ?, ?)",
+    )
+      .bind(crypto.randomUUID(), clusterId, pdf.id, now, now)
+      .run();
+    const fileId = async () => (await recordsIn(clusterId)).own_papers?.[0]?.file_id;
     const loseAndRestore = async () => {
       const backup = await backupOf(sam);
       await call('delete_cluster', { clusterId });
       await call('restore_backup', backup);
     };
     await loseAndRestore();
-    // The second time, the files are still to come from the first backup.
+    // The second time, the PDF is still to come from the first backup.
     await loseAndRestore();
-    const before = await fileIds();
+    const before = await fileId();
     // #when
-    for (const { id } of [own, sent]) await receiveFileToCome(personal(sam), id, JPEG);
+    await receiveFileToCome(personal(sam), pdf.id, JPEG);
     // #then
-    expect([before, await fileIds()]).toEqual([
-      [null, null],
-      [own.id, sent.id],
-    ]);
+    expect([before, await fileId()]).toEqual([null, pdf.id]);
   });
 
   it('go back to the paper that everyone signed', async () => {

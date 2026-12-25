@@ -22,6 +22,8 @@ export function wrap(
       if (line !== '') lines.push(line);
       line = word;
       while (!fits(line)) {
+        // One letter that is too wide stays, or this would never end.
+        if (line.length === 1) break;
         let end = line.length - 1;
         while (end > 1 && !fits(line.slice(0, end))) end -= 1;
         lines.push(line.slice(0, end));
@@ -64,17 +66,22 @@ export const LINE = 1.18;
 /** Between the words and the edge of their box. */
 export const PADDING = 2;
 
-/** The biggest size at which the words fit in their box. Too many words get cut off at the smallest. */
+/** The biggest size at which the words fit in their box. `isCut` says that they don't, even at the smallest. */
 export function fit(
   text: string,
   font: Measured,
   { width, height, most = MOST }: { width: number; height: number; most?: number },
-): { size: number; lines: string[] } {
+): { size: number; lines: string[]; isCut: boolean } {
   const room = Math.max(width - 2 * PADDING, 1);
   for (let size = Math.min(most, Math.max(height * 0.8, LEAST)); ; size -= STEP) {
     const lines = wrap(text, { font, size }, room);
-    if (lines.length === 1 || lines.length * size * LINE <= height) return { size, lines };
-    if (size <= LEAST)
-      return { size, lines: lines.slice(0, Math.max(1, Math.floor(height / (size * LINE)))) };
+    const isNarrow = lines.every((line) => font.widthOfTextAtSize(line, size) <= room);
+    if (isNarrow && (lines.length === 1 || lines.length * size * LINE <= height)) {
+      return { size, lines, isCut: false };
+    }
+    if (size <= LEAST) {
+      const count = Math.max(1, Math.floor(height / (size * LINE)));
+      return { size, lines: lines.slice(0, count), isCut: true };
+    }
   }
 }

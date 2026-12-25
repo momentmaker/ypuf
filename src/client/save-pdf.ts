@@ -1,5 +1,5 @@
 import { PAPER_FONT_PATHS, type PaperFonts } from '../shared/papers/font-paths.ts';
-import { t } from '../shared/translate.ts';
+import { say, t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
 const MS_PER_MINUTE = 60_000;
@@ -37,7 +37,11 @@ export async function savePdf(name: string, draw: (fonts: PaperFonts) => Promise
     const bytes = await draw({ regular, bold, title });
     saveFile(new File([bytes as BlobPart], name, { type: 'application/pdf' }));
   } catch (error) {
-    const { LettersMissing } = await import('../shared/papers/pdf.ts');
+    const [{ LettersMissing }, { PdfProblem }] = await Promise.all([
+      import('../shared/papers/pdf.ts'),
+      import('../shared/papers/own-pdf.ts'),
+    ]);
+    if (error instanceof PdfProblem) throw new ApiError('invalid_input', say(error.message));
     if (!(error instanceof LettersMissing)) throw error;
     throw new ApiError(
       'invalid_input',

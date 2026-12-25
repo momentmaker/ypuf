@@ -100,8 +100,14 @@ export async function applyChange(
       : [logEntry(ctx, { changeId, operationName, change, summary, clusterId, houseRule })];
   const isNoted = canBeUndone && isAgent(ctx.actor) && summary !== null && clusterId !== null;
   const [start, end] = isNoted ? noting(ctx.db, changeId) : [[], []];
-  const outcomes = await ctx.db.batch([...start, first, ...log, ...rest, ...end]);
-  if (!outcomes[start.length]?.meta.changes) throw change.refused;
+  await change.beforehand?.();
+  try {
+    const outcomes = await ctx.db.batch([...start, first, ...log, ...rest, ...end]);
+    if (!outcomes[start.length]?.meta.changes) throw change.refused;
+  } catch (error) {
+    await change.otherwise?.();
+    throw error;
+  }
   await change.afterwards?.();
   return change.result;
 }

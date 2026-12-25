@@ -65,6 +65,28 @@ describe('what ypuf suggests for a PDF', () => {
     ]);
   });
 
+  it('tells people who sign side by side apart, and whose date is whose', () => {
+    const at = [
+      { x: 50, who: 'Tenant' },
+      { x: 180, who: 'Date' },
+      { x: 320, who: 'Landlord' },
+      { x: 450, who: 'Date' },
+    ];
+    const words = at.map(({ x, who }) => say(who, 512, x));
+    const rules = at.map(({ x }) => ({ x, y: 500, width: 100 }));
+    expect(goesOn(page({ words, rules }))).toEqual([
+      { kind: 'signature', who: 'tenant1' },
+      { kind: 'signed_on', who: 'tenant1' },
+      { kind: 'signature', who: 'landlord1' },
+      { kind: 'signed_on', who: 'landlord1' },
+    ]);
+  });
+
+  it('leaves out what lies off the page, because nobody could see or save it', () => {
+    const fields = [{ name: 'Crop mark', isTick: false, x: 640, y: 100, width: 40, height: 14 }];
+    expect(goesOn(page({ fields }))).toEqual([]);
+  });
+
   it('gives initials next to each other to one tenant after the other', () => {
     const words = [say('Tenant initials: ______ ______', 700)];
     expect(goesOn(page({ words }))).toEqual([

@@ -28,7 +28,7 @@ export function OwnPapers({ cluster: { id: clusterId, name, role }, about, hasOt
       const called = file.name.replace(/\.pdf$/i, '').slice(0, 100) || t`My paper`;
       const input = { clusterId, fileId, name: called };
       const { id, isLocked } = await op<{ id: string; isLocked: boolean }>('add_own_paper', input);
-      navigate(`/papers/own/${id}/boxes`, { state: { isLocked } });
+      navigate(`/papers/own/${id}/boxes${about}`, { state: { isLocked } });
     } catch (thrown) {
       await op('delete_file', { fileId }).catch(console.error);
       throw thrown;

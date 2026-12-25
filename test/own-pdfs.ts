@@ -1,4 +1,11 @@
-import { decodePDFRawStream, degrees, PDFDocument, PDFRawStream, StandardFonts } from '@cantoo/pdf-lib';
+import {
+  decodePDFRawStream,
+  degrees,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+  StandardFonts,
+} from '@cantoo/pdf-lib';
 import bold from '../public/fonts/HankenGrotesk-Bold.ttf?inline';
 import regular from '../public/fonts/HankenGrotesk-Regular.ttf?inline';
 import title from '../public/fonts/Marcellus-Regular.ttf?inline';
@@ -18,23 +25,36 @@ interface Shape {
   hasField?: boolean;
   /** To open it. An empty one only locks it against changes. */
   password?: string;
+  /** What somebody typed in its field before, which only a reader that draws fields shows. */
+  typed?: string;
+  /** The field is there, but no reader shows it. */
+  isHidden?: boolean;
+  /** What readers show of a page, which can say more than there is. */
+  crop?: [number, number, number, number];
 }
 
+/** From the PDF standard. */
+const HIDDEN = 2;
+
 /** A lease of somebody's own. */
-export async function ownLease({
-  pages = 2,
-  turn = 0,
-  hasField,
-  password,
-}: Shape = {}): Promise<Uint8Array<ArrayBuffer>> {
+export async function ownLease(shape: Shape = {}): Promise<Uint8Array<ArrayBuffer>> {
+  const { pages = 2, turn = 0, hasField, password, typed, isHidden, crop } = shape;
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.TimesRoman);
   for (let i = 0; i < pages; i += 1) {
     const page = pdf.addPage([612, 792]);
     page.setRotation(degrees(turn));
+    if (crop) page.setCropBox(...crop);
     page.drawText('Tenant: ______________', { x: 60, y: 700, size: 12, font });
   }
-  if (hasField) pdf.getForm().createTextField('Tenant Name').addToPage(pdf.getPage(0), { x: 100, y: 690 });
+  if (hasField) {
+    const field = pdf.getForm().createTextField('Tenant Name');
+    if (typed) field.setText(typed);
+    field.addToPage(pdf.getPage(0), { x: 100, y: 690 });
+    const [widget] = field.acroField.getWidgets();
+    if (isHidden) widget?.setFlagTo(HIDDEN, true);
+    else if (typed) widget?.dict.delete(PDFName.of('AP'));
+  }
   if (password !== undefined) pdf.encrypt({ ownerPassword: 'the maker', userPassword: password });
   return new Uint8Array(await pdf.save());
 }
@@ -48,6 +68,10 @@ export async function drawnIn(file: Uint8Array): Promise<string> {
     .map((bytes) => new TextDecoder('latin1').decode(bytes))
     .join('\n');
 }
+
+/** How many times it writes something. */
+export const writingsIn = async (file: Uint8Array): Promise<number> =>
+  (await drawnIn(file)).match(/ Tj$/gm)?.length ?? 0;
 
 /** How many straight lines the pages have, a drawn signature being many short ones. */
 export const linesIn = async (file: Uint8Array) =>

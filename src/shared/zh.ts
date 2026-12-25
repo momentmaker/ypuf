@@ -3183,8 +3183,16 @@ export const zh: Dictionary = {
     'Day the rent is due': '交租日',
     Today: '今天',
     'A box to tick': '要打勾的框',
+    '“{0}” is too long for its box. Write less, or make the box bigger.':
+      '“{0}”太长了，框里放不下。请写短一点，或把框拉大。',
   },
   fromServer: {
+    'One of your papers needs this PDF. Delete the paper instead.':
+      '你的一份文件要用到这个 PDF。请改为删除那份文件。',
+    'Something that was typed in this PDF would get lost. Print it to a new PDF, and add that.':
+      '这份 PDF 里填过的一些内容会丢失。请把它打印成一份新的 PDF，再添加。',
+    '“{0}” is too long for its box. Write less, or make the box bigger.':
+      '“{0}”太长了，框里放不下。请写短一点，或把框拉大。',
     'This isn’t a PDF. Save it as one first.': '这不是 PDF。请先存成 PDF。',
     'This PDF is over {0} MB. Make it smaller first.': '这份 PDF 超过 {0} MB。请先缩小。',
     'There’s room for {0} papers of your own. Delete one that you don’t use anymore.':

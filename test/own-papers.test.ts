@@ -20,6 +20,8 @@ import {
 import { checkPdf, fillPdf, signPdf } from '../src/shared/papers/own-pdf.ts';
 import { paperPdf } from '../src/shared/papers/pdf.ts';
 import { CONSENT_VERSION } from '../src/shared/signing.ts';
+import { writeIn } from '../src/shared/translate.ts';
+import { zh } from '../src/shared/zh.ts';
 import { FONTS, linesIn, ownLease } from './own-pdfs.ts';
 import {
   asAgent,
@@ -90,6 +92,10 @@ describe('what goes in a box', () => {
       startsOn: 'February 12, 2027',
       endsOn: '',
     });
+  });
+
+  it('is in English, whatever language the page is in', () => {
+    expect(writeIn(zh, () => knownFacts(FACTS, TWO).startsOn)).toBe('February 12, 2027');
   });
 
   it('gets asked once, however often it is on the paper', () => {
@@ -277,6 +283,11 @@ describe('keeping a PDF of one’s own', () => {
     expect(questions).toEqual([{ id: 'rent', label: 'Rent a month', isTick: false, usual: '1,850.00' }]);
   });
 
+  it('can’t lose its PDF by deleting the file', async () => {
+    const { call, file } = await setUp();
+    expect(await errorCode(call('delete_file', { fileId: file.id }))).toBe('conflict');
+  });
+
   it('goes for good, with its file', async () => {
     const { call, clusterId, ownPaperId, file } = await setUp();
     await call('delete_own_paper', { ownPaperId });
@@ -322,6 +333,39 @@ describe('sending one to sign', () => {
     expect(await errorCode(send(more))).toBe('invalid_input');
   });
 
+  it('takes an answer for every box, however long its question is', async () => {
+    const { send, call, ownPaperId } = await setUp();
+    const long = 'What the tenants may do in the garden, on the roof, and by the pool';
+    const tick = { ...box({ kind: 'tick', label: 'Pool' }), id: crypto.randomUUID() };
+    const boxes = [tick, text(null, long)];
+    await call('save_own_paper', { ownPaperId, boxes });
+    const answers = { [`tick:${tick.id}`]: 'yes', [`ask:${long.toLowerCase()}`]: 'Anything' };
+    expect((await send({ answers })).id).toEqual(expect.any(String));
+  });
+
+  it('doesn’t go out for an address that the last page can’t show', async () => {
+    const { send, call, propertyId } = await setUp();
+    await call('update_property', { propertyId, street: '100 王 Dr' });
+    await expect(send()).rejects.toThrow();
+  });
+
+  it('leaves no PDF behind when it’s refused', async () => {
+    const { send } = await setUp();
+    for (let i = 0; i < 20; i += 1) await send();
+    const count = async () => (await env.FILES.list()).objects.length;
+    const before = await count();
+    expect([await errorCode(send()), await count()]).toEqual(['limit_reached', before]);
+  });
+
+  it('keeps no copy of what was taken back', async () => {
+    const { send, call } = await setUp();
+    const { id: signingId } = await send();
+    const { own } = await call('get_signing', { signingId });
+    await call('take_back_signing', { signingId });
+    const left = await env.DB.prepare('SELECT 1 FROM files WHERE id = ?').bind(own.fileId).first();
+    expect([left, (await call('get_signing', { signingId })).own]).toEqual([null, null]);
+  });
+
   it('leaves nothing behind when the email didn’t go', async () => {
     const { sam, send, call, clusterId } = await setUp();
     const sendEmail = async () => {
@@ -343,6 +387,7 @@ describe('sending one to sign', () => {
     // #given
     const { send, call, sign, signed, dana, lee } = await setUp();
     const { id: signingId } = await send();
+    const sent = await bytesOf((await call('get_signing', { signingId })).own.fileId);
     // #when
     await sign(dana, 'Dana Ruiz', [[10, 150, 300, 40, 600, 200, 900, 120]]);
     await sign(lee, 'Lee Park');
@@ -351,12 +396,9 @@ describe('sending one to sign', () => {
     // #then
     const { status, fileId, own } = await call('get_signing', { signingId });
     const pdf = await bytesOf(fileId);
-    const drawn = (await linesIn(pdf)) - (await linesIn(await bytesOf(own.fileId)));
-    expect([status, (await PDFDocument.load(pdf)).getPageCount() > 3, drawn > 3]).toEqual([
-      'done',
-      true,
-      true,
-    ]);
+    const drawn = (await linesIn(pdf)) - (await linesIn(sent));
+    const pages = (await PDFDocument.load(pdf)).getPageCount();
+    expect([status, pages > 3, drawn > 3, own]).toEqual(['done', true, true, null]);
   });
 
   it('stays the same when the owner changes their paper later', async () => {

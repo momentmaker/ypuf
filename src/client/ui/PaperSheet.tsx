@@ -1,8 +1,9 @@
 import type { ReactNode, Ref } from 'react';
-import { longDate } from '../../shared/dates.ts';
-import { localDate } from '../../shared/format.ts';
+import { dayOf } from '../../shared/format.ts';
+import { inEnglish } from '../../shared/own-papers.ts';
 import { LINE_TO_FILL, placeInList, placeOf, WHOLE } from '../../shared/papers/blanks.ts';
 import type { Block, Paper } from '../../shared/papers/paper.ts';
+import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import type { SignedLine } from '../../shared/signing.ts';
 import { t } from '../../shared/translate.ts';
 import { Drawn } from './SignaturePad.tsx';
@@ -170,7 +171,7 @@ function Part({ block, tap, signers }: PartProps) {
                   <td>
                     {signed?.signedAt && (
                       <span className="paper-signed-on">
-                        {longDate(localDate(new Date(signed.signedAt)))}
+                        {inEnglish(dayOf(signed.signedAt, HOME_TIME_ZONE))}
                       </span>
                     )}
                     Date

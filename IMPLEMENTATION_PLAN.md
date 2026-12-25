@@ -157,7 +157,9 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 
 - `own_papers` has the PDF and its boxes. A box is a place on a page, in ten-thousandths of what shows, and what goes in it: something that ypuf knows, something the owner types each time, a tick, a signature, initials, or the date signed.
 - ypuf suggests the first boxes from the PDF's own form fields, its empty lines (typed or drawn), and its small squares (`src/client/suggest-boxes.ts`). A scan has none of those, so there the owner places everything.
-- Everything is filled in before it goes out, and that PDF is kept word for word (`signings.sent_file_id`), with who signs where (`marks_json`). At the end, the signatures go on that same file. Whoever has no box signs on a page behind it.
+- Everything is filled in before it goes out, and that PDF is what everyone reads (`signings.sent_file_id`), with who signs where (`marks_json`). At the end, the signatures go on that same file, and the copy without them goes away, so that nothing takes up room that the owner can't see. Whoever has no box signs on a page behind it.
+- Nobody can sign before the PDF has opened on their screen. An answer that is too long for its box stops the paper from going out, instead of being cut off.
+- What was typed in the PDF's own form fields before stays, and hidden fields stay out.
 - PDFs that are locked against changes work, because every reader opens them with an empty password. The owner gets told to make sure that they may use it. One that needs a real password is refused. So are ones over 10 MB or 80 pages.
 - `pdfjs-dist` (Apache-2.0) shows the pages. The security policy allows no WebAssembly, so it uses its slower decoders for scans, from `/pdfjs/`.
 - No renewal goes into the records from one of these, because ypuf can't tell what the PDF says.

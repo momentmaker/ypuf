@@ -13,14 +13,14 @@ CREATE TABLE own_papers (
 CREATE INDEX own_papers_cluster ON own_papers (cluster_id, created_at);
 CREATE INDEX own_papers_file ON own_papers (file_id);
 
--- For a paper of the owner's own: the PDF exactly as everyone reads it, and a list of Mark for what each puts where.
+-- For a paper of the owner's own, while it's out: the PDF exactly as everyone reads it. Once everyone has signed, file_id
+-- has all of it. And a list of Mark for what each of them puts where.
 ALTER TABLE signings ADD COLUMN sent_file_id TEXT REFERENCES files (id) ON DELETE SET NULL;
 ALTER TABLE signings ADD COLUMN marks_json TEXT;
 CREATE INDEX signings_sent_file ON signings (sent_file_id);
 
--- PDFs that are still to come from a backup go back to where they were.
+-- A PDF that is still to come from a backup goes back to its paper.
 ALTER TABLE files_to_come ADD COLUMN own_paper_id TEXT;
-ALTER TABLE files_to_come ADD COLUMN sent_signing_id TEXT;
 
 -- From scripts/undo-triggers.ts, so that what an AI does here can be taken back.
 DROP TRIGGER IF EXISTS signings_insert_noted;

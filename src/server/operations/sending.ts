@@ -139,12 +139,16 @@ export async function sendOut(ctx: ClusterContext, outgoing: Outgoing): Promise<
     refused: tooMany(),
     summary: `Send ${called} to ${listOf(tenants.map(({ name }) => name))} to sign`,
     targetId: signingId,
+    ...(own &&
+      fileId !== null && {
+        async beforehand() {
+          await ctx.files.put(fileId, own.bytes, { httpMetadata: { contentType: 'application/pdf' } });
+        },
+        otherwise: () => ctx.files.delete(fileId),
+      }),
     async afterwards() {
       const { signing, signers: added } = await loadSigning(db, signingId);
       try {
-        if (own && fileId !== null) {
-          await ctx.files.put(fileId, own.bytes, { httpMetadata: { contentType: 'application/pdf' } });
-        }
         for (const tenant of added.filter(({ role }) => role === 'Tenant')) {
           links.push({ name: tenant.name, link: await sendLink(ctx, signing, tenant) });
         }

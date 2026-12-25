@@ -1,6 +1,12 @@
-import { longDate } from '../../shared/dates.ts';
 import { dayOf } from '../../shared/format.ts';
-import { type FilledBox, initialsOf, type Mark, PAGE_PARTS, type Place } from '../../shared/own-papers.ts';
+import {
+  type FilledBox,
+  inEnglish,
+  initialsOf,
+  type Mark,
+  PAGE_PARTS,
+  type Place,
+} from '../../shared/own-papers.ts';
 import { fit, LINE, type Measured, MOST_SIGNATURE, PADDING, placeStrokes } from '../../shared/papers/fit.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import type { SignedLine } from '../../shared/signing.ts';
@@ -36,6 +42,12 @@ const inPoints = ({ x, y, w, h }: Place, page: PageSize) => ({
   height: (h / PAGE_PARTS) * page.height,
 });
 
+/** Whether some of the words would be missing, because their box is too small for them. */
+export function isTooLong(box: FilledBox, page: PageSize): boolean {
+  const { width, height } = inPoints(box, page);
+  return !box.isTick && fit(box.text, BODY, { width, height }).isCut;
+}
+
 interface InkProps {
   index: number;
   page: PageSize;
@@ -65,7 +77,7 @@ export function PdfInk({ index, page, filled = [], marks = [], signers = [] }: I
         const name = signer.typedName ?? signer.name;
         if (mark.kind === 'signed_on') {
           return (
-            <Written key={i} place={mark} page={page} text={longDate(dayOf(signedAt, HOME_TIME_ZONE))} />
+            <Written key={i} place={mark} page={page} text={inEnglish(dayOf(signedAt, HOME_TIME_ZONE))} />
           );
         }
         if (mark.kind === 'initials')

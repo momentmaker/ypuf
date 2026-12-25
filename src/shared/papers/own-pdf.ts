@@ -7,6 +7,7 @@ import {
   PDFInvalidObject,
   PDFName,
   type PDFPage,
+  PDFTextField,
   rgb,
 } from '@cantoo/pdf-lib';
 import { type FilledBox, initialsOf, type Mark, MOST_PAGES, PAGE_PARTS, type Place } from '../own-papers.ts';
@@ -77,8 +78,20 @@ interface Spot {
   turn: ReturnType<typeof degrees>;
 }
 
+/** Readers only show what is on the page, even when its crop box says more. */
+function shownPart(page: PDFPage): { left: number; bottom: number; width: number; height: number } {
+  const [crop, media] = [page.getCropBox(), page.getMediaBox()];
+  const [left, bottom] = [Math.max(crop.x, media.x), Math.max(crop.y, media.y)];
+  const right = Math.min(crop.x + crop.width, media.x + media.width);
+  const top = Math.min(crop.y + crop.height, media.y + media.height);
+  if (right <= left || top <= bottom) {
+    return { left: media.x, bottom: media.y, width: media.width, height: media.height };
+  }
+  return { left, bottom, width: right - left, height: top - bottom };
+}
+
 function spotOn(page: PDFPage, { x, y, w, h }: Place): Spot {
-  const { x: left, y: bottom, width, height } = page.getCropBox();
+  const { left, bottom, width, height } = shownPart(page);
   const angle = ((page.getRotation().angle % 360) + 360) % 360;
   const [across, tall] = angle % 180 === 0 ? [width, height] : [height, width];
   const [startX, startY] = [(x / PAGE_PARTS) * across, (y / PAGE_PARTS) * tall];
@@ -96,14 +109,15 @@ function spotOn(page: PDFPage, { x, y, w, h }: Place): Spot {
   };
 }
 
-/** On the bottom of the box, where a form has its line. */
-function write(page: PDFPage, place: Place, text: string, font: PDFFont, most?: number): void {
+/** On the bottom of the box, where a form has its line. Says whether all of it fits. */
+function write(page: PDFPage, place: Place, text: string, font: PDFFont, most?: number): boolean {
   const spot = spotOn(page, place);
-  const { size, lines } = fit(text, font, { ...spot, ...(most && { most }) });
+  const { size, lines, isCut } = fit(text, font, { ...spot, ...(most && { most }) });
   lines.forEach((line, i) => {
     const down = spot.height - PADDING - (lines.length - 1 - i) * size * LINE;
     page.drawText(line, { ...spot.at(PADDING, down), size, font, color: INK, rotate: spot.turn });
   });
+  return !isCut;
 }
 
 function tick(page: PDFPage, place: Place, font: PDFFont): void {
@@ -124,15 +138,35 @@ function drawStrokes(page: PDFPage, place: Place, strokes: SignedAs['strokes'] &
   }
 }
 
-/** Fields that someone could still type in would let the paper change after it was signed. */
-function flatten(pdf: PDFDocument): void {
+/** From the PDF standard: what no reader shows. */
+const [HIDDEN, NOT_ON_SCREEN] = [1 << 1, 1 << 5];
+
+const NOT_KEPT = 'Something that was typed in this PDF would get lost. Print it to a new PDF, and add that.';
+
+/** Makes its fields part of the page, so that nobody can type in them after others have signed. */
+function flatten(pdf: PDFDocument, font: PDFFont): void {
   if (!pdf.catalog.has(PDFName.of('AcroForm'))) return;
-  try {
-    pdf.getForm().flatten({ updateFieldAppearances: false });
-  } catch {
-    pdf.catalog.delete(PDFName.of('AcroForm'));
+  const form = pdf.getForm();
+  for (const field of form.getFields()) {
+    const { acroField } = field;
+    const isHidden = acroField.getWidgets().map((one) => one.hasFlag(HIDDEN) || one.hasFlag(NOT_ON_SCREEN));
+    if (isHidden.length > 0 && isHidden.every(Boolean)) {
+      form.removeField(field);
+      continue;
+    }
+    for (let i = isHidden.length - 1; i >= 0; i -= 1) if (isHidden[i]) acroField.removeWidget(i);
+    try {
+      if (field.needsAppearancesUpdate()) field.defaultUpdateAppearances(font);
+    } catch {
+      if (field instanceof PDFTextField && field.getText()) throw new PdfProblem(NOT_KEPT);
+    }
   }
+  form.flatten({ updateFieldAppearances: false });
 }
+
+const LONGEST_QUOTE = 40;
+const inShort = (text: string): string =>
+  text.length > LONGEST_QUOTE ? `${text.slice(0, LONGEST_QUOTE).trimEnd()}…` : text;
 
 /** Puts the answers on the owner's own PDF. What comes out is what everyone reads and signs. */
 export async function fillPdf(
@@ -141,9 +175,9 @@ export async function fillPdf(
   files: PaperFonts,
 ): Promise<Uint8Array> {
   const pdf = await open(bytes);
-  flatten(pdf);
   pdf.registerFontkit(fontkit);
   const fonts = await embedFonts(pdf, files);
+  flatten(pdf, fonts.regular);
   requireLetters(
     boxes
       .map(({ text }) => text)
@@ -156,7 +190,11 @@ export async function fillPdf(
     const page = pages[box.page];
     if (!page) continue;
     if (box.isTick) tick(page, box, fonts.bold);
-    else write(page, box, box.text, fonts.regular);
+    else if (!write(page, box, box.text, fonts.regular)) {
+      throw new PdfProblem(
+        `“${inShort(box.text)}” is too long for its box. Write less, or make the box bigger.`,
+      );
+    }
   }
   return pdf.save();
 }

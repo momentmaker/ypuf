@@ -42,6 +42,7 @@ export async function openPdf(url: string): Promise<OpenPdf> {
     useWasm: false,
     wasmUrl: '/pdfjs/wasm/',
     standardFontDataUrl: '/pdfjs/standard_fonts/',
+    cMapUrl: '/pdfjs/cmaps/',
     // Its own warnings about odd files mean nothing to anyone here.
     verbosity: viewer.VerbosityLevel.ERRORS,
   });

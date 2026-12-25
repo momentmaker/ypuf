@@ -3,6 +3,7 @@ import {
   type Box,
   filledBoxes,
   knownFacts,
+  MOST_BOXES,
   MOST_OWN_BYTES,
   MOST_OWN_PAPERS,
   marksFor,
@@ -10,6 +11,7 @@ import {
   type OwnPaperDetail,
   type OwnQuestion,
   ownQuestions,
+  PEOPLE_QUESTIONS,
   peopleOn,
   signaturePage,
 } from '../../shared/own-papers.ts';
@@ -23,7 +25,7 @@ import { expiryFrom } from '../signing.ts';
 import { date, id, line } from './fields.ts';
 import { fileIfAny } from './files.ts';
 import { dayFor, findLease } from './leases.ts';
-import { answers, factsAbout } from './papers.ts';
+import { factsAbout } from './papers.ts';
 import { sendOut, withEmails } from './sending.ts';
 import { emails } from './signing.ts';
 import { clusterOf } from './sql.ts';
@@ -58,11 +60,16 @@ const about = {
   unitId: id.optional(),
 };
 
+/** One for each box at most. The id of a question has the words that the owner gave it. */
+const ownAnswers = z
+  .record(z.string().max(120), z.string().max(4000))
+  .refine((all) => Object.keys(all).length <= MOST_BOXES + PEOPLE_QUESTIONS.length, 'Too many answers');
+
 const ownInput = z.strictObject({
   clusterId: id,
   ownPaperId: id,
   ...about,
-  answers: answers
+  answers: ownAnswers
     .optional()
     .describe(
       'By the id of each question. tenants and landlords are names, one on each line. A tick is "yes"',
@@ -83,7 +90,7 @@ export async function writeOwn(
   const boxes = boxesOf(own);
   const marks = marksFor(boxes, people);
   const filled = filledBoxes(boxes, knownFacts(facts, people), typed);
-  return { own, people, marks, filled, content: signaturePage(own.name, people, marks) };
+  return { own, facts, people, marks, filled, content: signaturePage(own.name, people, marks) };
 }
 
 async function bytesOf(ctx: ClusterContext, fileId: string | null): Promise<Uint8Array> {
@@ -146,7 +153,10 @@ export const ownPaperOperations = [
           `This PDF is over ${MOST_OWN_BYTES / 1024 ** 2} MB. Make it smaller first.`,
         );
       }
-      const { pages, isLocked }: PdfCheck = await ctx.ownPdf.check(await bytesOf(ctx, fileId));
+      const bytes = await bytesOf(ctx, fileId);
+      const { pages, isLocked }: PdfCheck = await ctx.ownPdf.check(bytes);
+      // Fills in nothing, to find out now whether everything that is on it can stay.
+      await ctx.ownPdf.fill(bytes, []);
       const ownPaperId = crypto.randomUUID();
       const now = ctx.now.toISOString();
       return {
@@ -238,7 +248,7 @@ export const ownPaperOperations = [
     findCluster: (db, input) => clusterOf(db, 'own_papers', input.ownPaperId),
     access: 'approval',
     async change(ctx, input) {
-      const { own, people, marks, filled, content } = await writeOwn(ctx, input);
+      const { own, facts, people, marks, filled, content } = await writeOwn(ctx, input);
       const lease = input.leaseId === undefined ? null : await findLease(ctx, input.leaseId);
       const propertyId = lease?.propertyId ?? input.propertyId;
       if (propertyId === undefined) {
@@ -257,9 +267,12 @@ export const ownPaperOperations = [
         ],
         input.emails,
       );
-      // Finds out now whether the last page can show every name, because afterwards it would be too late.
+      // Finds out now whether the last page can show all of it, because afterwards it would be too late.
       await ctx.drawPaper(
-        { title: own.name, blocks: signers.map(({ name }) => ({ kind: 'text' as const, text: name })) },
+        {
+          title: own.name,
+          blocks: [facts.address, ...signers.map(({ name }) => name)].map((text) => ({ kind: 'text', text })),
+        },
         [],
       );
       return sendOut(ctx, {

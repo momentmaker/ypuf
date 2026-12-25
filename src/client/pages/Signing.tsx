@@ -56,6 +56,7 @@ function Follow({ signing }: { signing: SigningDetail }) {
   const { state } = useLocation();
   const [links, setLinks] = useState<DemoLink[]>(() => linksIn(state));
   const { signers, status, fileId } = signing;
+  const [canRead, setCanRead] = useState(false);
   const isOut = status === 'out' && !isExpired(signing, new Date());
   const mine = signers.find(
     (signer) => signer.role === 'Landlord' && signer.email === null && isTurnOf(signer, signers),
@@ -94,27 +95,38 @@ function Follow({ signing }: { signing: SigningDetail }) {
         </Section>
       </div>
       <div className="signing-paper">
-        {signing.own && (
-          <PdfPages url={fileUrl(signing.own.fileId)}>
-            {(index, page) => (
-              <>
-                <PdfInk index={index} page={page} marks={signing.own?.marks ?? []} signers={signers} />
-                <MarkSpots index={index} marks={signing.own?.marks ?? []} signers={signers} />
-              </>
-            )}
-          </PdfPages>
-        )}
-        {(!signing.own || signing.content.blocks.length > 0) && (
-          <PaperSheet paper={signing.content} signers={signers} />
-        )}
+        <ToRead signing={signing} onOpen={() => setCanRead(true)} />
       </div>
       <div className="signing-act">
-        {canWrite && isOut && mine && <MyTurn key={mine.id} signing={signing} signer={mine} />}
+        {canWrite && isOut && mine && (canRead || !signing.own) && (
+          <MyTurn key={mine.id} signing={signing} signer={mine} />
+        )}
         {canWrite && (status === 'declined' || (status === 'out' && !hasEveryone(signers))) && (
           <TakeBack signing={signing} />
         )}
       </div>
     </div>
+  );
+}
+
+/** The owner's own PDF with who signed where, and once everyone has, the PDF that everybody keeps. */
+function ToRead({ signing, onOpen }: { signing: SigningDetail; onOpen: () => void }) {
+  const { paper, own, content, signers, fileId } = signing;
+  if (paper === 'own' && fileId) return <PdfPages url={fileUrl(fileId)} />;
+  return (
+    <>
+      {own && (
+        <PdfPages url={fileUrl(own.fileId)} onOpen={onOpen}>
+          {(index, page) => (
+            <>
+              <PdfInk index={index} page={page} marks={own.marks} signers={signers} />
+              <MarkSpots index={index} marks={own.marks} signers={signers} />
+            </>
+          )}
+        </PdfPages>
+      )}
+      {(paper !== 'own' || content.blocks.length > 0) && <PaperSheet paper={content} signers={signers} />}
+    </>
   );
 }
 

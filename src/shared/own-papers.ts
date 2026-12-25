@@ -1,7 +1,7 @@
 import { longDate } from './dates.ts';
 import type { Answers, Paper, PaperFacts } from './papers/paper.ts';
 import type { SignerRole } from './signing.ts';
-import { t } from './translate.ts';
+import { t, writeIn } from './translate.ts';
 
 /** Pages show in whole parts of this many, so that a box is in the same place at every size. */
 export const PAGE_PARTS = 10_000;
@@ -110,6 +110,9 @@ const isNone = (amount: string): boolean => Number(amount) === 0;
 const inWords = (amount: string): string =>
   Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Papers are in English, whatever language the page is in. */
+export const inEnglish = (day: string): string => writeIn(null, () => longDate(day));
+
 /** Always in English, like every paper. Amounts have no dollar sign, because most forms print it before the line. */
 export function knownFacts(facts: PaperFacts, { tenants, landlords }: People): Record<FactId, string> {
   const { lease, address, landlordEmail, today } = facts;
@@ -129,9 +132,9 @@ export function knownFacts(facts: PaperFacts, { tenants, landlords }: People): R
     rent: lease ? inWords(lease.rent) : '',
     deposit: lease && !isNone(lease.deposit) ? inWords(lease.deposit) : '',
     dueDay: lease ? String(lease.dueDay) : '',
-    startsOn: lease ? longDate(lease.startsOn) : '',
-    endsOn: lease?.endsOn ? longDate(lease.endsOn) : '',
-    today: longDate(today),
+    startsOn: lease ? inEnglish(lease.startsOn) : '',
+    endsOn: lease?.endsOn ? inEnglish(lease.endsOn) : '',
+    today: inEnglish(today),
   };
 }
 

@@ -25,6 +25,8 @@ export function SignPage() {
   const { standAt } = useSky();
   const [paper, setPaper] = useState<PaperToSign | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // Nobody signs a PDF that they couldn't see.
+  const [canRead, setCanRead] = useState(false);
 
   useEffect(() => {
     let isCurrent = true;
@@ -56,8 +58,10 @@ export function SignPage() {
     <PublicPage title={titleFor(paper)} subtitle={t`From ${paper.from}`}>
       <div className="sign-page">
         <Standing paper={paper} token={token} />
-        <ToRead paper={paper} token={token} />
-        {paper.isMyTurn && <Turn paper={paper} token={token} onDone={setPaper} />}
+        <ToRead key={paper.status} paper={paper} token={token} onOpen={() => setCanRead(true)} />
+        {paper.isMyTurn && (canRead || !paper.marks) && (
+          <Turn paper={paper} token={token} onDone={setPaper} />
+        )}
       </div>
       <PolicyLinks className="after-list" />
     </PublicPage>
@@ -65,11 +69,14 @@ export function SignPage() {
 }
 
 /** The owner's own PDF stays as it is, and shows who signed where. */
-function ToRead({ paper: { content, marks, signers, me }, token }: { paper: PaperToSign; token: string }) {
+function ToRead({ paper, token, onOpen }: { paper: PaperToSign; token: string; onOpen: () => void }) {
+  const { content, marks, signers, me, status } = paper;
+  // Once everyone has signed, this is the PDF that everybody keeps.
+  if (marks && status === 'done') return <PdfPages url={paperLink.pdf(token)} />;
   return (
     <>
       {marks && (
-        <PdfPages url={paperLink.sentPdf(token)}>
+        <PdfPages url={paperLink.sentPdf(token)} onOpen={onOpen}>
           {(index, page) => (
             <>
               <PdfInk index={index} page={page} marks={marks} signers={signers} />

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FilledBox, Mark } from '../src/shared/own-papers.ts';
 import { checkPdf, fillPdf, PdfProblem, signPdf } from '../src/shared/papers/own-pdf.ts';
 import { LettersMissing } from '../src/shared/papers/pdf.ts';
-import { drawnIn, FONTS, linesIn, ownLease } from './own-pdfs.ts';
+import { drawnIn, FONTS, linesIn, ownLease, writingsIn } from './own-pdfs.ts';
 
 const AT = { page: 0, x: 1000, y: 1000, w: 3000, h: 250 };
 const words = (text: string, place = {}): FilledBox => ({ ...AT, text, isTick: false, ...place });
@@ -56,6 +56,38 @@ describe('filling one in', () => {
     expect(await startOf(file)).toEqual(expected);
   });
 
+  it('goes by what readers show when a page says that it is bigger than it is', async () => {
+    const file = await fillPdf(await ownLease({ crop: [-20, -20, 652, 832] }), [words('Dana Ruiz')], FONTS);
+    expect(await startOf(file)).toEqual([1, 0, 0, 1, 63, 695]);
+  });
+
+  it.each([
+    [
+      'a sentence in a small box',
+      words('The tenant waters the roses every other day of the week.'.repeat(9)),
+    ],
+    ['a letter that is wider than its box', words('W', { w: 60 })],
+  ])('refuses %s instead of leaving some of it out', async (_, box) => {
+    await expect(fillPdf(await ownLease(), [box], FONTS)).rejects.toThrow(PdfProblem);
+  });
+
+  it('keeps what somebody typed in a field before, also when the PDF doesn’t say how to draw it', async () => {
+    const count = async (shape: object) => writingsIn(await fillPdf(await ownLease(shape), [], FONTS));
+    const [typed, empty] = [
+      await count({ hasField: true, typed: 'Dana Ruiz' }),
+      await count({ hasField: true }),
+    ];
+    expect(typed - empty).toBe(1);
+  });
+
+  it('doesn’t bring out a field that is hidden', async () => {
+    const stamps = async (shape: object) => {
+      const file = await fillPdf(await ownLease({ hasField: true, typed: 'Draft', ...shape }), [], FONTS);
+      return (await drawnIn(file)).match(/ Do$/gm)?.length ?? 0;
+    };
+    expect([await stamps({}), await stamps({ isHidden: true })]).toEqual([1, 0]);
+  });
+
   it('leaves no fields that somebody could type in later', async () => {
     const file = await fillPdf(await ownLease({ hasField: true }), [], FONTS);
     expect((await PDFDocument.load(file)).getForm().getFields()).toEqual([]);
@@ -77,6 +109,13 @@ describe('filling one in', () => {
 });
 
 describe('signing one', () => {
+  it('never fails because of a narrow box, when everyone has signed already', async () => {
+    const narrow = { ...mark('signature'), w: 60 };
+    const signatures = [signedBy(null)];
+    const file = await signPdf(await ownLease(), [narrow], { end: END, signatures }, FONTS);
+    expect((await PDFDocument.load(file)).getPageCount()).toBe(3);
+  });
+
   const signed = async (kind: Mark['kind'], strokes: number[][] | null) =>
     signPdf(await ownLease(), [mark(kind)], { end: END, signatures: [signedBy(strokes)] }, FONTS);
 

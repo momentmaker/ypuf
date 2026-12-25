@@ -188,6 +188,8 @@ function gapsOn(page: PageContent, measure: Measure): Gap[] {
       .map((rule) => ({ ...rule, isTick: false })),
     ...squares.map(({ x, y, width, height }) => ({ x, y: y + height, width, isTick: true })),
   ];
+  const isOnPage = ({ x, y, width }: Rule): boolean =>
+    x >= 0 && x + width <= page.width && y > 0 && y <= page.height;
   const found = [...typed, ...drawn]
     .filter((gap) => !fields.some((field) => covers(field, gap)))
     .map(({ isTick, ...gap }) => ({
@@ -207,7 +209,9 @@ function gapsOn(page: PageContent, measure: Measure): Gap[] {
     before: name,
     below: '',
   }));
-  return [...found, ...named].sort((a, b) => (Math.abs(a.y - b.y) <= SAME_LINE ? a.x - b.x : a.y - b.y));
+  return [...found, ...named]
+    .filter(isOnPage)
+    .sort((a, b) => (Math.abs(a.y - b.y) <= SAME_LINE ? a.x - b.x : a.y - b.y));
 }
 
 const LANDLORD = /landlord|owner|lessor|manager|agent/;
@@ -255,66 +259,67 @@ const sideOf = (near: string): Side => (LANDLORD.test(near) ? 'landlord' : 'tena
 const personAt = (side: Side, count: number): SignerPlace =>
   `${side}${Math.min(count, MOST_ON[side])}` as SignerPlace;
 
-interface Line {
+interface Spot {
   page: number;
+  x: number;
   y: number;
 }
 
-interface Signed extends Line {
+interface Signed extends Spot {
   who: SignerPlace;
 }
 
-const isSameLine = (one: Line, other: Line): boolean =>
+const isSameLine = (one: Spot, other: Spot): boolean =>
   one.page === other.page && Math.abs(one.y - other.y) <= SAME_LINE;
 
-const countOf = (lines: Signed[], side: Side): number =>
-  lines.filter(({ who }) => who.startsWith(side)).length;
+const countOf = (signed: Signed[], side: Side): number =>
+  signed.filter(({ who }) => who.startsWith(side)).length;
 
-/** Who signs on which line, from top to bottom, and who puts initials where, from left to right. */
+/** Who signs where, from top to bottom and from left to right. */
 class Signers {
   readonly #signatures: Signed[] = [];
   readonly #initials: Signed[] = [];
 
-  /** Two boxes on one line are for the same person, such as a signature and its date. */
-  signs(line: Line, side: Side): SignerPlace {
-    const same = this.#signatures.find((other) => isSameLine(other, line));
-    if (same) return same.who;
+  signs(spot: Spot, side: Side): SignerPlace {
     const who = personAt(side, countOf(this.#signatures, side) + 1);
-    this.#signatures.push({ ...line, who });
+    this.#signatures.push({ ...spot, who });
     return who;
   }
 
-  signsOn(line: Line): boolean {
-    return this.#signatures.some((other) => isSameLine(other, line));
+  /** A date belongs to the signature before it on the same line. */
+  signedBefore(spot: Spot): SignerPlace | null {
+    return (
+      this.#signatures.filter((other) => isSameLine(other, spot) && other.x < spot.x).at(-1)?.who ?? null
+    );
   }
 
-  initials(line: Line, side: Side): SignerPlace {
-    const beside = this.#initials.filter((other) => isSameLine(other, line));
+  /** On each line, one person after the other. */
+  initials(spot: Spot, side: Side): SignerPlace {
+    const beside = this.#initials.filter((other) => isSameLine(other, spot));
     const who = personAt(side, countOf(beside, side) + 1);
-    this.#initials.push({ ...line, who });
+    this.#initials.push({ ...spot, who });
     return who;
   }
 
-  hasInitialsOn(line: Line): boolean {
-    return this.#initials.some((other) => isSameLine(other, line));
+  hasInitialsOn(spot: Spot): boolean {
+    return this.#initials.some((other) => isSameLine(other, spot));
   }
 }
 
 function guess(gap: Gap, page: number, signers: Signers): Goes {
   if (gap.isTick) return { kind: 'tick', label: labelFrom(firstSentence(gap.before)) };
-  const line = { page, y: gap.y };
+  const spot = { page, x: gap.x, y: gap.y };
   const hasBefore = isWords(gap.before);
   const said = hasBefore ? gap.before : gap.below;
   const near = said.toLowerCase();
-  if (/\binitials?\b/.test(near) || (signers.hasInitialsOn(line) && !isWords(near))) {
-    return { kind: 'initials', who: signers.initials(line, sideOf(near)) };
+  if (/\binitials?\b/.test(near) || (signers.hasInitialsOn(spot) && !isWords(near))) {
+    return { kind: 'initials', who: signers.initials(spot, sideOf(near)) };
   }
-  if (/\bdate\b/.test(near) && signers.signsOn(line)) {
-    return { kind: 'signed_on', who: signers.signs(line, 'tenant') };
-  }
+  const signer = signers.signedBefore(spot);
+  if (/\bdate\b/.test(near) && signer) return { kind: 'signed_on', who: signer };
   const isNamedBelow = !hasBefore && (TENANT.test(near) || LANDLORD.test(near));
   if (/\b(sign\w*|signature)\b/.test(near) || isNamedBelow) {
-    return { kind: 'signature', who: signers.signs(line, sideOf(near)) };
+    return { kind: 'signature', who: signers.signs(spot, sideOf(near)) };
   }
   const fact = FACT_FOR.find(([pattern]) => pattern.test(lastWords(lastSentence(near))))?.[1] ?? null;
   return { kind: 'text', fact, label: fact === null ? labelFrom(lastSentence(said)) : '' };

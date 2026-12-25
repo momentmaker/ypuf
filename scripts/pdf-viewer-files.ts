@@ -8,10 +8,15 @@ const FOLDER = 'pdfjs';
 
 const viewer = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
 
-/** What scans need to show, without WebAssembly, which the security policy doesn't allow. And the fonts that a PDF may leave out. */
+/**
+ * What scans need to show, without WebAssembly, which the security policy doesn't allow. The fonts that a PDF may leave
+ * out, and the maps that Chinese, Japanese, and Korean ones need.
+ */
 const FILES = [
   ...['jbig2_nowasm_fallback.js', 'openjpeg_nowasm_fallback.js'].map((name) => ['wasm', name] as const),
-  ...readdirSync(join(viewer, 'standard_fonts')).map((name) => ['standard_fonts', name] as const),
+  ...['standard_fonts', 'cmaps'].flatMap((folder) =>
+    readdirSync(join(viewer, folder)).map((name) => [folder, name] as const),
+  ),
 ].map(([folder, name]) => ({
   path: `${FOLDER}/${folder}/${name}`,
   bytes: () => readFileSync(join(viewer, folder, name)),
