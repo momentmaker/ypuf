@@ -60,7 +60,8 @@ function FillIn({ id, clusterId }: { id: PaperId; clusterId: string }) {
     unitId,
     today,
   });
-  const about = params.toString();
+  const start = sentAlong(params);
+  const about = [leaseId ?? unitId ?? propertyId ?? clusterId, ...Object.values(start)].join(' ');
   return (
     <>
       <div className="toolbar no-print papers-about">
@@ -68,9 +69,7 @@ function FillIn({ id, clusterId }: { id: PaperId; clusterId: string }) {
         <ClusterSelect value={clusterId} />
       </div>
       <Problem error={error} />
-      {data && (
-        <Desk key={`${id} ${about}`} id={id} about={about} facts={data.facts} start={sentAlong(params)} />
-      )}
+      {data && <Desk key={`${id} ${about}`} id={id} about={about} facts={data.facts} start={start} />}
     </>
   );
 }

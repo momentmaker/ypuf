@@ -29,6 +29,7 @@ const askWhen = ({ today }: PaperFacts): Question[] => [
     label: t`Days they have`,
     hint: t`At least 3, or what your lease says`,
     type: 'number',
+    least: 1,
     usual: String(FEWEST_DAYS),
   },
   { id: 'contact', label: t`Your phone or email`, type: 'text', usual: '' },
@@ -56,13 +57,13 @@ const TIPS: Tip[] = [
   },
 ];
 
-const daysIn = ({ days }: Answers): number => (days ? Math.max(1, Number(days)) : FEWEST_DAYS);
+const deadlineOf = ({ receivedOn, days }: Answers): string =>
+  receivedOn && days ? longDate(lastDayOfNotice(receivedOn, Number(days))) : BLANK;
 
-const deadlineOf = (answers: Answers): string =>
-  answers.receivedOn ? longDate(lastDayOfNotice(answers.receivedOn, daysIn(answers))) : BLANK;
-
-function problems(answers: Answers): string[] {
-  return daysIn(answers) < FEWEST_DAYS ? [t`Fewer than 3 days only counts when your lease says so.`] : [];
+function problems({ days }: Answers): string[] {
+  return days && Number(days) < FEWEST_DAYS
+    ? [t`Fewer than 3 days only counts when your lease says so.`]
+    : [];
 }
 
 const text = (words: string): Block => ({ kind: 'text', text: words });

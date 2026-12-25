@@ -245,6 +245,7 @@ export const CONDITION: PaperForm = {
       label: t`Days to give it back`,
       hint: t`So that they can find what you missed`,
       type: 'number',
+      least: 1,
       most: 31,
       usual: '7',
     },
@@ -272,7 +273,7 @@ export const CONDITION: PaperForm = {
           ],
         },
         text(
-          `Tenant walks through the home and writes down what is worn, stained, broken, or missing. If nothing is, write “fine”. Tenant gives this back to Landlord within ${plural(Math.max(1, Number(returnDays) || 7), 'day')} after moving in. For a repair, Tenant also asks the way the lease says.`,
+          `Tenant walks through the home and writes down what is worn, stained, broken, or missing. If nothing is, write “fine”. Tenant gives this back to Landlord within ${returnDays ? plural(Number(returnDays), 'day') : `${BLANK} days`} after moving in. For a repair, Tenant also asks the way the lease says.`,
         ),
         { kind: 'table', head: ['Room', 'Moving in', 'Moving out'], rows: roomsOf(facts) },
         { kind: 'heading', text: 'Keys and alarms' },

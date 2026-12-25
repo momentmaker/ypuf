@@ -166,8 +166,18 @@ describe('the lease', () => {
   });
 
   it('doesn’t take cash and refuse it at the same time', () => {
-    const words = wordsIn('lease', { payHow: 'cash or check' });
-    expect([/not in cash/.test(words), /gives a receipt for cash/.test(words)]).toEqual([false, true]);
+    const says = (cash: string) => {
+      const words = wordsIn('lease', { cash });
+      return [/not in cash/.test(words), /gives a receipt for cash/.test(words)];
+    };
+    expect([says('no'), says('yes')]).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+
+  it('asks for cash to be answered in one place', () => {
+    expect(problemsWith('lease', FACTS, { payHow: 'check, no cash' }).length).toBe(1);
   });
 
   it('has an address for notices for everyone who signs, and nobody else', () => {
@@ -230,6 +240,10 @@ describe('a notice', () => {
     expect(wordsIn('vacate', { what: 'Two dogs since May.' })).not.toMatch(/you can stay/);
   });
 
+  it.each(['', '30 days'])('never fills in a deadline of its own for “%s” days', (days) => {
+    expect(wordsIn('vacate', { receivedOn: '2027-01-04', days })).toContain('by the end of ______________.');
+  });
+
   it('gives as many days as the owner types', () => {
     expect(wordsIn('vacate', { receivedOn: '2027-01-04', days: '120' })).toContain(
       'by the end of May 4, 2027',
@@ -278,6 +292,7 @@ describe('every paper', () => {
     ['startsOn', '2027-02-31'],
     ['dueDay', 'first'],
     ['dueDay', '45'],
+    ['dueDay', '0'],
   ])('leaves a line instead of an old answer, and says so, when it can’t read %s: %s', (question, typed) => {
     const answers = { [question]: typed };
     expect([

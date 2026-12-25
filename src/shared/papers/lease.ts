@@ -74,15 +74,27 @@ function questions(facts: PaperFacts): Question[] {
       id: 'dueDay',
       label: t`Day of the month it’s due`,
       type: 'number',
+      least: 1,
       most: 31,
       usual: lease ? String(lease.dueDay) : '1',
     },
     {
       id: 'payHow',
       label: t`How they pay`,
-      hint: t`Ways that leave a record. You have to take cash unless the lease says otherwise.`,
+      hint: t`Ways that leave a record`,
       type: 'text',
       usual: 'check, money order, or bank transfer',
+    },
+    {
+      id: 'cash',
+      label: t`Cash`,
+      hint: t`Without a lease that says no, you’d have to take it.`,
+      type: 'choice',
+      options: [
+        { id: 'no', label: t`You don’t take it` },
+        { id: 'yes', label: t`You take it, too` },
+      ],
+      usual: 'no',
     },
     { id: 'payTo', label: t`Where they pay`, type: 'text', usual: '' },
     {
@@ -258,12 +270,15 @@ const LEAD_QUESTIONS = (): Question[] => [
 const billsIn = (typed: string | undefined): string[] => namesIn(typed).map((bill) => bill.toLowerCase());
 
 function problems(answers: Answers): string[] {
-  const { rent, lateFee, graceDays, tenantPays, landlordPays } = answers;
+  const { rent, payHow, lateFee, graceDays, tenantPays, landlordPays } = answers;
   const percent = mostPercent(answers);
   const most = Math.floor((toCents(rent || '0') * percent) / 100);
   const both = billsIn(landlordPays).filter((bill) => billsIn(tenantPays).includes(bill));
   return [
     ...datesProblem(answers),
+    ...(/\bcash\b/i.test(payHow ?? '')
+      ? [t`Say whether you take cash under “Cash”, and leave it out of how they pay.`]
+      : []),
     ...(rent && lateFee && toCents(lateFee) > most
       ? [
           t`That late fee is more than ${percent}% of the rent, which is ${wholeAmount(fromCents(most))}. If a court finds it unfair, you’d owe them $100, three times the fee, and their lawyer.`,
@@ -312,16 +327,17 @@ function term({ startsOn, endsOn, term: length, after }: Answers): Block[] {
   ];
 }
 
-function payingBy({ payHow, payTo }: Answers): Block {
-  const how = /\bcash\b/i.test(payHow ?? '')
-    ? `Tenant pays by ${orBlank(payHow)}. Landlord gives a receipt for cash each time.`
-    : `Tenant pays by ${orBlank(payHow)}, so that there is always a record, and not in cash.`;
+function payingBy({ payHow, payTo, cash }: Answers): Block {
+  const how =
+    cash === 'yes'
+      ? `Tenant pays by ${orBlank(payHow)}, or in cash. Landlord gives a receipt for cash each time.`
+      : `Tenant pays by ${orBlank(payHow)}, so that there is always a record, and not in cash.`;
   return text(`${how} Payments go to ${orBlank(payTo)}.`);
 }
 
 function lateFees(answers: Answers): Block {
   const { graceDays, lateFee, dailyFee } = answers;
-  const grace = Math.max(FEWEST_GRACE_DAYS, Number(graceDays) || FEWEST_GRACE_DAYS);
+  const grace = graceDays ? Math.max(FEWEST_GRACE_DAYS, Number(graceDays)) : BLANK;
   const fees = [
     !isNone(lateFee) && `a late fee of ${amountOrBlank(lateFee)}`,
     !isNone(dailyFee) &&

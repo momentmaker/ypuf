@@ -82,6 +82,7 @@ export interface Question {
   type: 'text' | 'long' | 'date' | 'amount' | 'number' | 'choice';
   options?: { id: string; label: string }[];
   /** For a number. */
+  least?: number;
   most?: number;
   /** What it starts with. */
   usual: string;

@@ -35,14 +35,15 @@ const isDay = (typed: string): boolean =>
 
 /** Null when it isn't an answer to that. */
 function readAnswer(
-  { type, options, most = Number.POSITIVE_INFINITY }: Question,
+  { type, options, least = 0, most = Number.POSITIVE_INFINITY }: Question,
   typed: string,
 ): string | null {
   const plain = typed.trim();
   if (type === 'choice') return options?.some(({ id }) => id === plain) ? plain : null;
   if (plain === '' || type === 'text' || type === 'long') return plain;
   if (type === 'date') return isDay(plain) ? plain : null;
-  if (type === 'number') return /^\d{1,3}$/.test(plain) && Number(plain) <= most ? plain : null;
+  if (type === 'number')
+    return /^\d{1,3}$/.test(plain) && Number(plain) >= least && Number(plain) <= most ? plain : null;
   const amount = readAmount(plain);
   return amount !== null && !amount.startsWith('-') && AMOUNT_PATTERN.test(amount) ? amount : null;
 }

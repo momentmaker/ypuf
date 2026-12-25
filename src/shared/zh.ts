@@ -1568,8 +1568,6 @@ export const zh: Dictionary = {
     'The last day has to come after the first.': '最后一天要在第一天之后。',
     'ypuf can’t read “{0}” under {1}, so it isn’t on the paper.':
       'ypuf 看不懂“{1}”里的“{0}”，所以没有写进文件。',
-    'Ways that leave a record. You have to take cash unless the lease says otherwise.':
-      '要能留下记录的方式。除非租约另有规定，否则你必须收现金。',
     'Texas counts up to 12% of the rent as fair, or 10% in a building with 5 homes or more. 0 for none.':
       '在德州，不超过租金的 12% 算合理；一栋楼有 5 户或更多时是 10%。不收就填 0。',
     '0 for none': '没有就填 0',
@@ -1587,6 +1585,13 @@ export const zh: Dictionary = {
     'They get it back like the rest of the deposit. 0 for none.': '跟其他押金一样会退。没有就填 0。',
     'You keep it. 0 for none.': '归你，不退。没有就填 0。',
     '0 for no limit': '没有上限就填 0',
+    'Ways that leave a record': '要能留下记录的方式',
+    Cash: '现金',
+    'Without a lease that says no, you’d have to take it.': '如果租约没写不收，你就必须收。',
+    'You don’t take it': '不收',
+    'You take it, too': '也收',
+    'Say whether you take cash under “Cash”, and leave it out of how they pay.':
+      '收不收现金请在“现金”里选，不要写在付款方式里。',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',
