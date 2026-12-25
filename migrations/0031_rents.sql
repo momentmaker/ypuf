@@ -6,6 +6,8 @@ CREATE TABLE rent_lookups (
   -- Null for a home without units.
   unit_id TEXT REFERENCES units (id) ON DELETE CASCADE,
   looked_up_at TEXT NOT NULL,
+  -- What RentCast was told about the rental, as RentQuestion in src/server/rentcast.ts.
+  question_json TEXT NOT NULL,
   -- A list of SimilarHome in src/shared/rents.ts.
   homes_json TEXT NOT NULL,
   FOREIGN KEY (property_id, cluster_id) REFERENCES properties (id, cluster_id) ON DELETE CASCADE

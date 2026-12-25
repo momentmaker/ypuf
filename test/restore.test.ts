@@ -445,6 +445,26 @@ describe('the files of a backup', () => {
     expect((await call('list_files_to_come')).files).toEqual([]);
   });
 
+  it('go back into the house book, whether they arrive now or after another backup', async () => {
+    // #given
+    const { sam, call, clusterId, property, upload } = await setUp();
+    const photo = await upload('label.jpg');
+    await call('create_equipment', { propertyId: property.id, kind: 'refrigerator', photoId: photo.id });
+    const photoIds = async () => (await recordsIn(clusterId)).equipment?.map(({ photo_id }) => photo_id);
+    const loseAndRestore = async () => {
+      const backup = await backupOf(sam);
+      await call('delete_cluster', { clusterId });
+      await call('restore_backup', backup);
+    };
+    await loseAndRestore();
+    const before = await photoIds();
+    // #when
+    await loseAndRestore();
+    await receiveFileToCome(personal(sam), photo.id, JPEG);
+    // #then
+    expect([before, await photoIds()]).toEqual([[null], [photo.id]]);
+  });
+
   it('survive a sweep that hadn’t got to them yet', async () => {
     // #given
     const { photo, ctx } = await loseEverything(async (fileId) => {

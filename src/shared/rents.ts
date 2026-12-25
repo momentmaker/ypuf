@@ -22,7 +22,7 @@ export interface NearbyRents {
   /** The most similar first. */
   homes: SimilarHome[];
   /** What the middle half of them ask. Null when there are too few to say. */
-  range: { low: string; high: string } | null;
+  range: { low: string; middle: string; high: string } | null;
 }
 
 /** HUD's Fair Market Rent for the ZIP code. */
@@ -56,10 +56,15 @@ export interface RentAdvice {
 
 const FEWEST_FOR_A_RANGE = 4;
 
-/** The middle half, to the nearest $5. Homes with as many bedrooms count, unless there are too few of those. */
-export function rangeOf(homes: SimilarHome[], bedrooms: number | null): NearbyRents['range'] {
+/** The ones with as many bedrooms, unless there are too few of those. */
+export function homesLike(homes: SimilarHome[], bedrooms: number | null): SimilarHome[] {
   const same = homes.filter((home) => home.bedrooms === bedrooms);
-  const counted = same.length >= FEWEST_FOR_A_RANGE ? same : homes;
+  return same.length >= FEWEST_FOR_A_RANGE ? same : homes;
+}
+
+/** The middle half, to the nearest $5. */
+export function rangeOf(homes: SimilarHome[], bedrooms: number | null): NearbyRents['range'] {
+  const counted = homesLike(homes, bedrooms);
   if (counted.length < FEWEST_FOR_A_RANGE) return null;
   const sorted = counted.map(({ rent }) => toCents(rent)).toSorted((a, b) => a - b);
   const at = (share: number) => {
@@ -67,7 +72,7 @@ export function rangeOf(homes: SimilarHome[], bedrooms: number | null): NearbyRe
     const [below = 0, above = below] = [sorted[Math.floor(place)], sorted[Math.ceil(place)]];
     return fromCents(Math.round((below + (above - below) * (place % 1)) / 500) * 500);
   };
-  return { low: at(0.25), high: at(0.75) };
+  return { low: at(0.25), middle: at(0.5), high: at(0.75) };
 }
 
 export type RentVerdict = 'below' | 'inside' | 'above';

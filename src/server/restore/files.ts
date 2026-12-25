@@ -74,6 +74,14 @@ async function addToBooks(
       )
       .bind(id),
     db
+      .prepare(
+        `UPDATE equipment SET photo_id = ?1
+         WHERE photo_id IS NULL AND EXISTS (SELECT 1 FROM files WHERE id = ?1)
+           AND id IN (SELECT value FROM files_to_come c, json_each(c.equipment_json)
+                      WHERE c.id = ?1 AND c.cluster_id = equipment.cluster_id)`,
+      )
+      .bind(id),
+    db
       .prepare('DELETE FROM files_to_come WHERE id = ?1 AND EXISTS (SELECT 1 FROM files WHERE id = ?1)')
       .bind(id),
     db.prepare('SELECT id FROM files WHERE id = ?').bind(id),

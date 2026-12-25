@@ -12,6 +12,17 @@
   line-height: 1.45;
 }
 
+.rent-columns .spread {
+  margin: 22px 0 18px;
+}
+
+.rent-columns .spread-yours,
+.rent-columns .spread-label {
+  transition:
+    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .rent-starts {
   display: flex;
   flex-wrap: wrap;

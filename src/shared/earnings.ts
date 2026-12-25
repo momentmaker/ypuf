@@ -73,11 +73,22 @@ export interface Stay {
 
 const DAYS_IN_A_MONTH = 30.4;
 
+/** The stays in each place that can stand empty by itself. A lease for the whole place is one for every unit. */
+function placesOf(stays: Stay[]): Stay[][] {
+  const units = [...new Set(stays.flatMap(({ unitId }) => unitId ?? []))];
+  if (units.length === 0) return stays.length === 0 ? [] : [stays];
+  return units.map((unit) =>
+    stays
+      .filter(({ unitId }) => unitId === unit || unitId === null)
+      .map((stay) => (stay.unitId === null ? { ...stay, rentCents: stay.rentCents / units.length } : stay)),
+  );
+}
+
 /** Days without a tenant from `from` through `to`. Before the first lease, nobody knows whether it was empty. */
 export function emptyTime(stays: Stay[], from: string, to: string): { days: number; cents: number } {
   let days = 0;
   let cents = 0;
-  for (const place of Map.groupBy(stays, ({ unitId }) => unitId).values()) {
+  for (const place of placesOf(stays)) {
     const [first, ...later] = place.toSorted((a, b) => a.startsOn.localeCompare(b.startsOn));
     if (!first) continue;
     let before = first;

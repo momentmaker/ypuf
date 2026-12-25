@@ -29,6 +29,9 @@ CREATE INDEX equipment_cluster ON equipment (cluster_id);
 CREATE INDEX equipment_property ON equipment (property_id);
 CREATE INDEX equipment_photo ON equipment (photo_id);
 
+-- What in the house book shows a file of a restored backup, as a list of ids. They're linked once the file is there.
+ALTER TABLE files_to_come ADD COLUMN equipment_json TEXT NOT NULL DEFAULT '[]';
+
 -- From scripts/undo-triggers.ts, so that what an AI does here can be taken back.
 DROP TRIGGER IF EXISTS equipment_insert_noted;
 CREATE TRIGGER equipment_insert_noted AFTER INSERT ON equipment WHEN EXISTS (SELECT 1 FROM noting)

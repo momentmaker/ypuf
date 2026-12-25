@@ -213,6 +213,14 @@ Text links in the top bar; the current one is heavier (600) with a 2px underline
 ### Spread
 One number among others like it (`ui/Spread.tsx`): a hairline of dollars with a dot for each similar home, a tick at the middle one, and the owner's own. The owner's mark is a lit window only while there is something to do; otherwise it is an ink dot. The two numbers that matter are written out, and a sentence for screen readers says the rest.
 
+On the new-rent page the owner's mark is the number they type, and it slides along as they type it. Words come from the page (`words`).
+
+### A house and its numbers
+On What each one makes, each rental is one row: its house, a sentence with the amount a month, and the short sum behind it. The sentence comes first, so nobody has to read a table to know. Notes under it are `--soft`, and say what the numbers don't: a loan that shrank, weeks without a tenant, what isn't in the books yet.
+
+### House book
+Plain rows on the property's page: what it is, what the label says, its age, its warranty. A repair shows the same row again (`ThingsToFix`) with "Still under warranty" in bold before anything else, because that is worth money.
+
 ### Reading a receipt
 While Claude reads one, the picture dims and a band of lamplight passes over it, slowly, until the form fills in (`.reading`). With reduced motion, it only dims. What to look at twice has a lit window and a few words in its label (`DoubtMark`), and the `--selected` tint. Changing the field puts the light out. The form can be typed in the whole time, and nothing typed is written over.
 

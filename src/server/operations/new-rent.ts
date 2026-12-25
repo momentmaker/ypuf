@@ -37,6 +37,7 @@ interface RentalRow {
   bathrooms: number | null;
   squareFeet: number | null;
   lookedUpAt: string | null;
+  questionJson: string | null;
   homesJson: string | null;
 }
 
@@ -48,7 +49,7 @@ const SELECT_RENTAL = `
          CASE WHEN u.id IS NULL THEN p.bedrooms ELSE u.bedrooms END AS bedrooms,
          CASE WHEN u.id IS NULL THEN p.bathrooms ELSE u.bathrooms END AS bathrooms,
          CASE WHEN u.id IS NULL THEN p.square_feet ELSE u.square_feet END AS squareFeet,
-         r.looked_up_at AS lookedUpAt, r.homes_json AS homesJson
+         r.looked_up_at AS lookedUpAt, r.question_json AS questionJson, r.homes_json AS homesJson
   FROM leases l JOIN properties p ON p.id = l.property_id LEFT JOIN units u ON u.id = l.unit_id
     LEFT JOIN rent_lookups r ON r.property_id = p.id AND COALESCE(r.unit_id, '') = COALESCE(l.unit_id, '')
   WHERE l.id = ? AND l.cluster_id = ?`;
@@ -105,12 +106,24 @@ function hasLookupsLeft({ db, now, actor, settings }: ClusterContext): Promise<n
     .first<number>('isLeft');
 }
 
-const isFresh = ({ lookedUpAt }: RentalRow, now: Date): boolean =>
-  lookedUpAt !== null && now.getTime() - Date.parse(lookedUpAt) < FRESH_FOR_DAYS * MS_PER_DAY;
+/** Null for a place that nobody lives in by the year. */
+function questionAbout(rental: RentalRow): RentQuestion | null {
+  const { street, city, state, zip, bedrooms, bathrooms, squareFeet, building, kind } = rental;
+  const type = rentCastType(building, kind);
+  if (type === null) return null;
+  return { street, city, state, zip, type, bedrooms, bathrooms, squareFeet };
+}
+
+/** Asked lately, and nobody corrected the rental since. */
+const isFresh = ({ lookedUpAt, questionJson }: RentalRow, question: RentQuestion, now: Date): boolean =>
+  lookedUpAt !== null &&
+  questionJson === JSON.stringify(question) &&
+  now.getTime() - Date.parse(lookedUpAt) < FRESH_FOR_DAYS * MS_PER_DAY;
 
 async function lookupState(ctx: ClusterContext, rental: RentalRow): Promise<RentAdvice['lookup']> {
-  if (!ctx.askRents || rentCastType(rental.building, rental.kind) === null) return 'off';
-  if (isFresh(rental, ctx.now)) return 'recent';
+  const question = questionAbout(rental);
+  if (!ctx.askRents || question === null) return 'off';
+  if (isFresh(rental, question, ctx.now)) return 'recent';
   return (await hasLookupsLeft(ctx)) ? 'ready' : 'used_up';
 }
 
@@ -138,19 +151,22 @@ async function takeOne({ db, now, actor, settings }: ClusterContext): Promise<vo
   }
 }
 
-async function askAbout(ctx: ClusterContext, rental: RentalRow): Promise<SimilarHome[]> {
+async function askAbout(
+  ctx: ClusterContext,
+  rental: RentalRow,
+): Promise<{ question: RentQuestion; homes: SimilarHome[] }> {
   const { askRents } = ctx;
   if (!askRents) throw new AppError('unavailable', 'This ypuf isn’t set up to look up rents.');
-  const type = rentCastType(rental.building, rental.kind);
-  if (type === null) throw new AppError('invalid_input', 'ypuf only looks up rents for homes.');
-  if (isFresh(rental, ctx.now)) {
+  const question = questionAbout(rental);
+  if (question === null) throw new AppError('invalid_input', 'ypuf only looks up rents for homes.');
+  if (isFresh(rental, question, ctx.now)) {
     throw new AppError('conflict', 'ypuf looked this up in the last 30 days. Rents don’t move that fast.');
   }
   await takeOne(ctx);
-  const { street, city, state, zip, bedrooms, bathrooms, squareFeet } = rental;
-  const question: RentQuestion = { street, city, state, zip, type, bedrooms, bathrooms, squareFeet };
   try {
-    return readComparables(await askRents(question), street, ctx.now.toISOString().slice(0, 10));
+    const answer = await askRents(question);
+    const today = ctx.now.toISOString().slice(0, 10);
+    return { question, homes: readComparables(answer, question.street, today) };
   } catch (error) {
     console.error('RentCast could not be asked', error);
     throw new AppError('unavailable', 'RentCast isn’t answering right now. Try again later.');
@@ -208,21 +224,23 @@ export const newRentOperations = [
     access: 'person',
     async change(ctx, { leaseId }) {
       const rental = await findRental(ctx, leaseId);
-      const homes = await askAbout(ctx, rental);
+      const { question, homes } = await askAbout(ctx, rental);
       return {
         statements: [
           ctx.db
             .prepare(
-              `INSERT INTO rent_lookups (cluster_id, property_id, unit_id, looked_up_at, homes_json)
-               VALUES (?, ?, ?, ?, ?)
+              `INSERT INTO rent_lookups (cluster_id, property_id, unit_id, looked_up_at, question_json, homes_json)
+               VALUES (?, ?, ?, ?, ?, ?)
                ON CONFLICT (property_id, COALESCE(unit_id, ''))
-               DO UPDATE SET looked_up_at = excluded.looked_up_at, homes_json = excluded.homes_json`,
+               DO UPDATE SET looked_up_at = excluded.looked_up_at, question_json = excluded.question_json,
+                 homes_json = excluded.homes_json`,
             )
             .bind(
               ctx.clusterId,
               rental.propertyId,
               rental.unitId,
               ctx.now.toISOString(),
+              JSON.stringify(question),
               JSON.stringify(homes),
             ),
         ],

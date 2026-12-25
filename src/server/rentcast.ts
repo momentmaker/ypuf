@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isOnPremises } from '../shared/address.ts';
 import type { Building } from '../shared/buildings.ts';
 import { fromCents } from '../shared/money.ts';
 import type { PropertyKind } from '../shared/records.ts';
@@ -84,10 +85,9 @@ const Answer = z.object({ comparables: z.array(z.unknown()) });
 /** Leaves out what doesn't make sense, and the rental itself, which may have been listed before. */
 export function readComparables(answer: unknown, street: string, today: string): SimilarHome[] {
   const { comparables } = Answer.parse(answer);
-  const own = `${street.toLowerCase()},`;
   return comparables.flatMap((one) => {
     const { data } = Comparable.safeParse(one);
-    if (!data || data.formattedAddress.toLowerCase().startsWith(own)) return [];
+    if (!data || isOnPremises(data.formattedAddress, street)) return [];
     const isGone = data.status === 'Inactive' || data.removedDate != null;
     const listedOn = data.listedDate ?? null;
     return [

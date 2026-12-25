@@ -142,12 +142,15 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
   }
   for (const row of rows.get('properties') ?? []) row.account_id = actor.userId;
 
-  const files = filesToCome(rows.get('files') ?? [], rows.get('listing_photos') ?? [], {
+  const equipment = rows.get('equipment') ?? [];
+  const files = filesToCome(rows.get('files') ?? [], rows.get('listing_photos') ?? [], equipment, {
     folder: input.folder,
     accountId: actor.userId,
   });
   rows.delete('files');
   rows.delete('listing_photos');
+  const isComing = new Set(files.map((file) => file.id));
+  for (const thing of equipment) if (isComing.has(thing.photo_id ?? null)) thing.photo_id = null;
 
   const stickers = await withCodes(ctx, rows.get('stickers') ?? []);
   rows.set(
@@ -266,9 +269,11 @@ async function withCodes(
 function filesToCome(
   files: Row[],
   photos: Row[],
+  equipment: Row[],
   { folder, accountId }: { folder: string | null; accountId: string },
 ): Row[] {
   const listings = Map.groupBy(photos, (photo) => photo.file_id);
+  const things = Map.groupBy(equipment, (thing) => thing.photo_id);
   return files.map((file) => ({
     folder,
     ...file,
@@ -276,6 +281,7 @@ function filesToCome(
     listings_json: JSON.stringify(
       (listings.get(file.id) ?? []).map(({ listing_id, position }) => ({ listing_id, position })),
     ),
+    equipment_json: JSON.stringify((things.get(file.id ?? null) ?? []).map((thing) => thing.id)),
   }));
 }
 

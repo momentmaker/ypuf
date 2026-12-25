@@ -75,8 +75,7 @@ function toColumns(fields: Fields): Row {
     made_on: fields.madeOn,
     installed_on: fields.installedOn,
     warranty_until: fields.warrantyUntil,
-    // A new date is news again.
-    is_warranty_seen: fields.isWarrantySeen ? 1 : fields.warrantyUntil === undefined ? undefined : 0,
+    is_warranty_seen: fields.isWarrantySeen ? 1 : undefined,
     notes: fields.notes,
     photo_id: fields.photoId,
   });
@@ -115,11 +114,21 @@ async function requirePhoto(
 ): Promise<void> {
   if (!photoId) return;
   const photo = await ctx.db
-    .prepare('SELECT 1 FROM files WHERE id = ? AND cluster_id = ? AND property_id = ?')
+    .prepare(`SELECT 1 FROM files WHERE id = ? AND cluster_id = ? AND property_id = ? AND kind = 'photo'`)
     .bind(photoId, ctx.clusterId, propertyId)
     .first();
   if (!photo) throw notFound('photo');
 }
+
+/** Unless something else shows it, such as a listing. */
+const deleteUnusedPhoto = (ctx: ClusterContext, photoId: string | null): D1PreparedStatement =>
+  ctx.db
+    .prepare(
+      `DELETE FROM files WHERE id = ?1 AND cluster_id = ?2 AND kind = 'photo' AND repair_id IS NULL AND lease_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM equipment WHERE photo_id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM listing_photos WHERE file_id = ?1)`,
+    )
+    .bind(photoId, ctx.clusterId);
 
 type NeedRow = Pick<
   Equipment,
@@ -229,8 +238,16 @@ export const equipmentOperations = [
     findCluster: (db, input) => clusterOf(db, 'equipment', input.equipmentId),
     access: 'write',
     async change(ctx, { equipmentId, ...fields }) {
-      const { set, values } = assignments(toColumns(fields));
       const before = await find(ctx, equipmentId);
+      const { warrantyUntil, photoId } = fields;
+      const isNews = warrantyUntil !== undefined && warrantyUntil !== before.warrantyUntil;
+      const { set, values } = assignments({
+        ...(isNews && { is_warranty_seen: 0 }),
+        ...toColumns(fields),
+      });
+      // An agent has to ask before it deletes a file.
+      const isPhotoReplaced =
+        ctx.actor.agentName === null && photoId !== undefined && photoId !== before.photoId;
       await requireUnit(ctx, before.propertyId, fields.unitId);
       await requirePhoto(ctx, before.propertyId, fields.photoId);
       return {
@@ -238,11 +255,13 @@ export const equipmentOperations = [
           ctx.db
             .prepare(`UPDATE equipment SET ${set}, updated_at = ? WHERE id = ? AND cluster_id = ?`)
             .bind(...values, ctx.now.toISOString(), equipmentId, ctx.clusterId),
+          ...(isPhotoReplaced ? [deleteUnusedPhoto(ctx, before.photoId)] : []),
         ],
         refused: notFound('thing'),
         summary: `Edit ${equipmentName(before)} in the house book`,
         targetId: equipmentId,
         before,
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
         result: { id: equipmentId },
       };
     },
@@ -262,9 +281,7 @@ export const equipmentOperations = [
           ctx.db
             .prepare('DELETE FROM equipment WHERE id = ? AND cluster_id = ?')
             .bind(equipmentId, ctx.clusterId),
-          ctx.db
-            .prepare('DELETE FROM files WHERE id = ? AND cluster_id = ?')
-            .bind(before.photoId, ctx.clusterId),
+          deleteUnusedPhoto(ctx, before.photoId),
         ],
         refused: notFound('thing'),
         summary: `Delete ${equipmentName(before)} from the house book`,

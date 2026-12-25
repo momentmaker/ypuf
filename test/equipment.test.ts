@@ -79,6 +79,49 @@ describe('the house book', () => {
     expect(await errorCode(mine.add({ photoId: await theirs.addPhoto() }))).toBe('not_found');
   });
 
+  it('only takes a photo, so that deleting it can’t take a receipt along', async () => {
+    const { add, addPhoto } = await setUp();
+    expect(await errorCode(add({ photoId: await addPhoto('receipt') }))).toBe('not_found');
+  });
+
+  it('leaves a photo that something else shows', async () => {
+    // #given
+    const { call, add, addPhoto, propertyId } = await setUp();
+    const [inListing, onTwo] = [await addPhoto(), await addPhoto()];
+    await call('create_listing', { propertyId, photoIds: [inListing] });
+    const { id: first } = await add({ photoId: inListing });
+    const { id: second } = await add({ photoId: onTwo });
+    await add({ photoId: onTwo });
+    // #when
+    await call('delete_equipment', { equipmentId: first });
+    await call('delete_equipment', { equipmentId: second });
+    // #then
+    const left = await Promise.all([inListing, onTwo].map((id) => env.FILES.head(id)));
+    expect(left.map((file) => file !== null)).toEqual([true, true]);
+  });
+
+  it('drops the old photo when the owner takes a new one', async () => {
+    // #given
+    const { call, add, addPhoto } = await setUp();
+    const [old, newer] = [await addPhoto(), await addPhoto()];
+    const { id } = await add({ photoId: old });
+    // #when
+    await call('update_equipment', { equipmentId: id, photoId: newer });
+    // #then
+    expect([await env.FILES.head(old), (await env.FILES.head(newer)) !== null]).toEqual([null, true]);
+  });
+
+  it('keeps the old photo when an agent changes it, because deleting takes a yes', async () => {
+    // #given
+    const { sam, add, addPhoto } = await setUp();
+    const [old, newer] = [await addPhoto(), await addPhoto()];
+    const { id } = await add({ photoId: old });
+    // #when
+    await asAgent(sam)('update_equipment', { equipmentId: id, photoId: newer });
+    // #then
+    expect(await env.FILES.head(old)).not.toBeNull();
+  });
+
   it('changes only what is sent', async () => {
     const { call, add, list } = await setUp();
     const { id } = await add({ brand: 'Everwarm', model: 'EW-40' });
@@ -145,6 +188,17 @@ describe('what lights the window', () => {
     expect(await needs()).toEqual([]);
   });
 
+  it('stays off when something else is edited', async () => {
+    // #given
+    const { call, add, needs } = await setUp();
+    const { id } = await add({ warrantyUntil: '2027-01-10' });
+    await call('update_equipment', { equipmentId: id, isWarrantySeen: true });
+    // #when
+    await call('update_equipment', { equipmentId: id, warrantyUntil: '2027-01-10', notes: 'Upstairs' });
+    // #then
+    expect(await needs()).toEqual([]);
+  });
+
   it('comes on again for a new warranty', async () => {
     // #given
     const { call, add, needs } = await setUp();
@@ -204,6 +258,18 @@ describe('reading a label', () => {
     await call('set_receipt_reading', { isOn: true });
     const attempt = readingWith(sam)('read_label', { fileId: await addPhoto('receipt') });
     expect(await errorMessage(attempt)).toBe('Take a photo of the label.');
+  });
+
+  it('is forgotten when the photo turns out to be a receipt', async () => {
+    // #given
+    const { sam, clusterId, propertyId, call, addPhoto } = await setUp();
+    await call('set_receipt_reading', { isOn: true });
+    const fileId = await addPhoto();
+    await readingWith(sam)('read_label', { fileId });
+    // #when
+    await call('update_file', { fileId, kind: 'receipt' });
+    // #then
+    expect((await call('list_files', { clusterId, propertyId }))[0].read).toBeNull();
   });
 
   it('isn’t taken for a receipt in the list of files', async () => {

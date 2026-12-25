@@ -1295,12 +1295,12 @@ export const zh: Dictionary = {
       'ypuf 不知道它有几间卧室。{0}，就能比得准得多。',
     'Fill that in': '填上',
     'The ones that went within 3 weeks asked about {0}. The ones that took longer than 6 weeks asked about {1}.':
-      '3 周内租出去的，要价大约 {0}。超过 6 周还在挂的，要价大约 {1}。',
+      '3 周内租出去的，要价大约 {0}。挂了超过 6 周的，要价大约 {1}。',
     'From RentCast, looked up {0}. This is what owners asked for. What tenants signed for can be a little less.':
       '来自 RentCast，{0} 查询。这是房东的要价，租客实际签的可能会低一点。',
     '{0} miles away': '距离 {0} 英里',
-    'Gone after {0}': '挂了 {0} 就没了',
-    'Still up after {0}': '挂了 {0} 还在',
+    'Gone after {0}': '挂了 {0}后下架',
+    'Still up after {0}': '挂了 {0}，还在',
     'government’s fair rent': '政府公布的合理租金',
     'The {0} for a studio in this ZIP code was {1} in {2}. That’s with utilities, and about 4 in 10 homes rent for less.':
       '这个邮编的开间，{2} 年{0}是 {1}，含水电煤，大约十套里有四套租得更便宜。',
@@ -1314,7 +1314,14 @@ export const zh: Dictionary = {
     'Your bills for this rental went up {0} in the last year.': '过去一年，这套房子的账单涨了 {0}。',
     '{0} a month': '每月 {0}',
     '{0}, now {1}': '原来 {0}，现在 {1}',
+    'Some went up, but all together your bills for this rental are {0} lower than a year ago.':
+      '有些涨了，不过这套房子的账单加起来，比一年前少了{0}。',
     'None of your repeating bills cost more than a year ago.': '你的固定账单都没比一年前贵。',
+    'Keep the rent': '租金不变',
+    'You’d ask {0}': '你要 {0}',
+    'The middle is {0}': '中间数是 {0}',
+    '{0} similar homes ask from {1} to {2}. The middle is {3}.':
+      '{0} 套类似的房子要价 {1} 到 {2}，中间数是 {3}。',
     'Cover your bills': '把账单涨的补上',
     'Ask what others ask': '跟别人要一样的',
     'Pick a number': '定一个数',

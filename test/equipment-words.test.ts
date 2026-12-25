@@ -82,6 +82,10 @@ describe('what a repair is about', () => {
     ['Dishwasher won’t drain', ['dishwasher']],
     ['Garage door won’t close', ['garage_opener']],
     ['冰箱不冷了', ['refrigerator']],
+    ['Fridge not cooling', ['refrigerator']],
+    ['Washer smells like it’s heating up', ['washer']],
+    ['No heating upstairs', ['furnace']],
+    ['Light out in garage', []],
     ['Broken window', []],
     ['A black spot on the wall', []],
   ])('is in its title: “%s”', (title, kinds) => {

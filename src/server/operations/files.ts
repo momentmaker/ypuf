@@ -287,7 +287,13 @@ export const fileOperations = [
       const before = await findFile(ctx, fileId);
       const links = await linksFor(ctx, fields);
       const { set, values } = assignments(
-        withoutUndefined({ name: fields.name, kind: fields.kind, ...links }),
+        withoutUndefined({
+          name: fields.name,
+          kind: fields.kind,
+          // What a label says makes no sense for a receipt, and the other way around.
+          read_json: fields.kind === undefined || fields.kind === before.kind ? undefined : null,
+          ...links,
+        }),
       );
       return {
         statements: [

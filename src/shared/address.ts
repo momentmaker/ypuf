@@ -54,6 +54,11 @@ export function isSameAddress(one: Address, other: Address): boolean {
 
 const withoutUnit = (short: string) => short.replace(/ unit .*$/, '');
 
+/** Whether a whole address, with its city, is at this street and number, whichever unit it names. */
+export function isOnPremises(address: string, street: string): boolean {
+  return `${shorten(address)} `.startsWith(`${withoutUnit(shorten(street))} `);
+}
+
 /** Leaves the street's own name alone, such as 100 Round Rock Ave. */
 function withoutCity(short: string, city: string): string {
   const before = short.slice(0, Math.max(0, short.lastIndexOf(` ${shorten(city)}`)));

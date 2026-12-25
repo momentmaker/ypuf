@@ -75,7 +75,7 @@ describe('looking up what others ask', () => {
     // #then
     expect((await advice()).nearby).toMatchObject({
       lookedUpOn: TODAY,
-      range: { low: '2300.00', high: '2500.00' },
+      range: { low: '2300.00', middle: '2400.00', high: '2500.00' },
       homes: [{ rent: '2200.00', isGone: true, days: 9, miles: 0.4 }, {}, {}, {}, {}],
     });
   });
@@ -127,6 +127,18 @@ describe('looking up what others ask', () => {
     await later('look_up_rents', { leaseId });
     // #then
     expect((await advice()).nearby).toMatchObject({ lookedUpOn: '2027-01-23', range: { low: '2700.00' } });
+  });
+
+  it('asks again at once when the rental turned out to be different', async () => {
+    // #given
+    const { call, asking, questions, advice, leaseId, propertyId } = await setUp({ bedrooms: null });
+    await asking()('look_up_rents', { leaseId });
+    await call('update_property', { propertyId, bedrooms: 3 });
+    const { lookup } = await advice();
+    // #when
+    await asking()('look_up_rents', { leaseId });
+    // #then
+    expect([lookup, questions.map(({ bedrooms }) => bedrooms)]).toEqual(['ready', [null, 3]]);
   });
 
   it('is only for a person, because each question may cost money', async () => {
@@ -274,16 +286,17 @@ describe('what to think about before a new rent', () => {
 });
 
 describe('RentCast’s answer', () => {
-  it('leaves out the rental itself, and what makes no sense', () => {
+  it('leaves out the rental itself however it’s written, and what makes no sense', () => {
     const answer = {
       comparables: [
         comparable({ formattedAddress: '100 Test Creek Dr, Round Rock, TX 78664' }),
+        comparable({ formattedAddress: '100 Test Creek Dr, Unit A, Round Rock, TX 78664' }),
         comparable({ price: null }),
         'a surprise',
         comparable(),
       ],
     };
-    expect(readComparables(answer, '100 Test Creek Dr', TODAY)).toHaveLength(1);
+    expect(readComparables(answer, '100 Test Creek Drive', TODAY)).toHaveLength(1);
   });
 
   it('counts the days of one that is still up until today', () => {
@@ -306,12 +319,12 @@ describe('the range', () => {
 
   it('is the middle half, so that one palace doesn’t count', () => {
     const homes = [2000, 2100, 2200, 2300, 9000].map((rent) => home(rent));
-    expect(rangeOf(homes, 3)).toEqual({ low: '2100.00', high: '2300.00' });
+    expect(rangeOf(homes, 3)).toEqual({ low: '2100.00', middle: '2200.00', high: '2300.00' });
   });
 
   it('goes by homes with as many bedrooms, when there are enough', () => {
     const homes = [...[2000, 2000, 2000, 2000].map((rent) => home(rent)), home(4000, 5), home(4100, 5)];
-    expect(rangeOf(homes, 3)).toEqual({ low: '2000.00', high: '2000.00' });
+    expect(rangeOf(homes, 3)).toEqual({ low: '2000.00', middle: '2000.00', high: '2000.00' });
   });
 
   it('isn’t there for too few homes', () => {
@@ -323,7 +336,7 @@ describe('the range', () => {
     ['2000.00', 'inside'],
     ['2500.01', 'above'],
   ])('says where %s is', (rent, verdict) => {
-    expect(compareRent(rent, { low: '2000.00', high: '2500.00' })).toBe(verdict);
+    expect(compareRent(rent, { low: '2000.00', middle: '2250.00', high: '2500.00' })).toBe(verdict);
   });
 });
 

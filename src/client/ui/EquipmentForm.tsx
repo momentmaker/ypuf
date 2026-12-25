@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   EQUIPMENT_KIND_IDS,
   EQUIPMENT_KINDS,
@@ -11,7 +11,7 @@ import {
 import type { FileRecord, Property } from '../../shared/records.ts';
 import { known, t } from '../../shared/translate.ts';
 import { op, upload } from '../api.ts';
-import { useAction, useRead } from '../data.ts';
+import { refresh, useAction, useRead } from '../data.ts';
 import { Confirm } from './Confirm.tsx';
 import { Field, Problem } from './Field.tsx';
 import { ACCEPTED_PHOTOS, FilePicker } from './FilePicker.tsx';
@@ -62,12 +62,39 @@ const fillIn = (draft: Draft, { kind, brand, model, serial, madeOn }: LabelRead)
 
 const later = async (): Promise<void> => {};
 
+/** A photo goes up as soon as it's taken. When the form closes without a save, in whatever way, it goes again. */
+function useOnlyIfSaved(): { replace: (photoId: string) => boolean; saved: () => void } {
+  const unsaved = useRef<string | null>(null);
+  const isClosed = useRef(false);
+  const drop = (fileId: string | null) => {
+    if (fileId) op('delete_file', { fileId }).then(refresh, console.error);
+  };
+  useEffect(() => {
+    isClosed.current = false;
+    return () => {
+      isClosed.current = true;
+      drop(unsaved.current);
+      unsaved.current = null;
+    };
+  }, []);
+  return {
+    /** False when the form closed while the photo was on its way. */
+    replace(photoId) {
+      drop(isClosed.current ? photoId : unsaved.current);
+      if (!isClosed.current) unsaved.current = photoId;
+      return !isClosed.current;
+    },
+    saved() {
+      unsaved.current = null;
+    },
+  };
+}
+
 export function EquipmentForm({ property, equipment, onClose }: EquipmentFormProps) {
   const { id: propertyId, clusterId, units } = property;
   const [draft, setDraft] = useState(() => draftOf(equipment));
   const [photoId, setPhotoId] = useState(equipment?.photoId ?? null);
-  /** One that nothing in the book has yet. */
-  const [newPhotoId, setNewPhotoId] = useState<string | null>(null);
+  const keep = useOnlyIfSaved();
   const [read, setRead] = useState<LabelRead | null>(null);
   const { data } = useRead('get_receipt_reading');
   const reading = data?.reading;
@@ -80,8 +107,7 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
   };
   const take = useAction(async (file: File) => {
     const { id }: FileRecord = await upload(file, { clusterId, propertyId, kind: 'photo' });
-    if (newPhotoId) await op('delete_file', { fileId: newPhotoId });
-    setNewPhotoId(id);
+    if (!keep.replace(id)) return;
     setPhotoId(id);
     setRead(null);
     if (reading?.isOn) await readLabel(id);
@@ -99,12 +125,7 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
     };
     if (equipment) await op('update_equipment', { equipmentId: equipment.id, ...fields });
     else await op('create_equipment', { propertyId, ...fields });
-    const oldPhotoId = equipment?.photoId;
-    if (oldPhotoId && oldPhotoId !== photoId) await op('delete_file', { fileId: oldPhotoId });
-    onClose();
-  });
-  const cancel = useAction(async () => {
-    if (newPhotoId) await op('delete_file', { fileId: newPhotoId });
+    keep.saved();
     onClose();
   });
   const submit = (event: FormEvent) => {
@@ -237,12 +258,7 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
         <button type="submit" className="button" disabled={save.isBusy || take.isBusy}>
           {save.isBusy ? t`Saving…` : equipment ? t`Save` : t`Add it`}
         </button>
-        <button
-          type="button"
-          className="text-button"
-          disabled={cancel.isBusy}
-          onClick={() => cancel.run()}
-        >{t`Cancel`}</button>
+        <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>
         {equipment && (
           <Confirm
             label={t`Delete`}
@@ -253,7 +269,7 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
           >{t`It goes from the house book, with the photo of its label.`}</Confirm>
         )}
       </div>
-      <Problem error={save.error ?? cancel.error} />
+      <Problem error={save.error} />
     </form>
   );
 }

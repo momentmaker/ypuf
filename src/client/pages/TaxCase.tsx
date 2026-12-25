@@ -35,6 +35,12 @@ import './taxes.css';
 import { t } from '../../shared/translate.ts';
 import { tx } from '../rich.tsx';
 
+const spreadWords = (values: number[], middle: number, county: number) => ({
+  yours: tx`The county says ${<strong>{wholeDollars(county)}</strong>}`,
+  middle: tx`The middle of ${values.length} like it is ${<strong>{wholeDollars(middle)}</strong>}`,
+  all: tx`${values.length} similar homes run from ${wholeDollars(Math.min(...values))} to ${wholeDollars(Math.max(...values))}. The middle is ${wholeDollars(middle)}, and the county says ${wholeDollars(county)} for this one.`,
+});
+
 export function TaxCasePage() {
   const { propertyId = '' } = useParams();
   const today = localDate(new Date());
@@ -129,6 +135,11 @@ function Case({ taxes, taxCase, today }: CaseProps) {
           middle={opinion}
           yours={home.marketValue}
           needsOwner={needsFiling(taxes)}
+          words={spreadWords(
+            comparables.map((other) => other.adjustedValue),
+            opinion,
+            home.marketValue,
+          )}
         />
       )}
       {taxes.hasHomestead && (

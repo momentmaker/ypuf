@@ -8,6 +8,7 @@ import { AMOUNT_PATTERN, dollars, fromCents, toCents } from '../../shared/money.
 import type { LeaseDetail } from '../../shared/records.ts';
 import {
   compareRent,
+  homesLike,
   type NearbyRents,
   type RentAdvice,
   type RentVerdict,
@@ -24,6 +25,7 @@ import { tx } from '../rich.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { Spread } from '../ui/Spread.tsx';
 import { Failed } from './Failed.tsx';
 import './new-rent.css';
 
@@ -32,6 +34,7 @@ const TITLE = t`The new rent`;
 
 /** Without cents when there are none, because that's how people talk about rent. */
 const money = (amount: string) => wholeAmount(amount);
+const flip = (amount: string) => fromCents(-toCents(amount));
 const about = (amount: string) => money(fromCents(Math.round(toCents(amount) / 100) * 100));
 
 export function NewRentPage() {
@@ -236,24 +239,32 @@ function LookUp({ leaseId, advice: { lookup, nearby } }: { leaseId: string; advi
 }
 
 function WentUp({ advice: { billChanges, billsUpPerMonth } }: { advice: RentAdvice }) {
+  if (!billChanges.some(({ perYear }) => toCents(perYear) > 0)) {
+    return (
+      <Section title={t`What went up for you`}>
+        <p>{t`None of your repeating bills cost more than a year ago.`}</p>
+      </Section>
+    );
+  }
   const isMore = toCents(billsUpPerMonth) > 0;
+  const aMonth = (
+    <strong key="month">{t`${about(isMore ? billsUpPerMonth : flip(billsUpPerMonth))} a month`}</strong>
+  );
   return (
     <Section title={t`What went up for you`}>
-      {isMore ? (
-        <>
-          <p>{tx`Your bills for this rental went up ${<strong key="up">{t`${about(billsUpPerMonth)} a month`}</strong>} in the last year.`}</p>
-          <ul className="rows after">
-            {billChanges.map(({ billId, title, before, now }) => (
-              <li key={billId} className="row">
-                <span className="grow name">{known(title)}</span>
-                <span className="number soft">{t`${dollars(before)}, now ${dollars(now)}`}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p>{t`None of your repeating bills cost more than a year ago.`}</p>
-      )}
+      <p>
+        {isMore
+          ? tx`Your bills for this rental went up ${aMonth} in the last year.`
+          : tx`Some went up, but all together your bills for this rental are ${aMonth} lower than a year ago.`}
+      </p>
+      <ul className="rows after">
+        {billChanges.map(({ billId, title, before, now }) => (
+          <li key={billId} className="row">
+            <span className="grow name">{known(title)}</span>
+            <span className="number soft">{t`${dollars(before)}, now ${dollars(now)}`}</span>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -263,11 +274,10 @@ const roundTo5 = (cents: number) => fromCents(Math.round(cents / 500) * 500);
 /** A few numbers to start from, with what each one means. */
 function startsFor({ rent, billsUpPerMonth, nearby }: RentAdvice): { label: string; rent: string }[] {
   const covered = roundTo5(toCents(rent) + toCents(billsUpPerMonth));
-  const middle = nearby?.range && roundTo5((toCents(nearby.range.low) + toCents(nearby.range.high)) / 2);
   return [
-    { label: t`Keep it`, rent },
+    { label: t`Keep the rent`, rent },
     ...(toCents(billsUpPerMonth) > 0 ? [{ label: t`Cover your bills`, rent: covered }] : []),
-    ...(middle ? [{ label: t`Ask what others ask`, rent: middle }] : []),
+    ...(nearby?.range ? [{ label: t`Ask what others ask`, rent: nearby.range.middle }] : []),
   ];
 }
 
@@ -305,6 +315,7 @@ function PickANumber({ lease, advice, today }: AdviceProps) {
           />
         )}
       </Field>
+      {newRent !== null && <AmongOthers advice={advice} newRent={newRent} />}
       <div role="status">{newRent !== null && <WhatItMeans rent={advice.rent} newRent={newRent} />}</div>
       <div className="form-actions after">
         <button
@@ -325,6 +336,30 @@ function PickANumber({ lease, advice, today }: AdviceProps) {
       <p className="hint">{t`You read it before it goes out.`}</p>
       <Problem error={write.error} />
     </Section>
+  );
+}
+
+const inDollars = (amount: string) => toCents(amount) / 100;
+
+/** Where the number lands among what others ask. It slides along while someone types. */
+function AmongOthers({ advice: { nearby, bedrooms }, newRent }: { advice: RentAdvice; newRent: string }) {
+  if (!nearby?.range) return null;
+  const values = homesLike(nearby.homes, bedrooms).map(({ rent }) => inDollars(rent));
+  const [lowest, highest] = [Math.min(...values), Math.max(...values)];
+  const { middle } = nearby.range;
+  return (
+    <Spread
+      values={values}
+      middle={inDollars(middle)}
+      // Half a number, such as 24 on the way to 2450, would squeeze everything else together.
+      yours={Math.min(Math.max(inDollars(newRent), lowest * 0.8), highest * 1.2)}
+      needsOwner={false}
+      words={{
+        yours: tx`You’d ask ${<strong key="yours">{money(newRent)}</strong>}`,
+        middle: tx`The middle is ${<strong key="middle">{money(middle)}</strong>}`,
+        all: t`${values.length} similar homes ask from ${money(fromCents(lowest * 100))} to ${money(fromCents(highest * 100))}. The middle is ${money(middle)}.`,
+      }}
+    />
   );
 }
 

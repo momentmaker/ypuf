@@ -126,6 +126,45 @@ describe('what a rental makes', () => {
     expect(await first(2026, '2026-01-31')).toMatchObject({ costs: '0.00', loan: '1500.00', left: '500.00' });
   });
 
+  it('counts insurance once, too, when it comes out of the escrow', async () => {
+    // #given
+    const { clusterId, propertyId, call, pay, spend, first } = await setUp();
+    await pay('2026-01-01');
+    await call('create_payment', {
+      clusterId,
+      propertyId,
+      spentOn: '2026-01-05',
+      amount: '1600.00',
+      parts: [
+        { category: 'mortgage_interest', amount: '1000.00' },
+        { category: 'principal', amount: '600.00', name: 'Escrow' },
+      ],
+    });
+    await spend('2026-01-20', '400.00', 'taxes');
+    await spend('2026-01-21', '200.00', 'insurance');
+    // #then
+    expect(await first(2026, '2026-01-31')).toMatchObject({ costs: '0.00', loan: '1600.00', left: '400.00' });
+  });
+
+  it('counts what the owner pays besides the escrow', async () => {
+    // #given
+    const { clusterId, propertyId, call, spend, first } = await setUp();
+    await call('create_payment', {
+      clusterId,
+      propertyId,
+      spentOn: '2026-01-05',
+      amount: '1400.00',
+      parts: [
+        { category: 'mortgage_interest', amount: '1000.00' },
+        { category: 'principal', amount: '400.00', name: 'Escrow' },
+      ],
+    });
+    await spend('2026-01-20', '400.00', 'taxes');
+    await spend('2026-01-21', '200.00', 'insurance');
+    // #then
+    expect((await first(2026, '2026-01-31')).costs).toBe('200.00');
+  });
+
   it('names a big cost that isn’t in the books', async () => {
     const { pay, spend, first } = await setUp();
     await pay('2026-01-01');
@@ -258,6 +297,21 @@ describe('time without a tenant', () => {
     expect(inYear(stay('2025-01-01', '2026-12-21', 'a'), stay('2025-01-01', '2026-12-26', 'b')).days).toBe(
       15,
     );
+  });
+
+  it('knows that a lease for the whole place is one for every unit', () => {
+    const split = [
+      stay('2025-01-01', '2026-03-31'),
+      stay('2026-04-01', null, 'a'),
+      stay('2026-05-01', null, 'b'),
+    ];
+    const joined = [stay('2025-01-01', '2026-03-31', 'a'), stay('2025-01-01', '2026-03-31', 'b')];
+    // #then
+    expect([inYear(...split), inYear(...joined, stay('2026-04-01', null))]).toEqual([
+      // Half of the old rent, for the month that B was empty.
+      { days: 30, cents: 1500_00 },
+      { days: 0, cents: 0 },
+    ]);
   });
 
   it('only counts the year', () => {

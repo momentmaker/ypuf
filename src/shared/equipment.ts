@@ -12,6 +12,8 @@ interface Kind {
   jobs: readonly JobId[];
   /** What people call it when it breaks. */
   words: RegExp;
+  /** What could be about it, when they name nothing else. */
+  hints?: RegExp;
 }
 
 const CLIMATE = ['ac_repair', 'ac_new'] as const satisfies JobId[];
@@ -34,14 +36,16 @@ export const EQUIPMENT_KINDS = {
     label: 'Air conditioner',
     lasts: [7, 15],
     jobs: CLIMATE,
-    words: /\bac\b|\ba\/c\b|air ?condition|\bcooling\b|空调|冷气/i,
+    words: /\bac\b|\ba\/c\b|air ?condition|空调|冷气/i,
+    hints: /\bcool(ing)?\b/i,
   },
   heat_pump: { label: 'Heat pump', lasts: [10, 15], jobs: CLIMATE, words: /heat ?pump|热泵/i },
   furnace: {
     label: 'Furnace',
     lasts: [15, 25],
     jobs: CLIMATE,
-    words: /furnace|\bheat(er|ing)?\b|暖气|暖炉/i,
+    words: /furnace|暖气|暖炉/i,
+    hints: /\bheat(er|ing)?\b/i,
   },
   refrigerator: {
     label: 'Refrigerator',
@@ -69,7 +73,7 @@ export const EQUIPMENT_KINDS = {
     label: 'Garage door opener',
     lasts: [10, 15],
     jobs: ['garage_door'],
-    words: /garage|车库/i,
+    words: /garage door|\bopener\b|车库门/i,
   },
   water_softener: { label: 'Water softener', lasts: [20, 20], jobs: [], words: /softener|软水/i },
   /** Not how long they last but how long they may stay: NFPA says to replace them 10 years after they were made. */
@@ -189,6 +193,8 @@ function kindsIn({ title, job }: Broken): EquipmentKind[] {
     return isThere;
   });
   if (named.length > 0) return named;
+  const hinted = EQUIPMENT_KIND_IDS.filter((kind) => kindOf(kind).hints?.test(title));
+  if (hinted.length > 0) return hinted;
   return job === null ? [] : EQUIPMENT_KIND_IDS.filter((kind) => kindOf(kind).jobs.includes(job));
 }
 
