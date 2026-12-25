@@ -10,14 +10,14 @@ export function PrivacyPage() {
   const writesToStrangers = site !== null && !site.isDemo && (site.isOpen || site.isOpeningSoon);
   return (
     <PolicyPage title={t`Privacy`} next={{ to: '/terms', label: t`Read the terms` }}>
-      {({ runBy, contactEmail, isDemo }) => (
+      {({ runBy, contactEmail, isDemo, readsReceipts }) => (
         <>
           <Part title={t`The short version`}>
             <p>{tx`${runBy} runs ${location.host}. That’s who “we” is here.`}</p>
             <ul>
               <li>{t`We don’t sell what you put in, show ads, or track you.`}</li>
               <li>{t`Your records are yours. Take all of them with you, or delete them, whenever you like.`}</li>
-              <li>{t`Other people see them only if you invite them. An AI sees them only if you connect it.`}</li>
+              <li>{t`Other people see them only if you invite them. An AI sees them only if you say so.`}</li>
             </ul>
           </Part>
           {isDemo && (
@@ -65,6 +65,11 @@ export function PrivacyPage() {
               <li>
                 {tx`${<strong>{t`Your AI,`}</strong>} once you connect it. What it reads goes to the company that makes it, and their privacy policy covers it from there. Settings cuts it off at once.`}
               </li>
+              {readsReceipts && (
+                <li>
+                  {tx`${<strong>{t`Anthropic,`}</strong>} if you let ypuf read your receipts. Its AI, Claude, gets a copy of each receipt in your mailbox and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until you turn it on.`}
+                </li>
+              )}
               <li>{tx`${<strong>{t`Your own storage,`}</strong>} if you set up backups.`}</li>
               <li>
                 {tx`${<strong>{t`Other landlords, without your name,`}</strong>} if you turn on price sharing. What your finished repairs cost then counts toward a range for the area. A range needs at least ${FEWEST_LANDLORDS} landlords besides the one who asks. It’s off until you turn it on.`}

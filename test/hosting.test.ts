@@ -30,6 +30,7 @@ describe('the settings of an install', () => {
       propertyLimit: 'unlimited',
       storageLimitMb: 'unlimited',
       backupRequestsPerHour: '40',
+      receiptReadsPerMonth: '100',
     });
   });
 

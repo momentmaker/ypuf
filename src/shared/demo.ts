@@ -55,4 +55,6 @@ export interface Site {
   runBy: string | null;
   /** The state whose law the terms follow. */
   lawOf: string | null;
+  /** People may have their receipts read by Claude here. */
+  readsReceipts: boolean;
 }

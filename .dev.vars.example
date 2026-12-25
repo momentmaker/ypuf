@@ -1,6 +1,9 @@
 # Copy to .dev.vars. Generate a value with: openssl rand -base64 32
 BETTER_AUTH_SECRET=
 
+# Optional. With a key from https://platform.claude.com, Claude reads receipts here, too. It costs a little.
+# ANTHROPIC_API_KEY=
+
 # When you host ypuf, you can also set RESEND_API_KEY as a secret. It sends email through
 # https://resend.com (100 a day are free), with Cloudflare as the backup. It isn't read from
 # this file: while developing, sign-in emails show in the terminal instead.

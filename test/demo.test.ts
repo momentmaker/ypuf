@@ -77,7 +77,13 @@ describe('a regular install', () => {
       sourceUrl: null,
       runBy: null,
       lawOf: null,
+      readsReceipts: false,
     });
+  });
+
+  it('says whether receipts go to Claude, for the privacy policy', async () => {
+    const site = await (await browser({ ANTHROPIC_API_KEY: 'a test key' }).fetch('/api/site')).json();
+    expect(site).toMatchObject({ readsReceipts: true });
   });
 
   it('says where its code is, once its owner has put it somewhere', async () => {
@@ -129,6 +135,18 @@ describe('a visitor', () => {
     const { visitor } = await visit();
     const sample = await newestSample();
     expect(await rowCounts(await clusterOf(visitor))).toEqual(await rowCounts(sample.clusterId));
+  });
+
+  it('finds the form for a receipt already filled in, and no offer to send others anywhere', async () => {
+    // #given
+    const { visitor } = await visit();
+    const clusterId = await clusterOf(visitor);
+    // #when
+    const { body: files } = await visitor.op('list_files', { clusterId, kind: 'receipt', isUnfiled: true });
+    const { body: answer } = await visitor.op('get_receipt_reading');
+    // #then
+    expect(files).toMatchObject([{ read: { vendor: 'Hill Country Paint', amount: '86.42' } }]);
+    expect(answer).toEqual({ reading: null });
   });
 
   it('has nothing that points back to the sample', async () => {

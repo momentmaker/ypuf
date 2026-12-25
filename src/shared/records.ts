@@ -7,6 +7,7 @@ import type { House } from './house.ts';
 import type { ListingGap, ListingWording } from './listings.ts';
 import type { Suggestion } from './matching.ts';
 import type { Playbook } from './playbook.ts';
+import type { ReceiptRead } from './receipt-reading.ts';
 import type { RentEntryKind } from './rent.ts';
 import type { Repair } from './repairs.ts';
 import type { Role } from './roles.ts';
@@ -373,7 +374,11 @@ export interface FileRecord {
 }
 
 /** Says which expense or property the file is for. Null when it is waiting to be filed. */
-export type ListedFile = FileRecord & { belongsTo: string | null };
+export type ListedFile = FileRecord & {
+  belongsTo: string | null;
+  /** What automatic reading made of a receipt. Null when it hasn't read this one. */
+  read: ReceiptRead | null;
+};
 
 export interface Approval {
   id: string;

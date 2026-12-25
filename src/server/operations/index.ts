@@ -22,6 +22,7 @@ import { ownerOperations } from './owners.ts';
 import { paymentOperations } from './payments.ts';
 import { priceOperations } from './prices.ts';
 import { propertyOperations } from './properties.ts';
+import { receiptReadingOperations } from './receipt-reading.ts';
 import { rentOperations } from './rent.ts';
 import { repairOperations } from './repairs.ts';
 import { reportOperations } from './reports.ts';
@@ -64,6 +65,7 @@ const all: Operation[] = [
   ...messageOperations,
   ...conditionOperations,
   ...fileOperations,
+  ...receiptReadingOperations,
   ...inboxOperations,
   ...listingOperations,
   ...draftOperations,

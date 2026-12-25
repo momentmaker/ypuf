@@ -992,6 +992,80 @@ form + .section,
   background: var(--panel);
 }
 
+.picture {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+/* While a receipt is read, the room dims and a lamp passes over it. */
+
+.picture .thumb,
+.picture iframe {
+  transition: filter 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reading .thumb,
+.reading iframe {
+  filter: brightness(0.72);
+}
+
+.reading .picture::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 38%;
+  backdrop-filter: brightness(1.42);
+  mask-image: linear-gradient(transparent, black 45%, black 55%, transparent);
+  pointer-events: none;
+  animation: read-down 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading .picture::after {
+    display: none;
+  }
+}
+
+@keyframes read-down {
+  from {
+    transform: translateY(-40%);
+  }
+
+  to {
+    transform: translateY(205%);
+  }
+}
+
+.reading-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+}
+
+.reading-note:empty {
+  display: none;
+}
+
+.with-doubt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.doubt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+}
+
+.doubtful :is(input, select) {
+  background-color: var(--selected);
+}
+
 .preview figcaption {
   margin-top: 8px;
   color: var(--soft);

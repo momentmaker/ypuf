@@ -46,6 +46,7 @@ export const TABLES_IN_EXPORT = [
   'account_limits',
   'price_sharers',
   'account_languages',
+  'receipt_reading',
   'clusters',
   'memberships',
   ...CLUSTER_TABLES,
@@ -653,10 +654,13 @@ class ClusterExport {
     return this.#paths.get(file.id ?? null) ?? '';
   }
 
-  /** The complete records, with where each file is. One that an earlier restore still waits for is in that backup. */
+  /**
+   * The complete records, with where each file is. One that an earlier restore still waits for is in that backup. What
+   * automatic reading made of a receipt stays behind, because the receipt itself says it better.
+   */
   records() {
     const { coming, ...data } = this.#data;
-    const files = data.files.map((file) => ({ ...file, path: this.pathOf(file) }));
+    const files = data.files.map(({ read_json: _, ...file }) => ({ ...file, path: this.pathOf(file) }));
     const comingFiles = coming.map(({ listings_json: _, ...file }) => file);
     const comingPhotos = coming.flatMap(({ id, cluster_id, listings_json }) =>
       (JSON.parse(String(listings_json)) as Row[]).map((listing) => ({
@@ -696,9 +700,11 @@ export async function gatherExport(
   const [accounts, clusters] = await ctx.db.batch<Row>([
     ctx.db
       .prepare(
-        `SELECT u.id, u.name, u.email, l.property_limit, s.created_at AS shares_prices_since, a.language FROM "user" u
+        `SELECT u.id, u.name, u.email, l.property_limit, s.created_at AS shares_prices_since, a.language,
+                r.is_on AS receipt_reading FROM "user" u
          LEFT JOIN account_limits l ON l.user_id = u.id LEFT JOIN price_sharers s ON s.user_id = u.id
-         LEFT JOIN account_languages a ON a.user_id = u.id WHERE u.id = ?`,
+         LEFT JOIN account_languages a ON a.user_id = u.id LEFT JOIN receipt_reading r ON r.user_id = u.id
+         WHERE u.id = ?`,
       )
       .bind(userId),
     ctx.db

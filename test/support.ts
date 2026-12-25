@@ -6,8 +6,22 @@ import { execute } from '../src/server/execute.ts';
 import { receiveUpload, type StoredFile } from '../src/server/files.ts';
 import { readSettings } from '../src/server/settings.ts';
 import { createVault } from '../src/server/vault.ts';
+import type { ReceiptRead } from '../src/shared/receipt-reading.ts';
 
 export const NOW = new Date('2026-12-23T18:00:00.000Z');
+
+/** What every receipt says in a test that doesn't bring its own reader. */
+export const PAINT_READ: ReceiptRead = {
+  problem: null,
+  vendor: 'Hill Country Paint',
+  spentOn: '2026-12-20',
+  amount: '86.42',
+  description: 'Paint and rollers',
+  category: 'repairs',
+  street: '100 Test Creek Dr',
+  zip: '78664',
+  unsure: [],
+};
 
 export interface TestUser {
   id: string;
@@ -68,6 +82,7 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
     askWeather: async () => {
       throw new Error('This test did not set up a weather service');
     },
+    readReceipt: async () => PAINT_READ,
   };
 }
 

@@ -16,6 +16,7 @@ import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
+import { ReadingChoice } from '../ui/ReceiptReading.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 
@@ -29,6 +30,7 @@ export function SettingsPage() {
         <LanguageChoice />
         <YourAi />
         <Clusters />
+        <ReadingChoice />
         {clusters.map(({ id, name }) => (
           <EmailedReceipts
             key={id}

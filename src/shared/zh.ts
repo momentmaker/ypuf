@@ -1169,6 +1169,30 @@ export const zh: Dictionary = {
     'Throw this receipt away?': '丢掉这张收据？',
     'The receipt. Opens full size.': '这张收据。点开看原图。',
     ', emailed by {0}': '，由 {0} 用邮件发来',
+    'The receipt looks like {0}.': '这张收据看起来像是“{0}”。',
+    'Want these filled in for you?': '要帮你把这些填好吗？',
+    'ypuf can read your receipts and fill in the store, date, amount, and tax line. You look it over before it counts.':
+      'ypuf 可以读你的收据，填好商家、日期、金额和税表行。你看过才算数。',
+    'It sends each receipt to Claude, an AI made by Anthropic, which doesn’t train on it. You can turn this off in Settings.':
+      '每张收据会发给 Claude，Anthropic 做的 AI。Anthropic 不会拿它来训练。你可以在设置里关掉。',
+    'Read my receipts': '读我的收据',
+    'No, I’ll type them in': '不用，我自己填',
+    'Reading receipts': '读收据',
+    'Read my receipts and fill in the form': '读我的收据，并填好表格',
+    'Each receipt in your mailbox goes to Claude, an AI made by Anthropic, which doesn’t train on it. You look over what it found before it counts.':
+      '信箱里的每张收据会发给 Claude，Anthropic 做的 AI。Anthropic 不会拿它来训练。读出来的内容你看过才算数。',
+    '{0} of {1} left this month.': '这个月还能读 {0} 张，一共 {1}。',
+    'Reading the receipt…': '正在读这张收据…',
+    'ypuf has read all the receipts it can for you this month. It goes on next month.':
+      '这个月能帮你读的收据已经读完了，下个月接着读。',
+    'This PDF is too long for ypuf to read, so type it in yourself.':
+      '这个 PDF 太长，ypuf 读不了，请自己填。',
+    'ypuf couldn’t make this one out, so type it in yourself.': 'ypuf 看不清这一张，请自己填。',
+    'Filled in from the receipt. Check what’s marked, then file it.':
+      '已经照收据填好。核对一下标出来的地方，再归档。',
+    'Filled in from the receipt. Look it over, then file it.': '已经照收据填好。看一遍，再归档。',
+    'Check this': '请核对',
+    'Couldn’t find it': '没找到',
     'New lease': '新租约',
     'A lease needs a rental first.': '要先有出租房，才能有租约。',
     'Add a property': '添加房产',
@@ -1208,8 +1232,8 @@ export const zh: Dictionary = {
       '我们不会出售你放进来的东西，不放广告，也不追踪你。',
     'Your records are yours. Take all of them with you, or delete them, whenever you like.':
       '你的记录是你的。想什么时候全部带走或删除都可以。',
-    'Other people see them only if you invite them. An AI sees them only if you connect it.':
-      '只有你邀请的人才能看到。只有你连接的 AI 才能看到。',
+    'Other people see them only if you invite them. An AI sees them only if you say so.':
+      '只有你邀请的人才能看到。AI 也要你同意了才能看到。',
     'In this demo': '在这个演示版里',
     'The rentals are made up, and you don’t tell us who you are. What you do here is deleted about a day later, and no email goes out. Please don’t put in anything real.':
       '这些出租房是虚构的，你也不用告诉我们你是谁。你在这里做的一切大约一天后就会删除，也不会发出任何邮件。请不要放真实的资料进来。',
@@ -1250,6 +1274,9 @@ export const zh: Dictionary = {
     'People you invite.': '你邀请的人。',
     '{0} once you connect it. What it reads goes to the company that makes it, and their privacy policy covers it from there. Settings cuts it off at once.':
       '{0}在你连接之后。它读到的内容会传到开发它的公司，之后就按那家公司的隐私政策处理。在设置里可以马上断开。',
+    'Anthropic,': 'Anthropic，',
+    '{0} if you let ypuf read your receipts. Its AI, Claude, gets a copy of each receipt in your mailbox and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until you turn it on.':
+      '{0}前提是你让 ypuf 读你的收据。它的 AI Claude 会收到信箱里每张收据的副本和当天的日期。照片里不带拍摄地点。Anthropic 不得拿它来训练，通常会在 30 天内删除。你打开之前，它一直是关着的。',
     'Your AI,': '你的 AI，',
     '{0} if you set up backups.': '{0}如果你设置了备份。',
     'Your own storage,': '你自己的存储，',
@@ -1702,6 +1729,8 @@ export const zh: Dictionary = {
       '谁能看你的邮箱，谁就能登录，所以请保护好它。',
     'What the people you invite and the AI you connect do in your account counts as done by you. AIs make mistakes, so look before you say yes.':
       '你邀请的人和你连接的 AI 在你账号里做的事，都算你做的。AI 会出错，所以同意之前先看清楚。',
+    'What ypuf reads off a receipt can be wrong. Check it before you file it.':
+      'ypuf 从收据上读出来的内容可能有错。归档之前请核对。',
     'They’re yours. You let us store, copy, and show them only as far as running ypuf for you takes. Our {0} says who sees what.':
       '都是你的。你只授权我们在为你运行 ypuf 所需的范围内保存、复制和显示它们。我们的{0}写明谁能看到什么。',
     'privacy page': '隐私说明',
@@ -2582,6 +2611,13 @@ export const zh: Dictionary = {
     'This ypuf isn’t set up to receive email.': '这个 ypuf 还没有设置收邮件。',
     'That didn’t work. Try again.': '没有成功，再试一次。',
     'Emailed receipts are already off.': '用邮件收收据已经关闭了。',
+    'Turn on receipt reading in Settings first.': '请先在设置里打开读收据。',
+    'ypuf has read all the receipts it can for you this month. It goes on next month.':
+      '这个月能帮你读的收据已经读完了，下个月接着读。',
+    'This ypuf isn’t set up to read receipts.': '这个 ypuf 还没有设置读收据。',
+    'ypuf only reads receipts.': 'ypuf 只读收据。',
+    'ypuf can’t read receipts right now. You can type this one in.':
+      'ypuf 现在读不了收据。这一张你可以自己填。',
     'The lease ends before it starts.': '租约的结束日期早于开始日期。',
     'The new term has to start after the old one did.': '新租期要在旧租期开始之后。',
     'This lease was already renewed, or the tenant moved out.': '这份租约已经续过，或者租客已经搬走。',
@@ -2832,6 +2868,8 @@ export const zh: Dictionary = {
     'Replace the address for emailed receipts': '更换收收据的邮箱地址',
     'Turn on emailed receipts': '打开用邮件收收据',
     'Turn off emailed receipts': '关闭用邮件收收据',
+    'Turn on receipt reading': '打开读收据',
+    'Turn off receipt reading': '关闭读收据',
     'Rent from {0}': '{0} 的房租',
     'Unit {0}: Rent from {1}': '{0} 单元：{1} 的房租',
     'Unit {0}: Return the deposit': '{0} 单元：退还押金',

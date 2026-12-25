@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CategoryId } from '../../shared/categories.ts';
+import type { ReceiptRead } from '../../shared/receipt-reading.ts';
 import {
   FILE_KINDS,
   type FileRecord,
@@ -45,14 +46,16 @@ interface ListedRow extends FileRecord {
   vendor: string | null;
   street: string | null;
   city: string | null;
+  readJson: string | null;
 }
 
-function presentListed({ cents, parts, category, vendor, street, city, ...file }: ListedRow): ListedFile {
+function presentListed(row: ListedRow): ListedFile {
+  const { cents, parts, category, vendor, street, city, readJson, ...file } = row;
   let belongsTo: string | null = null;
   if (cents !== null && parts > 0) belongsTo = paymentLabel({ cents, vendor }, parts);
   else if (cents !== null && category) belongsTo = expenseLabel({ cents, category, vendor });
   else if (street && city) belongsTo = propertyLabel({ street, city });
-  return { ...file, belongsTo };
+  return { ...file, belongsTo, read: readJson === null ? null : (JSON.parse(readJson) as ReceiptRead) };
 }
 
 interface Attachment {
@@ -75,7 +78,7 @@ export function fileIfAny(ctx: ClusterContext, fileId: string): Promise<FileRow 
     .first<FileRow>();
 }
 
-async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
+export async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
   const row = await fileIfAny(ctx, fileId);
   if (!row) throw notFound('file');
   return row;
@@ -198,7 +201,8 @@ export const fileOperations = [
 
   clusterRead({
     name: 'list_files',
-    description: 'List receipts, photos, and documents, newest first.',
+    description:
+      'List receipts, photos, and documents, newest first. `read` is what ypuf’s automatic reading made of a receipt. It can be wrong, so look at the file itself before you use it.',
     input: z.strictObject({
       clusterId: id,
       propertyId: id.optional().describe('Includes receipts for expenses on this property'),
@@ -220,7 +224,7 @@ export const fileOperations = [
                   f.created_at AS createdAt, f.emailed_by AS emailedBy,
                   COALESCE((SELECT sum(amount_cents) FROM expenses WHERE payment_id = e.payment_id), e.amount_cents) AS cents,
                   (SELECT count(*) FROM expenses WHERE payment_id = e.payment_id) AS parts,
-                  e.category, e.vendor, p.street, p.city
+                  e.category, e.vendor, p.street, p.city, f.read_json AS readJson
            FROM files f LEFT JOIN expenses e ON e.id = f.expense_id LEFT JOIN properties p ON p.id = f.property_id
            WHERE f.cluster_id = ?1 AND (?3 IS NULL OR f.kind = ?3)
              AND (?2 IS NULL OR e.id = ?2 OR e.payment_id = (SELECT payment_id FROM expenses WHERE id = ?2))

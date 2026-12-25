@@ -7,6 +7,8 @@ export interface Settings {
   propertyLimit: number;
   storageLimitBytes: number;
   backupRequestsPerHour: number;
+  /** For each person. */
+  receiptReadsPerMonth: number;
   /** Who may make an account. Null when anyone may. */
   people: ReadonlySet<string> | null;
   /** Strangers see the front page and can ask to hear when it opens, but only `people` can sign in. */
@@ -30,6 +32,7 @@ type SettingVars = Record<
   | 'PROPERTY_LIMIT'
   | 'STORAGE_LIMIT_MB'
   | 'BACKUP_REQUESTS_PER_HOUR'
+  | 'RECEIPT_READS_PER_MONTH'
   | 'PEOPLE'
   | 'OPENING_SOON'
   | 'CONTACT_EMAIL'
@@ -57,6 +60,7 @@ export function readSettings(vars: SettingVars): Settings {
     propertyLimit: readLimit('PROPERTY_LIMIT', vars.PROPERTY_LIMIT),
     storageLimitBytes: storageLimitMb === UNLIMITED ? UNLIMITED : storageLimitMb * BYTES_PER_MB,
     backupRequestsPerHour: readLimit('BACKUP_REQUESTS_PER_HOUR', vars.BACKUP_REQUESTS_PER_HOUR),
+    receiptReadsPerMonth: readLimit('RECEIPT_READS_PER_MONTH', vars.RECEIPT_READS_PER_MONTH),
     people: vars.PEOPLE === 'anyone' ? null : new Set(vars.PEOPLE.toLowerCase().split(/\s*,\s*/)),
     isOpeningSoon: vars.OPENING_SOON === 'on',
     contactEmail: vars.CONTACT_EMAIL || null,

@@ -1,4 +1,5 @@
 import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
+import type { ReceiptRead } from '../../shared/receipt-reading.ts';
 import { execute } from '../execute.ts';
 import { receiveUpload } from '../files.ts';
 import { receiveReport } from '../sticker.ts';
@@ -29,6 +30,8 @@ export interface Stage {
     place: Input,
     daysAgo?: number,
   ) => Promise<string>;
+  /** What reading finds on a picture is written ahead of time, because nothing leaves the demo. */
+  haveRead: (fileId: string, read: ReceiptRead) => Promise<void>;
   /** Reports a repair the way a tenant does: by scanning the sticker. */
   reportFromSticker: (token: string, report: Input, pictures: string[], daysAgo: number) => Promise<void>;
 }
@@ -63,6 +66,12 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
       const input = { clusterId, kind, name, ...place };
       const { uploadUrl } = await landlord(daysAgo)<{ uploadUrl: string }>('create_upload', input);
       return send(uploadUrl, picture, daysAgo);
+    },
+    async haveRead(fileId, read) {
+      const actor = { userId, agentName: null, canWrite: true };
+      const ctx = { ...base, actor, readReceipt: async () => read };
+      await execute(ctx, 'set_receipt_reading', { isOn: true });
+      await execute(ctx, 'read_receipt', { fileId });
     },
     async reportFromSticker(token, report, pictures, daysAgo) {
       const body = new Response(JSON.stringify({ ...report, photos: pictures.length })).body;

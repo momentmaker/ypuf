@@ -213,6 +213,9 @@ Text links in the top bar; the current one is heavier (600) with a 2px underline
 ### Spread
 One number among others like it (`ui/Spread.tsx`): a hairline of dollars with a dot for each similar home, a tick at the middle one, and the owner's own. The owner's mark is a lit window only while there is something to do; otherwise it is an ink dot. The two numbers that matter are written out, and a sentence for screen readers says the rest.
 
+### Reading a receipt
+While Claude reads one, the picture dims and a band of lamplight passes over it, slowly, until the form fills in (`.reading`). With reduced motion, it only dims. What to look at twice has a lit window and a few words in its label (`DoubtMark`), and the `--selected` tint. Changing the field puts the light out. The form can be typed in the whole time, and nothing typed is written over.
+
 ### Packets
 A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wide. Printing keeps only the letter, in black on white at any hour. Anything around it that belongs to the screen gets `.no-print`. Each letter starts a new page, and its evidence another. Addresses stay the way the county writes them there; everywhere else, use `readable`.
 

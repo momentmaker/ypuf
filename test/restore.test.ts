@@ -92,6 +92,9 @@ async function recordsIn(clusterId: string): Promise<Record<string, Row[]>> {
   return Object.fromEntries(CLUSTER_TABLES.map((table, i) => [table, tables[i]?.results ?? []]));
 }
 
+/** What Claude made of a receipt isn't in a backup. A receipt that still waits is read again. */
+const withoutReading = ({ read_json: _, ...row }: Row): Row => row;
+
 const inOrder = (rows: Row[] = []) => rows.map((row) => JSON.stringify(row)).sort();
 
 describe('what a restore knows about', () => {
@@ -105,7 +108,8 @@ describe('what a restore knows about', () => {
     const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
     const notStored = { stickers: ['seal'], files: ['path', 'folder'] }[table as string] ?? [];
     const known = Object.keys(TABLES[table].columns.shape).filter((column) => !notStored.includes(column));
-    expect(known.sort()).toEqual(results.map(({ name }) => name).sort());
+    const notExported = { files: ['read_json'] }[table as string] ?? [];
+    expect([...known, ...notExported].sort()).toEqual(results.map(({ name }) => name).sort());
   });
 
   it.each(names)('knows what every row of %s hangs on', async (table) => {
@@ -202,7 +206,7 @@ describe('a cluster that is gone', () => {
   );
 
   it.each(exact)('has the same %s as before', (table) => {
-    expect(inOrder(after[table])).toEqual(inOrder(before[table]));
+    expect(inOrder(after[table]?.map(withoutReading))).toEqual(inOrder(before[table]?.map(withoutReading)));
   });
 
   it('has its name', () => {

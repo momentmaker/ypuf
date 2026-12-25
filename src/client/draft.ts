@@ -71,9 +71,11 @@ export function nextDraft({ spentOn, propertyId }: Draft): Draft {
 
 const normalize = (text: string) => text.trim().toLowerCase();
 
+export const paidTo = (vendor: string, past: Expense[]): Expense[] =>
+  past.filter((expense) => expense.vendor && normalize(expense.vendor) === normalize(vendor));
+
 /** `past` is newest first. */
-const lastPaidTo = (vendor: string, past: Expense[]) =>
-  past.find((expense) => expense.vendor && normalize(expense.vendor) === normalize(vendor));
+const lastPaidTo = (vendor: string, past: Expense[]) => paidTo(vendor, past)[0];
 
 export function typeVendor(draft: Draft, vendor: string, past: Expense[]): Draft {
   if (!draft.isNameGuessed) return { ...draft, vendor };

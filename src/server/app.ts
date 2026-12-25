@@ -311,6 +311,7 @@ export function createApp(dependencies: AppDependencies) {
       sourceUrl,
       runBy,
       lawOf,
+      readsReceipts: baseContext(c.env, dependencies).readReceipt !== null,
     } satisfies Site);
   });
 

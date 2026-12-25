@@ -7,5 +7,6 @@
   "inboxDomain": "",
   "propertyLimit": "unlimited",
   "storageLimitMb": "unlimited",
-  "backupRequestsPerHour": 40
+  "backupRequestsPerHour": 40,
+  "receiptReadsPerMonth": 100
 }

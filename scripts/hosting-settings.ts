@@ -71,6 +71,8 @@ const HostingSettings = z
     storageLimitMb: limit.default(UNLIMITED),
     /** Shared by everyone's automatic backups. Cloudflare's free plan allows 50 requests to other sites at a time. */
     backupRequestsPerHour: limit.default('40'),
+    /** For each person. Only counts once there is an ANTHROPIC_API_KEY, which pays for them. */
+    receiptReadsPerMonth: limit.default('100'),
   })
   .refine(({ runBy, contactEmail }) => runBy === '' || contactEmail !== '', {
     path: ['contactEmail'],

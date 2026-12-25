@@ -3,6 +3,7 @@ import type { Home } from '../shared/home.ts';
 import type { DueMessage, HouseRules } from '../shared/house-rules.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
 import type { PlaybookListing } from '../shared/playbook.ts';
+import type { ReceiptReading } from '../shared/receipt-reading.ts';
 import type {
   Account,
   ActivityEntry,
@@ -99,6 +100,7 @@ export interface Reads {
   get_posting_package: PostingPackage;
   list_playbooks: PlaybookListing[];
   get_inbox: Inbox;
+  get_receipt_reading: { reading: ReceiptReading | null };
 }
 
 export type Input = Record<string, unknown>;

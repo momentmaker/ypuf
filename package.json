@@ -25,6 +25,7 @@
     "ship": "node scripts/ship.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@better-auth/mcp": "^1.7.32",
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@fontsource/marcellus": "^5.3.1",

@@ -1,5 +1,5 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
-import { ON_THIS_COMPUTER, readHosting } from './scripts/hosting.ts';
+import { hasLocalSecret, ON_THIS_COMPUTER, readHosting } from './scripts/hosting.ts';
 
 /** An install's own settings are in hosting.json, which git ignores. docs/self-hosting.md explains them. */
 export default defineConfig(({ mode }) => {
@@ -40,7 +40,11 @@ export default defineConfig(({ mode }) => {
         PROPERTY_LIMIT: bindings.text(hosting.propertyLimit),
         STORAGE_LIMIT_MB: bindings.text(hosting.storageLimitMb),
         BACKUP_REQUESTS_PER_HOUR: bindings.text(hosting.backupRequestsPerHour),
+        RECEIPT_READS_PER_MONTH: bindings.text(hosting.receiptReadsPerMonth),
         BETTER_AUTH_SECRET: bindings.secret(),
+        // Every secret here is required, so this one only shows up once it's there. Online it comes from the secrets file.
+        ...(mode !== 'production' &&
+          hasLocalSecret('ANTHROPIC_API_KEY') && { ANTHROPIC_API_KEY: bindings.secret() }),
         DB: bindings.d1({ name: hosting.name, id: hosting.databaseId }),
         ...(hosting.countiesDatabaseId && {
           COUNTIES: bindings.d1({ name: `${hosting.name}-counties`, id: hosting.countiesDatabaseId }),
@@ -48,6 +52,7 @@ export default defineConfig(({ mode }) => {
         // Anyone may look up an address on /check, so each visitor gets a few a minute.
         CHECKS: bindings.rateLimit({ namespace: '1', simple: { limit: 10, period: 60 } }),
         FILES: bindings.r2({ name: `${hosting.name}-files` }),
+        IMAGES: bindings.images(),
         EMAIL: bindings.sendEmail({}),
         ASSETS: bindings.assets(),
       },

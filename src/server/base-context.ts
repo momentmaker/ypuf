@@ -16,12 +16,21 @@ export interface AppDependencies {
   askWeather: AccountContext['askWeather'];
 }
 
+/** Loads Claude's library on the way, because it's half as big as everything else here and few requests need it. */
+function readerWith(claudeKey: string, images: ImagesBinding): NonNullable<AccountContext['readReceipt']> {
+  return async (receipt) => {
+    const { claudeWith, readReceipt } = await import('./receipt-reader.ts');
+    return readReceipt(claudeWith(claudeKey), images, receipt);
+  };
+}
+
 /** Everything an operation needs, except who is asking. */
 export function baseContext(
   env: Env,
   { sendEmail, askWeather }: AppDependencies,
 ): Omit<AccountContext, 'actor'> {
   const settings = readSettings(env);
+  const claudeKey = settings.isDemo ? '' : env.ANTHROPIC_API_KEY;
   return {
     db: env.DB,
     counties: env.COUNTIES ?? null,
@@ -32,6 +41,7 @@ export function baseContext(
     vault: createVault(env.BETTER_AUTH_SECRET),
     sendToBucket: (request) => fetch(request),
     askWeather,
+    readReceipt: claudeKey ? readerWith(claudeKey, env.IMAGES) : null,
   };
 }
 

@@ -28,7 +28,7 @@ const keyOf = (name: keyof Reads, input: Input) => JSON.stringify([name, input])
 
 const ACCOUNT_KEY = keyOf('get_account', {});
 
-function asApiError(error: unknown): ApiError {
+export function asApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   console.error(error);
   return new ApiError('internal', t`Something went wrong. Reload the page and try again.`);

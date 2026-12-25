@@ -1,4 +1,4 @@
-import { CATEGORIES, type CategoryId } from '../../shared/categories.ts';
+import { CATEGORIES } from '../../shared/categories.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
 import { listOf } from '../../shared/format.ts';
 import type { Home } from '../../shared/home.ts';
@@ -32,6 +32,7 @@ import { STATE_RULES } from '../../shared/state-rules.ts';
 import { plural } from '../../shared/translate.ts';
 import { freezeNight, type LocalWeather } from '../../shared/weather.ts';
 import { handledWords, wholeDollars, type YearInReview } from '../../shared/year.ts';
+import { PAINT } from './paint-receipt.ts';
 import { type Answer, done, inLines, type Script, type Use } from './script.ts';
 import { spokenDay } from './spoken.ts';
 import type { Stage } from './stage.ts';
@@ -155,14 +156,6 @@ const bank: Script = async (use, { clusterId, day }) => {
   );
 };
 
-/** What the picture of the receipt says. */
-const PAINT = {
-  amount: '86.42',
-  category: 'repairs' satisfies CategoryId,
-  vendor: 'Hill Country Paint',
-  description: 'Paint and rollers for Unit C',
-};
-
 const receipt: Script = async (use, { clusterId, day }) => {
   const files = await use<ListedFile[]>('Found one receipt nobody filed', 'list_files', {
     clusterId,
@@ -178,6 +171,7 @@ const receipt: Script = async (use, { clusterId, day }) => {
     clusterId,
     propertyId: fourplex?.id,
     spentOn: day(-1),
+    description: 'Paint and rollers for Unit C',
     ...PAINT,
   });
   await use('Attached the receipt', 'update_file', { fileId: loose.id, expenseId });

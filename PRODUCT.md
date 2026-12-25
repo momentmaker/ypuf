@@ -29,7 +29,7 @@ Everything a property manager does, without the property manager. Success means 
 ## Positioning
 
 The owner's own AI agent can run the whole product. Everything a person can do on the site, an agent they authorize can do too, within the role it was given.
-ypuf is open source (MIT) and can be self-hosted. The hosted version is free for up to 3 properties. Owners who need more write to upgrade@ypuf.com, and paid plans come later. Users bring their own AI.
+ypuf is open source (MIT) and can be self-hosted. The hosted version is free for up to 3 properties. Owners who need more write to upgrade@ypuf.com, and paid plans come later. Users bring their own AI. The one thing ypuf's own does is read receipts, for people who turn that on.
 Leaving is easy: one export holds every record, receipt, and photo in formats that open without ypuf.
 
 ## Operating Context

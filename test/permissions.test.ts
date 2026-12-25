@@ -275,6 +275,7 @@ const CLUSTER_RULES: Record<string, Rule> = {
   },
   list_files: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   read_file: { role: 'viewer', input: (f) => ({ fileId: f.fileId }) },
+  read_receipt: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
   update_file: { role: 'manager', input: (f) => ({ fileId: f.fileId, propertyId: f.propertyId }) },
   delete_file: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
@@ -329,6 +330,8 @@ const ACCOUNT_OPERATIONS = [
   'restore_backup',
   'list_files_to_come',
   'forget_files_to_come',
+  'get_receipt_reading',
+  'set_receipt_reading',
   'look_up_address',
   'look_up_price',
   'set_price_sharing',
@@ -345,11 +348,14 @@ const PERSON_ONLY = [
   'disconnect_agent',
   'disconnect_backup',
   'forget_files_to_come',
+  'get_receipt_reading',
   'list_files_to_come',
   'look_at_backup',
+  'read_receipt',
   'restore_backup',
   'set_house_rules',
   'set_price_sharing',
+  'set_receipt_reading',
 ];
 
 async function buildFixture(member: { user: TestUser; role: Role } | null): Promise<Fixture> {
@@ -357,7 +363,10 @@ async function buildFixture(member: { user: TestUser; role: Role } | null): Prom
   const bystander = await createUser('Bystander');
   const { clusterId } = admin;
   await addMember(clusterId, bystander, 'viewer');
-  if (member) await addMember(clusterId, member.user, member.role);
+  if (member) {
+    await addMember(clusterId, member.user, member.role);
+    await asPerson(member.user)('set_receipt_reading', { isOn: true });
+  }
   const call = asPerson(admin);
   const property = await call('create_property', propertyInput(clusterId));
   const { units } = await call('set_units', {

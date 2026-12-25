@@ -1,5 +1,7 @@
+import type { ReceiptRead } from '../shared/receipt-reading.ts';
 import type { Role } from '../shared/roles.ts';
 import type { SendToBucket } from './bucket.ts';
+import type { Receipt } from './receipt-reader.ts';
 import type { Settings } from './settings.ts';
 import type { Vault } from './vault.ts';
 
@@ -43,6 +45,8 @@ export interface AccountContext {
   sendToBucket: SendToBucket;
   /** Asks the National Weather Service for something, by its path. */
   askWeather: (path: string) => Promise<unknown>;
+  /** Has Claude read a receipt. Null when this install has no key for it. */
+  readReceipt: ((receipt: Receipt) => Promise<ReceiptRead>) | null;
 }
 
 export interface ClusterContext extends AccountContext {

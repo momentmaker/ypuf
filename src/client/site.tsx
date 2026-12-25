@@ -6,6 +6,7 @@ const PRIVATE: Site = {
   isDemo: false,
   isOpen: false,
   isOpeningSoon: false,
+  readsReceipts: false,
   contactEmail: null,
   sourceUrl: null,
   runBy: null,

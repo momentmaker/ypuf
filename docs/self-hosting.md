@@ -82,10 +82,11 @@ cp hosting.example.json hosting.json
 | `propertyLimit`         | Properties for each account, or `"unlimited"`                                                                                                              |
 | `storageLimitMb`        | Megabytes of files for each account, or `"unlimited"`                                                                                                      |
 | `backupRequestsPerHour` | Keep 40 on the free plan. On the paid plan, 1000 is fine                                                                                                   |
+| `receiptReadsPerMonth`  | Receipts that Claude reads for each person, or `"unlimited"`. Only counts once you [set that up](#have-receipts-read)                                      |
 
 **People who want to hear from you.** With `isOpeningSoon`, or when `people` is `"anyone"`, someone who checks an address on `/check` can ask for one email when the county's new values are out. That email goes out after you load them, two an hour, so it shares Resend's 100 free emails a day with sign-ins. With `isOpeningSoon` they can also ask to hear when you open. Changing `people` to `"anyone"` (and taking `isOpeningSoon` out) sends those, so only do it when you mean it. `pnpm waiting --remote` says how many are on the list.
 
-If you set `runBy`, read both pages before you let anyone in. They describe ypuf as it comes: Cloudflare's paid plan, with the data in the United States, and Resend for email. If yours is different, change `src/client/pages/Privacy.tsx` and `Terms.tsx`. No lawyer has checked them.
+If you set `runBy`, read both pages before you let anyone in. They describe ypuf as it comes: Cloudflare's paid plan, with the data in the United States, and Resend for email. If you have receipts read, they name Anthropic, too. If yours is different, change `src/client/pages/Privacy.tsx` and `Terms.tsx`. No lawyer has checked them.
 
 **5. Make your secrets**
 
@@ -115,6 +116,22 @@ Open your address and ask for a sign-in link. Then add a property and a receipt,
 Give it this address: your own, with `/mcp` at the end. You sign in and approve it in the browser. Settings shows the same address, and everything you've connected.
 
 An AI that you text, such as Instinct, may have no place for an address. For that one, make a login in Settings and save it in its vault. It signs in at `/agent` on your ypuf, and `/agents.md` tells it how. If your ypuf is behind a firewall, or at your computer's own address (`localhost`), an AI on the internet can't reach it.
+
+## Have receipts read
+
+This one is optional. Someone adds a photo or PDF of a receipt, and [Claude](https://claude.com) fills in the store, date, amount, and tax line for them to check. Each person has to turn it on for themselves, because it sends their receipts to Anthropic. Until you give ypuf a key, nobody is offered it.
+
+1. In the [Claude Console](https://platform.claude.com), make a workspace for ypuf, give it a monthly spend limit, and make an API key in it.
+2. Add a line to `secrets.env`: `ANTHROPIC_API_KEY=` and your key.
+3. Run `pnpm ship`.
+
+Good to know:
+
+- A receipt costs about $0.0007 with Claude Haiku 5.5. That's from 41 real ones in December 2026, so 100 a month is about 7 cents.
+- Cloudflare Images shrinks each photo first and drops where it was taken. The first 5,000 a month are free.
+- PDFs longer than about ten pages, or bigger than 10 MB, aren't read.
+- To try it while developing, put the same line in `.dev.vars`.
+- To turn it off for everyone, delete the secret `ANTHROPIC_API_KEY` in the Cloudflare dashboard, and the line in `secrets.env`.
 
 ## Take receipts by email
 
@@ -227,6 +244,7 @@ Your `hosting.json` and `secrets.env` stay as they are. If you also run a demo, 
 - **"This ypuf is private."** That email address isn't in `people`, and nobody invited it. Add it to `hosting.json` and run `pnpm ship` again.
 - **You're signed out right away, or an AI can't connect.** `address` has to be exactly what's in the browser's address bar. Fix it and run `pnpm ship` again.
 - **"Worker exceeded resource limits."** That's the free plan's 10 milliseconds. See [What it costs](#what-it-costs).
+- **"ypuf can't read receipts right now."** The key is wrong, or its workspace reached its spend limit. The Claude Console shows which.
 - **An emailed receipt never shows up.** In **Settings**, open your cluster under **Sharing**, and look under **What changed**. If the email isn't there either, check that subaddressing is on, and that `receipts@` has a rule in Email Routing.
 - **Anything else.** Watch what the server says while you try it again: `pnpm exec cf observability tail --worker ypuf`
 - **You deleted something you need.** Cloudflare keeps every minute of the database for 7 days, or 30 on the paid plan. Run `pnpm exec cf d1 time-travel --help`. It brings back the records for everyone, but not the files.

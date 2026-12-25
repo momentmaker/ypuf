@@ -2,14 +2,17 @@ import { type FormEvent, Fragment, type ReactElement, useRef, useState } from 'r
 import { Link } from 'react-router';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, deadline, isLate, localDate, recordWords } from '../../shared/format.ts';
+import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
+import type { ReceiptReading } from '../../shared/receipt-reading.ts';
 import type { Cluster, Expense, ListedFile } from '../../shared/records.ts';
 import { plural, say, t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, emptyDraft, findTwin, nextDraft, toFields } from '../draft.ts';
-import { usePropertyNames } from '../properties.ts';
+import { useHomes, usePropertyNames } from '../properties.ts';
+import { type Doubt, type Doubts, doubtsAbout, fillIn } from '../receipt-draft.ts';
 import { tx } from '../rich.tsx';
 import { MailboxOnStrip } from '../street/scenes.tsx';
 import { isMailEmpty } from '../street/words.ts';
@@ -18,6 +21,8 @@ import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { LitWindow } from '../ui/Icon.tsx';
+import { DoubtMark, OfferReading, ReadingNote, useReceiptReader } from '../ui/ReceiptReading.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SplitPayment } from '../ui/SplitPayment.tsx';
@@ -122,6 +127,7 @@ export function MailboxPage() {
           </ul>
         </Section>
       )}
+      {mailbox && mailbox.unfiledReceipts > 0 && clusters.length > 0 && <OfferReading />}
       {clusters.map((cluster) => (
         <ReceiptsToFile
           key={cluster.id}
@@ -143,14 +149,22 @@ export function MailboxPage() {
 
 function ReceiptsToFile({ cluster, title, today }: { cluster: Cluster; title: string; today: string }) {
   const clusterId = cluster.id;
-  const { data: files } = useRead('list_files', { clusterId, kind: 'receipt', isUnfiled: true, limit: 100 });
+  const waiting = { clusterId, kind: 'receipt', isUnfiled: true, limit: 100 };
+  const { data: files, reload: reloadFiles } = useRead('list_files', waiting);
+  const { data: answer, reload: reloadReading } = useRead('get_receipt_reading');
   const { data: expenses } = useRead('list_expenses', { clusterId, limit: MOST_ROWS });
   const properties = usePropertyNames(clusterId);
+  const { homes } = useHomes();
   const [chosen, setChosen] = useState<string | null>(null);
   const [start, setStart] = useState<Draft | null>(null);
   const [first] = files ?? [];
   const current = files?.find(({ id }) => id === chosen) ?? first;
-  if (!files || !current || !expenses || !properties) return null;
+  const following = current && files?.[files.indexOf(current) + 1];
+  const reader = useReceiptReader(answer?.reading, current, following, () => {
+    reloadFiles();
+    reloadReading();
+  });
+  if (!files || !current || !expenses || !properties || !homes) return null;
   return (
     <Section title={title} action={<p className="soft">{tx`${plural(files.length, 'receipt')} left`}</p>}>
       {files.length > 1 && (
@@ -174,19 +188,24 @@ function ReceiptsToFile({ cluster, title, today }: { cluster: Cluster; title: st
         file={current}
         start={start ?? emptyDraft(today, (properties.length === 1 && properties[0]?.id) || '')}
         properties={properties}
+        homes={homes.filter((home) => home.clusterId === clusterId)}
         past={expenses.expenses}
         today={today}
+        reading={answer?.reading}
+        reader={reader}
         onFiled={setStart}
       />
     </Section>
   );
 }
 
-const inColumn = (name: InputName, label: string, input: ReactElement) => (
-  <div key={name} className={`field cell-${name}`}>
+const inColumn = (name: InputName, label: string, input: ReactElement, doubt?: Doubt) => (
+  <div key={name} className={`field cell-${name}${doubt ? ' doubtful' : ''}`}>
     {/* biome-ignore lint/a11y/noLabelWithoutControl: the input is passed in */}
     <label>
-      <span>{label}</span>
+      <span className="with-doubt">
+        {label} <DoubtMark doubt={doubt} />
+      </span>
       {input}
     </label>
   </div>
@@ -196,13 +215,25 @@ interface FileReceiptProps {
   file: ListedFile;
   start: Draft;
   properties: PropertyChoice[];
+  homes: HomeProperty[];
   past: Expense[];
   today: string;
+  reading: ReceiptReading | null | undefined;
+  reader: ReturnType<typeof useReceiptReader>;
   onFiled: (next: Draft) => void;
 }
 
-function FileReceipt({ file, start, properties, past, today, onFiled }: FileReceiptProps) {
+function FileReceipt(props: FileReceiptProps) {
+  const { file, properties, homes, past, today, reading, reader, onFiled } = props;
+  const { read } = file;
+  const [start] = useState(props.start);
   const [draft, setDraft] = useState(start);
+  const [isFilledIn, setFilledIn] = useState(false);
+  if (read?.problem === null && !isFilledIn) {
+    setFilledIn(true);
+    setDraft(fillIn(draft, start, read, { past, homes }));
+  }
+  const doubts: Doubts = read?.problem === null ? doubtsAbout(draft, start, read) : {};
   const twin = findTwin(draft, past);
   /** Kept so that trying again after a lost connection does not add the expense twice. */
   const created = useRef<string | null>(null);
@@ -225,8 +256,14 @@ function FileReceipt({ file, start, properties, past, today, onFiled }: FileRece
   };
   return (
     <div className="file-receipt">
-      <Preview file={file} />
+      <Preview file={file} isReading={reader.isReading} />
       <form className="form" onSubmit={submit}>
+        <ReadingNote
+          read={read}
+          reader={reader}
+          reading={reading}
+          hasDoubts={Object.keys(doubts).length > 0}
+        />
         <ExpenseInputs
           clusterId={file.clusterId}
           draft={draft}
@@ -238,9 +275,15 @@ function FileReceipt({ file, start, properties, past, today, onFiled }: FileRece
               <Fragment key={name}>
                 {inColumn(name, label, input)}
                 <TaxLineInputs draft={draft} onChange={setDraft} />
+                {doubts.category && read?.category && (
+                  <p className="hint doubt">
+                    <LitWindow />
+                    {t`The receipt looks like ${CATEGORIES[read.category].label}.`}
+                  </p>
+                )}
               </Fragment>
             ) : (
-              inColumn(name, label, input)
+              inColumn(name, label, input, doubts[name])
             )
           }
         />
@@ -294,16 +337,18 @@ function FileReceipt({ file, start, properties, past, today, onFiled }: FileRece
   );
 }
 
-function Preview({ file }: { file: ListedFile }) {
+function Preview({ file, isReading }: { file: ListedFile; isReading: boolean }) {
   return (
-    <figure className="preview">
-      {file.contentType === 'application/pdf' ? (
-        <iframe src={fileUrl(file.id)} title={file.name} />
-      ) : (
-        <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
-          <FileThumb file={file} alt={t`The receipt. Opens full size.`} />
-        </a>
-      )}
+    <figure className={isReading ? 'preview reading' : 'preview'}>
+      <div className="picture">
+        {file.contentType === 'application/pdf' ? (
+          <iframe src={fileUrl(file.id)} title={file.name} />
+        ) : (
+          <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
+            <FileThumb file={file} alt={t`The receipt. Opens full size.`} />
+          </a>
+        )}
+      </div>
       <figcaption>
         <a href={fileUrl(file.id)} target="_blank" rel="noreferrer">
           {file.name}

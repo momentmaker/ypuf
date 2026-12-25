@@ -21,7 +21,7 @@ Hosted at ypuf.com, or deployed by anyone to their own Cloudflare account.
 | Stack            | TypeScript, Hono, React, Vite, D1, R2 on Cloudflare Workers                                                           | Matches OpenProperty and the owner's other Cloudflare projects                                                      |
 | Sign-in          | Better Auth, for people and for agents (its MCP plugin)                                                               | One permission system instead of two; it supports D1                                                                |
 | Agent access     | Remote MCP server at `/mcp`, stateless `createMcpHandler`, OAuth with dynamic client registration                     | Works with Claude. Third-party guides report it working with Muse, but Meta doesn't document it, so test early      |
-| Built-in AI      | None in v1. The app is fully usable by hand                                                                           | Users bring their own agent, so we pay for no AI                                                                    |
+| Built-in AI      | Only for reading receipts, and off until each person turns it on. Everything can be done by hand                      | Owner's yes (2026-12-24). Users bring their own agent for the rest, so our AI costs stay at cents                   |
 | Money            | We record rent. We never move it                                                                                      | Avoids payment processing and its regulation                                                                        |
 | Protests         | The owner files. We prepare                                                                                           | Texas requires registration for paid property tax consulting                                                        |
 | Design           | Impeccable: `PRODUCT.md` first, then the visual world, then screens                                                   | See "Design" below                                                                                                  |
@@ -75,6 +75,29 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 - Williamson: daily open data API at `data.wcad.org`. Values and addresses `ij43-xknu`, building details `cvyp-ab5t`, exemptions `nbn7-h4pp`, protest results `yfdh-r8zz`.
 - Travis: bulk downloads at `traviscad.org/publicinformation` (557 MB fixed-width export plus layout file). Last year's preliminary values were posted March 25. Use the downloads only: the search site says it is not for bulk transfer.
 - Neither publishes sale prices, because Texas doesn't require disclosure. Our automatic case is unequal appraisal (Tax Code 41.43(b)(3)). Sales evidence comes from the owner or their agent.
+
+---
+
+## Receipts that fill themselves in
+
+Owner (2026-12-24): "are our receipts auto-recognized when scanning like how ../pancakemaker does it?", then "sure let's do it", to try on their own computer before anything goes live.
+
+| Slice    | What                                                                                          | Migration                  | Status                      |
+| -------- | --------------------------------------------------------------------------------------------- | -------------------------- | --------------------------- |
+| Reading  | `read_receipt` sends one receipt to Claude Haiku 5.5 and keeps what it says with the file     | `0027_receipt_reading.sql` | Built. Not live             |
+| Form     | The mailbox fills in what nobody typed yet, marks what was hard to read, and picks the rental |                            | Built. Not live             |
+| Real key | Try it with real receipts. So far a stand-in answered for Claude                              |                            | Waiting for the owner's key |
+
+**How it works**
+
+- Off until each person says yes, because it sends their receipts to Anthropic. The question comes up once, in the mailbox, when there is a receipt. Settings has it for later.
+- What is sent: the file, today's date, and the same instructions for everyone. No names, no addresses, no list of rentals. The address on the receipt is compared with the owner's rentals in the browser.
+- Cloudflare Images shrinks a photo, turns it upright, and drops where it was taken. Its docs say it takes iPhone HEIC photos, too, which Claude doesn't. Not tried yet.
+- The receipt on the screen is read first, then the one after it. The result stays in `files.read_json`, so each one is only paid for once. It isn't exported, because the receipt says it better.
+- For a store that always went on one tax line, that line wins. Otherwise it's what was bought. When the two disagree, the form says so.
+- 100 a month for each person, counted in one statement so that many at once can't get past it. An outage or a PDF that is too long doesn't count.
+- Agents can't use it, because they can look at the file themselves. They do see what it found.
+- High effort, because pancakemaker's test with 41 real receipts missed more totals with less.
 
 ---
 

@@ -8,6 +8,12 @@ export const HOSTING_FILE = `hosting${INSTALL}.json`;
 export const SECRETS_FILE = `secrets${INSTALL}.env`;
 const FILE = join(import.meta.dirname, '..', HOSTING_FILE);
 
+/** Only looks whether it's there. */
+export function hasLocalSecret(name: string): boolean {
+  const file = join(import.meta.dirname, '..', '.dev.vars');
+  return existsSync(file) && new RegExp(`^${name}=.`, 'm').test(readFileSync(file, 'utf8'));
+}
+
 /** While developing. The limits are the ones at ypuf.com, so that they get noticed when they're in the way. */
 export const ON_THIS_COMPUTER: Hosting = {
   name: 'ypuf',
@@ -27,6 +33,7 @@ export const ON_THIS_COMPUTER: Hosting = {
   propertyLimit: '3',
   storageLimitMb: '1024',
   backupRequestsPerHour: '40',
+  receiptReadsPerMonth: '100',
 };
 
 /** The install that this copy of ypuf puts online. Null when it only runs on this computer. */

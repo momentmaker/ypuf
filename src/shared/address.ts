@@ -51,3 +51,23 @@ function shorten(street: string): string {
 export function isSameAddress(one: Address, other: Address): boolean {
   return one.zip.slice(0, 5) === other.zip.slice(0, 5) && shorten(one.street) === shorten(other.street);
 }
+
+const withoutUnit = (short: string) => short.replace(/ unit .*$/, '');
+
+/** The one home that an address on a piece of paper is for. Those often leave out the ZIP code or the unit. */
+export function homeAt<Home extends Address>(
+  written: { street: string; zip: string | null },
+  homes: readonly Home[],
+): Home | undefined {
+  const street = shorten(written.street);
+  const building = withoutUnit(street);
+  const isInZip = ({ zip }: Home) => written.zip === null || zip.slice(0, 5) === written.zip.slice(0, 5);
+  const possible = homes
+    .filter(isInZip)
+    .map((home) => ({ home, short: shorten(home.street) }))
+    .filter(({ short }) => withoutUnit(short) === building);
+  const same = possible.filter(({ short }) => short === street);
+  const unclear = possible.filter(({ short }) => short === building || street === building);
+  const [only, ...others] = same.length > 0 ? same : unclear;
+  return others.length === 0 ? only?.home : undefined;
+}

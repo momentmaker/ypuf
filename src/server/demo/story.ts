@@ -1,6 +1,7 @@
 import { monthsAfter } from '../../shared/dates.ts';
 import type { ExpenseList } from '../../shared/records.ts';
 import { buyHomes, type Homes, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
+import { PAINT } from './paint-receipt.ts';
 import type { Stage } from './stage.ts';
 import { firstDayOfBooks, sortTheBank } from './year.ts';
 
@@ -101,7 +102,7 @@ const RECEIPTS: Record<string, string> = {
   'New AC': 'receipt-air.jpg',
 };
 
-async function keepReceipts({ clusterId, landlord, addPicture }: Stage): Promise<void> {
+async function keepReceipts({ clusterId, landlord, addPicture, haveRead }: Stage): Promise<void> {
   const { expenses } = await landlord()<ExpenseList>('list_expenses', {
     clusterId,
     limit: 500,
@@ -113,7 +114,16 @@ async function keepReceipts({ clusterId, landlord, addPicture }: Stage): Promise
   await Promise.all(
     receipts.map(({ id, picture, name }) => addPicture(picture, 'receipt', name, { expenseId: id }, 5)),
   );
-  await addPicture('receipt-paint.jpg', 'receipt', 'Paint store', {}, 1);
+  const paint = await addPicture('receipt-paint.jpg', 'receipt', 'Paint store', {}, 1);
+  await haveRead(paint, {
+    ...PAINT,
+    problem: null,
+    spentOn: null,
+    description: 'Paint, rollers, and tape',
+    street: null,
+    zip: null,
+    unsure: [],
+  });
 }
 
 /** The loans in year.ts are paid on the 5th. */

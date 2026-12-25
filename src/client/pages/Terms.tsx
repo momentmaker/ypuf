@@ -6,7 +6,7 @@ import { Mail, Part, PolicyPage } from './Policy.tsx';
 export function TermsPage() {
   return (
     <PolicyPage title={t`Terms`} next={{ to: '/privacy', label: t`Read about privacy` }}>
-      {({ runBy, contactEmail, lawOf, sourceUrl, isDemo }) => (
+      {({ runBy, contactEmail, lawOf, sourceUrl, isDemo, readsReceipts }) => (
         <>
           <Part title={t`The deal`}>
             <p>
@@ -24,6 +24,9 @@ export function TermsPage() {
               <li>{t`You’re 18 or older, and the email address is yours.`}</li>
               <li>{t`Whoever can read your email can sign in, so keep it safe.`}</li>
               <li>{t`What the people you invite and the AI you connect do in your account counts as done by you. AIs make mistakes, so look before you say yes.`}</li>
+              {readsReceipts && (
+                <li>{t`What ypuf reads off a receipt can be wrong. Check it before you file it.`}</li>
+              )}
             </ul>
           </Part>
           <Part title={t`Your records`}>
