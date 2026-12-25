@@ -1,4 +1,4 @@
-import { FileContent, smallOf } from './files.ts';
+import { FileContent, isKept, smallOf } from './files.ts';
 
 const SIDE = 640;
 
@@ -34,12 +34,7 @@ async function findOrMake(
     .transform({ width: SIDE, height: SIDE, fit: 'scale-down' })
     .output({ format: 'image/webp', quality: 80 });
   await FILES.put(key, await made.response().arrayBuffer(), { httpMetadata: { contentType: 'image/webp' } });
-  const stillThere = await DB.prepare(
-    'SELECT 1 FROM files WHERE id = ?1 UNION ALL SELECT 1 FROM trashed_files WHERE id = ?1',
-  )
-    .bind(file.id)
-    .first();
-  if (!stillThere) await FILES.delete(key);
+  if (!(await isKept(DB, file.id))) await FILES.delete(key);
   const small = await FILES.get(key);
   return small && asSmall(file, small);
 }

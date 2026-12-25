@@ -2,7 +2,7 @@ import { canRead, findBackup, unlock } from '../backup.ts';
 import { BucketProblem, type OpenBucket, openBucket } from '../bucket.ts';
 import type { AccountContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
-import { MAX_FILE_BYTES, noRoomLeft, type StoredFile, typeOf } from '../files.ts';
+import { isKept, MAX_FILE_BYTES, noRoomLeft, type StoredFile, typeOf } from '../files.ts';
 
 interface FileToCome {
   id: string;
@@ -43,7 +43,7 @@ export async function receiveFileToCome(
   const file: StoredFile = { id, name, contentType: typeOf(bytes, kind), sizeBytes };
   await ctx.files.put(id, bytes, { httpMetadata: { contentType: file.contentType } });
   if (!(await addToBooks(ctx, file))) {
-    await ctx.files.delete(id);
+    if (!(await isKept(ctx.db, id))) await ctx.files.delete(id);
     throw noRoomLeft();
   }
   return file;
@@ -101,7 +101,10 @@ async function addToBooks(
       .bind(id),
     // Somebody deleted it, and then it came back from a backup.
     db
-      .prepare('DELETE FROM trashed_files WHERE id = ?1 AND EXISTS (SELECT 1 FROM files WHERE id = ?1)')
+      .prepare(
+        `DELETE FROM trashed_files
+         WHERE id = ?1 AND cluster_id = (SELECT cluster_id FROM files WHERE id = ?1)`,
+      )
       .bind(id),
     db.prepare('SELECT id FROM files WHERE id = ?').bind(id),
   ]);

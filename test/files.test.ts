@@ -2,7 +2,16 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { MAX_FILE_BYTES, sweepDeletedFiles } from '../src/server/files.ts';
 import { HEIC, HTML, JPEG, MP4, PDF, PNG, photoFromCamera, SVG, WEBP } from './samples.ts';
-import { asAgent, asPerson, createUser, errorCode, NOW, propertyInput, sendFile } from './support.ts';
+import {
+  asAgent,
+  asPerson,
+  createUser,
+  errorCode,
+  leaseInput,
+  NOW,
+  propertyInput,
+  sendFile,
+} from './support.ts';
 
 const HOUR = 60 * 60 * 1000;
 
@@ -231,6 +240,26 @@ describe('listing', () => {
       ['front.jpg', '100 Test Creek Dr, Round Rock'],
       ['loose.jpg', null],
     ]);
+  });
+
+  it('leaves the lease behind when it moves to another property', async () => {
+    // #given
+    const { sam, call, property, upload } = await setUp();
+    const other = await call('create_property', propertyInput(sam.clusterId, { street: '7 Other St' }));
+    const lease = await call('create_lease', leaseInput(property.id));
+    const paper = await upload({ kind: 'document', leaseId: lease.id }, PDF);
+    const photo = await upload({ kind: 'photo', leaseId: lease.id, moment: 'in', room: 'Kitchen' });
+
+    // #when
+    for (const { id: fileId } of [paper, photo]) {
+      await call('update_file', { fileId, propertyId: other.id });
+    }
+
+    // #then
+    const left = await call('list_files', { clusterId: sam.clusterId, leaseId: lease.id });
+    const { condition } = await call('get_lease', { leaseId: lease.id });
+    const moved = await call('list_files', { clusterId: sam.clusterId, propertyId: other.id });
+    expect([left, condition.photos, moved.length]).toEqual([[], [], 2]);
   });
 
   it('can list only the ones waiting to be filed', async () => {

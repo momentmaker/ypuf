@@ -1,6 +1,6 @@
 import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
-import { asApiError } from './data.ts';
+import { asApiError, refresh } from './data.ts';
 
 const AT_ONCE = 3;
 
@@ -21,6 +21,20 @@ export async function aFewAtATime<Item, Result>(
   };
   await Promise.all(Array.from({ length: AT_ONCE }, worker));
   return outcomes;
+}
+
+/** Does the same with each. Whatever went through shows, also when something else failed. */
+export async function forEachOf<Item>(
+  items: readonly Item[],
+  work: (item: Item) => Promise<unknown>,
+  whenDone: (done: Item[]) => void = () => {},
+): Promise<void> {
+  const outcomes = await aFewAtATime(items, work);
+  whenDone(items.filter((_, i) => outcomes[i]?.status === 'fulfilled'));
+  const failure = outcomes.find((one) => one.status === 'rejected');
+  if (!failure) return;
+  await refresh();
+  throw failure.reason;
 }
 
 /** One that fails doesn't stop the others. Afterwards it says how many didn't arrive, and why. */

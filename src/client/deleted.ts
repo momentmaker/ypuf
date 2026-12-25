@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { FileRecord } from '../shared/records.ts';
 import { t } from '../shared/translate.ts';
 import { op } from './api.ts';
-import { aFewAtATime } from './many.ts';
+import { forEachOf } from './many.ts';
 
 type Deletable = Pick<FileRecord, 'id' | 'clusterId' | 'name'>;
 
@@ -36,20 +36,20 @@ export const useJustDeleted = (): JustDeleted | null => useSyncExternalStore(sub
 export const forgetJustDeleted = (): void => set(null);
 
 /** They can be put back for a while, so nobody has to say yes first. */
-export async function deleteFiles(files: readonly Deletable[]): Promise<void> {
-  const outcomes = await aFewAtATime(files, ({ id }) => op('delete_file', { fileId: id }));
-  const gone = files.filter((_, i) => outcomes[i]?.status === 'fulfilled');
-  const [first] = gone;
-  if (first) {
-    set({
-      clusterId: first.clusterId,
-      fileIds: gone.map(({ id }) => id),
-      words: gone.length === 1 ? t`${first.name} is deleted.` : t`${gone.length} files are deleted.`,
-    });
-  }
-  const failure = outcomes.find((one) => one.status === 'rejected');
-  if (failure) throw failure.reason;
-}
+export const deleteFiles = (files: readonly Deletable[]): Promise<void> =>
+  forEachOf(
+    files,
+    ({ id }) => op('delete_file', { fileId: id }),
+    (gone) => {
+      const [first] = gone;
+      if (!first) return;
+      set({
+        clusterId: first.clusterId,
+        fileIds: gone.map(({ id }) => id),
+        words: gone.length === 1 ? t`${first.name} is deleted.` : t`${gone.length} files are deleted.`,
+      });
+    },
+  );
 
 export const putBack = async (clusterId: string, fileIds: readonly string[]): Promise<void> => {
   await op('put_back_files', { clusterId, fileIds });

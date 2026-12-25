@@ -28,8 +28,18 @@ export function DropFiles({ where, isBusy, onDrop }: DropFilesProps) {
   latest.current = { isBusy, onDrop };
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // Some browsers call a picture of the page itself a file, too.
+    let isFromHere = false;
+    const lift = () => {
+      isFromHere = true;
+    };
+    const land = () => {
+      isFromHere = false;
+    };
     const isForHere = ({ dataTransfer }: DragEvent) =>
-      dataTransfer?.types.includes('Files') === true && document.querySelector('dialog[open]') === null;
+      !isFromHere &&
+      dataTransfer?.types.includes('Files') === true &&
+      document.querySelector('dialog[open]') === null;
     const over = (event: DragEvent) => {
       if (!isForHere(event)) return;
       event.preventDefault();
@@ -56,10 +66,14 @@ export function DropFiles({ where, isBusy, onDrop }: DropFilesProps) {
         setNote(asApiError(error).message);
       }
     };
+    window.addEventListener('dragstart', lift);
+    window.addEventListener('dragend', land);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
       clearTimeout(timer);
+      window.removeEventListener('dragstart', lift);
+      window.removeEventListener('dragend', land);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };

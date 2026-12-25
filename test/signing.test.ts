@@ -520,6 +520,20 @@ describe('once everyone has signed', () => {
     return { ...all, id };
   };
 
+  it('finds its signed PDF again after somebody deleted it and put it back', async () => {
+    // #given
+    const { call, clusterId, id, detail } = await finished();
+    const { fileId } = await detail(id);
+    await call('delete_file', { fileId });
+    const meanwhile = (await detail(id)).fileId;
+
+    // #when
+    await call('put_back_files', { clusterId, fileIds: [fileId] });
+
+    // #then
+    expect([meanwhile, (await detail(id)).fileId]).toEqual([null, fileId]);
+  });
+
   it('keeps the signed PDF with the property', async () => {
     const { call, clusterId, id, detail } = await finished();
     const { status, fileId } = await detail(id);

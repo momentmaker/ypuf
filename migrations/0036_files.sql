@@ -25,6 +25,8 @@ CREATE TABLE trashed_files (
   -- The listings that showed it, as [{"listing_id", "position"}], and the ids of the equipment whose label it shows.
   listings_json TEXT NOT NULL,
   equipment_json TEXT NOT NULL,
+  -- The signing that it's the finished paper of.
+  signing_id TEXT,
   deleted_at TEXT NOT NULL
 );
 CREATE INDEX trashed_files_cluster ON trashed_files (cluster_id, deleted_at);

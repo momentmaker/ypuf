@@ -59,10 +59,11 @@ function takenAtIn(body: Uint8Array): string | null {
   const isLittle = view.getUint8(0) === 0x49;
   const more = findTag(view, view.getUint32(4, isLittle), TAG.exif, isLittle);
   const value = more && findTag(view, view.getUint32(more, isLittle), TAG.takenAt, isLittle);
-  return value ? textIn(view, view.getUint32(value, isLittle), TAKEN_AT_BYTES - 1) : null;
+  const words = value ? textIn(view, view.getUint32(value, isLittle), TAKEN_AT_BYTES - 1) : '';
+  return TAKEN_AT.test(words) ? words : null;
 }
 
-/** What the camera's clock said, such as "2019:03:02 14:05:09". There is no time zone in it. */
+/** What the camera's clock said, such as "2019:03:02 14:05:09". There is no time zone in it. Null for anything else. */
 export function readTakenAt(bytes: Uint8Array): string | null {
   const isExif = ({ marker, body }: Segment) =>
     marker === EXIF && EXIF_NAME === String.fromCharCode(...body.subarray(0, EXIF_NAME.length));

@@ -27,7 +27,7 @@ type Backup = { clusterId: string; records: Records };
  */
 export async function settleIds(ctx: AccountContext, backup: Backup): Promise<Settled> {
   const { clusterId, state } = await settleCluster(ctx, backup.clusterId);
-  const places = await findRecords(ctx.db, backup.records);
+  const places = await findRecords(ctx.db, clusterId, backup.records);
   const isOthers = (table: TableName, rowId: Row[string]) =>
     (places.get(nameOf(table, rowId)) ?? clusterId) !== clusterId;
   const taken = [...backup.records].flatMap(([table, rows]) =>
@@ -40,7 +40,7 @@ export async function settleIds(ctx: AccountContext, backup: Backup): Promise<Se
   ]);
   if (newIds.size === 0) return { clusterId, state, records: backup.records, places };
   const records = rename(backup.records, newIds);
-  return { clusterId, state, records, places: await findRecords(ctx.db, records) };
+  return { clusterId, state, records, places: await findRecords(ctx.db, clusterId, records) };
 }
 
 async function settleCluster(
@@ -62,10 +62,17 @@ async function settleCluster(
   return { clusterId: roles.has(original) ? own : original, state: 'gone' };
 }
 
-async function findRecords(db: D1Database, records: Records): Promise<Map<string, string>> {
+const PLACES_OF_FILES = ['files', 'files_to_come', 'trashed_files'];
+
+/** A file that waits under Deleted is missing here. Under somebody else's Deleted, it's theirs. */
+async function findRecords(
+  db: D1Database,
+  clusterId: string,
+  records: Records,
+): Promise<Map<string, string>> {
   const questions = [...records].flatMap(([table, rows]) => {
     const ids = rows.flatMap((row) => row.id ?? []);
-    const tables = table === 'files' ? ['files', 'files_to_come'] : [table];
+    const tables = table === 'files' ? PLACES_OF_FILES : [table];
     return tables.flatMap((from) => inParts(ids).map((part) => ({ table, from, part })));
   });
   if (questions.length === 0) return new Map();
@@ -73,9 +80,10 @@ async function findRecords(db: D1Database, records: Records): Promise<Map<string
     questions.map(({ from, part }) =>
       db
         .prepare(
-          `SELECT id, cluster_id AS clusterId FROM ${from} WHERE id IN (SELECT value FROM json_each(?))`,
+          `SELECT id, cluster_id AS clusterId FROM ${from} WHERE id IN (SELECT value FROM json_each(?1))
+           ${from === 'trashed_files' ? 'AND cluster_id <> ?2' : 'AND ?2 IS NOT NULL'}`,
         )
-        .bind(JSON.stringify(part)),
+        .bind(JSON.stringify(part), clusterId),
     ),
   );
   return new Map(

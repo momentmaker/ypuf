@@ -164,6 +164,23 @@ describe('a deleted file', () => {
     ]);
   });
 
+  it('stays deleted when there is no room for it', async () => {
+    // #given
+    const { sam, call, clusterId, add, deleted } = await setUp();
+    const settings = { ...readSettings(env), storageLimitBytes: JPEG.length * 2 };
+    const full = asPerson(sam, { tools: { settings } });
+    const { id } = await add();
+    await call('delete_file', { fileId: id });
+    await add({ name: 'new 1.jpg' });
+    await add({ name: 'new 2.jpg' });
+
+    // #when
+    const code = await errorCode(full('put_back_files', { clusterId, fileIds: [id] }));
+
+    // #then
+    expect([code, await deleted()]).toMatchObject(['limit_reached', [{ id }]]);
+  });
+
   it('can’t be put back by somebody else', async () => {
     const { call, add } = await setUp();
     const other = await setUp();

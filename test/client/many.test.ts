@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../src/client/api.ts';
-import { aFewAtATime, sendAll } from '../../src/client/many.ts';
+import { aFewAtATime, forEachOf, sendAll } from '../../src/client/many.ts';
 
 const later = () => new Promise((resolve) => setTimeout(resolve, 1));
 
@@ -28,6 +28,23 @@ describe('working through many files', () => {
       return ms;
     });
     expect(done.map((one) => one.status === 'fulfilled' && one.value)).toEqual([3, 1, 2]);
+  });
+});
+
+describe('doing the same with many', () => {
+  it('says which ones went through before it says what went wrong', async () => {
+    // #given
+    const refused = new ApiError('conflict', 'One of your papers needs this PDF.');
+    const told: number[][] = [];
+    const work = async (one: number) => {
+      if (one === 2) throw refused;
+    };
+
+    // #when
+    const outcome = await forEachOf([1, 2, 3], work, (done) => told.push(done)).catch((error) => error);
+
+    // #then
+    expect([told, outcome]).toEqual([[[1, 3]], refused]);
   });
 });
 

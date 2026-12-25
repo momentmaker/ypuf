@@ -241,6 +241,13 @@ export async function forgetOldDeletedFiles(db: D1Database, now: Date): Promise<
   await db.prepare('DELETE FROM trashed_files WHERE deleted_at <= ?').bind(before).run();
 }
 
+/** Whether its bytes still belong to something, or to something that can come back. */
+export const isKept = async (db: D1Database, fileId: string): Promise<boolean> =>
+  (await db
+    .prepare('SELECT 1 FROM files WHERE id = ?1 UNION ALL SELECT 1 FROM trashed_files WHERE id = ?1')
+    .bind(fileId)
+    .first()) !== null;
+
 /** Deleted files take no room from their owner. When there is too little for both, the oldest ones go. */
 export const makeRoom = (db: D1Database, fileId: string, limitBytes: number): D1PreparedStatement =>
   db

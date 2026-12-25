@@ -5,6 +5,7 @@ import { useAccount } from '../account.tsx';
 import { ApiError } from '../api.ts';
 import { refresh, useAction } from '../data.ts';
 import { outbox } from '../device-outbox.ts';
+import { aFewAtATime } from '../many.ts';
 import { type Me, meIn } from '../me.ts';
 import type { Owner } from '../outbox.ts';
 import { lighter } from '../photos.ts';
@@ -25,6 +26,12 @@ interface TakeReceiptsProps {
   whenNoSignal?: (isTaking: boolean) => void;
 }
 
+/** Never fails, because a photo that can't be made lighter stays as it is. */
+const lightened = async (picked: File[]): Promise<File[]> =>
+  (await aFewAtATime(picked, lighter)).flatMap((one, i) =>
+    one.status === 'fulfilled' ? [one.value] : (picked[i] ?? []),
+  );
+
 async function keepUntilLater(owner: Owner, files: File[]): Promise<void> {
   try {
     await outbox.keep(owner, files, { mustLast: true });
@@ -44,7 +51,7 @@ export function TakeReceipts({ me, className, onTaken, whenNoSignal }: TakeRecei
   const [taken, setTaken] = useState<File[]>([]);
   const send = useAction(
     async (picked: File[], clusterId: string) => {
-      const files = await Promise.all(picked.map(lighter));
+      const files = await lightened(picked);
       if (whenNoSignal) return keepUntilLater({ userId, clusterId }, files);
       await outbox.keep({ userId, clusterId }, files);
       // Once it's kept, taking it again would add it twice. The mailbox says what still waits.

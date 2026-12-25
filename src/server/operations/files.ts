@@ -20,7 +20,9 @@ import {
   hashToken,
   MAX_FILE_BYTES,
   makeRoom,
+  noRoomLeft,
   type StoredFile,
+  storageUsed,
   sweepDeletedFiles,
 } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
@@ -156,6 +158,21 @@ async function namesOfDeleted({ db, clusterId }: ClusterContext, fileIds: string
     .all<{ name: string }>();
   if (results.length === 0) throw notFound('file');
   return results.map(({ name }) => name);
+}
+
+/** They took no room while they were deleted. */
+async function checkRoomFor({ db, clusterId, settings }: ClusterContext, ids: string): Promise<void> {
+  const { results } = await db
+    .prepare(
+      `SELECT account_id AS accountId, sum(size_bytes) AS bytes FROM trashed_files
+       WHERE cluster_id = ? AND id IN (SELECT value FROM json_each(?)) AND account_id IS NOT NULL
+       GROUP BY account_id`,
+    )
+    .bind(clusterId, ids)
+    .all<{ accountId: string; bytes: number }>();
+  for (const { accountId, bytes } of results) {
+    if ((await storageUsed(db, accountId)) + bytes > settings.storageLimitBytes) throw noRoomLeft();
+  }
 }
 
 const filesNamed = ([first = '', ...others]: string[]): string =>
@@ -309,6 +326,8 @@ export const fileOperations = [
     async change(ctx, { fileId, ...fields }) {
       const before = await findFile(ctx, fileId);
       const links = await linksFor(ctx, fields);
+      const isElsewhere = links.property_id !== undefined && links.property_id !== before.propertyId;
+      const leavesLease = isElsewhere || Boolean(links.expense_id) || Boolean(links.repair_id);
       const { set, values } = assignments(
         withoutUndefined({
           name: fields.name,
@@ -316,6 +335,7 @@ export const fileOperations = [
           // What a label says makes no sense for a receipt, and the other way around.
           read_json: fields.kind === undefined || fields.kind === before.kind ? undefined : null,
           ...links,
+          ...(leavesLease && { lease_id: null, moment: null, room: null }),
         }),
       );
       return {
@@ -346,11 +366,13 @@ export const fileOperations = [
         statements: [
           ctx.db
             .prepare(
-              `INSERT OR REPLACE INTO trashed_files (${KEPT_COLUMNS}, listings_json, equipment_json, deleted_at)
+              `INSERT OR REPLACE INTO trashed_files (${KEPT_COLUMNS}, listings_json, equipment_json, signing_id,
+                                                    deleted_at)
                SELECT ${KEPT_COLUMNS},
                       (SELECT json_group_array(json_object('listing_id', listing_id, 'position', position))
                        FROM listing_photos WHERE file_id = files.id),
-                      (SELECT json_group_array(id) FROM equipment WHERE photo_id = files.id), ?3
+                      (SELECT json_group_array(id) FROM equipment WHERE photo_id = files.id),
+                      (SELECT id FROM signings WHERE file_id = files.id), ?3
                FROM files WHERE id = ?1 AND cluster_id = ?2 AND ${isOnShow('files')}`,
             )
             .bind(fileId, ctx.clusterId, ctx.now.toISOString()),
@@ -419,6 +441,7 @@ export const fileOperations = [
     async change(ctx, { fileIds }) {
       const names = await namesOfDeleted(ctx, fileIds);
       const ids = JSON.stringify(fileIds);
+      await checkRoomFor(ctx, ids);
       const isOne = `t.cluster_id = ?1 AND t.id IN (SELECT value FROM json_each(?2))`;
       return {
         statements: [
@@ -441,6 +464,19 @@ export const fileOperations = [
               `UPDATE equipment SET photo_id = t.id FROM trashed_files t, json_each(t.equipment_json) thing
                WHERE ${isOne} AND equipment.id = thing.value AND equipment.cluster_id = t.cluster_id
                  AND equipment.photo_id IS NULL`,
+            )
+            .bind(ctx.clusterId, ids),
+          ctx.db
+            .prepare(
+              `UPDATE signings SET file_id = t.id FROM trashed_files t
+               WHERE ${isOne} AND signings.id = t.signing_id AND signings.cluster_id = t.cluster_id
+                 AND signings.file_id IS NULL`,
+            )
+            .bind(ctx.clusterId, ids),
+          // A backup that is being put back may have been waiting for it.
+          ctx.db
+            .prepare(
+              `DELETE FROM files_to_come AS t WHERE ${isOne} AND EXISTS (SELECT 1 FROM files WHERE id = t.id)`,
             )
             .bind(ctx.clusterId, ids),
           ctx.db.prepare(`DELETE FROM trashed_files AS t WHERE ${isOne}`).bind(ctx.clusterId, ids),

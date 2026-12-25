@@ -3,7 +3,7 @@ import { plural, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { deleteFiles } from '../deleted.ts';
-import { aFewAtATime } from '../many.ts';
+import { forEachOf } from '../many.ts';
 import type { Picking } from '../picking.ts';
 import { usePropertyNames } from '../properties.ts';
 import { Problem } from './Field.tsx';
@@ -16,11 +16,8 @@ interface PickedFilesProps {
 
 const zipUrl = (files: readonly FileRecord[]) => `/api/files.zip?ids=${files.map(({ id }) => id).join(',')}`;
 
-async function moveTo(files: readonly FileRecord[], propertyId: string): Promise<void> {
-  const outcomes = await aFewAtATime(files, ({ id: fileId }) => op('update_file', { fileId, propertyId }));
-  const failure = outcomes.find((one) => one.status === 'rejected');
-  if (failure) throw failure.reason;
-}
+const moveTo = (files: readonly FileRecord[], propertyId: string): Promise<void> =>
+  forEachOf(files, ({ id: fileId }) => op('update_file', { fileId, propertyId }));
 
 /** What can be done with all of them at once. Stays at the bottom of the screen. */
 export function PickedFiles({ clusterId, picking }: PickedFilesProps) {

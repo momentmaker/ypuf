@@ -546,6 +546,74 @@ describe('the files of a backup', () => {
     expect([before, await fileIds()]).toEqual([[null], [pdf.id]]);
   });
 
+  describe('when a file of theirs still waits under Deleted', () => {
+    /** The photo was at a house that is gone, and then at another one, where somebody deleted it. */
+    async function deletedElsewhere() {
+      const setup = await setUp();
+      const { sam, call, clusterId, property, upload } = setup;
+      const photo = await upload('front.jpg');
+      const backup = await backupOf(sam);
+      const other = await call('create_property', propertyInput(clusterId, { street: '200 Other St' }));
+      await call('update_file', { fileId: photo.id, propertyId: other.id });
+      await call('delete_file', { fileId: photo.id });
+      await call('delete_property', { propertyId: property.id });
+      await call('restore_backup', backup);
+      const coming = async () => (await call('list_files_to_come')).files.length;
+      const deleted = async () => (await call('list_deleted_files', { clusterId })).length;
+      return { ...setup, photo, coming, deleted, ctx: personal(sam) };
+    }
+
+    it('are there once, whichever way they come back first', async () => {
+      // #given
+      const first = await deletedElsewhere();
+      const second = await deletedElsewhere();
+
+      // #when
+      await receiveFileToCome(first.ctx, first.photo.id, JPEG);
+      await second.call('put_back_files', { clusterId: second.clusterId, fileIds: [second.photo.id] });
+
+      // #then
+      const left = [first, second].map(async ({ coming, deleted }) => [await coming(), await deleted()]);
+      expect(await Promise.all(left)).toEqual([
+        [0, 0],
+        [0, 0],
+      ]);
+    });
+
+    it('don’t take its bytes along when there is no room for them', async () => {
+      // #given
+      const { sam, photo, clusterId, call } = await deletedElsewhere();
+      const settings = { ...personal(sam).settings, storageLimitBytes: 1 };
+
+      // #when
+      const code = await errorCode(receiveFileToCome(personal(sam, { settings }), photo.id, JPEG));
+
+      // #then
+      await call('put_back_files', { clusterId, fileIds: [photo.id] });
+      expect([code, await env.FILES.head(photo.id)]).toEqual(['limit_reached', expect.anything()]);
+    });
+
+    it('leave the one of somebody else alone', async () => {
+      // #given
+      const { sam, call, clusterId, upload } = await setUp();
+      const photo = await upload('front.jpg');
+      const backup = await backupOf(sam);
+      await call('delete_file', { fileId: photo.id });
+      const partner = await createUser('Partner');
+      await asPerson(partner)('restore_backup', backup);
+
+      // #when
+      const { files } = await asPerson(partner)('list_files_to_come');
+      await receiveFileToCome(personal(partner), files[0].id, JPEG);
+
+      // #then
+      expect([files[0].id === photo.id, await call('list_deleted_files', { clusterId })]).toMatchObject([
+        false,
+        [{ id: photo.id }],
+      ]);
+    });
+  });
+
   it('survive a sweep that hadn’t got to them yet', async () => {
     // #given
     const { photo, ctx } = await loseEverything(async (fileId) => {
