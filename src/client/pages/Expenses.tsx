@@ -3,12 +3,12 @@ import { Link, useSearchParams } from 'react-router';
 import { CATEGORY_IDS, DEDUCTIBLE } from '../../shared/categories.ts';
 import { listOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
-import type { Cluster, ListedFile } from '../../shared/records.ts';
+import type { Cluster } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { emptyDraft, SHARED } from '../draft.ts';
+import { type Draft, emptyDraft, isStarted, SHARED } from '../draft.ts';
 import { NO_NAME } from '../links.ts';
 import { usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
@@ -86,7 +86,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   );
   const { id: userId } = useAccount().user;
   const [receipts, setReceipts] = useState<File[]>([]);
-  const [isStarted, setStarted] = useState(false);
+  const [typed, setTyped] = useState<{ draft: Draft; property: string } | null>(null);
   const [isReceiptLeft, setReceiptLeft] = useState(false);
   const latestReceipts = useRef(receipts);
   latestReceipts.current = receipts;
@@ -103,12 +103,12 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     setLastAdded(added);
   };
   const undo = useAction(async ({ id: expenseId }: Added) => {
-    const files = await op<ListedFile[]>('list_files', { clusterId: cluster.id, expenseId });
-    // They would be deleted with the expense, and only the expense was wrong.
-    for (const { id: fileId } of files) await op('update_file', { fileId, expenseId: null });
-    await op('delete_expense', { expenseId });
+    const { receiptsKept } = await op<{ receiptsKept: number }>('delete_expense', {
+      expenseId,
+      keepsReceipts: true,
+    });
     setLastAdded(null);
-    setReceiptLeft(files.length > 0);
+    setReceiptLeft(receiptsKept > 0);
   });
 
   const filterBy = (filters: Record<string, string>) =>
@@ -134,6 +134,10 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   ];
   const years = [...new Set([Number(year) || thisYear, ...previousYears(thisYear)])].sort((a, b) => b - a);
   const onlyProperty = properties?.length === 1 ? properties[0]?.id : undefined;
+  // What somebody typed stays, with its receipts, whichever property the list shows.
+  const isTheirs = typed !== null && (typed.property === property || isStarted(typed.draft));
+  const draft = isTheirs ? typed.draft : emptyDraft(today, property || onlyProperty || '');
+  const belongsToTyped = isStarted(draft) || receipts.length > 0;
 
   return (
     <Page title={t`Expenses`} scene={<TableOfReceipts />}>
@@ -245,7 +249,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
               className="text-button for-computers"
               canDrop
               instead={
-                isStarted || receipts.length > 0
+                belongsToTyped
                   ? {
                       where: t`the expense you’re typing in`,
                       take: (files) => setReceipts((all) => [...all, ...files]),
@@ -285,15 +289,14 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           entry={
             canWrite && (
               <NewExpenseRow
-                key={property}
                 clusterId={cluster.id}
-                start={emptyDraft(today, property || onlyProperty || '')}
+                draft={draft}
+                onChange={(next) => setTyped({ draft: next, property })}
                 properties={properties}
                 past={everything?.expenses ?? []}
                 hasFocus={params.has('add')}
                 isOpen={isTyping}
                 receipts={{ receipts, onChange: setReceipts, isSending: send.isBusy }}
-                onStart={setStarted}
                 onAdd={noteAdded}
               />
             )

@@ -69,6 +69,10 @@ export function draftOf(expense: Expense): Draft {
 }
 
 /** Most entries come in runs: a stack of receipts for the same house. */
+/** Whether there is anything in it that somebody would miss. */
+export const isStarted = ({ vendor, name, description, amount }: Draft): boolean =>
+  [vendor, name, description, amount].some((typed) => typed !== '');
+
 export function nextDraft({ spentOn, propertyId }: Draft): Draft {
   return emptyDraft(spentOn, propertyId);
 }

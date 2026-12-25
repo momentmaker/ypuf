@@ -316,6 +316,24 @@ describe('deleting', () => {
     expect([await stored(receipt.id), await stored(photo.id)]).toEqual([false, false]);
   });
 
+  it.each([1, 0])(
+    'leaves %i receipts of an expense in the mailbox when only the expense was wrong',
+    async (count) => {
+      // #given
+      const { sam, call, expense, upload } = await setUp();
+      const { clusterId } = sam;
+      for (let i = 0; i < count; i += 1) await upload({ expenseId: expense.id });
+
+      // #when
+      const outcome = await call('delete_expense', { expenseId: expense.id, keepsReceipts: true });
+
+      // #then
+      const waiting = await call('list_files', { clusterId, isUnfiled: true });
+      const { expenses } = await call('list_expenses', { clusterId });
+      expect([outcome.receiptsKept, waiting.length, expenses.length]).toEqual([count, count, 0]);
+    },
+  );
+
   it('finishes later if storage was unavailable', async () => {
     const { upload, stored } = await setUp();
     const { id } = await upload();

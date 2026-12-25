@@ -453,29 +453,39 @@ export const expenseOperations = [
     name: 'delete_expense',
     description:
       'Permanently delete an expense and its receipts. When it is one part of a payment, the whole payment goes.',
-    input: z.strictObject({ expenseId: id }),
+    input: z.strictObject({
+      expenseId: id,
+      keepsReceipts: z.boolean().default(false).describe('Leaves its receipts in the mailbox'),
+    }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'expenses', input.expenseId),
     access: 'approval',
-    async change(ctx, { expenseId }) {
+    async change(ctx, { expenseId, keepsReceipts }) {
       const before = await findExpense(ctx, expenseId);
       const parts = await partsOf(ctx, before);
       const what =
         before.paymentCents === null
           ? `expense ${expenseLabel({ ...before, cents: before.amountCents })}`
           : `payment ${paymentLabel({ ...before, cents: before.paymentCents }, parts.length)}`;
+      const receiptsKept = keepsReceipts ? before.fileCount : 0;
+      const whole = [expenseId, before.paymentId, ctx.clusterId];
+      const remove = ctx.db
+        .prepare('DELETE FROM expenses WHERE (id = ?1 OR payment_id = ?2) AND cluster_id = ?3')
+        .bind(...whole);
+      const setReceiptsFree = ctx.db
+        .prepare(
+          `UPDATE files SET expense_id = NULL
+           WHERE cluster_id = ?3 AND expense_id IN (SELECT id FROM expenses WHERE id = ?1 OR payment_id = ?2)`,
+        )
+        .bind(...whole);
       return {
-        statements: [
-          ctx.db
-            .prepare('DELETE FROM expenses WHERE (id = ?1 OR payment_id = ?2) AND cluster_id = ?3')
-            .bind(expenseId, before.paymentId, ctx.clusterId),
-        ],
+        statements: receiptsKept > 0 ? [setReceiptsFree, remove] : [remove],
         refused: notFound('expense'),
-        summary: `Delete ${what}${alongWith([before.fileCount, 'file'])}`,
+        summary: `Delete ${what}${alongWith([before.fileCount - receiptsKept, 'file'])}`,
         targetId: expenseId,
         before: parts.length === 1 ? presentExpense(before) : { parts: parts.map(presentExpense) },
         afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
-        result: { deleted: true },
+        result: { deleted: true, receiptsKept },
       };
     },
   }),

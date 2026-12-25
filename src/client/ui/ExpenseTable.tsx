@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactElement, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactElement, useId, useRef, useState } from 'react';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, taxLineWords } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
@@ -214,7 +214,8 @@ export type Added = SplitDone;
 
 interface NewExpenseRowProps {
   clusterId: string;
-  start: Draft;
+  draft: Draft;
+  onChange: (draft: Draft) => void;
   properties: PropertyChoice[];
   past: Expense[];
   hasFocus: boolean;
@@ -222,24 +223,16 @@ interface NewExpenseRowProps {
   isOpen: boolean;
   /** Those that go along with it. */
   receipts: NewReceiptsProps;
-  /** Hears whether anything is typed in it. */
-  onStart: (isStarted: boolean) => void;
   onAdd: (added: Added) => void;
 }
 
 export function NewExpenseRow(props: NewExpenseRowProps) {
-  const { clusterId, start, properties, past, hasFocus, isOpen, receipts, onStart, onAdd } = props;
-  const [draft, setDraft] = useState(start);
+  const { clusterId, draft, onChange, properties, past, hasFocus, isOpen, receipts, onAdd } = props;
   const formId = useId();
   const vendor = useRef<HTMLInputElement>(null);
   const isFocused = useRef(false);
-  const isStarted = [draft.vendor, draft.name, draft.description, draft.amount].some((typed) => typed !== '');
-  useEffect(() => {
-    onStart(isStarted);
-    return () => onStart(false);
-  }, [isStarted, onStart]);
   const startNext = (added: Added) => {
-    setDraft(nextDraft({ ...draft, spentOn: added.spentOn }));
+    onChange(nextDraft({ ...draft, spentOn: added.spentOn }));
     // A dialog that closes gives the focus back to its button first.
     requestAnimationFrame(() => vendor.current?.focus());
     onAdd(added);
@@ -263,7 +256,7 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
         <ExpenseInputs
           clusterId={clusterId}
           draft={draft}
-          onChange={setDraft}
+          onChange={onChange}
           properties={properties}
           past={past}
           form={formId}
@@ -287,8 +280,8 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
         </td>
         <td colSpan={COLUMN_COUNT - COLUMNS_BEFORE_NAME}>
           <div className="entry-tools">
-            <TaxLineInputs draft={draft} onChange={setDraft} form={formId} />
-            <OfferWorkAdvice clusterId={clusterId} draft={draft} isRecorded={false} onChange={setDraft} />
+            <TaxLineInputs draft={draft} onChange={onChange} form={formId} />
+            <OfferWorkAdvice clusterId={clusterId} draft={draft} isRecorded={false} onChange={onChange} />
             <SplitPayment
               clusterId={clusterId}
               properties={properties}
