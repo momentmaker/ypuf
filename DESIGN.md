@@ -216,6 +216,9 @@ One number among others like it (`ui/Spread.tsx`): a hairline of dollars with a 
 ### Reading a receipt
 While Claude reads one, the picture dims and a band of lamplight passes over it, slowly, until the form fills in (`.reading`). With reduced motion, it only dims. What to look at twice has a lit window and a few words in its label (`DoubtMark`), and the `--selected` tint. Changing the field puts the light out. The form can be typed in the whole time, and nothing typed is written over.
 
+### No signal
+When ypuf can't be reached, the street is dark (`OnTheWay`) and offers the one thing that can't wait: taking a receipt. One sentence and two buttons, so nothing runs into the hills. What hasn't gone up yet is a list at the top of the mailbox, never a warning.
+
 ### Packets
 A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wide. Printing keeps only the letter, in black on white at any hour. Anything around it that belongs to the screen gets `.no-print`. Each letter starts a new page, and its evidence another. Addresses stay the way the county writes them there; everywhere else, use `readable`.
 

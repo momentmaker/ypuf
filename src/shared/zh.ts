@@ -1195,6 +1195,26 @@ export const zh: Dictionary = {
     'Filled in from the receipt. Look it over, then file it.': '已经照收据填好。看一遍，再归档。',
     'Check this': '请核对',
     'Couldn’t find it': '没找到',
+    'No signal here. You can still take receipts, and they’ll go up later.':
+      '这里没有信号。你还是可以拍收据，之后会自己上传。',
+    'ypuf isn’t answering. Your signal may be weak.': 'ypuf 没有回应。可能是信号太弱。',
+    '{0} on this device. They go up once there’s a signal.': '这台设备上有 {0}。有信号了会自己上传。',
+    'Only on this device so far': '还只在这台设备上',
+    'Send now': '现在发送',
+    '{0} to send. ypuf does it by itself once there’s a signal.': '还有 {0} 要发送。有信号了 ypuf 会自己发。',
+    'Waiting for a signal': '在等信号',
+    'It’s only on this device, so it will be gone for good.': '它只在这台设备上，丢掉就再也找不回来了。',
+    'On your phone': '在手机上',
+    'Put ypuf on your home screen, and it opens like an app. You can take receipts with no signal, too. They go up once you’re back.':
+      '把 ypuf 放到手机主屏幕，就能像 App 一样打开。没有信号也能拍收据，等有信号了会自己上传。',
+    iPhone: 'iPhone',
+    'Open ypuf in Safari. Tap Share, then Add to Home Screen.':
+      '用 Safari 打开 ypuf，点“共享”，再点“添加到主屏幕”。',
+    Android: '安卓',
+    'Open ypuf in Chrome. Tap the three dots, then Add to home screen.':
+      '用 Chrome 打开 ypuf，点右上角三个点，再点“添加到主屏幕”。',
+    'It asks you to sign in once more. Type the code from the email there, because the link opens in your browser.':
+      '它会让你再登录一次。请在那里输入邮件里的验证码，因为链接会在浏览器里打开。',
     'New lease': '新租约',
     'A lease needs a rental first.': '要先有出租房，才能有租约。',
     'Add a property': '添加房产',
@@ -1253,8 +1273,8 @@ export const zh: Dictionary = {
     '{0} which pages were asked for, from which network address, and what went wrong. They’re gone after 7 days.':
       '{0}访问了哪些页面、来自哪个网络地址、出了什么错。7 天后就没有了。',
     'Technical logs:': '技术日志：',
-    'The only cookies are the ones that keep you signed in. Your browser also remembers small things for itself, such as your language and day or night colors.':
-      '我们只用让你保持登录的 cookie。你的浏览器自己还会记住一些小事，比如语言，以及白天或夜晚的颜色。',
+    'The only cookies are the ones that keep you signed in. Your browser also remembers small things for itself, such as your language and day or night colors. With no signal, receipts you take wait on your device until they’re sent.':
+      '我们只用让你保持登录的 cookie。你的浏览器自己还会记住一些小事，比如语言，以及白天或夜晚的颜色。没有信号时，你拍的收据会先留在你的设备上，发出去为止。',
     'If you rent your home': '如果你是租客',
     'Your landlord may use ypuf to keep your name, how to reach you, your lease, what you’ve paid, and photos of your home. They decide what goes in, so ask them first if you want to see it, fix it, or have it deleted. If that goes nowhere, write to us.':
       '你的房东可能会用 ypuf 保存你的名字、联系方式、租约、付款记录和你家的照片。放什么进来由房东决定，所以如果你想查看、更正或删除，请先找房东。如果没有结果，就写信给我们。',

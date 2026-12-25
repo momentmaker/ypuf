@@ -98,7 +98,10 @@ export interface Action<Args extends unknown[]> {
 }
 
 /** Runs a change, brings the screen up to date, and keeps the reason if it failed. */
-export function useAction<Args extends unknown[]>(change: (...args: Args) => Promise<unknown>): Action<Args> {
+export function useAction<Args extends unknown[]>(
+  change: (...args: Args) => Promise<unknown>,
+  afterwards: () => Promise<void> = refresh,
+): Action<Args> {
   const [isBusy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const run = async (...args: Args) => {
@@ -106,7 +109,7 @@ export function useAction<Args extends unknown[]>(change: (...args: Args) => Pro
     setError(null);
     try {
       await change(...args);
-      await refresh();
+      await afterwards();
       return true;
     } catch (thrown) {
       const failure = asApiError(thrown);

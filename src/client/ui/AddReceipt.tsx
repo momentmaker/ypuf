@@ -1,36 +1,55 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/translate.ts';
-import { useWritableClusters } from '../account.tsx';
-import { upload } from '../api.ts';
-import { useAction } from '../data.ts';
+import { useAccount } from '../account.tsx';
+import { refresh, useAction } from '../data.ts';
+import { outbox } from '../device-outbox.ts';
+import { type Me, meIn } from '../me.ts';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 
 /** Takes a photo now and files it later. New receipts go to the mailbox. */
 export function AddReceipt({ className }: { className: string }) {
-  const clusters = useWritableClusters();
   const navigate = useNavigate();
+  return <TakeReceipts me={meIn(useAccount())} className={className} onTaken={() => navigate('/mailbox')} />;
+}
+
+interface TakeReceiptsProps {
+  me: Me;
+  className: string;
+  /** There is nobody to send them to right now. */
+  hasNoSignal?: boolean;
+  onTaken?: () => void;
+}
+
+/** Keeps each receipt on this device first, so that no signal or a closed app can't lose it. */
+export function TakeReceipts({ me, className, hasNoSignal = false, onTaken }: TakeReceiptsProps) {
+  const { userId, clusters } = me;
   const dialog = useRef<HTMLDialogElement>(null);
-  const [waiting, setWaiting] = useState<File[]>([]);
-  const send = useAction(async (files: File[], clusterId: string) => {
-    for (const file of files) await upload(file, { clusterId, kind: 'receipt' });
-  });
+  const [taken, setTaken] = useState<File[]>([]);
+  const send = useAction(
+    async (files: File[], clusterId: string) => {
+      await outbox.keep({ userId, clusterId }, files);
+      if (!hasNoSignal) await outbox.sendAll(userId);
+    },
+    hasNoSignal ? async () => {} : refresh,
+  );
 
   async function sendTo(clusterId: string, files: File[]) {
     if (await send.run(files, clusterId)) {
       dialog.current?.close();
-      navigate('/mailbox');
-    } else {
-      dialog.current?.showModal();
+      onTaken?.();
     }
   }
 
   function pick(files: File[]) {
-    setWaiting(files);
     const [only] = clusters;
-    if (clusters.length === 1 && only) void sendTo(only.id, files);
-    else dialog.current?.showModal();
+    if (clusters.length === 1 && only) {
+      void sendTo(only.id, files);
+      return;
+    }
+    setTaken(files);
+    dialog.current?.showModal();
   }
 
   return (
@@ -42,21 +61,17 @@ export function AddReceipt({ className }: { className: string }) {
         onPick={pick}
       >{t`Add receipt`}</FilePicker>
       <dialog ref={dialog} className="dialog" aria-label={t`Add receipt`}>
-        {send.error ? (
-          <Problem error={send.error} />
-        ) : (
-          <p>{t`Which properties is this for? You can choose the house when you file it.`}</p>
-        )}
+        <p>{t`Which properties is this for? You can choose the house when you file it.`}</p>
         <div className="choices">
-          {clusters.map((cluster) => (
+          {clusters.map(({ id, name }) => (
             <button
-              key={cluster.id}
+              key={id}
               type="button"
               className="button"
               disabled={send.isBusy}
-              onClick={() => sendTo(cluster.id, waiting)}
+              onClick={() => sendTo(id, taken)}
             >
-              {clusters.length === 1 ? t`Try again` : cluster.name}
+              {name}
             </button>
           ))}
           <button
@@ -65,6 +80,7 @@ export function AddReceipt({ className }: { className: string }) {
             onClick={() => dialog.current?.close()}
           >{t`Cancel`}</button>
         </div>
+        <Problem error={send.error} />
       </dialog>
     </>
   );

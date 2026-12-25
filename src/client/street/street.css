@@ -74,6 +74,14 @@
   margin-top: 24px;
 }
 
+.say .form-actions {
+  margin-top: 24px;
+}
+
+.say .form-actions button {
+  margin-top: 0;
+}
+
 .street {
   position: absolute;
   inset: 0;

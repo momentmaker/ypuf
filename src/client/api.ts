@@ -151,16 +151,21 @@ async function send<Result>(url: string, init: RequestInit): Promise<Result> {
   );
 }
 
-function postJson<Result>(url: string, body: unknown): Promise<Result> {
+function postJson<Result>(url: string, body: unknown, signal?: AbortSignal): Promise<Result> {
   return send(url, {
+    ...(signal && { signal }),
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
 }
 
-export function op<Result = { id: string }>(name: string, input: Input = {}): Promise<Result> {
-  return postJson(`/api/op/${name}`, input);
+export function op<Result = { id: string }>(
+  name: string,
+  input: Input = {},
+  signal?: AbortSignal,
+): Promise<Result> {
+  return postJson(`/api/op/${name}`, input, signal);
 }
 
 export const readSite = (): Promise<Site> => send('/api/site', {});
@@ -201,18 +206,29 @@ interface UploadOptions {
   repairId?: string;
 }
 
-export async function upload(file: File, options: UploadOptions): Promise<FileRecord> {
-  const { uploadUrl, maxBytes } = await op<UploadLink>('create_upload', {
-    name: file.name.slice(0, 200) || options.kind,
-    ...options,
-  });
-  if (file.size > maxBytes) {
+/** A link that takes one file, once, within the hour. */
+export async function askForUpload(
+  file: { name: string; size: number },
+  options: UploadOptions,
+  signal?: AbortSignal,
+): Promise<UploadLink> {
+  const about = { name: file.name.slice(0, 200) || options.kind, ...options };
+  const link = await op<UploadLink>('create_upload', about, signal);
+  if (file.size > link.maxBytes) {
     throw new ApiError(
       'invalid_input',
-      t`“${file.name}” is too big. Files can be up to ${maxBytes / 1024 ** 2} MB.`,
+      t`“${file.name}” is too big. Files can be up to ${link.maxBytes / 1024 ** 2} MB.`,
     );
   }
-  return send(uploadUrl, { method: 'PUT', body: file });
+  return link;
+}
+
+export const sendTo = (uploadUrl: string, file: Blob, signal?: AbortSignal): Promise<FileRecord> =>
+  send(uploadUrl, { method: 'PUT', body: file, ...(signal && { signal }) });
+
+export async function upload(file: File, options: UploadOptions): Promise<FileRecord> {
+  const { uploadUrl } = await askForUpload(file, options);
+  return sendTo(uploadUrl, file);
 }
 
 /** Files whose records came back with a backup. Their bytes come from this device, or from the owner's bucket. */

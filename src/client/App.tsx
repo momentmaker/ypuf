@@ -1,11 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
-import { t } from '../shared/translate.ts';
-import { AccountProvider } from './account.tsx';
+import { plural, t } from '../shared/translate.ts';
+import { AccountProvider, useAccount } from './account.tsx';
 import { type ApiError, op } from './api.ts';
 import { useRead } from './data.ts';
 import { DemoAi } from './demo/DemoAi.tsx';
 import { followAccount } from './language.ts';
+import { type Me, meIn, rememberMe, whoWasHere } from './me.ts';
+import { openWithoutSignal } from './offline.ts';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
 import { BankPage } from './pages/Bank.tsx';
@@ -51,11 +53,14 @@ import { TermsPage } from './pages/Terms.tsx';
 import { UnitPage } from './pages/Unit.tsx';
 import { WelcomePage } from './pages/Welcome.tsx';
 import { YearPage } from './pages/Year.tsx';
+import { tx } from './rich.tsx';
 import { SiteProvider, useSite } from './site.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
 import { useSunsetForStrangers } from './street/useEvening.ts';
+import { TakeReceipts } from './ui/AddReceipt.tsx';
+import { SendWaitingReceipts, useWaitingReceipts } from './ui/WaitingReceipts.tsx';
 import { WeatherWatch } from './WeatherWatch.tsx';
 
 export function App() {
@@ -141,6 +146,8 @@ function SignedIn() {
   if (account) {
     return (
       <AccountProvider value={account}>
+        {site?.isDemo === false && <OnThisDevice />}
+        <SendWaitingReceipts />
         <WeatherWatch />
         <Outlet />
         {site?.isDemo && <DemoAi />}
@@ -150,20 +157,68 @@ function SignedIn() {
   return <OnTheWay error={error} reload={reload} />;
 }
 
+/** Gets this device ready for a day without a signal. */
+function OnThisDevice() {
+  const account = useAccount();
+  useEffect(() => rememberMe(meIn(account)), [account]);
+  useEffect(() => {
+    openWithoutSignal().catch(console.error);
+  }, []);
+  return null;
+}
+
+/** One bar of signal can keep a page waiting for a minute. */
+const MS_UNTIL_SLOW = 7000;
+
 function OnTheWay({ error, reload }: { error: ApiError | undefined; reload: () => void }) {
   useSunsetForStrangers();
+  useEffect(() => {
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+  }, [reload]);
+  const [isSlow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), MS_UNTIL_SLOW);
+    return () => clearTimeout(timer);
+  }, []);
+  const hasNoSignal = error ? error.code === 'unreachable' : isSlow;
+  const me = hasNoSignal ? whoWasHere() : null;
   return (
     <Backdrop>
       <Say>
-        {error && (
+        {(error || me) && (
           <>
             <h1>{t`The lights are out.`}</h1>
-            <p>{error.message}</p>
-            <button type="button" className="button" onClick={reload}>{t`Try again`}</button>
+            {me && me.clusters.length > 0 ? (
+              <NoSignal me={me} reload={reload} />
+            ) : (
+              <>
+                <p>{error?.message ?? t`ypuf isn’t answering. Your signal may be weak.`}</p>
+                <button type="button" className="button" onClick={reload}>{t`Try again`}</button>
+              </>
+            )}
           </>
         )}
       </Say>
     </Backdrop>
+  );
+}
+
+/** The one thing that can't wait for a signal is a receipt in somebody's hand. */
+function NoSignal({ me, reload }: { me: Me; reload: () => void }) {
+  const waiting = useWaitingReceipts(me.userId);
+  return (
+    <>
+      <p>
+        {waiting.length === 0
+          ? t`No signal here. You can still take receipts, and they’ll go up later.`
+          : tx`${plural(waiting.length, 'receipt')} on this device. They go up once there’s a signal.`}
+      </p>
+      <div className="form-actions">
+        <TakeReceipts me={me} className="button" hasNoSignal />
+        <button type="button" className="text-button" onClick={reload}>{t`Try again`}</button>
+      </div>
+    </>
   );
 }
 

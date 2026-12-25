@@ -7,7 +7,7 @@ import { dollars } from '../../shared/money.ts';
 import type { ReceiptReading } from '../../shared/receipt-reading.ts';
 import type { Cluster, Expense, ListedFile } from '../../shared/records.ts';
 import { plural, say, t } from '../../shared/translate.ts';
-import { useWritableClusters } from '../account.tsx';
+import { useAccount, useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, emptyDraft, findTwin, nextDraft, toFields } from '../draft.ts';
@@ -32,6 +32,7 @@ import {
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SplitPayment } from '../ui/SplitPayment.tsx';
+import { useWaitingReceipts, WaitingReceipts } from '../ui/WaitingReceipts.tsx';
 import { OfferWorkAdvice } from '../ui/WorkAdvice.tsx';
 
 const MOST_ROWS = 500;
@@ -42,10 +43,15 @@ export function MailboxPage() {
   const clusters = useWritableClusters();
   const accept = useAction((invitationId: string) => op('accept_invitation', { invitationId }));
   const mailbox = home?.mailbox;
+  const { id: userId } = useAccount().user;
+  const waiting = useWaitingReceipts(userId);
   return (
     <Page title={t`Mailbox`} back={{ to: '/', label: t`Home` }} scene={<MailboxOnStrip />}>
       <Problem error={error} />
-      {mailbox && isMailEmpty(mailbox) && <p className="nothing">{t`Empty. The cat checked.`}</p>}
+      {mailbox && isMailEmpty(mailbox) && waiting.length === 0 && (
+        <p className="nothing">{t`Empty. The cat checked.`}</p>
+      )}
+      <WaitingReceipts userId={userId} />
       {mailbox && mailbox.backupProblem !== null && (
         <Section title={t`Your backup`}>
           <ul className="rows">

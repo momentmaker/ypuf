@@ -7,6 +7,7 @@ import { useAccount, useWritableClusters } from '../account.tsx';
 import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { languageNow, switchLanguage } from '../language.ts';
+import { forgetMe } from '../me.ts';
 import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
@@ -39,6 +40,7 @@ export function SettingsPage() {
           />
         ))}
         <LightChoice />
+        {!isDemo && <OnYourPhone />}
         <YourData />
         {!isDemo && <DeleteAccount />}
         <PolicyLinks className="after-list" />
@@ -54,6 +56,7 @@ function You({ isDemo }: { isDemo: boolean }) {
   const rename = useAction(() => auth.rename(name.trim()));
   const leave = useAction(async () => {
     await auth.signOut();
+    forgetMe();
     navigate('/sign-in', { replace: true });
     forgetEverything();
   });
@@ -259,6 +262,29 @@ function LightChoice() {
   );
 }
 
+/** Already there when it was opened from the home screen. */
+const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches;
+
+function OnYourPhone() {
+  if (isInstalled()) return null;
+  return (
+    <Section title={t`On your phone`}>
+      <p>{t`Put ypuf on your home screen, and it opens like an app. You can take receipts with no signal, too. They go up once you’re back.`}</p>
+      <dl className="facts">
+        <div>
+          <dt>{t`iPhone`}</dt>
+          <dd>{t`Open ypuf in Safari. Tap Share, then Add to Home Screen.`}</dd>
+        </div>
+        <div>
+          <dt>{t`Android`}</dt>
+          <dd>{t`Open ypuf in Chrome. Tap the three dots, then Add to home screen.`}</dd>
+        </div>
+      </dl>
+      <p className="soft">{t`It asks you to sign in once more. Type the code from the email there, because the link opens in your browser.`}</p>
+    </Section>
+  );
+}
+
 function YourData() {
   const { propertiesUsed, propertyLimit, storageUsedBytes, storageLimitBytes, contactEmail } = useAccount();
   const { data, error } = useRead('get_backup');
@@ -318,6 +344,7 @@ function DeleteAccount() {
         no={t`Stay`}
         onYes={async () => {
           await op('delete_account');
+          forgetMe();
           navigate('/sign-in', { replace: true });
           forgetEverything();
         }}

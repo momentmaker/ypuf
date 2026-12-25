@@ -41,7 +41,7 @@ export function PrivacyPage() {
                 {tx`${<strong>{t`Technical logs:`}</strong>} which pages were asked for, from which network address, and what went wrong. They’re gone after 7 days.`}
               </li>
             </ul>
-            <p>{t`The only cookies are the ones that keep you signed in. Your browser also remembers small things for itself, such as your language and day or night colors.`}</p>
+            <p>{t`The only cookies are the ones that keep you signed in. Your browser also remembers small things for itself, such as your language and day or night colors. With no signal, receipts you take wait on your device until they’re sent.`}</p>
           </Part>
           <Part title={t`If you rent your home`}>
             <p>{t`Your landlord may use ypuf to keep your name, how to reach you, your lease, what you’ve paid, and photos of your home. They decide what goes in, so ask them first if you want to see it, fix it, or have it deleted. If that goes nowhere, write to us.`}</p>
