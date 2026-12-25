@@ -258,7 +258,7 @@ function KeepUsual({ id, clusterId, answers, saved }: KeepUsualProps) {
   return (
     <div className="after">
       <div className="form-actions">
-        {!isKept && (
+        {!isKept && Object.keys(answers).length > 0 && (
           <button
             type="button"
             className="button quiet"

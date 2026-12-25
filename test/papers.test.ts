@@ -196,6 +196,20 @@ describe('the lease', () => {
     ]);
   });
 
+  it('keeps each email beside its own tenant when the names change', () => {
+    const tenants = [
+      { name: 'Dana Ruiz', email: 'dana@example.com', phone: null },
+      { name: 'Lee Park', email: 'lee@example.com', phone: null },
+    ];
+    const rows = written('lease', { tenants: 'Kim Andrews, Lee Park' }, { tenants }).flatMap((block) =>
+      block.kind === 'facts' ? block.rows.filter(([label]) => /^(Dana|Lee|Kim)/.test(label)) : [],
+    );
+    expect(rows).toEqual([
+      ['Kim Andrews’s email', ''],
+      ['Lee Park’s email', 'lee@example.com'],
+    ]);
+  });
+
   it('doesn’t say who owns the home when nobody is on record', () => {
     const rows = written('lease', {}, { owners: [] }).flatMap((block) =>
       block.kind === 'facts' ? block.rows : [],
@@ -401,6 +415,23 @@ describe('the usual answers', () => {
     ]).toEqual([true, []]);
   });
 
+  it('are only what somebody answered, and not what ypuf started with', () => {
+    expect(answersForAll('lease', FACTS, { payHow: 'check' })).toEqual({ payHow: 'check' });
+  });
+
+  it('keep what was saved before, and what somebody emptied on purpose', () => {
+    const facts = { ...FACTS, saved: { payHow: 'check', cash: 'no' } };
+    expect(answersForAll('lease', facts, { cash: '' })).toEqual({ payHow: 'check', cash: '' });
+  });
+
+  it('give way to what the lease on record says', () => {
+    const saved = { graceDays: '9' };
+    expect([
+      answersFor('lease', { ...FACTS, saved }, {}).graceDays,
+      answersFor('lease', { ...FACTS, lease: null, saved }, {}).graceDays,
+    ]).toEqual(['2', '9']);
+  });
+
   it('don’t get in when something else is saved under their name', () => {
     expect(answersFor('lease', { ...FACTS, saved: { rent: '1.00' } }, {}).rent).toBe('1850.00');
   });
@@ -466,11 +497,11 @@ describe('filling one in', () => {
     // #given
     const { call, clusterId, agree } = await setUp();
     await agree();
-    await call('save_usual_answers', { clusterId, paper: 'lease', answers: { payHow: 'check' } });
+    await call('save_usual_answers', { clusterId, paper: 'application', answers: { credit: 'Fine' } });
     // #when
-    await call('save_usual_answers', { clusterId, paper: 'lease', answers: {} });
+    await call('save_usual_answers', { clusterId, paper: 'application', answers: {} });
     // #then
-    expect((await call('write_paper', { clusterId, paper: 'lease' })).facts.saved).toEqual({});
+    expect((await call('write_paper', { clusterId, paper: 'application' })).facts.saved).toEqual({});
   });
 
   it('waits until they read what the papers are', async () => {

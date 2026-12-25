@@ -46,6 +46,12 @@ const mostPercent = ({ building }: Answers): number => {
   return building === 'small' ? smallPercent : bigPercent;
 };
 
+/** In the order of the names, because the lease puts each beside its name. */
+const emailsOf = (names: string[], { tenants }: PaperFacts): string =>
+  names
+    .map((name) => tenants.find((tenant) => tenant.name.toLowerCase() === name.toLowerCase())?.email ?? '')
+    .join('\n');
+
 function questions(facts: PaperFacts, typed: Answers = {}): Question[] {
   const { lease, landlordEmail, owners, unitCount, appliances } = facts;
   const isEmpty = isEmptyForm(facts);
@@ -101,7 +107,8 @@ function questions(facts: PaperFacts, typed: Answers = {}): Question[] {
     { id: 'payTo', isForAll: true, label: t`Where they pay`, type: 'text', usual: '' },
     {
       id: 'graceDays',
-      isForAll: true,
+      // The lease on record says it already.
+      ...(lease === null && { isForAll: true as const }),
       label: t`Full days late before a fee`,
       hint: t`At least 2 in Texas`,
       type: 'number',
@@ -241,7 +248,10 @@ function questions(facts: PaperFacts, typed: Answers = {}): Question[] {
       label: t`The tenants’ email addresses`,
       hint: t`One on each line, in the same order as their names`,
       type: 'long',
-      usual: facts.tenants.map(({ email }) => email ?? '').join('\n'),
+      usual: emailsOf(
+        typed.tenants === undefined ? facts.tenants.map(({ name }) => name) : namesIn(typed.tenants),
+        facts,
+      ),
     },
     {
       id: 'emailCounts',

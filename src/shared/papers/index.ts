@@ -60,10 +60,16 @@ export const questionsFor = (id: PaperId, facts: PaperFacts, typed: Answers = {}
     return saved === undefined ? question : { ...question, usual: saved };
   });
 
-/** What is worth keeping for the next paper. Leaves out what is empty, or about one tenant or one rental. */
+/**
+ * What to keep for the next paper: what somebody answered, also when they emptied it on purpose, and never something that
+ * only ypuf put there. Nothing about one tenant or one rental.
+ */
 export function answersForAll(id: PaperId, facts: PaperFacts, typed: Answers): Answers {
-  const answers = answersFor(id, facts, typed);
-  const kept = questionsFor(id, facts, typed).filter((question) => question.isForAll && answers[question.id]);
+  const answered = { ...facts.saved, ...typed };
+  const answers = answersFor(id, facts, answered);
+  const kept = questionsFor(id, facts, typed).filter(
+    (question) => question.isForAll && answered[question.id] !== undefined,
+  );
   return Object.fromEntries(kept.map((question) => [question.id, answers[question.id] ?? '']));
 }
 
