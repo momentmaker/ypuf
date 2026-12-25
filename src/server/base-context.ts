@@ -1,6 +1,8 @@
 import type { AccountContext, EmailMessage } from './context.ts';
 import type { DemoBase } from './demo/account.ts';
 import { AppError } from './errors.ts';
+import { areaPath } from './government-rents.ts';
+import { askRentCast } from './rentcast.ts';
 import { readSettings } from './settings.ts';
 import { createVault } from './vault.ts';
 
@@ -41,6 +43,7 @@ export function baseContext(
 ): Omit<AccountContext, 'actor'> {
   const settings = readSettings(env);
   const claudeKey = settings.isDemo ? '' : env.ANTHROPIC_API_KEY;
+  const rentKey = settings.isDemo ? '' : env.RENTCAST_API_KEY;
   return {
     db: env.DB,
     counties: env.COUNTIES ?? null,
@@ -52,6 +55,11 @@ export function baseContext(
     sendToBucket: (request) => fetch(request),
     askWeather,
     ...readersWith(claudeKey, env.IMAGES),
+    askRents: rentKey ? (question) => askRentCast(rentKey, question) : null,
+    async readGovernmentRents(zip) {
+      const response = await env.ASSETS.fetch(new URL(areaPath(zip), env.APP_URL));
+      return response.ok ? response.json() : null;
+    },
   };
 }
 

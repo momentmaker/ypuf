@@ -46,11 +46,11 @@ function StepForm({ save, label, onClose, children }: StepFormProps) {
 
 const yearAfter = (day: string) => daysAfter(`${Number(day.slice(0, 4)) + 1}${day.slice(4)}`, -1);
 
-export function RenewForm({ lease, today, onClose }: StepProps) {
+export function RenewForm({ lease, today, newRent, onClose }: StepProps & { newRent: string }) {
   const navigate = useNavigate();
   const [startsOn, setStartsOn] = useState(lease.endsOn === null ? today : daysAfter(lease.endsOn, 1));
   const [endsOn, setEndsOn] = useState(yearAfter(startsOn));
-  const [rent, setRent] = useState(lease.rent);
+  const [rent, setRent] = useState(newRent);
   const save = useAction(async () => {
     const { id } = await op('renew_lease', {
       leaseId: lease.id,

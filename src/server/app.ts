@@ -308,6 +308,7 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/site', (c) => {
     const { isDemo, people, isOpeningSoon, contactEmail, sourceUrl, runBy, lawOf } = readSettings(c.env);
+    const { readReceipt, askRents } = baseContext(c.env, dependencies);
     const isOpen = people === null;
     return c.json({
       isDemo,
@@ -317,7 +318,8 @@ export function createApp(dependencies: AppDependencies) {
       sourceUrl,
       runBy,
       lawOf,
-      readsReceipts: baseContext(c.env, dependencies).readReceipt !== null,
+      readsReceipts: readReceipt !== null,
+      looksUpRents: askRents !== null,
     } satisfies Site);
   });
 

@@ -33,8 +33,11 @@ export function DeadlineRow({ deadline: { kind, due, law }, lease, today, isName
           {isNamed && (
             <>
               <Link to={`/leases/${lease.id}`}>{namesOf(lease.tenants)}</Link>, {placeWords(lease.place)}
-              {law && '. '}
+              {(law || kind === 'lease_end') && '. '}
             </>
+          )}
+          {kind === 'lease_end' && (
+            <Link to={`/leases/${lease.id}/rent`}>{t`What should the new rent be?`}</Link>
           )}
           {law && (
             <a href={law.url} target="_blank" rel="noreferrer">

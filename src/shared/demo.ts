@@ -57,4 +57,6 @@ export interface Site {
   lawOf: string | null;
   /** People may have their receipts read by Claude here. */
   readsReceipts: boolean;
+  /** Whether it can ask RentCast what others ask for rent. */
+  looksUpRents: boolean;
 }

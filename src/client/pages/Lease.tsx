@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { ordinal } from '../../shared/dates.ts';
 import { dayName, localDate } from '../../shared/format.ts';
@@ -182,7 +182,9 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
 }
 
 function TheLease({ lease, today, canWrite, sender }: PartProps & { today: string; sender: string }) {
-  const [open, setOpen] = useState<'renew' | 'leave' | 'deposit' | null>(null);
+  const [params] = useSearchParams();
+  const newRent = params.get('rent');
+  const [open, setOpen] = useState<'renew' | 'leave' | 'deposit' | null>(newRent === null ? null : 'renew');
   const close = () => setOpen(null);
   const { tenants, movedOutOn, renewedById, renewsId, depositSettledOn, deductions } = lease;
   const isLiving = movedOutOn === null && renewedById === null;
@@ -228,7 +230,9 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
             </div>
           ))}
       </dl>
-      {open === 'renew' && <RenewForm lease={lease} today={today} onClose={close} />}
+      {open === 'renew' && (
+        <RenewForm lease={lease} today={today} newRent={newRent ?? lease.rent} onClose={close} />
+      )}
       {open === 'leave' && <MoveOutForm lease={lease} today={today} onClose={close} />}
       {open === 'deposit' && <DepositForm lease={lease} today={today} sender={sender} onClose={close} />}
       {canWrite && open === null && (
@@ -240,6 +244,10 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
                 className="button quiet"
                 onClick={() => setOpen('renew')}
               >{t`Renew it`}</button>
+              <Link
+                className="text-button"
+                to={`/leases/${lease.id}/rent`}
+              >{t`What should the new rent be?`}</Link>
               <button
                 type="button"
                 className="text-button"

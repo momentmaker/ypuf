@@ -96,6 +96,9 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
     },
     readReceipt: async () => PAINT_READ,
     readLabel: async () => HEATER_READ,
+    askRents: async () => ({ comparables: [] }),
+    readGovernmentRents: async (zip) =>
+      zip.startsWith('78') ? { year: 2026, rents: { '78664': [1420, 1510, 1790, 2270, 2670] } } : null,
   };
 }
 

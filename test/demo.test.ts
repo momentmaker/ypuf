@@ -79,6 +79,7 @@ describe('a regular install', () => {
       runBy: null,
       lawOf: null,
       readsReceipts: false,
+      looksUpRents: false,
     });
   });
 

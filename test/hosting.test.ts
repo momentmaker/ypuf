@@ -31,6 +31,7 @@ describe('the settings of an install', () => {
       storageLimitMb: 'unlimited',
       backupRequestsPerHour: '40',
       receiptReadsPerMonth: '100',
+      rentLookupsPerMonth: '45',
     });
   });
 

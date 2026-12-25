@@ -34,6 +34,7 @@ import { MailboxPage } from './pages/Mailbox.tsx';
 import { MorePage } from './pages/More.tsx';
 import { NewLeasePage } from './pages/NewLease.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
+import { NewRentPage } from './pages/NewRent.tsx';
 import { PacketPage, PacketsPage } from './pages/Packet.tsx';
 import { PrivacyPage } from './pages/Privacy.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
@@ -91,6 +92,7 @@ export function App() {
               <Route path="leases/new" element={<NewLeasePage />} />
               <Route path="leases/:leaseId" element={<LeasePage />} />
               <Route path="leases/:leaseId/edit" element={<EditLeasePage />} />
+              <Route path="leases/:leaseId/rent" element={<NewRentPage />} />
               <Route path="leases/:leaseId/rooms" element={<RoomsPage />} />
               <Route path="properties/:propertyId/stickers" element={<StickersPage />} />
               <Route path="repairs" element={<RepairsPage />} />

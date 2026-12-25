@@ -18,6 +18,8 @@ interface About {
   /** Who signs it. */
   sender: string;
   today: string;
+  /** For the offer of a new lease. Leave out to keep the rent. */
+  newRent?: string;
 }
 
 type Writer = (about: About) => Letter;
@@ -64,14 +66,20 @@ export const rentReminder = inEnglish(
 );
 
 const renewal: Writer = (about) => {
-  const { lease, today } = about;
+  const { lease, today, newRent } = about;
+  const rent = newRent ?? lease.rent;
+  const more = toCents(rent) - toCents(lease.rent);
   const ends = lease.endsOn === null ? '' : ` ends on ${longDay(lease.endsOn, today)}`;
   return letter(
     about,
     `Your lease at ${lease.place}`,
     `Your lease${ends || ' is up for a new term'}, and I’d be glad if you stayed.`,
     lease.endsOn !== null &&
-      `I’d like to offer you another year, starting ${longDay(daysAfter(lease.endsOn, 1), today)}, at ${dollars(lease.rent)} a month.`,
+      `I’d like to offer you another year, starting ${longDay(daysAfter(lease.endsOn, 1), today)}, at ${dollars(rent)} a month.`,
+    lease.endsOn === null &&
+      newRent !== undefined &&
+      `I’d like to offer you a lease for a whole year, at ${dollars(rent)} a month.`,
+    more > 0 && `That’s ${dollars(fromCents(more))} more a month than now.`,
     'Please let me know in the next two weeks whether that works for you.',
   );
 };

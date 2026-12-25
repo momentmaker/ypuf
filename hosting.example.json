@@ -8,5 +8,6 @@
   "propertyLimit": "unlimited",
   "storageLimitMb": "unlimited",
   "backupRequestsPerHour": 40,
-  "receiptReadsPerMonth": 100
+  "receiptReadsPerMonth": 100,
+  "rentLookupsPerMonth": 45
 }

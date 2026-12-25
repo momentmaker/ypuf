@@ -34,6 +34,7 @@ export const ON_THIS_COMPUTER: Hosting = {
   storageLimitMb: '1024',
   backupRequestsPerHour: '40',
   receiptReadsPerMonth: '100',
+  rentLookupsPerMonth: '45',
 };
 
 /** The install that this copy of ypuf puts online. Null when it only runs on this computer. */

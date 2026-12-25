@@ -21,7 +21,7 @@ Hosted at ypuf.com, or deployed by anyone to their own Cloudflare account.
 | Stack            | TypeScript, Hono, React, Vite, D1, R2 on Cloudflare Workers                                                           | Matches OpenProperty and the owner's other Cloudflare projects                                                      |
 | Sign-in          | Better Auth, for people and for agents (its MCP plugin)                                                               | One permission system instead of two; it supports D1                                                                |
 | Agent access     | Remote MCP server at `/mcp`, stateless `createMcpHandler`, OAuth with dynamic client registration                     | Works with Claude. Third-party guides report it working with Muse, but Meta doesn't document it, so test early      |
-| Built-in AI      | Only for reading receipts, and off until each person turns it on. Everything can be done by hand                      | Owner's yes (2026-12-24). Users bring their own agent for the rest, so our AI costs stay at cents                   |
+| Built-in AI      | Only for reading receipts and labels, and off until each person turns it on. Everything can be done by hand           | Owner's yes (2026-12-24). Users bring their own agent for the rest, so our AI costs stay at cents                   |
 | Money            | We record rent. We never move it                                                                                      | Avoids payment processing and its regulation                                                                        |
 | Protests         | The owner files. We prepare                                                                                           | Texas requires registration for paid property tax consulting                                                        |
 | Design           | Impeccable: `PRODUCT.md` first, then the visual world, then screens                                                   | See "Design" below                                                                                                  |
@@ -82,18 +82,19 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 Owner (2026-12-24): "great anything else you can dream up that will make our app even more awesome?", then "i like 1-3", and "ok i just added the rentcast api key in .env - we can start all of them". Built on this computer first.
 
-| Slice               | What                                                                                                          | Migration            | Status      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------- | ----------- |
-| What each one makes | Rent minus everything, a month, for each rental. Empty weeks, and how much the loan shrank                    |                      | Built       |
-| House book          | What's in each house, how old it is, and until when it's under warranty. Claude reads the label from a photo  | `0030_equipment.sql` | Built       |
-| The new rent        | One page before a lease ends: what others ask nearby, what went up, what an empty month costs, and the letter | `0031_rents.sql`     | Not started |
+| Slice               | What                                                                                                          | Migration            | Status |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------- | ------ |
+| What each one makes | Rent minus everything, a month, for each rental. Empty weeks, and how much the loan shrank                    |                      | Built  |
+| House book          | What's in each house, how old it is, and until when it's under warranty. Claude reads the label from a photo  | `0030_equipment.sql` | Built  |
+| The new rent        | One page before a lease ends: what others ask nearby, what went up, what an empty month costs, and the letter | `0031_rents.sql`     | Built  |
 
 **How it works**
 
 - **What each one makes:** `get_earnings`, by when money moved. The current year counts the months so far. Property tax that a lender pays out of escrow counts once. What isn't in the books yet, such as insurance, is named.
-- **House book:** a repair finds its thing by the kind of work or by the words in its title, so nobody has to link them. How long things last comes from InterNACHI's chart, and 10 years for smoke alarms from NFPA. Reading a label uses the same yes, key, and monthly limit as receipts.
+- **House book:** a repair finds its thing by the kind of work or by the words in its title, so nobody has to link them. How long things last comes from InterNACHI's chart, and 10 years for smoke alarms from NFPA. Reading a label uses the same yes, key, and monthly limit as receipts. It takes only a printed date: Claude worked one out from a serial number and was six years off.
 - **The new rent:** similar homes come from RentCast when the owner taps for them, never by themselves. It gets the address, kind, rooms, and size, and no names. Each answer is kept for 30 days. Its free plan charges for the 51st request in a billing month without asking, so ypuf stops at 45 in any 31 days for everyone together.
 - These are asking rents. How long a home was listed says whether the price worked.
+- RentCast's own example address answered 403 on 2026-12-24, because the owner's key had no plan yet. So its answers are only known from its documentation so far.
 - The government's rents by ZIP code are in `public/rents/`, from HUD's open data service (`pnpm rents`). HUD's own website turns scripts away, so we don't use it. They need no key, so every ypuf has them.
 
 ---

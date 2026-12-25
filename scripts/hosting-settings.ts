@@ -73,6 +73,11 @@ const HostingSettings = z
     backupRequestsPerHour: limit.default('40'),
     /** For each person. Only counts once there is an ANTHROPIC_API_KEY, which pays for them. */
     receiptReadsPerMonth: limit.default('100'),
+    /**
+     * For everyone together, in any 31 days. Only counts once there is a RENTCAST_API_KEY. RentCast's free plan has 50 a
+     * month and charges for each one after that.
+     */
+    rentLookupsPerMonth: limit.default('45'),
   })
   .refine(({ runBy, contactEmail }) => runBy === '' || contactEmail !== '', {
     path: ['contactEmail'],

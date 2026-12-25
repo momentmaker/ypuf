@@ -73,6 +73,8 @@ export const NOT_EXPORTED = [
   'upload_links',
   'deleted_files',
   'weather',
+  'rent_lookups',
+  'rent_requests',
   'backups',
   'backed_up_files',
   'noting',

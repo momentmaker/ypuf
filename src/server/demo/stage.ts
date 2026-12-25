@@ -33,6 +33,8 @@ export interface Stage {
   ) => Promise<string>;
   /** What reading finds on a picture is written ahead of time, because nothing leaves the demo. */
   haveRead: (fileId: string, read: ReceiptRead) => Promise<void>;
+  /** What others ask nearby is made up, too. */
+  haveAsked: (leaseId: string, answer: unknown, daysAgo: number) => Promise<void>;
   /** Reports a repair the way a tenant does: by scanning the sticker. */
   reportFromSticker: (token: string, report: Input, pictures: string[], daysAgo: number) => Promise<void>;
 }
@@ -74,6 +76,12 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
       const ctx = { ...base, settings, actor, readReceipt: async () => read };
       await execute(ctx, 'set_receipt_reading', { isOn: true });
       await execute(ctx, 'read_receipt', { fileId });
+    },
+    async haveAsked(leaseId, answer, daysAgo) {
+      const settings = { ...base.settings, rentLookupsPerMonth: UNLIMITED };
+      const actor = { userId, agentName: null, canWrite: true };
+      const ctx = { ...baseAt(daysAgo), settings, actor, askRents: async () => answer };
+      await execute(ctx, 'look_up_rents', { leaseId });
     },
     async reportFromSticker(token, report, pictures, daysAgo) {
       const body = new Response(JSON.stringify({ ...report, photos: pictures.length })).body;

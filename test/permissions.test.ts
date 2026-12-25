@@ -52,6 +52,7 @@ const PERSON_ONLY = [
   'get_receipt_reading',
   'list_files_to_come',
   'look_at_backup',
+  'look_up_rents',
   'read_label',
   'read_receipt',
   'restore_backup',

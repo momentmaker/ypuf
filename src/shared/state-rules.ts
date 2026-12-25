@@ -42,7 +42,8 @@ export const STATE_RULES: Partial<Record<string, StateRules>> = {
   },
 };
 
-const LEASE_END_NOTICE_DAYS = 60;
+/** Long enough to think about the rent, and to find someone else. */
+const LEASE_END_NOTICE_DAYS = 90;
 const SMALL_BUILDING_UNITS = 4;
 
 export interface LeaseDates {

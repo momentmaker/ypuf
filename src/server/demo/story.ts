@@ -24,6 +24,7 @@ export async function tellStory(stage: Stage): Promise<void> {
     advertise(stage, homes),
     bringInOldRecords(stage),
     askForRent(stage, leases),
+    seeWhatOthersAsk(stage, leases),
   ]);
 }
 
@@ -344,6 +345,40 @@ async function bringInOldRecords({ clusterId, day, agent }: Stage): Promise<void
       }),
     ],
   });
+}
+
+/** Homes like Dana's. The streets are made up. */
+const NEARBY: [
+  street: string,
+  rent: number,
+  squareFeet: number,
+  miles: number,
+  listed: number,
+  gone: number,
+][] = [
+  ['4102 Pecan Grove Ln', 2395, 1690, 0.3, 61, 52],
+  ['1911 Larkspur Bend', 2375, 1655, 0.6, 88, 74],
+  ['6620 Quail Hollow Dr', 2450, 1780, 0.8, 47, 31],
+  ['708 Mesa Oak Trl', 2525, 1810, 0.9, 73, 0],
+  ['3315 Copperfield Way', 2425, 1702, 1.1, 40, 28],
+  ['5207 Windmill Run', 2595, 1848, 1.2, 66, 0],
+  ['1244 Sage Creek Loop', 2350, 1590, 1.4, 95, 86],
+  ['8901 Heron Pass', 2495, 1735, 1.7, 21, 0],
+];
+
+async function seeWhatOthersAsk({ day, haveAsked }: Stage, { dana }: Leases): Promise<void> {
+  const comparables = NEARBY.map(([street, price, squareFootage, distance, listed, gone]) => ({
+    formattedAddress: `${street}, Austin, TX 78748`,
+    price,
+    bedrooms: 3,
+    bathrooms: 2,
+    squareFootage,
+    distance,
+    status: gone === 0 ? 'Active' : 'Inactive',
+    listedDate: day(-listed),
+    removedDate: gone === 0 ? null : day(-gone),
+  }));
+  await haveAsked(dana, { comparables }, 2);
 }
 
 /** The AI wrote to a late tenant. It waits for the visitor's yes. */

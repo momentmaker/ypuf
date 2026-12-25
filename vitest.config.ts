@@ -12,6 +12,7 @@ export default defineConfig({
           BETTER_AUTH_SECRET: 'test-secret-that-is-long-enough-to-be-accepted',
           // A key in .dev.vars would send test receipts to Claude.
           ANTHROPIC_API_KEY: '',
+          RENTCAST_API_KEY: '',
           CONTACT_EMAIL: 'more@example.com',
           INBOX_DOMAIN: 'in.example.com',
           RUN_BY: '',

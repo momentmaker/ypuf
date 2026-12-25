@@ -12,12 +12,15 @@ interface Storage {
   files: R2Bucket;
 }
 
+/** An export leaves out what others ask nearby, because it can be looked up again. A guest can't. */
+const COPIED = [...CLUSTER_TABLES, 'rent_lookups'];
+
 const UUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
 
 /** Copies everything in one cluster into another that is empty. Every record in the copy gets an id of its own. */
 export async function copyCluster({ db, files }: Storage, from: Place, to: Place): Promise<void> {
   const tables = await db.batch<Row>(
-    CLUSTER_TABLES.map((table) =>
+    COPIED.map((table) =>
       db.prepare(`SELECT * FROM ${table} WHERE cluster_id = ? ORDER BY rowid`).bind(from.clusterId),
     ),
   );
@@ -32,7 +35,7 @@ export async function copyCluster({ db, files }: Storage, from: Place, to: Place
   };
   const renamed = (rows: Row[]): Row[] => JSON.parse(JSON.stringify(rows).replace(UUID, newIdFor));
   const statements = tables.flatMap(({ results }, i) => {
-    const table = CLUSTER_TABLES[i];
+    const table = COPIED[i];
     if (!table) return [];
     const rows = renamed(results).map((row) => ('token' in row ? { ...row, token: newToken() } : row));
     return insertInParts(db, table, rows);
@@ -45,7 +48,7 @@ export async function copyCluster({ db, files }: Storage, from: Place, to: Place
       .bind(from.clusterId, to.clusterId),
     ...statements,
   ]);
-  await copyBytes(files, tables[CLUSTER_TABLES.indexOf('files')]?.results ?? [], ids);
+  await copyBytes(files, tables[COPIED.indexOf('files')]?.results ?? [], ids);
 }
 
 async function copyBytes(files: R2Bucket, rows: Row[], ids: ReadonlyMap<string, string>): Promise<void> {

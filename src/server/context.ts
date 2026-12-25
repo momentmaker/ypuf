@@ -4,6 +4,7 @@ import type { Role } from '../shared/roles.ts';
 import type { SendToBucket } from './bucket.ts';
 import type { Label } from './label-reader.ts';
 import type { Receipt } from './receipt-reader.ts';
+import type { RentQuestion } from './rentcast.ts';
 import type { Settings } from './settings.ts';
 import type { Vault } from './vault.ts';
 
@@ -55,6 +56,10 @@ export interface AccountContext {
   readReceipt: ((receipt: Receipt) => Promise<ReceiptRead>) | null;
   /** The same for the label of a water heater, a fridge, and so on. */
   readLabel: ((label: Label) => Promise<LabelRead>) | null;
+  /** Asks RentCast what similar homes ask. Null when this install has no key for it. */
+  askRents: ((question: RentQuestion) => Promise<unknown>) | null;
+  /** HUD's rents around a ZIP code. Null when there are none. */
+  readGovernmentRents: (zip: string) => Promise<unknown>;
 }
 
 export interface ClusterContext extends AccountContext {

@@ -1277,6 +1277,63 @@ export const zh: Dictionary = {
     '{0} Call the maker before you pay anyone.': '{0}先给厂家打电话，别急着花钱。',
     '{0} Call {1} before you pay anyone.': '{0}先给 {1} 打电话，别急着花钱。',
     '{0} thing to look at': '{0} 件东西要看一下',
+    'What should the new rent be?': '新租金该定多少？',
+    'The new rent': '新租金',
+    '{0} pays {1} a month, since {2}.': '{0}从 {2} 起每月付 {1}。',
+    '{0} pay {1} a month, since {2}.': '{0}从 {2} 起每月付 {1}。',
+    'Before that, it was {0}.': '在那之前是 {0}。',
+    'The lease goes from month to month.': '租约是按月续的。',
+    'The lease ends {0}.': '租约到 {0} 结束。',
+    'At {0}, yours is below that.': '你的 {0} 比它们低。',
+    'At {0}, yours is right among them.': '你的 {0} 正好在中间。',
+    'At {0}, yours is above that.': '你的 {0} 比它们高。',
+    'What others ask nearby': '附近别人要多少',
+    'RentCast found nothing like it for rent around here lately.':
+      'RentCast 没找到附近最近在出租的类似房子。',
+    'Similar homes ask {0}. {1}': '类似的房子要价 {0}。{1}',
+    'ypuf doesn’t know how many bedrooms it has. {0}, and it can compare a lot better.':
+      'ypuf 不知道它有几间卧室。{0}，就能比得准得多。',
+    'Fill that in': '填上',
+    'The ones that went within 3 weeks asked about {0}. The ones that took longer than 6 weeks asked about {1}.':
+      '3 周内租出去的，要价大约 {0}。超过 6 周还在挂的，要价大约 {1}。',
+    'From RentCast, looked up {0}. This is what owners asked for. What tenants signed for can be a little less.':
+      '来自 RentCast，{0} 查询。这是房东的要价，租客实际签的可能会低一点。',
+    '{0} miles away': '距离 {0} 英里',
+    'Gone after {0}': '挂了 {0} 就没了',
+    'Still up after {0}': '挂了 {0} 还在',
+    'government’s fair rent': '政府公布的合理租金',
+    'The {0} for a studio in this ZIP code was {1} in {2}. That’s with utilities, and about 4 in 10 homes rent for less.':
+      '这个邮编的开间，{2} 年{0}是 {1}，含水电煤，大约十套里有四套租得更便宜。',
+    'The {0} for {1} in this ZIP code was {2} in {3}. That’s with utilities, and about 4 in 10 homes rent for less.':
+      '这个邮编的 {1}，{3} 年{0}是 {2}，含水电煤，大约十套里有四套租得更便宜。',
+    'Look again': '再查一次',
+    'See what others ask': '看看别人要多少',
+    'This sends the address, the rooms, and the size to RentCast. Never your name or your tenants’.':
+      '这会把地址、房间数和面积发给 RentCast，绝不会发你或租客的名字。',
+    'What went up for you': '你的开销涨了多少',
+    'Your bills for this rental went up {0} in the last year.': '过去一年，这套房子的账单涨了 {0}。',
+    '{0} a month': '每月 {0}',
+    '{0}, now {1}': '原来 {0}，现在 {1}',
+    'None of your repeating bills cost more than a year ago.': '你的固定账单都没比一年前贵。',
+    'Cover your bills': '把账单涨的补上',
+    'Ask what others ask': '跟别人要一样的',
+    'Pick a number': '定一个数',
+    'New rent a month': '新的月租金',
+    'Writing…': '正在写…',
+    'Write the offer': '写续租信',
+    'They said yes, renew it': '他们同意了，续租',
+    'You read it before it goes out.': '发出去之前你先看一遍。',
+    'The same as now.': '跟现在一样。',
+    '{0} less a month, which is {1} a year.': '每月少 {0}，一年少 {1}。',
+    '{0} more a month is {1}% more, and {2} a year.': '每月多 {0}，涨了 {1}%，一年多 {2}。',
+    'If they move out over it, one empty month costs you {0}. It would take {1} to earn that back.':
+      '如果他们因此搬走，空一个月就少收 {0}，要 {1}才能赚回来。',
+    '{0} more home': '还有 {0} 套',
+    '{0} when you tap to see what others ask for rent nearby. It gets the address of that rental, the kind of home, the rooms, and the size. Never your name or your tenants’, and never by itself.':
+      '{0}只在你点“看看别人要多少”的时候。它会收到那套房子的地址、类型、房间数和面积。绝不会有你或租客的名字，也绝不会自动发送。',
+    'RentCast,': 'RentCast：',
+    'ypuf can’t look up any more rents for now. Try again in a few weeks.':
+      'ypuf 现在不能再查租金了，过几周再试。',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',
@@ -2768,6 +2825,11 @@ export const zh: Dictionary = {
     'Take a photo of the label.': '请拍一张标签的照片。',
     'Use a year such as "2014", or a month such as "2014-06"':
       '请填年份，比如 "2014"，或者年月，比如 "2014-06"',
+    'This ypuf isn’t set up to look up rents.': '这个 ypuf 还没有设置查租金。',
+    'ypuf only looks up rents for homes.': 'ypuf 只能查住宅的租金。',
+    'ypuf looked this up in the last 30 days. Rents don’t move that fast.':
+      'ypuf 在过去 30 天里查过了。租金没变得那么快。',
+    'RentCast isn’t answering right now. Try again later.': 'RentCast 现在没有回应，过一会儿再试。',
     'The lease ends before it starts.': '租约的结束日期早于开始日期。',
     'The new term has to start after the old one did.': '新租期要在旧租期开始之后。',
     'This lease was already renewed, or the tenant moved out.': '这份租约已经续过，或者租客已经搬走。',

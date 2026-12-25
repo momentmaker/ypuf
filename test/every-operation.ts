@@ -244,6 +244,8 @@ export const CLUSTER_RULES: Record<string, Rule> = {
     }),
   },
   delete_rent_entry: { role: 'manager', input: (f) => ({ entryId: f.entryId }) },
+  compare_rent: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
+  look_up_rents: { role: 'manager', input: (f) => ({ leaseId: f.leaseId }) },
   summarize_rent: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
   import_bank_lines: {
     role: 'manager',

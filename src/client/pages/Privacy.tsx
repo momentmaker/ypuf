@@ -10,7 +10,7 @@ export function PrivacyPage() {
   const writesToStrangers = site !== null && !site.isDemo && (site.isOpen || site.isOpeningSoon);
   return (
     <PolicyPage title={t`Privacy`} next={{ to: '/terms', label: t`Read the terms` }}>
-      {({ runBy, contactEmail, isDemo, readsReceipts }) => (
+      {({ runBy, contactEmail, isDemo, readsReceipts, looksUpRents }) => (
         <>
           <Part title={t`The short version`}>
             <p>{tx`${runBy} runs ${location.host}. That’s who “we” is here.`}</p>
@@ -68,6 +68,11 @@ export function PrivacyPage() {
               {readsReceipts && (
                 <li>
                   {tx`${<strong>{t`Anthropic,`}</strong>} if you let ypuf read receipts and labels, or someone you share your rentals with does. Its AI, Claude, gets a copy of each receipt in the mailbox, each photo of a label for the house book, and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until one of you turns it on. If you say no, the ones you add are never sent.`}
+                </li>
+              )}
+              {looksUpRents && (
+                <li>
+                  {tx`${<strong>{t`RentCast,`}</strong>} when you tap to see what others ask for rent nearby. It gets the address of that rental, the kind of home, the rooms, and the size. Never your name or your tenants’, and never by itself.`}
                 </li>
               )}
               <li>{tx`${<strong>{t`Your own storage,`}</strong>} if you set up backups.`}</li>

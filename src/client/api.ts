@@ -39,6 +39,7 @@ import type {
   UploadLink,
   YearSummary,
 } from '../shared/records.ts';
+import type { RentAdvice } from '../shared/rents.ts';
 import type { Advice, WorkOnBuilding } from '../shared/repair-or-improvement.ts';
 import type {
   PriceAnswer,
@@ -81,6 +82,7 @@ export interface Reads {
   list_ai_changes: AiChange[];
   list_leases: Lease[];
   get_lease: LeaseDetail;
+  compare_rent: RentAdvice;
   summarize_rent: RentReceived;
   list_bank_lines: BankLineList;
   list_files: ListedFile[];

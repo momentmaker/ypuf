@@ -41,10 +41,13 @@ export default defineConfig(({ mode }) => {
         STORAGE_LIMIT_MB: bindings.text(hosting.storageLimitMb),
         BACKUP_REQUESTS_PER_HOUR: bindings.text(hosting.backupRequestsPerHour),
         RECEIPT_READS_PER_MONTH: bindings.text(hosting.receiptReadsPerMonth),
+        RENT_LOOKUPS_PER_MONTH: bindings.text(hosting.rentLookupsPerMonth),
         BETTER_AUTH_SECRET: bindings.secret(),
-        // Every secret here is required, so this one only shows up once it's there. Online it comes from the secrets file.
+        // Every secret here is required, so these only show up once they're there. Online they come from the secrets file.
         ...(mode !== 'production' &&
           hasLocalSecret('ANTHROPIC_API_KEY') && { ANTHROPIC_API_KEY: bindings.secret() }),
+        ...(mode !== 'production' &&
+          hasLocalSecret('RENTCAST_API_KEY') && { RENTCAST_API_KEY: bindings.secret() }),
         DB: bindings.d1({ name: hosting.name, id: hosting.databaseId }),
         ...(hosting.countiesDatabaseId && {
           COUNTIES: bindings.d1({ name: `${hosting.name}-counties`, id: hosting.countiesDatabaseId }),

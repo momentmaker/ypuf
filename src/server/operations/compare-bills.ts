@@ -4,6 +4,7 @@ import { type EveryMonths, nextDue, TAX_BILL_TITLE } from '../../shared/bills.ts
 import type { CategoryId } from '../../shared/categories.ts';
 import { monthsAfter } from '../../shared/dates.ts';
 import { fromCents } from '../../shared/money.ts';
+import type { ClusterContext } from '../context.ts';
 import { clusterRead } from '../operation.ts';
 import { id } from './fields.ts';
 
@@ -176,6 +177,45 @@ function lookAhead(allSeries: BillInSeries[][], today: string): BillComparison['
   };
 }
 
+/** For one property, or for all of a cluster. */
+export async function compareBills(
+  ctx: ClusterContext,
+  propertyId: string | null,
+  today: string,
+): Promise<BillComparison> {
+  const [bills, books] = await ctx.db.batch([
+    ctx.db
+      .prepare(
+        `SELECT b.id, b.previous_id AS previousId, b.property_id AS propertyId, b.title, b.category,
+              b.every_months AS everyMonths, b.due_on AS dueOn, b.due_day AS dueDay, b.amount_cents AS amountCents,
+              b.estimate_cents AS estimateCents, b.vendor,
+              COALESCE((SELECT sum(amount_cents) FROM expenses WHERE payment_id = e.payment_id), e.amount_cents)
+                AS paidCents
+       FROM bills b LEFT JOIN expenses e ON e.id = b.expense_id
+       WHERE b.cluster_id = ?1 AND (?2 IS NULL OR b.property_id = ?2) ORDER BY b.due_on, b.rowid`,
+      )
+      .bind(ctx.clusterId, propertyId),
+    ctx.db
+      .prepare(
+        `SELECT id, property_id AS propertyId, category, vendor, spent_on AS spentOn, amount_cents AS cents
+       FROM expenses e WHERE cluster_id = ?1 AND (?2 IS NULL OR property_id = ?2) AND payment_id IS NULL
+         AND spent_on >= ?3 AND NOT EXISTS (SELECT 1 FROM bills WHERE expense_id = e.id)`,
+      )
+      .bind(ctx.clusterId, propertyId, monthsAfter(today, -2 * YEARLY - MONTHS_OFF)),
+  ]);
+  const allSeries = inSeries((bills?.results ?? []) as BillInSeries[]);
+  const inBooks = (books?.results ?? []) as PaidWithoutBill[];
+  const since = monthsAfter(today, -YEARLY);
+  const earlier = yearsBefore(allSeries, inBooks);
+  const changes = allSeries.flatMap((series) => changeIn(series, earlier, since) ?? []);
+  return {
+    changes: changes
+      .toSorted((a, b) => b.perYearCents - a.perYearCents)
+      .map(({ perYearCents: _, ...change }) => change),
+    ahead: lookAhead(allSeries, today),
+  };
+}
+
 export const compareBillsOperation = clusterRead({
   name: 'compare_bills',
   description:
@@ -183,38 +223,5 @@ export const compareBillsOperation = clusterRead({
   input: z.strictObject({ clusterId: id, propertyId: id.optional() }),
   role: 'viewer',
   findCluster: async (_db, input) => input.clusterId,
-  async read(ctx, { propertyId }): Promise<BillComparison> {
-    const today = ctx.now.toISOString().slice(0, 10);
-    const [bills, books] = await ctx.db.batch([
-      ctx.db
-        .prepare(
-          `SELECT b.id, b.previous_id AS previousId, b.property_id AS propertyId, b.title, b.category,
-                b.every_months AS everyMonths, b.due_on AS dueOn, b.due_day AS dueDay, b.amount_cents AS amountCents,
-                b.estimate_cents AS estimateCents, b.vendor,
-                COALESCE((SELECT sum(amount_cents) FROM expenses WHERE payment_id = e.payment_id), e.amount_cents)
-                  AS paidCents
-         FROM bills b LEFT JOIN expenses e ON e.id = b.expense_id
-         WHERE b.cluster_id = ?1 AND (?2 IS NULL OR b.property_id = ?2) ORDER BY b.due_on, b.rowid`,
-        )
-        .bind(ctx.clusterId, propertyId ?? null),
-      ctx.db
-        .prepare(
-          `SELECT id, property_id AS propertyId, category, vendor, spent_on AS spentOn, amount_cents AS cents
-         FROM expenses e WHERE cluster_id = ?1 AND (?2 IS NULL OR property_id = ?2) AND payment_id IS NULL
-           AND spent_on >= ?3 AND NOT EXISTS (SELECT 1 FROM bills WHERE expense_id = e.id)`,
-        )
-        .bind(ctx.clusterId, propertyId ?? null, monthsAfter(today, -2 * YEARLY - MONTHS_OFF)),
-    ]);
-    const allSeries = inSeries((bills?.results ?? []) as BillInSeries[]);
-    const inBooks = (books?.results ?? []) as PaidWithoutBill[];
-    const since = monthsAfter(today, -YEARLY);
-    const earlier = yearsBefore(allSeries, inBooks);
-    const changes = allSeries.flatMap((series) => changeIn(series, earlier, since) ?? []);
-    return {
-      changes: changes
-        .toSorted((a, b) => b.perYearCents - a.perYearCents)
-        .map(({ perYearCents: _, ...change }) => change),
-      ahead: lookAhead(allSeries, today),
-    };
-  },
+  read: (ctx, { propertyId }) => compareBills(ctx, propertyId ?? null, ctx.now.toISOString().slice(0, 10)),
 });

@@ -61,9 +61,9 @@ describe('deadlines in Texas', () => {
 });
 
 describe('the end of a lease', () => {
-  it('comes up 60 days ahead, in every state', () => {
-    expect(dates({ endsOn: '2027-02-21' })).toEqual([['lease_end', '2027-02-21']]);
-    expect(dates({ endsOn: '2027-02-22' })).toEqual([]);
+  it('comes up 90 days ahead, in every state', () => {
+    expect(dates({ endsOn: '2027-03-23' })).toEqual([['lease_end', '2027-03-23']]);
+    expect(dates({ endsOn: '2027-03-24' })).toEqual([]);
     expect(dates({ endsOn: '2027-01-31', state: 'OH' })).toEqual([['lease_end', '2027-01-31']]);
   });
 
