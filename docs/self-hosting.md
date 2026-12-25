@@ -121,7 +121,7 @@ An AI that you text, such as Instinct, may have no place for an address. For tha
 
 This one is optional. Someone adds a photo or PDF of a receipt, and [Claude](https://claude.com) fills in the store, date, amount, and tax line for them to check. Each person has to turn it on for themselves, because it sends their receipts to Anthropic. Until you give ypuf a key, nobody is offered it.
 
-1. In the [Claude Console](https://platform.claude.com), make a workspace for ypuf, give it a monthly spend limit, and make an API key in it.
+1. In the [Claude Console](https://platform.claude.com/settings/workspaces/new), make a workspace for ypuf, and give it a [spend limit](https://platform.claude.com/spending/spend-limits). Then make an [API key](https://platform.claude.com/keys/api-keys). For **Scope**, choose that workspace, because a key for the whole organization doesn't work here. For **Expires**, choose **Never**, or reading stops that day.
 2. Add a line to `secrets.env`: `ANTHROPIC_API_KEY=` and your key.
 3. Run `pnpm ship`.
 
