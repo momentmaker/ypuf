@@ -85,7 +85,8 @@ function wordsOf(query: string): string[] {
 }
 
 const COUNTRY = /^1(?=\d{10}$)/;
-const SHORTEST_PHONE = 7;
+/** The first half of one, as people type it. */
+const SHORTEST_PHONE = 6;
 
 /** What could be a phone number, however it's written. The country's 1 is often left out where it's kept. */
 function phoneIn(query: string): string | null {

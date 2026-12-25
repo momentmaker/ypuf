@@ -228,6 +228,11 @@ describe('a phone without room for a receipt', () => {
     expect(await outbox.waitingFor('sam')).toMatchObject([{ isOnlyInMemory: true }]);
   });
 
+  it('never says that nothing waits when it only can’t look', async () => {
+    const { outbox } = withoutRoom();
+    await expect(outbox.waitingFor('sam')).rejects.toBe(NO_ROOM);
+  });
+
   it('says no at once when there is no signal, because nothing would be left of it', async () => {
     const { outbox } = withoutRoom();
     const attempt = outbox.keep(sam, [photo()], { mustLast: true });

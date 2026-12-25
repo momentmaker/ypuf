@@ -168,10 +168,12 @@ export function createOutbox({ store, server, alone = (work) => work() }: Outbox
 /** For what a full device has no room for, or a browser that won't let ypuf keep anything. */
 export function orInMemory(device: Store): Store {
   const memory = inMemory();
+  let hasRefused = false;
   return {
     async all() {
       const kept = await device.all().catch((error: unknown) => {
-        console.error(error);
+        // Receipts may be there all the same, and nobody should take them again.
+        if (!hasRefused) throw error;
         return [];
       });
       return [...kept, ...(await memory.all())];
@@ -182,6 +184,7 @@ export function orInMemory(device: Store): Store {
         await device.putAll(receipts);
       } catch (error) {
         if (how?.mustLast) throw error;
+        hasRefused = true;
         await memory.putAll(receipts.map((receipt) => ({ ...receipt, isOnlyInMemory: true })));
       }
     },

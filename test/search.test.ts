@@ -75,6 +75,7 @@ describe('search', () => {
     ['a phone number with spaces', '(512) 555 0110', 'vendor Bluebonnet Plumbing'],
     ['a phone number with its country', '+1 512 555 0110', 'vendor Bluebonnet Plumbing'],
     ['the first half of a phone number', '512555', 'vendor Bluebonnet Plumbing'],
+    ['the first half of a phone number with its mark', '512-555', 'vendor Bluebonnet Plumbing'],
     ['a phone number that was saved with dots', '512.555.0123', 'vendor Dotty Roofing'],
     ['a phone number that was saved with dots, without them', '5125550123', 'vendor Dotty Roofing'],
     ['a phone number in a note', '(512) 555-0177', 'vendor Night Locksmith'],
