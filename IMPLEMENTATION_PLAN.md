@@ -78,15 +78,63 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
+## Next: signing, right in ypuf (plan, waiting for the owner's yes)
+
+Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants can sign on the site, maybe at sign.ypuf.com, then "should we do it with vercel/postgres or integrate natively to ours then?". Natively: one login, one place for the records, one backup, nothing more to host or pay for, and people who host ypuf themselves get it, too.
+
+**What happens**
+
+1. The owner picks the new rent and taps "Send it to sign". They see the exact page first.
+2. Each tenant gets an email with a link of their own. No account. They read the page, agree to sign on a screen, type their name, and draw it with a finger. Or they say no, with a reason.
+3. The owner signs last, so nothing is final until they do.
+4. ypuf makes the signed PDF, emails everyone a copy, files it with the lease, and starts the new term with `renew_lease`. Nobody types anything twice.
+
+| Slice                | What                                                                                                   | Migration          |
+| -------------------- | ------------------------------------------------------------------------------------------------------ | ------------------ |
+| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                              | `0032_signing.sql` |
+| 2. Your own papers   | Any PDF, such as the lease itself. ypuf adds a signature page at the end, so nobody has to place boxes |                    |
+| 3. The move-in walk  | Both sign the photos and notes of each room, on the way in and on the way out                          |                    |
+| 4. Lead paint        | For a home built before 1978: EPA's form and booklet go along with the lease, and stay for 3 years     |                    |
+| 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI      |                    |
+
+**How it's built**
+
+- Pages at `/sign/:token` in the same app, not at a subdomain: tenants see a name they know, and nobody who hosts ypuf needs a second address. The link works for 30 days, only its hash is stored, and the same answer comes back for a wrong link and an old one, like the stickers.
+- Opening a link never counts for anything, because email programs open links by themselves. Only a tap does.
+- Three tables: `papers`, `paper_signers`, and `paper_events`. Each event holds the hash of the one before, so a changed history shows. They come with the export, the restore, and demo data, like every table.
+- The signed PDF gets a last page: who signed, when, from which address on the internet, what they agreed to, and the fingerprint of what they read. Everyone has the same copy in their email, and `/check-paper` says whether a file is the one that was signed. The privacy policy says what we keep.
+- No certificate seal for now. One that ypuf signs by itself shows up as "unknown" in PDF readers, and that scares people more than it helps.
+- Nothing can be edited once it's sent. Changing it takes it back and starts over.
+- An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
+- The page speaks the tenant's language. The paper itself stays in English, so that there is only one version.
+
+**From SignuDoc** (github.com/nyllon-software/SignuDoc, MIT): the words that explain signing on a screen, the chained history, and what goes on the last page. Listed in `NOTICE.md` with the first slice. The rest is a Next.js app for Vercel and Postgres, about 94,000 lines, and stays there.
+
+**Tried on 2026-12-25:** `pdf-lib` in Cloudflare's own runtime adds a signature page with a drawn signature to a 16-page PDF in about 40 ms, with English and Chinese names. That's more than the 10 ms of Cloudflare's free plan, so people who host ypuf for free need the paid plan to sign. It adds about 1.3 MB of code, loaded only when a paper is finished. Its last release was in 2021, so compare the maintained fork (`@cantoo/pdf-lib`) before choosing.
+
+**What the law says** (we're not lawyers, and a Texas lawyer should read our words before strangers use them)
+
+- A signature on a screen counts in Texas when both sides agree to do it that way (Business & Commerce Code 322). So the tenant's yes comes first, and paper is always offered.
+- The tenant has to get a copy within three business days after the last signature (Property Code 92.024). Email counts when they emailed about the lease before.
+- Notices of eviction or default for somebody's home aren't covered by the federal law on electronic signatures (15 USC 7003(b)). ypuf doesn't offer to sign those.
+- ypuf doesn't write leases. The renewal only changes the dates and the rent, and says that everything else stays as it was.
+
+**For the owner to decide**
+
+1. The renewal page: ypuf writes it (recommended, because then there is nothing to upload), or everyone brings their own.
+2. The link: by email only (recommended, because the mailbox is part of the proof), or by text, too.
+
+---
+
 ## The house book, the new rent, and what each house makes
 
 Owner (2026-12-24): "great anything else you can dream up that will make our app even more awesome?", then "i like 1-3", and "ok i just added the rentcast api key in .env - we can start all of them". Live on demo.ypuf.com and ypuf.com since 2026-12-25, with migrations 0030 and 0031. The RentCast key is on ypuf.com only.
 
 | Slice               | What                                                                                                          | Migration            | Status |
 | ------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------- | ------ |
-| What each one makes | Rent minus everything, a month, for each rental. Empty weeks, and how much the loan shrank                    |                      | Built  |
-| House book          | What's in each house, how old it is, and until when it's under warranty. Claude reads the label from a photo  | `0030_equipment.sql` | Built  |
-| The new rent        | One page before a lease ends: what others ask nearby, what went up, what an empty month costs, and the letter | `0031_rents.sql`     | Built  |
+| What each one makes | Rent minus everything, a month, for each rental. Empty weeks, and how much the loan shrank                    |                      | Live   |
+| House book          | What's in each house, how old it is, and until when it's under warranty. Claude reads the label from a photo  | `0030_equipment.sql` | Live   |
+| The new rent        | One page before a lease ends: what others ask nearby, what went up, what an empty month costs, and the letter | `0031_rents.sql`     | Live   |
 
 **How it works**
 
