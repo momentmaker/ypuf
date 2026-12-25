@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import type { BillChange } from '../../shared/bill-changes.ts';
 import type { Building } from '../../shared/buildings.ts';
-import { MS_PER_DAY } from '../../shared/dates.ts';
+import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import type { PropertyKind } from '../../shared/records.ts';
 import { type NearbyRents, type RentAdvice, rangeOf, type SimilarHome } from '../../shared/rents.ts';
+import { LEASE_END_NOTICE_DAYS } from '../../shared/state-rules.ts';
 import type { ClusterContext } from '../context.ts';
-import { AppError, notFound } from '../errors.ts';
+import { AppError, type ErrorCode, notFound } from '../errors.ts';
 import { governmentRent } from '../government-rents.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { type RentQuestion, readComparables, rentCastType } from '../rentcast.ts';
@@ -27,6 +28,8 @@ interface RentalRow {
   unitId: string | null;
   unitCount: number;
   endsOn: string | null;
+  movedOutOn: string | null;
+  isRenewed: number;
   street: string;
   city: string;
   state: string;
@@ -44,6 +47,7 @@ interface RentalRow {
 /** The rooms and the size are the unit's own when the lease is for one. */
 const SELECT_RENTAL = `
   SELECT l.id AS leaseId, l.property_id AS propertyId, l.unit_id AS unitId, l.ends_on AS endsOn,
+         l.moved_out_on AS movedOutOn, EXISTS (SELECT 1 FROM leases WHERE renews_id = l.id) AS isRenewed,
          (SELECT count(*) FROM units WHERE property_id = p.id) AS unitCount,
          p.street, p.city, p.state, p.zip, p.kind, p.building,
          CASE WHEN u.id IS NULL THEN p.bedrooms ELSE u.bedrooms END AS bedrooms,
@@ -120,11 +124,60 @@ const isFresh = ({ lookedUpAt, questionJson }: RentalRow, question: RentQuestion
   questionJson === JSON.stringify(question) &&
   now.getTime() - Date.parse(lookedUpAt) < FRESH_FOR_DAYS * MS_PER_DAY;
 
-async function lookupState(ctx: ClusterContext, rental: RentalRow): Promise<RentAdvice['lookup']> {
+interface Refusal {
+  lookup: Exclude<RentAdvice['lookup'], 'used_up' | 'ready'>;
+  code: ErrorCode;
+  why: string;
+}
+
+type AskRents = NonNullable<ClusterContext['askRents']>;
+
+const opensOn = ({ endsOn }: RentalRow): string | null =>
+  endsOn === null ? null : daysAfter(endsOn, -LEASE_END_NOTICE_DAYS);
+
+/** Each look costs one of the few that everyone shares, so it has to be when there is a new rent to pick. */
+function planFor(
+  { askRents, now }: ClusterContext,
+  rental: RentalRow,
+  day: string,
+): { refusal: Refusal } | { refusal: null; question: RentQuestion; askRents: AskRents } {
+  const refuse = (lookup: Refusal['lookup'], code: ErrorCode, why: string) => ({
+    refusal: { lookup, code, why },
+  });
   const question = questionAbout(rental);
-  if (!ctx.askRents || question === null) return 'off';
-  if (isFresh(rental, question, ctx.now)) return 'recent';
-  return (await hasLookupsLeft(ctx)) ? 'ready' : 'used_up';
+  if (question === null) return refuse('none', 'invalid_input', 'ypuf only looks up rents for homes.');
+  if (rental.isRenewed || rental.movedOutOn !== null) {
+    return refuse('none', 'conflict', 'This lease is over or already renewed. There’s no new rent to pick.');
+  }
+  if ((opensOn(rental) ?? day) > day) {
+    return refuse(
+      'early',
+      'conflict',
+      `ypuf only looks up rents in the last ${LEASE_END_NOTICE_DAYS} days of a lease.`,
+    );
+  }
+  if (isFresh(rental, question, now)) {
+    return refuse(
+      'recent',
+      'conflict',
+      'ypuf looked this up in the last 30 days. Rents don’t move that fast.',
+    );
+  }
+  if (!askRents) return refuse('off', 'unavailable', 'This ypuf isn’t set up to look up rents.');
+  return { refusal: null, question, askRents };
+}
+
+async function lookupState(
+  ctx: ClusterContext,
+  rental: RentalRow,
+  day: string,
+): Promise<Pick<RentAdvice, 'lookup' | 'lookupFrom'>> {
+  const { refusal } = planFor(ctx, rental, day);
+  if (refusal) {
+    const { lookup } = refusal;
+    return { lookup, lookupFrom: lookup === 'early' ? opensOn(rental) : null };
+  }
+  return { lookup: (await hasLookupsLeft(ctx)) ? 'ready' : 'used_up', lookupFrom: null };
 }
 
 /** In one statement, so that many at once can't get past the limit. */
@@ -155,17 +208,14 @@ async function askAbout(
   ctx: ClusterContext,
   rental: RentalRow,
 ): Promise<{ question: RentQuestion; homes: SimilarHome[] }> {
-  const { askRents } = ctx;
-  if (!askRents) throw new AppError('unavailable', 'This ypuf isn’t set up to look up rents.');
-  const question = questionAbout(rental);
-  if (question === null) throw new AppError('invalid_input', 'ypuf only looks up rents for homes.');
-  if (isFresh(rental, question, ctx.now)) {
-    throw new AppError('conflict', 'ypuf looked this up in the last 30 days. Rents don’t move that fast.');
-  }
+  const today = dayFor(ctx, undefined);
+  // Where they are, it may be tomorrow already.
+  const plan = planFor(ctx, rental, daysAfter(today, 1));
+  if (plan.refusal) throw new AppError(plan.refusal.code, plan.refusal.why);
+  const { question, askRents } = plan;
   await takeOne(ctx);
   try {
     const answer = await askRents(question);
-    const today = ctx.now.toISOString().slice(0, 10);
     return { question, homes: readComparables(answer, question.street, today) };
   } catch (error) {
     console.error('RentCast could not be asked', error);
@@ -177,7 +227,7 @@ export const newRentOperations = [
   clusterRead({
     name: 'compare_rent',
     description:
-      'What to think about before a new rent. That is what similar homes nearby ask and how long they stay listed, the government’s fair market rent for the ZIP code, since when the rent has been the same, and how much repeating bills went up. The nearby rents are what owners asked, not what tenants signed for, and only a person can look up new ones. A raise is worth less than one empty month for a long time, so say that, too. The owner picks the number.',
+      'What to think about before a new rent. That is what similar homes nearby ask and how long they stay listed, the government’s fair market rent for the ZIP code, since when the rent has been the same, and how much repeating bills went up. The nearby rents are what owners asked, not what tenants signed for, and only a person can look up new ones. When lookup is off or used_up, search the web for similar homes yourself if they ask, and give the link to each. A raise is worth less than one empty month for a long time, so say that, too. The owner picks the number.',
     input: z.strictObject({
       leaseId: id,
       today: date.optional().describe("The person's own date. Leave out to use UTC."),
@@ -186,11 +236,13 @@ export const newRentOperations = [
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     async read(ctx, { leaseId, today }): Promise<RentAdvice> {
       const rental = await findRental(ctx, leaseId);
-      const { propertyId, unitCount, endsOn, zip, bedrooms } = rental;
+      const { propertyId, unitCount, endsOn, street, city, state, zip } = rental;
+      const { bedrooms, bathrooms, squareFeet } = rental;
+      const day = dayFor(ctx, today);
       const [terms, { changes }, lookup, area] = await Promise.all([
         termsOf(ctx, leaseId),
-        compareBills(ctx, propertyId, dayFor(ctx, today)),
-        lookupState(ctx, rental),
+        compareBills(ctx, propertyId, day),
+        lookupState(ctx, rental, day),
         bedrooms === null ? null : ctx.readGovernmentRents(zip),
       ]);
       const [now] = terms;
@@ -204,12 +256,15 @@ export const newRentOperations = [
         since: first.startsOn,
         lastRaise: old ? { on: first.startsOn, before: fromCents(old.rentCents) } : null,
         endsOn,
+        address: `${street}, ${city}, ${state} ${zip}`,
         bedrooms,
+        bathrooms,
+        squareFeet,
         billChanges: changes,
         billsUpPerMonth: upPerMonth(changes, unitCount),
         government: bedrooms === null ? null : governmentRent(area, zip, bedrooms),
         nearby: nearbyOf(rental),
-        lookup,
+        ...lookup,
       };
     },
   }),
@@ -217,7 +272,7 @@ export const newRentOperations = [
   clusterChange({
     name: 'look_up_rents',
     description:
-      'Ask RentCast what similar homes near a rental ask for. It gets the address, the kind of home, the rooms, and the size, and nobody’s name.',
+      'Ask RentCast what similar homes near a rental ask for, once its lease is about to end. It gets the address, the kind of home, the rooms, and the size, and nobody’s name.',
     input: z.strictObject({ leaseId: id }),
     role: 'manager',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),

@@ -1341,6 +1341,14 @@ export const zh: Dictionary = {
     'RentCast,': 'RentCast：',
     'ypuf can’t look up any more rents for now. Try again in a few weeks.':
       'ypuf 现在不能再查租金了，过几周再试。',
+    'From {0}, you can look up what others ask. That’s {1} days before the lease ends.':
+      '从 {0} 起，也就是租约结束前 {1} 天，就能查附近别人要多少。',
+    'Have your AI look for you:': '让你的 AI 帮你找：',
+    'Or have your AI look for you:': '或者让你的 AI 帮你找：',
+    'My rental at {0} has {1}, and rents for {2} a month.': '我出租的房子在 {0}，有{1}，月租 {2}。',
+    'My rental at {0} rents for {1} a month.': '我出租的房子在 {0}，月租 {1}。',
+    'Check ypuf for what my bills went up by, if you can. Then search the web for similar homes for rent nearby. Give me at least 5, each with the address, the rent, the size, how long it’s been up, and the link. Only count the ones you opened, and say so if you find too few. Then tell me what most of them ask. I pick the number.':
+      '如果可以，先在 ypuf 里看看我的账单涨了多少。然后上网找附近正在出租的类似房子，至少 5 套，每套都写上地址、租金、面积、挂了多久和链接。只算你真正打开看过的，找不够就直说。最后告诉我大多数要多少。租金由我来定。',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',
@@ -2834,6 +2842,9 @@ export const zh: Dictionary = {
       '请填年份，比如 "2014"，或者年月，比如 "2014-06"',
     'This ypuf isn’t set up to look up rents.': '这个 ypuf 还没有设置查租金。',
     'ypuf only looks up rents for homes.': 'ypuf 只能查住宅的租金。',
+    'This lease is over or already renewed. There’s no new rent to pick.':
+      '这份租约已经结束或者续过了，不用再定新租金。',
+    'ypuf only looks up rents in the last {0} days of a lease.': 'ypuf 只在租约的最后 {0} 天里查租金。',
     'ypuf looked this up in the last 30 days. Rents don’t move that fast.':
       'ypuf 在过去 30 天里查过了。租金没变得那么快。',
     'RentCast isn’t answering right now. Try again later.': 'RentCast 现在没有回应，过一会儿再试。',

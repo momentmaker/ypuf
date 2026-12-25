@@ -37,6 +37,8 @@ export interface Fixture {
   leaseId: string;
   /** The tenants moved out. */
   pastLeaseId: string;
+  /** In time for a new rent. */
+  endingLeaseId: string;
   entryId: string;
   messageId: string;
   lineIds: string[];
@@ -245,7 +247,7 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   },
   delete_rent_entry: { role: 'manager', input: (f) => ({ entryId: f.entryId }) },
   compare_rent: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
-  look_up_rents: { role: 'manager', input: (f) => ({ leaseId: f.leaseId }) },
+  look_up_rents: { role: 'manager', input: (f) => ({ leaseId: f.endingLeaseId }) },
   summarize_rent: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
   import_bank_lines: {
     role: 'manager',
@@ -383,6 +385,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   const tenants = [{ name: 'Dana Ruiz', email: 'dana@example.com', phone: '(512) 555-0147' }];
   const lease = await call('create_lease', leaseInput(property.id, { tenants }));
   const pastLease = await call('create_lease', leaseInput(property.id));
+  const endingLease = await call('create_lease', leaseInput(property.id, { endsOn: '2027-02-28' }));
   await call('end_lease', { leaseId: pastLease.id, movedOutOn: '2026-12-01' });
   const entry = await call('record_payment', { leaseId: lease.id, paidOn: '2026-10-01', amount: '1850.00' });
   const note = await call('draft_message', { leaseId: lease.id, subject: 'Rent', body: 'Hi Dana' });
@@ -427,6 +430,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     postId: post.id,
     leaseId: lease.id,
     pastLeaseId: pastLease.id,
+    endingLeaseId: endingLease.id,
     entryId: entry.id,
     messageId: note.id,
     lineIds,

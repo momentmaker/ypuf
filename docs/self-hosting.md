@@ -137,7 +137,7 @@ Good to know:
 
 ## See what others ask for rent
 
-This one is optional. Before a lease ends, someone can see what similar homes nearby ask, from [RentCast](https://www.rentcast.io/api). It gets the address of that rental, the kind of home, the rooms, and the size, and only when a person taps for it. Without a key, the page still has the government's rents and what went up.
+This one is optional. Before a lease ends, someone can see what similar homes nearby ask, from [RentCast](https://www.rentcast.io/api). It gets the address of that rental, the kind of home, the rooms, and the size, and only when a person taps for it. Without a key, the page still has the government's rents, what went up, and words to give to your own AI so that it looks for you.
 
 1. Make a RentCast account, and turn on a plan on its API page. The free one has 50 requests a month. A new key doesn't work until a plan is on.
 2. Add a line to `secrets.env`: `RENTCAST_API_KEY=` and your key.
@@ -146,7 +146,8 @@ This one is optional. Before a lease ends, someone can see what similar homes ne
 Good to know:
 
 - RentCast charges $0.20 for each request past the free 50, without asking (December 2026). So ypuf stops at 45 in any 31 days, for everyone together. With a bigger plan, raise `rentLookupsPerMonth`.
-- One person gets up to 15 of those, and the same rental can be looked up again after 30 days.
+- A look is only possible when there is a new rent to pick: in the last 90 days of a lease that isn't renewed yet, or any time when it goes from month to month.
+- One person gets up to 15 of those, and the same rental can be looked up again after 30 days. Once they're used up, the page has words for your own AI instead.
 - A demo never asks RentCast, even when it has a key.
 - To try it while developing, put the same line in `.dev.vars`. Those requests come out of the same 50, but your computer and your website each keep their own count, so take the line out again when you’re done.
 

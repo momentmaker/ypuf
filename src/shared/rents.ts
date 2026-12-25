@@ -1,6 +1,8 @@
 import type { BillChange } from './bill-changes.ts';
-import { daysBetween } from './dates.ts';
+import { daysBetween, longDate } from './dates.ts';
+import { listOf, wholeAmount } from './format.ts';
 import { fromCents, toCents } from './money.ts';
+import { plural, t } from './translate.ts';
 
 /** A home that was listed for rent, and what they asked for it. */
 export interface SimilarHome {
@@ -40,7 +42,10 @@ export interface RentAdvice {
   /** Null when the rent has always been the same, as far as ypuf knows. */
   lastRaise: { on: string; before: string } | null;
   endsOn: string | null;
+  address: string;
   bedrooms: number | null;
+  bathrooms: number | null;
+  squareFeet: number | null;
   /** Repeating bills that cost something else than a year ago. For the whole building when it has several units. */
   billChanges: BillChange[];
   /** What those come to a month, for this rental alone. */
@@ -48,10 +53,39 @@ export interface RentAdvice {
   government: GovernmentRent | null;
   nearby: NearbyRents | null;
   /**
-   * off: this install has no key, or it isn't a home. ready: a person can look. recent: it was looked up in the last
-   * 30 days. used_up: no more for now.
+   * none: there is no new rent to pick, because the lease is renewed or over, or it isn't a home. early: not until
+   * lookupFrom. recent: it was looked up in the last 30 days. off: this install has no key. used_up: no more for now.
+   * ready: a person can look.
    */
-  lookup: 'off' | 'ready' | 'recent' | 'used_up';
+  lookup: 'none' | 'early' | 'recent' | 'off' | 'used_up' | 'ready';
+  /** Null unless it's too early. */
+  lookupFrom: string | null;
+}
+
+/** Such as "3 bedrooms" and "1,850 square feet". Leaves out what nobody knows. */
+export function sizeOf({
+  bedrooms,
+  bathrooms,
+  squareFeet,
+}: Pick<SimilarHome, 'bedrooms' | 'bathrooms' | 'squareFeet'>): string[] {
+  return [
+    ...(bedrooms === null ? [] : [plural(bedrooms, 'bedroom')]),
+    ...(bathrooms === null ? [] : [plural(bathrooms, 'bathroom')]),
+    ...(squareFeet === null ? [] : [t`${squareFeet.toLocaleString('en-US')} square feet`]),
+  ];
+}
+
+/** For an owner to give to their own AI, whether or not it's connected to ypuf. */
+export function requestToFindRents(advice: RentAdvice): string {
+  const { address, rent, endsOn } = advice;
+  const facts = sizeOf(advice);
+  return [
+    facts.length > 0
+      ? t`My rental at ${address} has ${listOf(facts)}, and rents for ${wholeAmount(rent)} a month.`
+      : t`My rental at ${address} rents for ${wholeAmount(rent)} a month.`,
+    ...(endsOn === null ? [] : [t`The lease ends ${longDate(endsOn)}.`]),
+    t`Check ypuf for what my bills went up by, if you can. Then search the web for similar homes for rent nearby. Give me at least 5, each with the address, the rent, the size, how long it’s been up, and the link. Only count the ones you opened, and say so if you find too few. Then tell me what most of them ask. I pick the number.`,
+  ].join(' ');
 }
 
 const FEWEST_FOR_A_RANGE = 4;

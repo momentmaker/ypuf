@@ -2,7 +2,14 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { governmentRent } from '../src/server/government-rents.ts';
 import { type RentQuestion, readComparables, rentCastType } from '../src/server/rentcast.ts';
-import { compareRent, raiseMath, rangeOf, type SimilarHome, speedOf } from '../src/shared/rents.ts';
+import {
+  compareRent,
+  raiseMath,
+  rangeOf,
+  requestToFindRents,
+  type SimilarHome,
+  speedOf,
+} from '../src/shared/rents.ts';
 import {
   asAgent,
   asPerson,
@@ -40,7 +47,7 @@ const answerWith = (...prices: number[]) => ({
   comparables: prices.map((price, i) => comparable({ price, formattedAddress: `${i + 1} Oak St, Austin` })),
 });
 
-async function setUp(asked: Record<string, unknown> = {}) {
+async function setUp(asked: Record<string, unknown> = {}, lease: Record<string, unknown> = {}) {
   const sam = await createUser();
   const { clusterId } = sam;
   const call = asPerson(sam);
@@ -48,7 +55,7 @@ async function setUp(asked: Record<string, unknown> = {}) {
   const { id: propertyId } = await call('create_property', propertyInput(clusterId, home));
   const { id: leaseId } = await call(
     'create_lease',
-    leaseInput(propertyId, { startsOn: '2025-04-01', endsOn: '2027-03-31', rent: '2100.00' }),
+    leaseInput(propertyId, { startsOn: '2025-04-01', endsOn: '2027-03-15', rent: '2100.00', ...lease }),
   );
   const questions: RentQuestion[] = [];
   const asking = (answer: unknown = answerWith(2200, 2300, 2400, 2500, 2600), now?: Date) =>
@@ -104,7 +111,10 @@ describe('looking up what others ask', () => {
       propertyId,
       units: [{ name: 'A', bedrooms: 2, bathrooms: 1, squareFeet: 900 }, { name: 'B' }],
     });
-    const { id: leaseId } = await call('create_lease', leaseInput(propertyId, { unitId: units[0].id }));
+    const { id: leaseId } = await call(
+      'create_lease',
+      leaseInput(propertyId, { unitId: units[0].id, endsOn: '2027-02-28' }),
+    );
     // #when
     await asking()('look_up_rents', { leaseId });
     // #then
@@ -162,6 +172,78 @@ describe('looking up what others ask', () => {
 
 const countRequests = async () =>
   (await env.DB.prepare('SELECT count(*) AS count FROM rent_requests').first<number>('count')) ?? 0;
+
+describe('when there is a new rent to pick', () => {
+  const LAST_DAY_TOO_EARLY = '2027-03-24';
+  const FIRST_DAY = '2027-03-23';
+
+  it('starts 90 days before the lease ends', async () => {
+    const [early, open] = await Promise.all([
+      setUp({}, { endsOn: LAST_DAY_TOO_EARLY }),
+      setUp({}, { endsOn: FIRST_DAY }),
+    ]);
+    const lookups = await Promise.all([early.advice(early.asking()), open.advice(open.asking())]);
+    expect(lookups.map(({ lookup, lookupFrom }) => [lookup, lookupFrom])).toEqual([
+      ['early', '2026-12-24'],
+      ['ready', null],
+    ]);
+  });
+
+  it('is refused before that, without using one up', async () => {
+    const { asking, leaseId, questions } = await setUp({}, { endsOn: '2027-06-30' });
+    const attempt = await errorCode(asking()('look_up_rents', { leaseId }));
+    expect([attempt, questions]).toEqual(['conflict', []]);
+  });
+
+  it('works for somebody whose day started before the server’s', async () => {
+    const { asking, leaseId } = await setUp({}, { endsOn: LAST_DAY_TOO_EARLY });
+    expect(await errorCode(asking()('look_up_rents', { leaseId }))).toBe('no error');
+  });
+
+  it.each([
+    ['from month to month', null],
+    ['past its end, with nothing signed', '2026-11-30'],
+  ])('is any time for a lease that goes on %s', async (_, endsOn) => {
+    const { asking, advice } = await setUp({}, { endsOn });
+    expect((await advice(asking())).lookup).toBe('ready');
+  });
+
+  it('is over once the lease is renewed', async () => {
+    // #given
+    const { call, asking, advice, leaseId, questions } = await setUp();
+    await call('renew_lease', { leaseId, startsOn: '2027-03-16', endsOn: '2028-03-15' });
+    // #when
+    const attempt = await errorCode(asking()('look_up_rents', { leaseId }));
+    // #then
+    expect([(await advice(asking())).lookup, attempt, questions]).toEqual(['none', 'conflict', []]);
+  });
+
+  it('is over once they moved out', async () => {
+    // #given
+    const { call, asking, advice, leaseId } = await setUp();
+    await call('end_lease', { leaseId, movedOutOn: '2026-12-20' });
+    // #when
+    const attempt = await errorCode(asking()('look_up_rents', { leaseId }));
+    // #then
+    expect([(await advice(asking())).lookup, attempt]).toEqual(['none', 'conflict']);
+  });
+});
+
+describe('what an owner can ask their own AI instead', () => {
+  it('says enough for one that isn’t connected', async () => {
+    const { advice } = await setUp();
+    expect(requestToFindRents(await advice())).toMatch(
+      /^My rental at 100 Test Creek Dr, Round Rock, TX 78664 has 3 bedrooms, 2 bathrooms, and 1,850 square feet, and rents for \$2,100 a month\. The lease ends March 15, 2027\. /,
+    );
+  });
+
+  it('leaves out what nobody filled in', async () => {
+    const { advice } = await setUp({ bedrooms: null, bathrooms: null, squareFeet: null }, { endsOn: null });
+    expect(requestToFindRents(await advice())).toMatch(
+      /^My rental at 100 Test Creek Dr, Round Rock, TX 78664 rents for \$2,100 a month\. Check ypuf/,
+    );
+  });
+});
 
 describe('the bill that never comes', () => {
   const only = (limit: string) => ({ RENT_LOOKUPS_PER_MONTH: limit }) as never;

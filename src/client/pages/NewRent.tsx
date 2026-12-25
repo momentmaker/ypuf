@@ -13,15 +13,19 @@ import {
   type RentAdvice,
   type RentVerdict,
   raiseMath,
+  requestToFindRents,
   type SimilarHome,
+  sizeOf,
   speedOf,
 } from '../../shared/rents.ts';
+import { LEASE_END_NOTICE_DAYS } from '../../shared/state-rules.ts';
 import { known, plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, useHomes } from '../properties.ts';
 import { tx } from '../rich.tsx';
+import { SayToAi } from '../ui/CopyText.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
@@ -173,13 +177,8 @@ function Homes({ nearby: { homes, lookedUpOn } }: { nearby: NearbyRents }) {
 }
 
 function Home({ home }: { home: SimilarHome }) {
-  const { address, rent, bedrooms, bathrooms, squareFeet, miles } = home;
-  const facts = [
-    bedrooms !== null && plural(bedrooms, 'bedroom'),
-    bathrooms !== null && plural(bathrooms, 'bathroom'),
-    squareFeet !== null && t`${squareFeet.toLocaleString('en-US')} square feet`,
-    miles !== null && t`${miles} miles away`,
-  ].filter((fact) => fact !== false);
+  const { address, rent, miles } = home;
+  const facts = [...sizeOf(home), ...(miles === null ? [] : [t`${miles} miles away`])];
   return (
     <li className="row">
       <span className="grow">
@@ -214,14 +213,32 @@ function Government({ advice: { government } }: { advice: RentAdvice }) {
   );
 }
 
-function LookUp({ leaseId, advice: { lookup, nearby } }: { leaseId: string; advice: RentAdvice }) {
+function LookUp({ leaseId, advice }: { leaseId: string; advice: RentAdvice }) {
+  const { lookup, lookupFrom, nearby } = advice;
   const look = useAction(() => op('look_up_rents', { leaseId }));
-  if (lookup === 'off' || lookup === 'recent') return null;
-  if (lookup === 'used_up') {
+  if (lookupFrom !== null) {
     return (
-      <p className="soft after">{t`ypuf can’t look up any more rents for now. Try again in a few weeks.`}</p>
+      <p className="soft after">
+        {t`From ${longDate(lookupFrom)}, you can look up what others ask. That’s ${LEASE_END_NOTICE_DAYS} days before the lease ends.`}
+      </p>
     );
   }
+  if (lookup === 'off') {
+    return (
+      <div className="after-list">
+        <SayToAi text={requestToFindRents(advice)}>{t`Have your AI look for you:`}</SayToAi>
+      </div>
+    );
+  }
+  if (lookup === 'used_up') {
+    return (
+      <div className="after-list">
+        <p>{t`ypuf can’t look up any more rents for now. Try again in a few weeks.`}</p>
+        <SayToAi text={requestToFindRents(advice)}>{t`Or have your AI look for you:`}</SayToAi>
+      </div>
+    );
+  }
+  if (lookup !== 'ready') return null;
   return (
     <div className="after">
       <button
