@@ -305,7 +305,7 @@ Owner's goal (2026-12-24): a demo that shows the complete app with everything we
 - An undo button. Edits and deletions already record what they replaced, except the bytes of deleted files.
 - Test with real Claude and Muse connections once there is a public address. So far only our own test agent has connected.
 - Exports and backups on Cloudflare's free plan, which stops a request after 10 ms of computing. Measured on our own computer on 2026-12-24, with the simulated database included: pages and agent requests 3 to 7 ms, one backup step 30 to 50 ms, an export of 53 files 40 ms. So everyday use fits, and those two probably don't.
-- Backups to a real R2, B2, or S3 bucket. So far they ran against Cloudflare's local S3 server, which checks signatures.
+- Photos and receipts in a backup to a real bucket, and a restore from one. The records reached a real Backblaze B2 bucket on 2026-12-24. Files have only gone to a local S3 server so far.
 - Backup to Google Drive or by email, for owners who don't want a bucket.
 
 **Success Criteria**:
