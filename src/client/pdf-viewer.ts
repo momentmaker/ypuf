@@ -145,7 +145,8 @@ async function contentOf(viewer: Viewer, page: PDFPageProxy): Promise<PageConten
         width: Math.abs(other.x - one.x),
         height: Math.abs(other.y - one.y),
       };
-      return [{ name: fieldName, isTick, ...area }];
+      // A digital signature can be a field without any room, which nobody sees.
+      return area.width < THIN || area.height < THIN ? [] : [{ name: fieldName, isTick, ...area }];
     }),
   };
 

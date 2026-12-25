@@ -18,7 +18,7 @@ import { asApiError, freshen, useAction, useRead } from '../data.ts';
 import { LatestSaver } from '../latest-saver.ts';
 import { copyOf, movedBy, nameOfBox, newBox, SIGNERS, sizedBy, TOOLS, type Tool } from '../own-boxes.ts';
 import type { OpenPdf, PdfPage } from '../pdf-viewer.ts';
-import { suggestBoxes } from '../suggest-boxes.ts';
+import { canRead, looksSigned, suggestBoxes } from '../suggest-boxes.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { fileUrl } from '../ui/FileThumb.tsx';
@@ -98,7 +98,7 @@ function Editor({ own }: { own: OwnPaperDetail }) {
   const { id: ownPaperId, fileId } = own;
   const { state, search } = useLocation();
   const isLocked = (state as { isLocked?: boolean } | null)?.isLocked === true;
-  const [found, setFound] = useState<number | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { saver, error, isSaved } = useSaver(ownPaperId);
@@ -131,7 +131,7 @@ function Editor({ own }: { own: OwnPaperDetail }) {
     if (latest.current.length > 0) return;
     const pages = await Promise.all(pdf.pages.map((page) => page.content()));
     const guesses = suggestBoxes(pages, ruler());
-    setFound(guesses.length);
+    setFound({ count: guesses.length, canRead: canRead(pages), isSigned: looksSigned(pages) });
     // Whoever was quicker than the guessing keeps what they placed.
     if (latest.current.length === 0 && guesses.length > 0) change(guesses);
   };
@@ -144,14 +144,7 @@ function Editor({ own }: { own: OwnPaperDetail }) {
         {isLocked && (
           <p>{t`Whoever made this PDF locked it against changes. Make sure that you may fill it in and use it.`}</p>
         )}
-        {found !== null && found > 0 && (
-          <p role="status">
-            {t`ypuf found ${plural(found, 'place')} to fill in and guessed what goes there. Guesses can be wrong, so check each one.`}
-          </p>
-        )}
-        {found === 0 && (
-          <p role="status">{t`ypuf didn’t find any lines to fill in, maybe because this is a scan. Pick something below, then tap where it goes.`}</p>
-        )}
+        {found && <WhatWasFound found={found} />}
       </div>
       <div className="own-tools">
         <div className="own-tool-row" role="toolbar" aria-label={t`Put something on the page`}>
@@ -208,6 +201,32 @@ function Editor({ own }: { own: OwnPaperDetail }) {
         </aside>
       </div>
     </>
+  );
+}
+
+interface Found {
+  count: number;
+  canRead: boolean;
+  isSigned: boolean;
+}
+
+function WhatWasFound({ found: { count, canRead, isSigned } }: { found: Found }) {
+  const places = plural(count, 'place');
+  return (
+    <div role="status">
+      {isSigned && (
+        <p>
+          <strong>{t`This PDF looks like it’s signed already. For the next tenant, add an empty one.`}</strong>
+        </p>
+      )}
+      <p>
+        {count === 0
+          ? t`ypuf didn’t find any lines to fill in, maybe because this is a scan. Pick something below, then tap where it goes.`
+          : canRead
+            ? t`ypuf found ${places} to fill in and guessed what goes there. Guesses can be wrong, so check each one.`
+            : t`ypuf found ${places} to fill in, but this PDF doesn’t let anyone read its words, so tap each one and say what goes there.`}
+      </p>
+    </div>
   );
 }
 

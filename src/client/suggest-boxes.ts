@@ -58,16 +58,25 @@ export type Measure = (words: string) => number;
 /** A place to fill in, and the words around it that say with what. */
 interface Gap extends Area {
   isTick: boolean;
+  pageHeight: number;
   before: string;
   below: string;
 }
 
 const LINE = /_{3,}/g;
-const TICK = /\[ ?\]|\( {0,3}\)|[☐□]/g;
+const TICK = /\[ ?\]|\( {0,3}\)|[☐□❏❑❒]/g;
 const SHORTEST_RULE = 24;
 const SIZE = { text: 15, signature: 26 };
 const SAME_LINE = 5;
 const CAPTION_WITHIN = 20;
+const PIECES_WITHIN = 3;
+const STANDS_WITHIN = 9;
+/** Words before a line often reach a little into it. */
+const TOUCHES = 5;
+const LOST = '\ufffd';
+const WIDEST_SPACE = 0.32;
+/** The row for initials at the bottom of every page. */
+const FOOTER = { from: 0.88, widest: 60, betweenTwo: 4 };
 
 const partOf = (words: Words, from: number, to: number, measure: Measure): Rule => {
   const all = measure(words.text) || 1;
@@ -89,6 +98,8 @@ const isInTable = ({ x, y, width }: Rule, uprights: readonly Upright[]): boolean
   );
 
 const isWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
+/** Something that shows, even when the PDF doesn't say which letters it has. */
+const isInk = (text: string): boolean => /[^\s_]/.test(text);
 
 /** The words that stand on the same line, between the last place to fill in and this one. */
 function wordsBefore({ words, rules }: PageContent, gap: Rule, measure: Measure): string {
@@ -159,34 +170,51 @@ function wordsAfter({ words }: PageContent, gap: Rule, measure: Measure): string
   return after.split(TICK)[0]?.split(LINE)[0] ?? '';
 }
 
+/** Pieces of one line, such as when it was drawn from tab to tab. */
+function joined(rules: readonly Rule[]): Rule[] {
+  const sorted = [...rules].sort((a, b) => (Math.abs(a.y - b.y) <= 1 ? a.x - b.x : a.y - b.y));
+  const lines: Rule[] = [];
+  for (const rule of sorted) {
+    const last = lines.at(-1);
+    if (last && Math.abs(last.y - rule.y) <= 1 && rule.x <= last.x + last.width + PIECES_WITHIN) {
+      last.width = Math.max(last.width, rule.x + rule.width - last.x);
+    } else lines.push({ ...rule });
+  }
+  return lines;
+}
+
+/** One letter that is as thin as a space is one, when the PDF doesn't say which letter it is. */
+const isSpace = ({ text, width, size }: Words): boolean => text === LOST && width <= size * WIDEST_SPACE;
+
+/** Whether something stands on it already: an answer, or a heading that it underlines. */
+const isTaken = (gap: Rule, words: readonly Words[]): boolean =>
+  words.some(
+    (one) =>
+      isInk(one.text) &&
+      !isSpace(one) &&
+      Math.min(gap.x + gap.width, one.x + one.width) - Math.max(gap.x, one.x) > TOUCHES &&
+      one.y <= gap.y + 1 &&
+      gap.y - one.y <= STANDS_WITHIN,
+  );
+
 function gapsOn(page: PageContent, measure: Measure): Gap[] {
   const { words, rules, uprights, squares, fields } = page;
-  const typed = words.flatMap((one) => [
-    ...[...one.text.matchAll(LINE)].map(({ index, 0: { length } }) => ({
-      ...partOf(one, index, index + length, measure),
-      isTick: false,
-    })),
-    ...[...one.text.matchAll(TICK)].map(({ index, 0: { length } }) => ({
-      ...partOf(one, index, index + length, measure),
-      isTick: true,
-    })),
-  ]);
+  const typed = words.flatMap((one) => {
+    const others = words.filter((other) => other !== one);
+    const placesOf = (pattern: RegExp, isTick: boolean) =>
+      [...one.text.matchAll(pattern)].map(({ index, 0: { length } }) => ({
+        ...partOf(one, index, index + length, measure),
+        isTick,
+      }));
+    return [...placesOf(LINE, false), ...placesOf(TICK, true)].filter((gap) => !isTaken(gap, others));
+  });
   const drawn = [
-    // A line right under words underlines them, and a long one under nothing parts the page.
-    ...rules
-      .filter((rule) => rule.width >= SHORTEST_RULE && !isInTable(rule, uprights))
-      .filter(
-        (rule) =>
-          !words.some(
-            (one) =>
-              isWords(one.text) &&
-              overlaps({ ...rule, x: rule.x + 2, width: rule.width - 4 }, one) &&
-              one.y <= rule.y + 1 &&
-              rule.y - one.y < 4,
-          ),
-      )
+    ...joined(rules)
+      .filter((rule) => rule.width >= SHORTEST_RULE && !isInTable(rule, uprights) && !isTaken(rule, words))
       .map((rule) => ({ ...rule, isTick: false })),
-    ...squares.map(({ x, y, width, height }) => ({ x, y: y + height, width, isTick: true })),
+    ...squares
+      .map(({ x, y, width, height }) => ({ x, y: y + height, width, isTick: true }))
+      .filter((square) => !isTaken(square, words)),
   ];
   const isOnPage = ({ x, y, width }: Rule): boolean =>
     x >= 0 && x + width <= page.width && y > 0 && y <= page.height;
@@ -195,17 +223,20 @@ function gapsOn(page: PageContent, measure: Measure): Gap[] {
     .map(({ isTick, ...gap }) => ({
       ...gap,
       isTick,
+      pageHeight: page.height,
       height: isTick ? gap.width : SIZE.text,
       before: isTick ? wordsAfter(page, gap, measure) : wordsBefore(page, gap, measure),
       below: isTick ? '' : wordsBelow(page, gap, measure),
     }))
     .filter(
       ({ isTick, before, below, width }) =>
-        isTick || isWords(before) || isWords(below) || width < page.width / 2,
+        // A long line with nothing before it only parts the page.
+        isTick || isInk(before) || isWords(below) || width < page.width / 2,
     );
   const named = fields.map(({ name, ...field }) => ({
     ...field,
     y: field.y + field.height,
+    pageHeight: page.height,
     before: name,
     below: '',
   }));
@@ -240,7 +271,7 @@ const MOST_WORDS = 6;
 /** Such as "Lawn care is done by" for "3. Lawn care is done by: ". */
 const labelFrom = (text: string): string =>
   text
-    .replace(/[_$:()[\]☐□]+/g, ' ')
+    .replace(/[_$:()[\]☐□❏❑❒\ufffd]+/g, ' ')
     .replace(/^\s*\d+[.)]\s*/, '')
     .trim()
     .split(/\s+/)
@@ -301,8 +332,10 @@ class Signers {
     return who;
   }
 
-  hasInitialsOn(spot: Spot): boolean {
-    return this.#initials.some((other) => isSameLine(other, spot));
+  /** Whose initials were the last ones on this line. */
+  initialsBefore(spot: Spot): Side | null {
+    const last = this.#initials.filter((other) => isSameLine(other, spot)).at(-1);
+    return last ? (last.who.startsWith('landlord') ? 'landlord' : 'tenant') : null;
   }
 }
 
@@ -312,8 +345,16 @@ function guess(gap: Gap, page: number, signers: Signers): Goes {
   const hasBefore = isWords(gap.before);
   const said = hasBefore ? gap.before : gap.below;
   const near = said.toLowerCase();
-  if (/\binitials?\b/.test(near) || (signers.hasInitialsOn(spot) && !isWords(near))) {
-    return { kind: 'initials', who: signers.initials(spot, sideOf(near)) };
+  const isInFooter = gap.y > gap.pageHeight * FOOTER.from && gap.width <= FOOTER.widest;
+  // Without words to go by, whoever comes after a longer text in the row is the landlord.
+  const isUnread = isInFooter && gap.before.includes(LOST);
+  const last = signers.initialsBefore(spot);
+  const isBehindMore = isUnread && last !== null && gap.before.trim().length > FOOTER.betweenTwo;
+  const side = isWords(near) ? sideOf(near) : isBehindMore ? 'landlord' : (last ?? 'tenant');
+  const isNamed = TENANT.test(near) || LANDLORD.test(near);
+  const isNext = !isWords(near) && last !== null;
+  if (/\binitials?\b/.test(near) || isNext || isUnread || (isInFooter && hasBefore && isNamed)) {
+    return { kind: 'initials', who: signers.initials(spot, side) };
   }
   const signer = signers.signedBefore(spot);
   if (/\bdate\b/.test(near) && signer) return { kind: 'signed_on', who: signer };
@@ -347,12 +388,30 @@ function placeOf(gap: Gap, goes: Goes, page: number, { width, height }: PageCont
   };
 }
 
+const LOST_LETTER = /\ufffd/g;
+const MOST_LOST = 0.3;
+
+/** Some PDFs draw their words without saying which letters they are, so nobody but a person can read them. */
+export function canRead(pages: readonly PageContent[]): boolean {
+  const text = pages
+    .flatMap(({ words }) => words.map((one) => one.text))
+    .join('')
+    .replace(/\s/g, '');
+  return text === '' || (text.match(LOST_LETTER)?.length ?? 0) / text.length < MOST_LOST;
+}
+
+/** What services for signing add to a PDF. */
+const SIGNED = /audit (trail|report)|envelope id|certificate of completion/i;
+
+export const looksSigned = (pages: readonly PageContent[]): boolean =>
+  pages.some(({ words }) => words.some(({ text }) => SIGNED.test(text)));
+
 /** A first guess at what goes where, from form fields, empty lines, and small boxes. The owner checks each one. */
 export function suggestBoxes(pages: readonly PageContent[], measure: Measure): Box[] {
   const signers = new Signers();
   return pages
     .flatMap((content, page) =>
-      gapsOn(content, measure).map((gap) => {
+      (looksSigned([content]) ? [] : gapsOn(content, measure)).map((gap) => {
         const goes = guess(gap, page, signers);
         return { ...placeOf(gap, goes, page, content), goes };
       }),

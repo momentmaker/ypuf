@@ -3150,6 +3150,10 @@ export const zh: Dictionary = {
       'PDF 和上面的框会永久删除。已经发去签字的会保留。',
     'You can look at this paper, but not change what goes where.':
       '你可以查看这份文件，但不能更改哪里填什么。',
+    'This PDF looks like it’s signed already. For the next tenant, add an empty one.':
+      '这份 PDF 看起来已经签过字了。给下一位租客用的话，请添加一份空白的。',
+    'ypuf found {0} to fill in, but this PDF doesn’t let anyone read its words, so tap each one and say what goes there.':
+      'ypuf 找到了 {0}要填的地方，但读不出这份 PDF 里的文字，请逐一点开，说明该填什么。',
     'Put it on page {0}': '放到第 {0} 页',
     'What goes here': '这里填什么',
     'Something you type each time': '每次由你来填',

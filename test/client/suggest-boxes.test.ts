@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PageContent, suggestBoxes } from '../../src/client/suggest-boxes.ts';
+import { canRead, looksSigned, type PageContent, suggestBoxes } from '../../src/client/suggest-boxes.ts';
 import type { Goes } from '../../src/shared/own-papers.ts';
 
 /** Every letter is as wide as every other. */
@@ -115,6 +115,22 @@ describe('what ypuf suggests for a PDF', () => {
     ]);
   });
 
+  it('knows the row for initials at the bottom of a page by its short lines', () => {
+    const words = [
+      say('Tenants:', 760),
+      say(',', 760, 133),
+      say('& Landlord:', 760, 180),
+      say(',', 760, 273),
+    ];
+    const rules = [95, 140, 238, 280].map((x) => ({ x, y: 762, width: 32 }));
+    expect(goesOn(page({ words, rules }))).toEqual([
+      { kind: 'initials', who: 'tenant1' },
+      { kind: 'initials', who: 'tenant2' },
+      { kind: 'initials', who: 'landlord1' },
+      { kind: 'initials', who: 'landlord2' },
+    ]);
+  });
+
   it('names a box to tick after the words behind it', () => {
     const words = [say('Pets: [ ] allowed [ ] not allowed', 100)];
     expect(goesOn(page({ words }))).toEqual([
@@ -151,6 +167,85 @@ describe('what ypuf suggests for a PDF', () => {
     const rules = [{ x: 50, y: 110, width: 200 }];
     const uprights = [{ x: 150, y: 80, height: 90 }];
     expect(goesOn(page({ words, rules, uprights }))).toEqual([]);
+  });
+
+  it('leaves lines alone that are filled in already', () => {
+    const words = [
+      say('Landlord:', 100),
+      say('Sam Rivera', 97, 180),
+      say('Rent: ______________', 200),
+      say('1850', 197, 100),
+    ];
+    const rules = [{ x: 100, y: 102, width: 300 }];
+    expect(goesOn(page({ words, rules }))).toEqual([]);
+  });
+
+  it('joins a line that was drawn in pieces', () => {
+    const words = [say('Tenants:', 100)];
+    const rules = [
+      { x: 100, y: 101, width: 40 },
+      { x: 141, y: 101, width: 60 },
+    ];
+    const boxes = suggestBoxes([page({ words, rules })], measure);
+    expect(boxes.map(({ x, w }) => [x, w])).toEqual([
+      [Math.round((100 / 600) * 10_000), Math.round((101 / 600) * 10_000)],
+    ]);
+  });
+
+  describe('when the PDF doesn’t say which letters its words have', () => {
+    const lost = (letters: number) => '\ufffd'.repeat(letters);
+
+    it('finds the lines, and leaves it to the owner what goes there', () => {
+      const words = [say(lost(9), 100)];
+      const rules = [{ x: 100, y: 102, width: 400 }];
+      expect(goesOn(page({ words, rules }))).toEqual([{ kind: 'text', fact: null, label: '' }]);
+    });
+
+    it('still knows the row for initials, with the landlord behind the longer words', () => {
+      const words = [
+        say(lost(8), 760),
+        say(lost(1), 760, 133),
+        say(lost(12), 760, 180),
+        say(lost(1), 760, 273),
+      ];
+      const rules = [95, 140, 245, 283].map((x) => ({ x, y: 762, width: 32 }));
+      expect(goesOn(page({ words, rules })).map((goes) => 'who' in goes && goes.who)).toEqual([
+        'tenant1',
+        'tenant2',
+        'landlord1',
+        'landlord2',
+      ]);
+    });
+
+    it('doesn’t take the spaces on an empty line for writing', () => {
+      const space = (x: number) => ({ text: lost(1), x, y: 100, width: 3, size: 11 });
+      const words = [say(lost(10), 100), space(130), space(180), space(230)];
+      expect(goesOn(page({ words, rules: [{ x: 97, y: 102, width: 300 }] }))).toHaveLength(1);
+    });
+
+    it('doesn’t take an underlined heading for a line', () => {
+      const words = [say(lost(20), 100)];
+      expect(goesOn(page({ words, rules: [{ x: 50, y: 102, width: 100 }] }))).toEqual([]);
+    });
+
+    it('says so', () => {
+      const pages = (text: string) => [page({ words: [say(text, 100)] })];
+      const read = [canRead(pages(lost(40))), canRead(pages('This lease is between')), canRead([blank])];
+      expect(read).toEqual([false, true, true]);
+    });
+  });
+
+  it.each([
+    ['Audit Trail', true],
+    ['Envelope ID: 1234', true],
+    ['Tenant signature', false],
+  ])('knows from “%s” whether somebody signed it already', (text, expected) => {
+    expect(looksSigned([page({ words: [say(text, 40)] })])).toBe(expected);
+  });
+
+  it('leaves the pages alone that a service for signing added', () => {
+    const words = [say('Audit Trail', 40), say('Signed', 100)];
+    expect(goesOn(page({ words, rules: [{ x: 90, y: 102, width: 200 }] }))).toEqual([]);
   });
 
   it('has nothing to say about a scan', () => {
