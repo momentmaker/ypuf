@@ -243,6 +243,18 @@ export const taxTimeOperations = [
   }),
 
   clusterRead({
+    name: 'get_tax_pack',
+    description:
+      'Get the link to download a year for a tax preparer: one ZIP with a page to open first, the worksheet, every expense, the rent received, and every receipt, filed by rental and line of Schedule E. The person must open it in a browser where they are signed in.',
+    input: forOneYear,
+    role: 'viewer',
+    findCluster: async (_db, input) => input.clusterId,
+    read: async (ctx, { year: inYear }) => ({
+      downloadUrl: new URL(`/api/tax-pack/${ctx.clusterId}/${inYear}`, ctx.settings.appUrl).toString(),
+    }),
+  }),
+
+  clusterRead({
     name: 'check_tax_year',
     description:
       'Look over a year before it goes to a tax preparer: usual costs that are missing, repairs that may be improvements and the other way around, improvements without a receipt, costs with no property, and people who may need a 1099-NEC. These are things to check, not mistakes. Ask the person before changing anything.',

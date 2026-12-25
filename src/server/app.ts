@@ -30,6 +30,7 @@ import { askForReminder, confirmReminder, dropReminder } from './reminders.ts';
 import { fetchFileToCome, receiveFileToCome } from './restore/files.ts';
 import { readSettings } from './settings.ts';
 import { readSticker, receiveReport } from './sticker.ts';
+import { taxPack } from './tax-pack/pack.ts';
 import { checkAddress } from './taxes/public-check.ts';
 import { worksheetCsv } from './worksheet-csv.ts';
 
@@ -259,6 +260,11 @@ export function createApp(dependencies: AppDependencies) {
         'content-disposition': `attachment; filename="Tax worksheet ${Number(year)}.csv"`,
       },
     });
+  });
+
+  app.get('/api/tax-pack/:clusterId/:year', async (c) => {
+    const { clusterId, year } = c.req.param();
+    return taxPack(await signedInContext(c.env, c.req.raw.headers), clusterId, Number(year));
   });
 
   app.get('/api/listings/:id/photos', async (c) =>

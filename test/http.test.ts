@@ -201,6 +201,20 @@ describe('files over the web', () => {
     expect(await response.text()).toContain('Tax year 2026');
   });
 
+  it('downloads the tax pack from the link that an AI gets', async () => {
+    // #given
+    const { sam } = await withReceipt('pack@example.com');
+    const { clusters } = (await sam.op('get_account')).body;
+    const { body } = await sam.op('get_tax_pack', { clusterId: clusters[0].id, year: 2026 });
+
+    // #when
+    const response = await sam.fetch(new URL(body.downloadUrl).pathname);
+
+    // #then
+    expect(response.headers.get('content-disposition')).toBe('attachment; filename="ypuf-taxes-2026.zip"');
+    expect(Object.keys(unzipSync(new Uint8Array(await response.arrayBuffer())))).toContain('Start here.html');
+  });
+
   it('downloads an export', async () => {
     const { sam } = await withReceipt('export@example.com');
     const { body } = await sam.op('export_everything');

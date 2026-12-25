@@ -160,7 +160,7 @@ export function safeName(name: string): string {
 }
 
 /** Adds "(2)" and so on, ignoring case because many computers do. */
-function uniqueNames(used: Iterable<string> = []): (path: string, extension?: string) => string {
+export function uniqueNames(used: Iterable<string> = []): (path: string, extension?: string) => string {
   const taken = new Set([...used].map((path) => path.toLowerCase()));
   return (path, extension = '') => {
     let candidate = `${path}${extension}`;

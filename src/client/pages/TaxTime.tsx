@@ -60,17 +60,16 @@ function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
         <YearSteps year={year} path={(to) => `/tax-time/${to}`} />
         <ClusterSelect value={clusterId} />
         <span className="last sheet-actions">
-          <a
-            className="button quiet"
-            href={`/api/tax-time/${clusterId}/${year}`}
-            download
-          >{t`Get the spreadsheet`}</a>
+          <a className="button" href={`/api/tax-pack/${clusterId}/${year}`} download>{t`Get the tax pack`}</a>
           <button type="button" className="button quiet" onClick={() => window.print()}>{t`Print it`}</button>
         </span>
       </div>
       <p className="after no-print">{t`Your year laid out like Schedule E, for you or your tax preparer to copy over. It’s a worksheet, not tax advice, and ypuf doesn’t file anything.`}</p>
+      <p className="soft after no-print">
+        {tx`The tax pack is one ZIP for your tax preparer: this sheet, every expense, the rent you got, and every receipt, filed by rental and tax line. Only want the numbers? ${<a href={`/api/tax-time/${clusterId}/${year}`} download>{t`Get the spreadsheet`}</a>}.`}
+      </p>
       {!isEnglish() && (
-        <p className="no-print">{t`This page prints in Chinese. For your tax preparer, get the spreadsheet. It’s in English.`}</p>
+        <p className="no-print">{t`This page prints in Chinese. For your tax preparer, get the tax pack. It’s in English.`}</p>
       )}
       <Problem error={error} />
       {error && !sheet && (

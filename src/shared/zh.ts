@@ -1660,10 +1660,13 @@ export const zh: Dictionary = {
       '县里的房屋估值包含地上所有东西，比如车库或泳池。如果其中某处房子有你没有的东西，先主动说明，别等他们提出来。',
     Yours: '你的',
     'Get the spreadsheet': '下载表格',
+    'Get the tax pack': '下载报税包',
+    'The tax pack is one ZIP for your tax preparer: this sheet, every expense, the rent you got, and every receipt, filed by rental and tax line. Only want the numbers? {0}.':
+      '报税包是给报税师的一个 ZIP：这张表、每笔支出、收到的租金，还有每张收据，按出租房和税表行分好。只要数字？{0}。',
     'Your year laid out like Schedule E, for you or your tax preparer to copy over. It’s a worksheet, not tax advice, and ypuf doesn’t file anything.':
       '你的一年，按 Schedule E 的样子排好，你或你的报税师照着抄就行。这是工作底稿，不是税务建议，ypuf 也不会替你报税。',
-    'This page prints in Chinese. For your tax preparer, get the spreadsheet. It’s in English.':
-      '这一页打印出来是中文。给报税师的话，请下载表格，那是英文的。',
+    'This page prints in Chinese. For your tax preparer, get the tax pack. It’s in English.':
+      '这一页会打印成中文。给报税师请下载报税包，它是英文的。',
     'No rentals in {0}.': '{0} 年没有出租房。',
     'Worth a look before you file': '报税前值得看一眼',
     'Fill it in': '去填好',

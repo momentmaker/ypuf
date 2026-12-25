@@ -78,6 +78,22 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 ---
 
+## Five things from pancakemaker
+
+Owner (2026-12-24): "anything else you think we can take away from ../pancakemaker that would be awesome to have here?", then "ok yeah let's all of them". Built on this computer first.
+
+| Slice        | What                                                                                                         | Status      |
+| ------------ | ------------------------------------------------------------------------------------------------------------ | ----------- |
+| Tax pack     | One ZIP for a tax year: a page to open first, the worksheet, every expense, rent received, and every receipt | Built       |
+| On the phone | An icon on the home screen, and receipts that wait on the phone when there is no signal                      | Not started |
+| What went up | A repeating bill that costs more than last time says so, and what next year will cost                        | Not started |
+| Search       | One box for expenses, tenants, vendors, repairs, bills, and papers                                           | Not started |
+| Undo for AI  | Take back what an AI did, one change or a whole visit, and keep what a person changed since                  | Not started |
+
+Left out: purchase reviews, the pancake chart, keyboard shortcuts, and currencies. They wouldn't help a landlord much.
+
+---
+
 ## Done: receipts that fill themselves in
 
 Owner (2026-12-24): "are our receipts auto-recognized when scanning like how ../pancakemaker does it?", then "sure let's do it". Live on 2026-12-24, with one key that covers everyone on ypuf.com.
