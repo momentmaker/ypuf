@@ -101,6 +101,15 @@ async function whyGone(db: D1Database, tokenHash: string): Promise<AppError> {
     : new AppError('not_found', 'This upload link expired. Ask for a new one.');
 }
 
+const findLink = (db: D1Database, tokenHash: string, now: string): Promise<UploadLink | null> =>
+  db
+    .prepare(
+      `SELECT l.cluster_id AS clusterId, l.user_id AS userId, l.agent_name AS agentName,
+              l.property_id AS propertyId, l.expense_id AS expenseId, l.kind, l.name ${LIVE_LINK}`,
+    )
+    .bind(tokenHash, now)
+    .first<UploadLink>();
+
 export async function receiveUpload(
   base: Omit<AccountContext, 'actor'>,
   token: string,
@@ -108,13 +117,7 @@ export async function receiveUpload(
 ): Promise<StoredFile> {
   const tokenHash = await hashToken(token);
   const now = base.now.toISOString();
-  const link = await base.db
-    .prepare(
-      `SELECT l.cluster_id AS clusterId, l.user_id AS userId, l.agent_name AS agentName,
-              l.property_id AS propertyId, l.expense_id AS expenseId, l.kind, l.name ${LIVE_LINK}`,
-    )
-    .bind(tokenHash, now)
-    .first<UploadLink>();
+  const link = await findLink(base.db, tokenHash, now);
   if (!link) throw await whyGone(base.db, tokenHash);
 
   const bytes = await readUpTo(body, MAX_FILE_BYTES);
@@ -142,14 +145,20 @@ export async function receiveUpload(
         )
         .bind(now, tokenHash, file.id),
     ],
-    refused: new AppError('conflict', 'This upload link was already used. Ask for a new one.'),
+    refused: noRoomLeft(),
     summary: `Add ${link.kind} ${link.name}`,
     targetId: file.id,
     result: null,
   };
-  await keepFile(base.files, file, bytes, () =>
-    applyChange(ctx, 'create_upload', change, link.clusterId, { canBeUndone: true }),
-  );
+  await keepFile(base.files, file, bytes, async () => {
+    try {
+      await applyChange(ctx, 'create_upload', change, link.clusterId, { canBeUndone: true });
+    } catch (error) {
+      // A phone deletes its copy when it hears that the link was used, so that has to be true.
+      const isStillGood = error !== change.refused || (await findLink(base.db, tokenHash, now)) !== null;
+      throw isStillGood ? error : await whyGone(base.db, tokenHash);
+    }
+  });
   return file;
 }
 

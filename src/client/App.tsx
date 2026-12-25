@@ -142,12 +142,13 @@ function StartAtTop() {
 function SignedIn() {
   const { data: account, error, reload } = useRead('get_account');
   const site = useSite();
+  const [isTaking, setTaking] = useState(false);
   const language = account?.language;
   useEffect(() => {
-    if (language !== undefined) followAccount(language, (now) => void op('set_language', { language: now }));
-  }, [language]);
-  const [isTaking, setTaking] = useState(false);
-  // The account can arrive while the camera is open. A new screen would lose the photo.
+    if (language === undefined || isTaking) return;
+    followAccount(language, (now) => void op('set_language', { language: now }));
+  }, [language, isTaking]);
+  // The account can arrive while the camera is open. A new screen or another language would lose the photo.
   if (isTaking) return <OnTheWay error={error} reload={reload} isTaking onTaking={setTaking} />;
   if (error?.code === 'unauthenticated') return <SignedOut />;
   if (account) {
@@ -197,6 +198,11 @@ function OnTheWay({ error, reload, isTaking, onTaking }: OnTheWayProps) {
   }, []);
   const hasNoSignal = error ? error.code === 'unreachable' : isSlow;
   const me = hasNoSignal || isTaking ? whoWasHere() : null;
+  // Older phones don't say when somebody closes the camera without a photo.
+  const tryAgain = () => {
+    onTaking(false);
+    reload();
+  };
   return (
     <Backdrop>
       <Say>
@@ -204,11 +210,11 @@ function OnTheWay({ error, reload, isTaking, onTaking }: OnTheWayProps) {
           <>
             <h1>{t`The lights are out.`}</h1>
             {me && me.clusters.length > 0 ? (
-              <NoSignal me={me} reload={reload} onTaking={onTaking} />
+              <NoSignal me={me} tryAgain={tryAgain} onTaking={onTaking} />
             ) : (
               <>
                 <p>{error?.message ?? t`ypuf isn’t answering. Your signal may be weak.`}</p>
-                <button type="button" className="button" onClick={reload}>{t`Try again`}</button>
+                <button type="button" className="button" onClick={tryAgain}>{t`Try again`}</button>
               </>
             )}
           </>
@@ -219,11 +225,12 @@ function OnTheWay({ error, reload, isTaking, onTaking }: OnTheWayProps) {
 }
 
 /** The one thing that can't wait for a signal is a receipt in somebody's hand. */
-interface NoSignalProps extends Pick<OnTheWayProps, 'reload' | 'onTaking'> {
+interface NoSignalProps extends Pick<OnTheWayProps, 'onTaking'> {
   me: Me;
+  tryAgain: () => void;
 }
 
-function NoSignal({ me, reload, onTaking }: NoSignalProps) {
+function NoSignal({ me, tryAgain, onTaking }: NoSignalProps) {
   const waiting = useWaitingReceipts(me.userId);
   return (
     <>
@@ -234,7 +241,7 @@ function NoSignal({ me, reload, onTaking }: NoSignalProps) {
       </p>
       <div className="form-actions">
         <TakeReceipts me={me} className="button" whenNoSignal={onTaking} />
-        <button type="button" className="text-button" onClick={reload}>{t`Try again`}</button>
+        <button type="button" className="text-button" onClick={tryAgain}>{t`Try again`}</button>
       </div>
     </>
   );

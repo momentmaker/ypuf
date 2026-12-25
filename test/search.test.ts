@@ -45,6 +45,8 @@ beforeAll(async () => {
     details: 'Since Monday',
   });
   await call('create_vendor', { clusterId, name: 'Bluebonnet Plumbing', phone: '(512) 555-0110' });
+  await call('create_vendor', { clusterId, name: 'Dotty Roofing', phone: '512.555.0123' });
+  await call('create_vendor', { clusterId, name: 'Night Locksmith', notes: 'After 6 call 512-555-0177' });
   await call('create_bill', { propertyId, title: 'HOA dues', category: 'other', dueOn: '2027-01-10' });
   const { uploadUrl } = await call('create_upload', {
     clusterId,
@@ -71,6 +73,13 @@ describe('search', () => {
     ['a phone number without its marks', '5125550110', 'vendor Bluebonnet Plumbing'],
     ['a phone number with other marks', '512-555-0110', 'vendor Bluebonnet Plumbing'],
     ['a phone number with spaces', '(512) 555 0110', 'vendor Bluebonnet Plumbing'],
+    ['a phone number with its country', '+1 512 555 0110', 'vendor Bluebonnet Plumbing'],
+    ['the first half of a phone number', '512555', 'vendor Bluebonnet Plumbing'],
+    ['a phone number that was saved with dots', '512.555.0123', 'vendor Dotty Roofing'],
+    ['a phone number that was saved with dots, without them', '5125550123', 'vendor Dotty Roofing'],
+    ['a phone number in a note', '(512) 555-0177', 'vendor Night Locksmith'],
+    ['a month', '2026-06', 'expense Home Depot'],
+    ['an amount and a day', '1086.42 2026-06-15', 'expense Home Depot'],
     ['a bill', 'hoa', 'bill HOA dues'],
     ['a paper', 'survey', 'file Survey.jpg'],
   ])('finds %s', async (_, query, wanted) => {

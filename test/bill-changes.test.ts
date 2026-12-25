@@ -237,6 +237,17 @@ describe('a yearly bill that is new in ypuf', () => {
     expect(await before()).toEqual([]);
   });
 
+  it('keeps last year’s payment to the same company when another new bill could fit, too', async () => {
+    // #given
+    const { spend, addBill, before } = await setUpBooks();
+    await spend('2026-01-14', '2145.00', { vendor: 'State Farm' });
+    const nextYear = { dueOn: '2027-01-11', everyMonths: 12 };
+    await addBill('2026-12-01', { ...nextYear, vendor: 'State Farm', amount: '2640.00' });
+    await addBill('2026-12-01', { ...nextYear, title: 'Flood', amount: '610.00' });
+    // #then
+    expect(await before()).toEqual(['2145.00']);
+  });
+
   it('takes the one that was paid to the same company', async () => {
     // #given
     const { spend, addBill, before } = await setUpBooks();

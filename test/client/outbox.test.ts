@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../src/client/api.ts';
-import { createOutbox, inMemory, type OutboxServer, type WaitingReceipt } from '../../src/client/outbox.ts';
+import {
+  createOutbox,
+  inMemory,
+  type OutboxServer,
+  orInMemory,
+  type Store,
+  type WaitingReceipt,
+} from '../../src/client/outbox.ts';
 
 const NO_SIGNAL = new ApiError('unreachable', 'Can’t reach ypuf.');
 const photo = (words = 'a photo') => new File([words], 'IMG_1.jpg', { type: 'image/jpeg' });
@@ -193,6 +200,38 @@ describe('several receipts', () => {
     await outbox.sendAll('sam');
     // #then
     expect(await waiting()).toEqual([]);
+  });
+});
+
+describe('a phone without room for a receipt', () => {
+  const NO_ROOM = new Error('There is no room on this phone');
+  const say = async () => {
+    throw NO_ROOM;
+  };
+  const withoutRoom = (sending: ApiError[] = []) => {
+    const { server, sent } = setUp({ sending });
+    const store: Store = { all: say, get: say, putAll: say, change: say, remove: say };
+    return { outbox: createOutbox({ store: orInMemory(store), server }), sent };
+  };
+
+  it('still sends it while there is a signal', async () => {
+    const { outbox, sent } = withoutRoom();
+    await outbox.keep(sam, [photo()]);
+    await outbox.sendAll('sam');
+    expect([sent, await outbox.waitingFor('sam')]).toEqual([['/link-1'], []]);
+  });
+
+  it('says that ypuf has to stay open while it waits', async () => {
+    const { outbox } = withoutRoom([NO_SIGNAL]);
+    await outbox.keep(sam, [photo()]);
+    await outbox.sendAll('sam');
+    expect(await outbox.waitingFor('sam')).toMatchObject([{ isOnlyInMemory: true }]);
+  });
+
+  it('says no at once when there is no signal, because nothing would be left of it', async () => {
+    const { outbox } = withoutRoom();
+    const attempt = outbox.keep(sam, [photo()], { mustLast: true });
+    await expect(attempt).rejects.toBe(NO_ROOM);
   });
 });
 

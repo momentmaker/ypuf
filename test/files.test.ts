@@ -147,6 +147,51 @@ describe('uploading', () => {
     expect((await env.FILES.list()).objects).toHaveLength(before);
   });
 
+  it('never says that a file arrived when the room ran out on its way', async () => {
+    // #given
+    const { sam, call, upload } = await setUp();
+    await upload();
+    const { uploadUrl } = await call('create_upload', {
+      clusterId: sam.clusterId,
+      kind: 'receipt',
+      name: 'a.jpg',
+    });
+    const files = {
+      put: async (...args: Parameters<R2Bucket['put']>) => {
+        await env.DB.prepare('UPDATE files SET size_bytes = 5000000000 WHERE account_id = ?')
+          .bind(sam.id)
+          .run();
+        return env.FILES.put(...args);
+      },
+      delete: (id: string) => env.FILES.delete(id),
+    } as unknown as R2Bucket;
+    // #when
+    const attempt = sendFile(uploadUrl, JPEG, { tools: { files } });
+    // #then
+    expect(await errorCode(attempt)).toBe('limit_reached');
+  });
+
+  it('never says that a file arrived when the person lost their role on its way', async () => {
+    // #given
+    const { sam, call } = await setUp();
+    const { uploadUrl } = await call('create_upload', {
+      clusterId: sam.clusterId,
+      kind: 'receipt',
+      name: 'a.jpg',
+    });
+    const files = {
+      put: async (...args: Parameters<R2Bucket['put']>) => {
+        await env.DB.prepare("UPDATE memberships SET role = 'viewer' WHERE user_id = ?").bind(sam.id).run();
+        return env.FILES.put(...args);
+      },
+      delete: (id: string) => env.FILES.delete(id),
+    } as unknown as R2Bucket;
+    // #when
+    const attempt = sendFile(uploadUrl, JPEG, { tools: { files } });
+    // #then
+    expect(await errorCode(attempt)).toBe('not_found');
+  });
+
   it("refuses to attach to another person's expense", async () => {
     const { expense } = await setUp();
     const other = await setUp();

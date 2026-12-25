@@ -71,7 +71,10 @@ export function WaitingReceipts({ userId }: { userId: string }) {
             <span className="grow">
               <span className="name">{receipt.name}</span>
               <span className={receipt.problem ? 'late' : 'soft'}>
-                {receipt.problem ?? t`Waiting for a signal`}
+                {receipt.problem ??
+                  (receipt.isOnlyInMemory
+                    ? t`This device is full, so keep ypuf open until it’s sent`
+                    : t`Waiting for a signal`)}
               </span>
             </span>
             <Confirm

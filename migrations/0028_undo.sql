@@ -19,8 +19,11 @@ CREATE INDEX row_changes_change ON row_changes (change_id);
 
 CREATE TABLE undone_changes (
   change_id TEXT PRIMARY KEY REFERENCES activity_log (id) ON DELETE CASCADE,
+  -- The same for everything that was taken back at once.
+  undo_id TEXT NOT NULL,
   undone_at TEXT NOT NULL
 );
+CREATE INDEX undone_changes_undo ON undone_changes (undo_id);
 
 -- From scripts/undo-triggers.ts. A migration that adds a column to one of these tables needs new ones for it.
 DROP TRIGGER IF EXISTS owners_insert_noted;

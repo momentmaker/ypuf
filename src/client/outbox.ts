@@ -14,6 +14,8 @@ export interface WaitingReceipt {
   tries: number;
   /** Why ypuf won't take it. Null while it only waits. */
   problem: string | null;
+  /** This device had no room for it, so it's gone when the page closes. */
+  isOnlyInMemory: boolean;
 }
 
 export interface OutboxServer {
@@ -22,23 +24,28 @@ export interface OutboxServer {
   send: (link: string, file: Blob) => Promise<unknown>;
 }
 
+interface Keeping {
+  /** Rather fails than keeps a receipt only until the page closes. */
+  mustLast?: boolean;
+}
+
 export interface Store {
   all: () => Promise<WaitingReceipt[]>;
   get: (id: string) => Promise<WaitingReceipt | undefined>;
   /** Keeps all of them, or none. */
-  putAll: (receipts: WaitingReceipt[]) => Promise<void>;
+  putAll: (receipts: WaitingReceipt[], how?: Keeping) => Promise<void>;
   /** Changes one in a single step. Does nothing when it's gone. */
   change: (id: string, update: (receipt: WaitingReceipt) => WaitingReceipt) => Promise<boolean>;
   remove: (id: string) => Promise<void>;
 }
 
-interface Owner {
+export interface Owner {
   userId: string;
   clusterId: string;
 }
 
 export interface Outbox {
-  keep: (owner: Owner, files: File[]) => Promise<void>;
+  keep: (owner: Owner, files: File[], how?: Keeping) => Promise<void>;
   waitingFor: (userId: string) => Promise<WaitingReceipt[]>;
   /** Stops when nobody answers. Never rejects over a receipt. */
   sendAll: (userId: string) => Promise<void>;
@@ -120,7 +127,7 @@ export function createOutbox({ store, server, alone = (work) => work() }: Outbox
   return {
     waitingFor,
     sendAll: (userId) => alone(() => sendEach(userId)),
-    async keep({ userId, clusterId }, files) {
+    async keep({ userId, clusterId }, files, how) {
       const start = Date.now();
       await store.putAll(
         files.map((file, i) => ({
@@ -133,7 +140,9 @@ export function createOutbox({ store, server, alone = (work) => work() }: Outbox
           link: null,
           tries: 0,
           problem: null,
+          isOnlyInMemory: false,
         })),
+        how,
       );
       tell();
     },
@@ -156,7 +165,35 @@ export function createOutbox({ store, server, alone = (work) => work() }: Outbox
   };
 }
 
-/** For a browser that won't let ypuf keep anything. Gone when the page closes. */
+/** For what a full device has no room for, or a browser that won't let ypuf keep anything. */
+export function orInMemory(device: Store): Store {
+  const memory = inMemory();
+  return {
+    async all() {
+      const kept = await device.all().catch((error: unknown) => {
+        console.error(error);
+        return [];
+      });
+      return [...kept, ...(await memory.all())];
+    },
+    get: async (id) => (await memory.get(id)) ?? device.get(id),
+    async putAll(receipts, how) {
+      try {
+        await device.putAll(receipts);
+      } catch (error) {
+        if (how?.mustLast) throw error;
+        await memory.putAll(receipts.map((receipt) => ({ ...receipt, isOnlyInMemory: true })));
+      }
+    },
+    change: async (id, update) => (await memory.change(id, update)) || device.change(id, update),
+    async remove(id) {
+      if (await memory.get(id)) await memory.remove(id);
+      else await device.remove(id);
+    },
+  };
+}
+
+/** Gone when the page closes. */
 export function inMemory(): Store {
   const receipts = new Map<string, WaitingReceipt>();
   return {

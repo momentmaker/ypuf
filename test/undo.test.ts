@@ -329,31 +329,57 @@ describe('names that only one thing can have', () => {
   });
 });
 
+/** Runs `meanwhile` between what an undo reads and what it writes. */
+function interruptedBy(meanwhile: () => Promise<unknown>): D1Database {
+  let hasRun = false;
+  return new Proxy(env.DB, {
+    get(target, name) {
+      const value = Reflect.get(target, name);
+      if (name !== 'batch') return typeof value === 'function' ? value.bind(target) : value;
+      return async (statements: D1PreparedStatement[]) => {
+        const results = await env.DB.batch(statements);
+        if (!hasRun && statements.length > NOTED_TABLES.length) {
+          hasRun = true;
+          await meanwhile();
+        }
+        return results;
+      };
+    },
+  });
+}
+
 describe('a change at the same moment', () => {
+  it('leaves everything alone after another undo of the same thing, and what was saved since', async () => {
+    // #given
+    const { sam, claude, spend, call, clusterId, changes, expenses } = await setUp();
+    const { id: older } = await spend({}, call);
+    await claude('update_expense', { expenseId: older, amount: '50.00' });
+    const { id: newer } = await spend({ vendor: 'Lowe’s' }, call);
+    await claude('update_expense', { expenseId: newer, amount: '70.00' });
+    const [last, first] = await changes();
+    const db = interruptedBy(async () => {
+      await call('undo_changes', { clusterId, changeIds: [last?.id] });
+      await call('update_expense', { expenseId: older, amount: '60.00' });
+    });
+    // #when
+    const attempt = asPerson(sam, { tools: { db } })('undo_changes', {
+      clusterId,
+      changeIds: [last?.id, first?.id],
+    });
+    // #then
+    expect(await errorMessage(attempt)).toBe('Something changed just now. Try again.');
+    expect((await expenses()).find(({ id }: { id: string }) => id === older).amount).toBe('60.00');
+  });
+
   it('wins, and the undo asks to try again', async () => {
     // #given
     const { sam, claude, spend, call, clusterId, changes, expenses } = await setUp();
     const { id: expenseId } = await spend({}, call);
     await claude('update_expense', { expenseId, amount: '50.00' });
     const [newest] = await changes();
-    // Somebody saves between what the undo reads and what it writes.
-    let hasSaved = false;
-    const racing = new Proxy(env.DB, {
-      get(target, name) {
-        const value = Reflect.get(target, name);
-        if (name !== 'batch') return typeof value === 'function' ? value.bind(target) : value;
-        return async (statements: D1PreparedStatement[]) => {
-          const results = await env.DB.batch(statements);
-          if (!hasSaved && statements.length > NOTED_TABLES.length) {
-            hasSaved = true;
-            await call('update_expense', { expenseId, amount: '60.00' });
-          }
-          return results;
-        };
-      },
-    });
+    const db = interruptedBy(() => call('update_expense', { expenseId, amount: '60.00' }));
     // #when
-    const attempt = asPerson(sam, { tools: { db: racing } })('undo_changes', {
+    const attempt = asPerson(sam, { tools: { db } })('undo_changes', {
       clusterId,
       changeIds: [newest?.id],
     });

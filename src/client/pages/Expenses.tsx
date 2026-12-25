@@ -91,6 +91,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
       (now) => {
         const next = new URLSearchParams(now);
         next.delete('add');
+        next.delete('expense');
         next.set('cluster', cluster.id);
         for (const [name, value] of Object.entries(filters)) {
           if (value) next.set(name, value);

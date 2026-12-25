@@ -2,9 +2,11 @@ import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
+import { ApiError } from '../api.ts';
 import { refresh, useAction } from '../data.ts';
 import { outbox } from '../device-outbox.ts';
 import { type Me, meIn } from '../me.ts';
+import type { Owner } from '../outbox.ts';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 
@@ -22,6 +24,18 @@ interface TakeReceiptsProps {
   whenNoSignal?: (isTaking: boolean) => void;
 }
 
+async function keepUntilLater(owner: Owner, files: File[]): Promise<void> {
+  try {
+    await outbox.keep(owner, files, { mustLast: true });
+  } catch (error) {
+    console.error(error);
+    throw new ApiError(
+      'limit_reached',
+      t`This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.`,
+    );
+  }
+}
+
 /** Keeps each receipt on this device first, so that no signal or a closed app can't lose it. */
 export function TakeReceipts({ me, className, onTaken, whenNoSignal }: TakeReceiptsProps) {
   const { userId, clusters } = me;
@@ -29,8 +43,10 @@ export function TakeReceipts({ me, className, onTaken, whenNoSignal }: TakeRecei
   const [taken, setTaken] = useState<File[]>([]);
   const send = useAction(
     async (files: File[], clusterId: string) => {
+      if (whenNoSignal) return keepUntilLater({ userId, clusterId }, files);
       await outbox.keep({ userId, clusterId }, files);
-      if (!whenNoSignal) await outbox.sendAll(userId);
+      // Once it's kept, taking it again would add it twice. The mailbox says what still waits.
+      await outbox.sendAll(userId).catch(console.error);
     },
     whenNoSignal ? async () => {} : refresh,
   );

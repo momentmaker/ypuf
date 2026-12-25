@@ -45,8 +45,9 @@ const WHY_KEPT: Record<WhyKept, string> = {
 
 /** Somebody may save while an undo is being worked out. Whatever they do adds a line to the log. */
 const NOTHING_NEW = '(SELECT max(rowid) FROM activity_log WHERE cluster_id = ?2) = ?3';
-/** That the first statement went through. */
-const IS_DONE = 'EXISTS (SELECT 1 FROM undone_changes WHERE change_id = ?)';
+/** That the first statement of this very undo went through. Another one may have taken back the same thing. */
+const isDone = (placeholder: string) =>
+  `EXISTS (SELECT 1 FROM undone_changes WHERE undo_id = ${placeholder})`;
 
 /** Newest first, and only what can still be taken back. */
 async function findChanges(
@@ -102,14 +103,11 @@ async function loadRecords({
 /** Two rows can swap names, and then neither can have its old one back before the other gives it up. */
 const NAMED: NotedTable[] = ['units', 'expense_names'];
 
-/**
- * Rows point at each other in every direction, so the links are only checked once all of them are right. Nothing
- * happens unless `isDone` holds, which has one placeholder for `mark`.
- */
+/** Rows point at each other in every direction, so the links are only checked once all of them are right. */
 function statementsFor(
   { db, clusterId }: ClusterContext,
   { remove, put }: UndoPlan,
-  { isDone, mark }: { isDone: string; mark: string },
+  undoId: string,
 ): D1PreparedStatement[] {
   const byTable = (rows: UndoPlan['put']) =>
     [...Map.groupBy(rows, ({ table }) => table)].flatMap(([table, all]) =>
@@ -117,27 +115,29 @@ function statementsFor(
     );
   const isOneOf = (table: NotedTable) => {
     const isIt = keyColumns(table).map((column) => `${table}.${column} = value ->> '$.${column}'`);
-    return `cluster_id = ?1 AND ${isDone.replace('?', '?3')}
+    return `cluster_id = ?1 AND ${isDone('?3')}
       AND EXISTS (SELECT 1 FROM json_each(?2) WHERE ${isIt.join(' AND ')})`;
   };
   return [
     db.prepare('PRAGMA defer_foreign_keys = on'),
     ...byTable(remove).map(({ table, rows }) =>
-      db.prepare(`DELETE FROM ${table} WHERE ${isOneOf(table)}`).bind(clusterId, JSON.stringify(rows), mark),
+      db
+        .prepare(`DELETE FROM ${table} WHERE ${isOneOf(table)}`)
+        .bind(clusterId, JSON.stringify(rows), undoId),
     ),
     ...byTable(put)
       .filter(({ table }) => NAMED.includes(table))
       .map(({ table, rows }) =>
         db
           .prepare(`UPDATE ${table} SET name = 'undo ' || id WHERE ${isOneOf(table)}`)
-          .bind(clusterId, JSON.stringify(rows), mark),
+          .bind(clusterId, JSON.stringify(rows), undoId),
       ),
     ...byTable(put).map(({ table, rows }) => {
       const keys = keyColumns(table);
       const others = Object.keys(rows[0] ?? {}).filter((column) => !keys.includes(column));
       const replace = others.map((column) => `${column} = excluded.${column}`).join(', ');
-      const where = `${isDone.replace('?', '?2')} ON CONFLICT (${keys.join(', ')}) DO UPDATE SET ${replace}`;
-      return insertMany(db, table, rows, where, [mark]);
+      const where = `${isDone('?2')} ON CONFLICT (${keys.join(', ')}) DO UPDATE SET ${replace}`;
+      return insertMany(db, table, rows, where, [undoId]);
     }),
   ];
 }
@@ -188,20 +188,24 @@ export const aiChangeOperations = [
       const plan = planUndo(changes, records);
       const [firstKept] = plan.kept;
       if (plan.undone.length === 0 && firstKept) throw new AppError('conflict', WHY_KEPT[firstKept.why]);
-      const [mark = ''] = plan.undone;
+      const undoId = crypto.randomUUID();
       const undoneAt = ctx.now.toISOString();
-      const done = plan.undone.map((changeId) => ({ change_id: changeId, undone_at: undoneAt }));
+      const done = plan.undone.map((changeId) => ({
+        change_id: changeId,
+        undo_id: undoId,
+        undone_at: undoneAt,
+      }));
       const [only, ...others] = changes.filter((change) => plan.undone.includes(change.id));
       const summaryOf = new Map(changes.map((change) => [change.id, change.summary]));
       return {
         statements: [
           insertMany(ctx.db, 'undone_changes', done, NOTHING_NEW, [ctx.clusterId, lastLine]),
-          ...statementsFor(ctx, plan, { isDone: IS_DONE, mark }),
+          ...statementsFor(ctx, plan, undoId),
           ctx.db
             .prepare(
-              `DELETE FROM row_changes WHERE change_id IN (SELECT value FROM json_each(?)) AND ${IS_DONE}`,
+              `DELETE FROM row_changes WHERE change_id IN (SELECT value FROM json_each(?1)) AND ${isDone('?2')}`,
             )
-            .bind(JSON.stringify(plan.undone), mark),
+            .bind(JSON.stringify(plan.undone), undoId),
         ],
         refused: new AppError('conflict', 'Something changed just now. Try again.'),
         summary:

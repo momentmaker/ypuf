@@ -70,6 +70,13 @@ const sameName = (one: string | null, other: string | null): boolean =>
 
 const isYearly = (bill: BillInSeries): boolean => isYearlyTax(bill) || bill.everyMonths === YEARLY;
 
+/** The one that has the same name, or else the only one there is. */
+function onlyOne<Item>(possible: Item[], hasSameName: (item: Item) => boolean): Item | undefined {
+  const same = possible.filter(hasSameName);
+  const [only, ...others] = same.length > 0 ? same : possible;
+  return others.length === 0 ? only : undefined;
+}
+
 /** What a yearly bill cost the year before ypuf had it as a bill. Undefined when it could be more than one thing. */
 function yearBefore(first: BillInSeries, books: PaidWithoutBill[]): PaidWithoutBill | undefined {
   const from = monthsAfter(first.dueOn, -YEARLY - MONTHS_OFF);
@@ -82,20 +89,20 @@ function yearBefore(first: BillInSeries, books: PaidWithoutBill[]): PaidWithoutB
       spentOn <= to &&
       (vendor === null || first.vendor === null || sameName(vendor, first.vendor)),
   );
-  const same = possible.filter(({ vendor }) => sameName(vendor, first.vendor));
-  const [only, ...others] = same.length > 0 ? same : possible;
-  return others.length === 0 ? only : undefined;
+  return onlyOne(possible, ({ vendor }) => sameName(vendor, first.vendor));
 }
 
-/** By the id of the first bill of a series. An expense that fits two of them says nothing about either. */
+/** By the id of the first bill of a series. An expense that fits two of them equally well says nothing about either. */
 function yearsBefore(allSeries: BillInSeries[][], books: PaidWithoutBill[]): Map<string, PaidWithoutBill> {
   const found = allSeries.flatMap(([first]) => {
     const expense = first && isYearly(first) ? yearBefore(first, books) : undefined;
-    return first && expense ? [{ billId: first.id, expense }] : [];
+    return first && expense ? [{ first, expense }] : [];
   });
-  const uses = Map.groupBy(found, ({ expense }) => expense.id);
   return new Map(
-    found.flatMap(({ billId, expense }) => (uses.get(expense.id)?.length === 1 ? [[billId, expense]] : [])),
+    [...Map.groupBy(found, ({ expense }) => expense.id).values()].flatMap((claims) => {
+      const claim = onlyOne(claims, ({ first, expense }) => sameName(first.vendor, expense.vendor));
+      return claim ? [[claim.first.id, claim.expense]] : [];
+    }),
   );
 }
 

@@ -1200,6 +1200,9 @@ export const zh: Dictionary = {
     'ypuf isn’t answering. Your signal may be weak.': 'ypuf 没有回应。可能是信号太弱。',
     '{0} on this device. They go up once there’s a signal.': '这台设备上有 {0}。有信号了会自己上传。',
     'Only on this device so far': '还只在这台设备上',
+    'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
+      '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',
+    'This device is full, so keep ypuf open until it’s sent': '这台设备满了，上传完之前请别关掉 ypuf',
     'Take back one thing, or everything from a visit. What you changed since stays, and so does what you said yes to, such as a booked repair. After {0} days it’s too late.':
       '可以撤销一件事，也可以撤销一次来访做的所有事。你之后改过的会保留，你点头同意过的也会保留，比如预约好的维修。过了 {0} 天就不能撤销了。',
     'Nothing yet. {0}, and what it does shows up here.': '还没有。{0}，它做的事就会出现在这里。',

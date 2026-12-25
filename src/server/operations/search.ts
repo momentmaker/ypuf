@@ -18,8 +18,8 @@ const dollarsOf = (cents: string): string => `printf('%.2f', ${cents} / 100.0)`;
 const tenants = (field: string): string =>
   `(SELECT group_concat(value ->> '$.${field}', ', ') FROM json_each(l.tenants_json))`;
 /** So that 5125550110 finds (512) 555-0110. */
-const digitsOf = (phone: string): string =>
-  ["'('", "')'", "'-'", "' '"].reduce((column, mark) => `replace(${column}, ${mark}, '')`, phone);
+const withoutMarks = (text: string): string =>
+  ['(', ')', '-', ' ', '.', '+'].reduce((column, mark) => `replace(${column}, '${mark}', '')`, text);
 const NAME_OF_PLACE = 'COALESCE(p.nickname, p.street)';
 
 /** Each has the columns of FoundRow, `text` to look through, and `newest` to sort by. */
@@ -33,7 +33,7 @@ const SOURCES: Record<FoundKind, string> = {
     SELECT l.id, l.cluster_id AS clusterId, l.property_id AS propertyId, ${tenants('name')} AS title,
            json_array(u.name, ${tenants('phone')}, ${tenants('email')}) AS detailsJson, ${NAME_OF_PLACE} AS place,
            l.starts_on AS "on", NULL AS cents,
-           ${words(tenants('name'), tenants('phone'), digitsOf(tenants('phone')), tenants('email'), 'u.name', NAME_OF_PLACE, 'l.notes')} AS text,
+           ${words(tenants('name'), tenants('phone'), withoutMarks(tenants('phone')), tenants('email'), 'u.name', NAME_OF_PLACE, 'l.notes')} AS text,
            l.starts_on AS newest
     FROM leases l JOIN properties p ON p.id = l.property_id LEFT JOIN units u ON u.id = l.unit_id`,
   expense: `
@@ -58,7 +58,7 @@ const SOURCES: Record<FoundKind, string> = {
   vendor: `
     SELECT v.id, v.cluster_id AS clusterId, NULL AS propertyId, v.name AS title,
            json_array(v.phone, v.email) AS detailsJson, NULL AS place, NULL AS "on", NULL AS cents,
-           ${words('v.name', "replace(v.trade, '_', ' ')", 'v.phone', digitsOf('v.phone'), 'v.email', 'v.notes')} AS text,
+           ${words('v.name', "replace(v.trade, '_', ' ')", 'v.phone', withoutMarks('v.phone'), 'v.email', 'v.notes')} AS text,
            v.created_at AS newest
     FROM vendors v`,
   listing: `
@@ -76,18 +76,22 @@ const SOURCES: Record<FoundKind, string> = {
 
 const AMOUNT = /^\$?\d[\d,]*(\.\d{1,2})?$/;
 
-/** Seven digits or more, with whatever people put between them. */
-const PHONE = /^[+(]?\d[\d\s().-]{5,}\d$/;
-const DAY = /^\d{4}-\d\d-\d\d$/;
-
-/** The database only knows the small letters of English. Amounts and phone numbers are looked for the way they are kept. */
-function toLookFor(query: string): string[] {
-  const isPhone = PHONE.test(query) && !DAY.test(query) && !AMOUNT.test(query);
-  if (isPhone) return [query.replace(/\D/g, '')];
+/** The database only knows the small letters of English. Amounts are looked for the way they are kept. */
+function wordsOf(query: string): string[] {
   return query
     .split(/\s+/)
     .map((word) => (AMOUNT.test(word) ? word.replace(/[$,]/g, '') : word))
     .map((word) => word.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()));
+}
+
+const COUNTRY = /^1(?=\d{10}$)/;
+const SHORTEST_PHONE = 7;
+
+/** What could be a phone number, however it's written. The country's 1 is often left out where it's kept. */
+function phoneIn(query: string): string | null {
+  if (!/^[\d\s().+-]+$/.test(query)) return null;
+  const digits = query.replace(/\D/g, '').replace(COUNTRY, '');
+  return digits.length >= SHORTEST_PHONE ? digits : null;
 }
 
 const LONGEST_DETAIL = 140;
@@ -114,17 +118,18 @@ export const searchOperation = accountRead({
     'Find anything by a few words: rentals, tenants, expenses, open bills, repairs, vendors, listings, and papers, across every cluster this person is in. Every word has to be there, in any order. It takes parts of words, amounts such as "86.42", and days such as "2026-06-15".',
   input: z.strictObject({ query: z.string().trim().min(2, 'Type at least two letters.').max(100) }),
   async read({ db, actor }, { query }): Promise<SearchResult> {
-    const wanted = JSON.stringify(toLookFor(query));
+    const [wanted, phone] = [JSON.stringify(wordsOf(query)), phoneIn(query)];
     const results = await db.batch<FoundRow>(
       FOUND_KINDS.map((kind) =>
         db
           .prepare(
             `SELECT id, clusterId, propertyId, title, detailsJson, place, "on", cents FROM (${SOURCES[kind]})
              WHERE clusterId IN (SELECT cluster_id FROM memberships WHERE user_id = ?1)
-               AND NOT EXISTS (SELECT 1 FROM json_each(?2) WHERE instr(lower(text), value) = 0)
+               AND (NOT EXISTS (SELECT 1 FROM json_each(?2) WHERE instr(lower(text), value) = 0)
+                 OR instr(${withoutMarks('text')}, ?4) > 0)
              ORDER BY newest DESC LIMIT ?3`,
           )
-          .bind(actor.userId, wanted, MOST_OF_A_KIND + 1),
+          .bind(actor.userId, wanted, MOST_OF_A_KIND + 1, phone),
       ),
     );
     const rowsOf = (i: number) => results[i]?.results ?? [];

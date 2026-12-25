@@ -90,7 +90,7 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
 export function sendFile(
   uploadUrl: string,
   bytes: Uint8Array<ArrayBuffer>,
-  options: { now?: Date; vars?: Vars } = {},
+  options: CallOptions = {},
 ): Promise<StoredFile> {
   const token = uploadUrl.split('/').at(-1) ?? '';
   const { actor: _, ...base } = contextFor(
@@ -98,7 +98,7 @@ export function sendFile(
     options.now,
     options.vars,
   );
-  return receiveUpload(base, token, new Response(bytes).body);
+  return receiveUpload({ ...base, ...options.tools }, token, new Response(bytes).body);
 }
 
 function callAs(actor: Actor, { now, vars, tools }: CallOptions): Caller {

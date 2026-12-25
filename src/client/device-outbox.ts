@@ -1,5 +1,5 @@
 import { ApiError, askForUpload, sendTo } from './api.ts';
-import { createOutbox, inMemory, type Store, type WaitingReceipt } from './outbox.ts';
+import { createOutbox, orInMemory, type Store, type WaitingReceipt } from './outbox.ts';
 
 const DATABASE = 'ypuf';
 const RECEIPTS = 'receipts';
@@ -17,7 +17,7 @@ const landed = (transaction: IDBTransaction): Promise<void> =>
     transaction.onabort = () => reject(transaction.error);
   });
 
-function openDatabase(): Promise<IDBDatabase> {
+async function openDatabase(): Promise<IDBDatabase> {
   const request = indexedDB.open(DATABASE, 1);
   request.onupgradeneeded = () => request.result.createObjectStore(RECEIPTS, { keyPath: 'id' });
   return finished(request);
@@ -25,16 +25,19 @@ function openDatabase(): Promise<IDBDatabase> {
 
 /** Stays on this device until it's sent, even when the page or the phone is closed. */
 function onDevice(): Store {
-  let opened = openDatabase();
+  let opened: Promise<IDBDatabase> | undefined;
 
   async function using<Result>(
     mode: IDBTransactionMode,
     work: (receipts: IDBObjectStore) => Promise<Result>,
   ): Promise<Result> {
-    const start = async () => (await opened).transaction(RECEIPTS, mode);
+    const start = async () => {
+      opened ??= openDatabase();
+      return (await opened).transaction(RECEIPTS, mode);
+    };
     // iPhones drop the connection of an app that was in the background for a while.
     const transaction = await start().catch(() => {
-      opened = openDatabase();
+      opened = undefined;
       return start();
     });
     const hasLanded = landed(transaction);
@@ -68,7 +71,7 @@ const SLOWEST_BYTES_PER_MS = 20;
 const MS_TO_SEND_ANYTHING = 60_000;
 
 export const outbox = createOutbox({
-  store: 'indexedDB' in window ? onDevice() : inMemory(),
+  store: orInMemory(onDevice()),
   server: {
     async ask({ clusterId, name, file }) {
       const about = { name, size: file.size };
