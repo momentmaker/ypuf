@@ -5,6 +5,7 @@ import type { Earnings } from '../shared/earnings.ts';
 import type { Equipment, RepairDetail } from '../shared/equipment.ts';
 import type { Home } from '../shared/home.ts';
 import type { DueMessage, HouseRules } from '../shared/house-rules.ts';
+import type { OwnPaper, OwnPaperDetail } from '../shared/own-papers.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
 import type { PaperShelf, WrittenPaper } from '../shared/papers/shelf.ts';
 import type { PlaybookListing } from '../shared/playbook.ts';
@@ -86,6 +87,8 @@ export interface Reads {
   get_lease: LeaseDetail;
   compare_rent: RentAdvice;
   list_papers: PaperShelf;
+  list_own_papers: OwnPaper[];
+  get_own_paper: OwnPaperDetail;
   list_signings: Signing[];
   get_signing: SigningDetail;
   write_paper: WrittenPaper;
@@ -296,6 +299,8 @@ export const paperLink = {
   read: (token: string) => send<PaperToSign>(toSign(token), {}),
   sign: (token: string, signature: Signature) => postJson<PaperToSign>(toSign(token), signature),
   decline: (token: string, reason: string) => postJson<PaperToSign>(`${toSign(token)}/no`, { reason }),
+  /** The owner's own PDF, the way everyone reads it before they sign. */
+  sentPdf: (token: string) => `${toSign(token)}/sent.pdf`,
   pdf: (token: string) => `${toSign(token)}/paper.pdf`,
 };
 

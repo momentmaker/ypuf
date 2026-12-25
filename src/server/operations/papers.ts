@@ -185,12 +185,13 @@ async function savedAnswers({ db, clusterId }: ClusterContext, paper: PaperId): 
 
 export async function factsAbout(
   ctx: ClusterContext,
-  paper: PaperId,
+  /** Null for the owner's own, which works in any state. */
+  paper: PaperId | null,
   about: About,
   today: string,
 ): Promise<PaperFacts> {
   const [saved, me, account] = await Promise.all([
-    savedAnswers(ctx, paper),
+    paper === null ? {} : savedAnswers(ctx, paper),
     senderOf(ctx),
     ctx.db.prepare('SELECT email FROM "user" WHERE id = ?').bind(ctx.actor.userId).first<string>('email'),
   ]);
@@ -205,7 +206,7 @@ export async function factsAbout(
   const propertyId = lease?.propertyId ?? about.propertyId;
   if (propertyId === undefined) return blank;
   const place = await findPlace(ctx, propertyId, lease ? lease.unitId : (about.unitId ?? null));
-  if (place.state !== STATE) {
+  if (paper !== null && place.state !== STATE) {
     throw new AppError(
       'invalid_input',
       'These papers are written for Texas. For a rental in another state, use your own.',
@@ -321,7 +322,7 @@ export const paperOperations = [
   clusterChange({
     name: 'save_usual_answers',
     description:
-      'Keep what the owner answers on every paper of a kind, such as how rent is paid or the pet rules, so that the next one starts with it. It replaces what was kept for that paper. write_paper marks the questions that this works for with isForAll. Leave the answers empty to forget them.',
+      'Keep what the owner answers on every paper of a kind, so that the next one starts with it. Such as how rent is paid, or the pet rules. It replaces what was kept for that paper. write_paper marks the questions that this works for with isForAll. Leave the answers empty to forget them.',
     input: z.strictObject({ clusterId: id, paper: z.enum(PAPER_IDS), answers }),
     role: 'manager',
     findCluster: async (_, input) => input.clusterId,

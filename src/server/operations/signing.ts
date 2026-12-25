@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { MS_PER_DAY } from '../../shared/dates.ts';
-import { listOf } from '../../shared/format.ts';
 import type { PageNeed } from '../../shared/home.ts';
 import { AMOUNT_PATTERN, fromCents, toCents } from '../../shared/money.ts';
 import { answersFor, writePaper } from '../../shared/papers/index.ts';
@@ -11,6 +9,7 @@ import {
   SIGNABLE,
   SIGNING_LIFETIME_DAYS,
   type SignablePaper,
+  type SignedPaper,
   type Signing,
   type SigningDetail,
   signersOf,
@@ -23,6 +22,7 @@ import {
   expiryFrom,
   loadSigning,
   moveOn,
+  nameFor,
   presentSigning,
   type RenewalTerms,
   requireDrawable,
@@ -38,32 +38,20 @@ import { id } from './fields.ts';
 import { dayFor, findLease } from './leases.ts';
 import { MINE, type NeedSource } from './needs.ts';
 import { answers, factsAbout, requireAgreement } from './papers.ts';
+import {
+  aDayBefore,
+  forgetSending,
+  SENDS_A_DAY,
+  SENT_LATELY,
+  sameName,
+  sendOut,
+  tooMany,
+  withEmails,
+} from './sending.ts';
 import { clusterOf } from './sql.ts';
 
 /** Enough for a whole building that renews at once. It keeps ypuf from being useful for spam. */
-/** Enough for twenty rentals. Together they keep ypuf from being useful for spam. */
-const SENDS_A_DAY = 20;
-const MOST_SIGNERS = 10;
-
-/** Papers that somebody sent since ?2, also again. ?1 is who. */
-const SENT_LATELY = `
-  (SELECT count(*) FROM activity_log
-   WHERE user_id = ?1 AND created_at > ?2 AND operation IN ('send_for_signing', 'send_signing_again'))`;
-
-const tooMany = () =>
-  new AppError('limit_reached', `ypuf sends up to ${SENDS_A_DAY} papers a day to be signed. Try tomorrow.`);
-
-/** When no email went out, it isn't in the log and doesn't count toward the limit. */
-async function forgetSending(ctx: ClusterContext, operation: string, signingId: string): Promise<void> {
-  await ctx.db
-    .prepare('DELETE FROM activity_log WHERE operation = ? AND target_id = ? AND created_at = ?')
-    .bind(operation, signingId, ctx.now.toISOString())
-    .run();
-}
-
-const aDayBefore = (now: Date): string => new Date(now.getTime() - MS_PER_DAY).toISOString();
-
-const emails = z
+export const emails = z
   .record(z.string().max(200), z.union([z.email().max(200), z.literal('')]))
   .describe('The email address for each name on a line to sign. A landlord without one signs in ypuf.');
 
@@ -82,11 +70,10 @@ async function requireSigning(ctx: ClusterContext, signingId: string) {
   return loaded;
 }
 
-const lower = (title: string): string => title.charAt(0).toLowerCase() + title.slice(1);
-
 interface NeedRow {
   id: string;
   propertyId: string;
+  paper: SignedPaper;
   title: string;
   status: Signing['status'];
   since: string;
@@ -99,7 +86,7 @@ export const signingNeeds: NeedSource = {
   statement: (ctx) =>
     ctx.db
       .prepare(
-        `SELECT s.id, s.property_id AS propertyId, s.title, s.status, s.expires_at <= ?2 AS isExpired,
+        `SELECT s.id, s.property_id AS propertyId, s.paper, s.title, s.status, s.expires_at <= ?2 AS isExpired,
                 COALESCE((SELECT max(signed_at) FROM signers WHERE signing_id = s.id), s.created_at) AS since,
                 (SELECT name FROM signers WHERE signing_id = s.id AND declined_at IS NOT NULL) AS declinedBy
          FROM signings s
@@ -113,24 +100,26 @@ export const signingNeeds: NeedSource = {
       )
       .bind(ctx.actor.userId, ctx.now.toISOString()),
   read: (rows) =>
-    (rows as NeedRow[]).map(({ id: signingId, propertyId, title, status, since, declinedBy, isExpired }) => {
-      const what =
-        status === 'declined'
-          ? `${declinedBy ?? 'Somebody'} said no to the ${lower(title)}`
-          : isExpired
-            ? `Not everyone signed the ${lower(title)} in time`
-            : `Your turn to sign the ${lower(title)}`;
-      return {
-        kind: 'signing',
-        id: signingId,
-        recordId: signingId,
-        propertyId,
-        title: what,
-        amount: null,
-        due: null,
-        since,
-      } satisfies PageNeed & { propertyId: string };
-    }),
+    (rows as NeedRow[]).map(
+      ({ id: signingId, propertyId, paper, title, status, since, declinedBy, isExpired }) => {
+        const what =
+          status === 'declined'
+            ? `${declinedBy ?? 'Somebody'} said no to ${nameFor({ paper, title })}`
+            : isExpired
+              ? `Not everyone signed ${nameFor({ paper, title })} in time`
+              : `Your turn to sign ${nameFor({ paper, title })}`;
+        return {
+          kind: 'signing',
+          id: signingId,
+          recordId: signingId,
+          propertyId,
+          title: what,
+          amount: null,
+          due: null,
+          since,
+        } satisfies PageNeed & { propertyId: string };
+      },
+    ),
 };
 
 const signingInput = z.strictObject({
@@ -179,27 +168,8 @@ export const signingOperations = [
       if (paper !== 'pets' && !isRent(all)) {
         throw new AppError('invalid_input', 'The rent has to be more than zero.');
       }
-      if (hasNamesakes(content)) {
-        throw new AppError(
-          'invalid_input',
-          'Two people on the paper have the same name. Tell them apart, such as with “Jr.” or a middle name.',
-        );
-      }
-      const people = signersOf(content).map((person) => ({
-        ...person,
-        id: crypto.randomUUID(),
-        email: addresses[person.name] || null,
-      }));
-      if (people.length > MOST_SIGNERS) {
-        throw new AppError('invalid_input', `Up to ${MOST_SIGNERS} people can sign a paper on a screen.`);
-      }
-      if (people.some(({ role, email }) => role === 'Tenant' && email === null)) {
-        throw new AppError(
-          'invalid_input',
-          'Every tenant needs an email address, because the link goes there.',
-        );
-      }
-      const signingId = crypto.randomUUID();
+      if (hasNamesakes(content)) throw sameName();
+      const signers = withEmails(signersOf(content), addresses);
       const now = ctx.now.toISOString();
       const lasts = expiryFrom(ctx.now, SIGNING_LIFETIME_DAYS);
       const expiresAt = all.signBy && endOfDay(all.signBy) < lasts ? endOfDay(all.signBy) : lasts;
@@ -215,65 +185,16 @@ export const signingOperations = [
       }
       const terms = termsOf(paper, all);
       if (terms !== null && leaseId !== undefined) await requireRenewable(ctx, leaseId, terms);
-      const tenants = people.filter(({ role }) => role === 'Tenant');
-      const links: { name: string; link: string }[] = [];
-      return {
-        statements: [
-          ctx.db
-            .prepare(
-              `INSERT INTO signings (id, cluster_id, property_id, lease_id, paper, title, paper_json, terms_json, status,
-                                     created_by, created_at, expires_at)
-               SELECT ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'out', ?1, ?11, ?12
-               WHERE ${SENT_LATELY} < ${SENDS_A_DAY}`,
-            )
-            .bind(
-              ctx.actor.userId,
-              aDayBefore(ctx.now),
-              signingId,
-              ctx.clusterId,
-              place,
-              leaseId ?? null,
-              paper,
-              content.title,
-              JSON.stringify(content),
-              terms && JSON.stringify(terms),
-              now,
-              expiresAt,
-            ),
-          ...people.map((person, position) =>
-            ctx.db
-              .prepare(
-                `INSERT INTO signers (id, signing_id, cluster_id, position, role, name, email)
-                 SELECT ?1, id, cluster_id, ?2, ?3, ?4, ?5 FROM signings WHERE id = ?6`,
-              )
-              .bind(person.id, position, person.role, person.name, person.email, signingId),
-          ),
-        ],
-        refused: tooMany(),
-        summary: `Send the ${lower(content.title)} to ${listOf(tenants.map(({ name }) => name))} to sign`,
-        targetId: signingId,
-        async afterwards() {
-          const { signing, signers } = await loadSigning(ctx.db, signingId);
-          try {
-            for (const tenant of signers.filter(({ role }) => role === 'Tenant')) {
-              links.push({ name: tenant.name, link: await sendLink(ctx, signing, tenant) });
-            }
-          } catch (error) {
-            console.error('A link to sign did not go out', error instanceof Error ? error.name : 'unknown');
-            await ctx.db
-              .prepare("UPDATE signings SET status = 'taken_back' WHERE id = ?")
-              .bind(signingId)
-              .run();
-            if (links.length === 0) await forgetSending(ctx, 'send_for_signing', signingId);
-            throw new AppError(
-              'unavailable',
-              'The email didn’t go out, so nobody can sign it. Try again later.',
-            );
-          }
-        },
-        // A demo sends no email, so whoever looks around can open a tenant's link from the page.
-        result: { id: signingId, ...(ctx.settings.isDemo && { links }) },
-      };
+      return sendOut(ctx, {
+        operation: 'send_for_signing',
+        paper,
+        content,
+        signers,
+        propertyId: place,
+        leaseId: leaseId ?? null,
+        terms,
+        expiresAt,
+      });
     },
   }),
 
@@ -298,7 +219,7 @@ export const signingOperations = [
         .all<Parameters<typeof presentSigning>[0]['signers'][number]>();
       return found.map((signing) => {
         const signers = people.filter(({ signingId }) => signingId === signing.id);
-        const { content: _, ...rest } = presentSigning({ signing, signers });
+        const { content: _, own: __, ...rest } = presentSigning({ signing, signers });
         return rest;
       });
     },
@@ -338,7 +259,7 @@ export const signingOperations = [
           'conflict',
           'This can’t be signed right now. Reload the page to see where it stands.',
         ),
-        summary: `Sign the ${lower(signing.title)} as ${me.name}`,
+        summary: `Sign ${nameFor(signing)} as ${me.name}`,
         targetId: signingId,
         afterwards: () => moveOn(ctx, signingId),
         result: { id: signingId },
@@ -381,7 +302,7 @@ export const signingOperations = [
           (lately ?? 0) < SENDS_A_DAY
             ? new AppError('conflict', 'They signed already, or it isn’t their turn.')
             : tooMany(),
-        summary: `Send the ${lower(signing.title)} to ${signer.name} again, at ${to}`,
+        summary: `Send ${nameFor(signing)} to ${signer.name} again, at ${to}`,
         targetId: signingId,
         async afterwards() {
           try {
@@ -421,7 +342,7 @@ export const signingOperations = [
             .bind(signingId, ctx.clusterId),
         ],
         refused: new AppError('conflict', 'Everyone has signed this already.'),
-        summary: `Take back the ${lower(signing.title)}`,
+        summary: `Take back ${nameFor(signing)}`,
         targetId: signingId,
         result: { id: signingId },
       };

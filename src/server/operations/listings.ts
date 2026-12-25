@@ -272,7 +272,7 @@ export const listingOperations = [
   clusterRead({
     name: 'get_listing',
     description:
-      'Get one listing: its wording and facts, photos in order, where it is posted, what is missing (gaps), and wording that can break fair housing rules.',
+      'Get one listing, and what is missing before it can go up. It has the wording and facts, photos in order, where it is posted, what is missing (gaps), and wording that can break fair housing rules.',
     input: z.strictObject({ listingId: id }),
     role: 'viewer',
     findCluster: (db, input) => clusterOf(db, 'listings', input.listingId),

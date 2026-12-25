@@ -144,10 +144,11 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
 
   const equipment = rows.get('equipment') ?? [];
   const signings = rows.get('signings') ?? [];
+  const ownPapers = rows.get('own_papers') ?? [];
   const photos = rows.get('listing_photos') ?? [];
   const files = filesToCome(
     rows.get('files') ?? [],
-    { photos, equipment, signings },
+    { photos, equipment, signings, ownPapers },
     {
       folder: input.folder,
       accountId: actor.userId,
@@ -157,7 +158,11 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
   rows.delete('listing_photos');
   const isComing = new Set(files.map((file) => file.id));
   for (const thing of equipment) if (isComing.has(thing.photo_id ?? null)) thing.photo_id = null;
-  for (const signing of signings) if (isComing.has(signing.file_id ?? null)) signing.file_id = null;
+  for (const signing of signings) {
+    if (isComing.has(signing.file_id ?? null)) signing.file_id = null;
+    if (isComing.has(signing.sent_file_id ?? null)) signing.sent_file_id = null;
+  }
+  for (const paper of ownPapers) if (isComing.has(paper.file_id ?? null)) paper.file_id = null;
 
   const stickers = await withCodes(ctx, rows.get('stickers') ?? []);
   rows.set(
@@ -275,12 +280,19 @@ async function withCodes(
 
 function filesToCome(
   files: Row[],
-  { photos, equipment, signings }: Record<'photos' | 'equipment' | 'signings', Row[]>,
+  {
+    photos,
+    equipment,
+    signings,
+    ownPapers,
+  }: Record<'photos' | 'equipment' | 'signings' | 'ownPapers', Row[]>,
   { folder, accountId }: { folder: string | null; accountId: string },
 ): Row[] {
   const listings = Map.groupBy(photos, (photo) => photo.file_id);
   const things = Map.groupBy(equipment, (thing) => thing.photo_id);
   const papers = new Map(signings.map((signing) => [signing.file_id, signing.id]));
+  const sent = new Map(signings.map((signing) => [signing.sent_file_id, signing.id]));
+  const own = new Map(ownPapers.map((paper) => [paper.file_id, paper.id]));
   return files.map((file) => ({
     folder,
     ...file,
@@ -290,6 +302,8 @@ function filesToCome(
     ),
     equipment_json: JSON.stringify((things.get(file.id ?? null) ?? []).map((thing) => thing.id)),
     signing_id: papers.get(file.id ?? null) ?? null,
+    sent_signing_id: sent.get(file.id ?? null) ?? null,
+    own_paper_id: own.get(file.id ?? null) ?? null,
   }));
 }
 

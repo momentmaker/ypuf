@@ -89,7 +89,7 @@ export async function wasWarned({ db }: ClusterContext, leaseId: string, freeze:
 export const weatherOperation = accountRead({
   name: 'get_weather',
   description:
-    'The weather at the rentals now, and whether a hard freeze is coming in the next three days: four hours or more at 28 °F or less, which bursts pipes in Texas. When one is, it also lists who lives there, their phone numbers and email addresses, and who was already told. To tell them, write draft_usual_message about the freeze for each lease, and then send_message or text_message. From the National Weather Service. Rentals without a forecast are left out.',
+    'The weather at the rentals now, and whether a hard freeze is coming in the next three days. A hard freeze is four hours or more at 28 °F or less, which bursts pipes in Texas. When one is, it also lists who lives there, their phone numbers and email addresses, and who was already told. To tell them, write draft_usual_message about the freeze for each lease, and then send_message or text_message. From the National Weather Service. Rentals without a forecast are left out.',
   input: z.strictObject({}),
   async read(ctx): Promise<LocalWeather[]> {
     const { results } = await ctx.db

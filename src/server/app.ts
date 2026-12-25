@@ -29,7 +29,14 @@ import { operations } from './operations/index.ts';
 import { askForReminder, confirmReminder, dropReminder } from './reminders.ts';
 import { fetchFileToCome, receiveFileToCome } from './restore/files.ts';
 import { readSettings } from './settings.ts';
-import { declineByLink, originOf, readPaperToSign, readSignedPaper, signByLink } from './signing.ts';
+import {
+  declineByLink,
+  originOf,
+  readPaperToSign,
+  readSentPaper,
+  readSignedPaper,
+  signByLink,
+} from './signing.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { taxPack } from './tax-pack/pack.ts';
 import { checkAddress } from './taxes/public-check.ts';
@@ -334,6 +341,13 @@ export function createApp(dependencies: AppDependencies) {
       ),
     ),
   );
+
+  app.get('/api/sign/:token/sent.pdf', async (c) => {
+    const body = await readSentPaper(baseContext(c.env, dependencies), c.req.param('token'));
+    return new Response(body, {
+      headers: { 'content-type': 'application/pdf', 'cache-control': 'private, no-store' },
+    });
+  });
 
   app.get('/api/sign/:token/paper.pdf', async (c) => {
     const { body, name } = await readSignedPaper(baseContext(c.env, dependencies), c.req.param('token'));

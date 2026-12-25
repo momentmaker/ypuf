@@ -103,7 +103,13 @@ type ScopedTable =
   | 'rent_entries'
   | 'messages'
   | 'signings'
+  | 'own_papers'
   | 'protests';
+
+/** Not the PDFs that papers are made from, which have a place of their own. */
+export const isOnShow = (file: string): string =>
+  `NOT EXISTS (SELECT 1 FROM own_papers WHERE file_id = ${file}.id)
+   AND NOT EXISTS (SELECT 1 FROM signings WHERE sent_file_id = ${file}.id)`;
 
 export async function clusterOf(db: D1Database, table: ScopedTable, id: string): Promise<string | null> {
   const row = await db

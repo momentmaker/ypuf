@@ -1,4 +1,5 @@
 import { monthsAfter } from '../../shared/dates.ts';
+import { type FactId, type Goes, PAGE_PARTS, type Place } from '../../shared/own-papers.ts';
 import { PAPER_TERMS_VERSION } from '../../shared/papers/index.ts';
 import type { ExpenseList } from '../../shared/records.ts';
 import { buyHomes, type Homes, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
@@ -28,6 +29,7 @@ export async function tellStory(stage: Stage): Promise<void> {
     bringInOldRecords(stage),
     askForRent(stage, leases),
     sendPetPaper(stage, leases),
+    keepHouseRules(stage),
     seeWhatOthersAsk(stage, leases),
   ]);
 }
@@ -136,6 +138,38 @@ async function sendPetPaper({ clusterId, landlord, signByLink }: Stage, { grace 
     emails: { 'Grace Lindgren': 'grace@example.com' },
   });
   await signByLink(links[0]?.link ?? '', { name: 'Grace Lindgren', strokes: GRACE }, 1);
+}
+
+/** A PDF of Sam's own, with everything in its place already. The numbers are points on a US Letter page. */
+async function keepHouseRules({ clusterId, landlord, addPicture }: Stage): Promise<void> {
+  const inParts = (points: number, all: number) => Math.round((points / all) * PAGE_PARTS);
+  const on = (x: number, line: number, w: number, h = 15): Place => ({
+    page: 0,
+    x: inParts(x, 612),
+    y: inParts(line - h + 1, 792),
+    w: inParts(w, 612),
+    h: inParts(h, 792),
+  });
+  const text = (fact: FactId | null, label = ''): Goes => ({ kind: 'text', fact, label });
+  const boxes: [Place, Goes][] = [
+    [on(146, 122, 400), text('address')],
+    [on(108, 148, 438), text('tenants')],
+    [on(94, 174, 160), text('startsOn')],
+    [on(166, 342, 90), text(null, 'Parking spaces')],
+    [on(382, 342, 164), text(null, 'Car, color, and plate')],
+    [on(64, 516, 10, 10), { kind: 'tick', label: 'They got the bins' }],
+    ...(['tenant1', 'tenant2', 'landlord1'] as const).flatMap((who, i): [Place, Goes][] => [
+      [on(64, 602 + i * 46, 270, 26), { kind: 'signature', who }],
+      [on(370, 602 + i * 46, 176), { kind: 'signed_on', who }],
+    ]),
+  ];
+  const fileId = await addPicture('house-rules.pdf', 'document', 'House rules and parking.pdf', {}, 40);
+  const name = 'House rules and parking';
+  const { id: ownPaperId } = await landlord(40)<{ id: string }>('add_own_paper', { clusterId, fileId, name });
+  await landlord(40)('save_own_paper', {
+    ownPaperId,
+    boxes: boxes.map(([place, goes], i) => ({ id: `box-${i + 1}`, ...place, goes })),
+  });
 }
 
 async function fillHouseBook({ day, landlord }: Stage, { properties, units }: Homes): Promise<void> {

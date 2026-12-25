@@ -43,6 +43,9 @@ export interface Fixture {
   pastLeaseId: string;
   /** In time for a new rent. */
   endingLeaseId: string;
+  ownPaperId: string;
+  /** Not one of the owner's papers yet. */
+  pdfId: string;
   /** Nobody has signed it yet. */
   signingId: string;
   tenantSignerId: string;
@@ -278,6 +281,24 @@ export const CLUSTER_RULES: Record<string, Rule> = {
     input: (f) => ({ signingId: f.signingId, signerId: f.tenantSignerId }),
   },
   take_back_signing: { role: 'manager', input: (f) => ({ signingId: f.signingId }) },
+  list_own_papers: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  get_own_paper: { role: 'viewer', input: (f) => ({ ownPaperId: f.ownPaperId }) },
+  add_own_paper: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, fileId: f.pdfId, name: 'Pool rules' }),
+  },
+  save_own_paper: { role: 'manager', input: (f) => ({ ownPaperId: f.ownPaperId, boxes: [] }) },
+  delete_own_paper: { role: 'manager', input: (f) => ({ ownPaperId: f.ownPaperId }) },
+  send_own_paper: {
+    role: 'manager',
+    input: (f) => ({
+      clusterId: f.clusterId,
+      ownPaperId: f.ownPaperId,
+      leaseId: f.leaseId,
+      answers: { landlords: 'Sam Rivera' },
+      emails: petAgreement(f.leaseId).emails,
+    }),
+  },
   save_usual_answers: {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, paper: 'lease', answers: { smoking: 'outside' } }),
@@ -454,6 +475,12 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     .run();
   const [tenantSigner] = (await call('get_signing', { signingId: signing.id })).signers;
   const [, landlordSigner] = (await call('get_signing', { signingId: ready.id })).signers;
+  const addPdf = async (name: string) => {
+    const { uploadUrl } = await call('create_upload', { clusterId, kind: 'document', name });
+    return sendFile(uploadUrl, new TextEncoder().encode('%PDF-1.7'));
+  };
+  const [ownPdf, otherPdf] = [await addPdf('lease.pdf'), await addPdf('pool.pdf')];
+  const ownPaper = await call('add_own_paper', { clusterId, fileId: ownPdf.id, name: 'My lease' });
   await call('draft_records', {
     clusterId,
     expenses: [{ source: 'row 2', spentOn: '2026-04-02', amount: '26.00', category: 'repairs' }],
@@ -486,6 +513,8 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     pastLeaseId: pastLease.id,
     endingLeaseId: endingLease.id,
     signingId: signing.id,
+    ownPaperId: ownPaper.id,
+    pdfId: otherPdf.id,
     tenantSignerId: tenantSigner.id,
     readySigningId: ready.id,
     landlordSignerId: landlordSigner.id,

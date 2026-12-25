@@ -15,7 +15,10 @@ import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { MarkSpots } from '../ui/MarkSpots.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
+import { PdfInk } from '../ui/PdfInk.tsx';
+import { PdfPages } from '../ui/PdfPages.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
 
@@ -36,6 +39,7 @@ const ACTS: Record<string, string> = {
   revoke_invitation: t`Take it back`,
   send_for_signing: t`Send it to sign`,
   send_message: t`Email it`,
+  send_own_paper: t`Send it to sign`,
   send_signing_again: t`Send it again`,
   set_how_to_pay: t`Change it`,
   text_message: t`Let it text them`,
@@ -46,6 +50,7 @@ const ACTS: Record<string, string> = {
 const WARNINGS: Record<string, string> = {
   replace_sticker: t`The one you printed stops working for good. You print the new one and put it up.`,
   send_for_signing: t`You still sign last yourself, and nothing counts before that.`,
+  send_own_paper: t`You still sign last yourself, and nothing counts before that.`,
   text_message: t`It gets their numbers and these exact words, and sends them from its own phone.`,
   set_how_to_pay: t`Tenants send their rent where this says. Check every letter and number first.`,
 };
@@ -92,7 +97,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
       <div className="decide">
         <h2 className="ask">{say(summary)}</h2>
         <About approval={approval} propertyName={home && nameOf(home)} today={today} />
-        {approval.toSign && <PaperSheet paper={approval.toSign.content} />}
+        {approval.toSign && <PaperToSend toSign={approval.toSign} />}
         {isWaiting ? (
           <>
             {WARNINGS[approval.operation] && <p>{WARNINGS[approval.operation]}</p>}
@@ -137,6 +142,25 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         <Problem error={decide.error} />
       </div>
     </Page>
+  );
+}
+
+/** The paper itself, with every answer in its place. */
+function PaperToSend({ toSign: { content, own } }: { toSign: NonNullable<ApprovalDetail['toSign']> }) {
+  return (
+    <>
+      {own && (
+        <PdfPages url={fileUrl(own.fileId)}>
+          {(index, page) => (
+            <>
+              <PdfInk index={index} page={page} filled={own.filled} />
+              <MarkSpots index={index} marks={own.marks} />
+            </>
+          )}
+        </PdfPages>
+      )}
+      {(!own || content.blocks.length > 0) && <PaperSheet paper={content} />}
+    </>
   );
 }
 

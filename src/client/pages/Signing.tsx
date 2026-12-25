@@ -12,7 +12,10 @@ import { isExpired, signingWords } from '../signing.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { fileUrl } from '../ui/FileThumb.tsx';
+import { MarkSpots } from '../ui/MarkSpots.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
+import { PdfInk } from '../ui/PdfInk.tsx';
+import { PdfPages } from '../ui/PdfPages.tsx';
 import { Section } from '../ui/Section.tsx';
 import type { DemoLink } from '../ui/SendToSign.tsx';
 import { Page } from '../ui/Shell.tsx';
@@ -90,7 +93,21 @@ function Follow({ signing }: { signing: SigningDetail }) {
           </ul>
         </Section>
       </div>
-      <PaperSheet paper={signing.content} signers={signers} />
+      <div className="signing-paper">
+        {signing.own && (
+          <PdfPages url={fileUrl(signing.own.fileId)}>
+            {(index, page) => (
+              <>
+                <PdfInk index={index} page={page} marks={signing.own?.marks ?? []} signers={signers} />
+                <MarkSpots index={index} marks={signing.own?.marks ?? []} signers={signers} />
+              </>
+            )}
+          </PdfPages>
+        )}
+        {(!signing.own || signing.content.blocks.length > 0) && (
+          <PaperSheet paper={signing.content} signers={signers} />
+        )}
+      </div>
       <div className="signing-act">
         {canWrite && isOut && mine && <MyTurn key={mine.id} signing={signing} signer={mine} />}
         {canWrite && (status === 'declined' || (status === 'out' && !hasEveryone(signers))) && (

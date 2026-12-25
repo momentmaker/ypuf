@@ -161,7 +161,7 @@ export const taxOperations = [
   clusterRead({
     name: 'list_tax_cases',
     description:
-      "Where each rental stands on property tax: the county's value, what similar homes say it should be, whether a protest is worth it, the deadline, and what it could save. Covers Travis and Williamson counties in Texas. County values are whole dollars, as numbers. Savings are estimates.",
+      "Where each rental stands on property tax, and whether a protest is worth it. It has the county's value, what similar homes say it should be, the deadline, and what it could save. Covers Travis and Williamson counties in Texas. County values are whole dollars, as numbers. Savings are estimates.",
     input: z.strictObject({ clusterId: id, today }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,

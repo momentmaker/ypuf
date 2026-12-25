@@ -1,0 +1,75 @@
+.pdf-viewer {
+  min-width: 0;
+}
+
+.pdf-pages {
+  display: grid;
+  gap: 18px;
+}
+
+.pdf-zoom {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .pdf-zoom {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .big .pdf-scroll {
+    overflow-x: auto;
+    margin: 0 -20px;
+    padding: 0 20px 20px;
+  }
+
+  .big .pdf-pages {
+    width: 720px;
+  }
+}
+
+/* A page is white with dark ink, by day and by night. */
+.pdf-page {
+  position: relative;
+  /* What lies on it grows and shrinks with it. */
+  container-type: inline-size;
+  width: 100%;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #1b1b1f;
+  box-shadow: 0 10px 30px rgb(20 28 60 / 16%);
+}
+
+.pdf-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.pdf-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pdf-ink text {
+  fill: #121752;
+  font-family: var(--body);
+  font-weight: 400;
+}
+
+.pdf-ink .pdf-hand {
+  font-family: var(--display);
+}
+
+.pdf-ink path {
+  fill: none;
+  stroke: #121752;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

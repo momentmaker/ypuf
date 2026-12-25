@@ -1,12 +1,10 @@
 import { type FormEvent, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { listOf } from '../../shared/format.ts';
 import { firstNamesOf } from '../../shared/letters.ts';
-import type { Answers, Paper } from '../../shared/papers/paper.ts';
 import type { Tenant } from '../../shared/records.ts';
-import { openPlaces, type SignablePaper, signersOf } from '../../shared/signing.ts';
+import type { Signatory } from '../../shared/signing.ts';
 import { t } from '../../shared/translate.ts';
-import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { Field, Problem } from './Field.tsx';
 import './send-to-sign.css';
@@ -17,18 +15,17 @@ export interface DemoLink {
 }
 
 interface SendToSignProps {
-  id: SignablePaper;
-  clusterId: string;
-  paper: Paper;
-  answers: Answers;
+  people: Signatory[];
+  /** Where the addresses come from. */
   tenants: Tenant[];
+  /** What has to happen first. Null when it can go out. */
+  missing: string | null;
+  onSend: (emails: Record<string, string>) => Promise<{ id: string; links?: DemoLink[] }>;
 }
 
 /** Asks where the links go, and says what is still missing. */
-export function SendToSign({ id, clusterId, paper, answers, tenants }: SendToSignProps) {
-  const [params] = useSearchParams();
+export function SendToSign({ people, tenants, missing, onSend }: SendToSignProps) {
   const navigate = useNavigate();
-  const people = signersOf(paper);
   const emailOf = (name: string) =>
     tenants.find((tenant) => tenant.name.toLowerCase() === name.toLowerCase())?.email ?? '';
   const [isOpen, setOpen] = useState(false);
@@ -36,24 +33,9 @@ export function SendToSign({ id, clusterId, paper, answers, tenants }: SendToSig
     Object.fromEntries(people.map(({ name, role }) => [name, role === 'Tenant' ? emailOf(name) : ''])),
   );
   const send = useAction(async () => {
-    const about = {
-      leaseId: params.get('lease') ?? undefined,
-      propertyId: params.get('property') ?? undefined,
-      unitId: params.get('unit') ?? undefined,
-    };
-    const input = { clusterId, paper: id, ...about, answers, emails };
-    const { id: signingId, links } = await op<{ id: string; links?: DemoLink[] }>('send_for_signing', input);
-    navigate(`/signings/${signingId}`, { state: { links } });
+    const { id, links } = await onSend(emails);
+    navigate(`/signings/${id}`, { state: { links } });
   });
-  const open = openPlaces(paper);
-  const hasPlace = params.has('lease') || (id !== 'renewal' && params.has('property'));
-  const missing = !hasPlace
-    ? t`Pick the tenants above first, so ypuf knows who signs.`
-    : open > 0
-      ? open === 1
-        ? t`One place on the paper is still empty. Tap it to fill it in.`
-        : t`${open} places on the paper are still empty. Tap each one to fill it in.`
-      : null;
   if (!isOpen) {
     return (
       <p className="no-print">

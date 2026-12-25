@@ -128,13 +128,13 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 3. The owner signs last, so nothing is final until they do.
 4. ypuf makes the signed PDF, emails everyone a copy, files it with the lease, and starts the new term with `renew_lease`. Nobody types anything twice.
 
-| Slice                | What                                                                                               | Migration          |
-| -------------------- | -------------------------------------------------------------------------------------------------- | ------------------ |
-| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql` |
-| 2. Your own papers   | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once |                    |
-| 3. The move-in walk  | Both sign the photos and notes of each room, on the way in and on the way out                      |                    |
-| 4. Lead paint        | EPA's booklet goes along with the lease, and the signed page stays for 3 years                     |                    |
-| 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI  |                    |
+| Slice                | What                                                                                               | Migration             |
+| -------------------- | -------------------------------------------------------------------------------------------------- | --------------------- |
+| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql`    |
+| 2. Your own papers   | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once | `0035_own_papers.sql` |
+| 3. The move-in walk  | Both sign the photos and notes of each room, on the way in and on the way out                      |                       |
+| 4. Lead paint        | EPA's booklet goes along with the lease, and the signed page stays for 3 years                     |                       |
+| 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI  |                       |
 
 **How it's built**
 
@@ -153,12 +153,15 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
 - The page speaks the tenant's language. The paper itself stays in English, so that there is only one version.
 
-**Your own papers** (owner, 2026-12-25: "should we allow them to add their own text on the form like how signudoc does it? and then e-sign it?", and "save like a template setting they use all the time"). Yes, and the two belong together:
+**Your own papers** (owner, 2026-12-25: "should we allow them to add their own text on the form like how signudoc does it? and then e-sign it?", and "save like a template setting they use all the time"). Slice 2, `0035_own_papers.sql`:
 
-- Upload the PDF once, and drag boxes onto it: something that ypuf knows (tenants, address, rent, dates, deposit), free text, a tick, initials, a signature, a date. The boxes stay with the PDF, so the next tenant's copy fills itself in.
-- ypuf suggests the first boxes itself, from the form fields in the PDF and from its empty lines. The owner checks them.
-- Nobody has to place anything: without boxes, a signature page goes at the end.
-- The page viewer needs `pdfjs-dist` (Apache-2.0), loaded only there. SignuDoc's way of placing boxes on a small phone screen is worth reading before building ours.
+- `own_papers` has the PDF and its boxes. A box is a place on a page, in ten-thousandths of what shows, and what goes in it: something that ypuf knows, something the owner types each time, a tick, a signature, initials, or the date signed.
+- ypuf suggests the first boxes from the PDF's own form fields, its empty lines (typed or drawn), and its small squares (`src/client/suggest-boxes.ts`). A scan has none of those, so there the owner places everything.
+- Everything is filled in before it goes out, and that PDF is kept word for word (`signings.sent_file_id`), with who signs where (`marks_json`). At the end, the signatures go on that same file. Whoever has no box signs on a page behind it.
+- PDFs that are locked against changes work, because every reader opens them with an empty password. The owner gets told to make sure that they may use it. One that needs a real password is refused. So are ones over 10 MB or 80 pages.
+- `pdfjs-dist` (Apache-2.0) shows the pages. The security policy allows no WebAssembly, so it uses its slower decoders for scans, from `/pdfjs/`.
+- No renewal goes into the records from one of these, because ypuf can't tell what the PDF says.
+- Not yet: boxes that a tenant fills in, and reading a scan.
 
 **From SignuDoc** (github.com/nyllon-software/SignuDoc, MIT): the words that explain signing on a screen, the chained history, and what goes on the last page. We read it for ideas and copied nothing, so `NOTICE.md` doesn't list it. The rest is a Next.js app for Vercel and Postgres, about 94,000 lines, and stays there.
 

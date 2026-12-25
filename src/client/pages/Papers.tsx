@@ -10,6 +10,7 @@ import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { OutToSign } from '../ui/OutToSign.tsx';
+import { OwnPapers } from '../ui/OwnPapers.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
@@ -73,6 +74,9 @@ function Shelf({ agreedOn }: { agreedOn: string }) {
           <OutToSign key={id} clusterId={id} />
         ))}
       </div>
+      {clusters.map((cluster) => (
+        <OwnPapers key={cluster.id} cluster={cluster} about={about} hasOthers={clusters.length > 1} />
+      ))}
       <div className="papers-shelf">
         {[...byWhen].map(([when, ids]) => (
           <Section key={when} title={WHEN[when]}>
@@ -84,11 +88,6 @@ function Shelf({ agreedOn }: { agreedOn: string }) {
           </Section>
         ))}
       </div>
-      <Section title={t`Your own papers`}>
-        <p>
-          {tx`Does your lawyer have better ones? Use those. ${<Link to="/files">{t`Keep them with your photos and papers`}</Link>}, so they’re here when you need them and go along in your backup.`}
-        </p>
-      </Section>
     </>
   );
 }

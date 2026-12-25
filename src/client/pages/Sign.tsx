@@ -9,7 +9,10 @@ import { ApiError, paperLink } from '../api.ts';
 import { useAction } from '../data.ts';
 import { useSky } from '../street/SkyProvider.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
+import { MarkSpots } from '../ui/MarkSpots.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
+import { PdfInk } from '../ui/PdfInk.tsx';
+import { PdfPages } from '../ui/PdfPages.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { PublicPage } from '../ui/PublicPage.tsx';
 import { SignForm } from '../ui/SignForm.tsx';
@@ -53,11 +56,30 @@ export function SignPage() {
     <PublicPage title={titleFor(paper)} subtitle={t`From ${paper.from}`}>
       <div className="sign-page">
         <Standing paper={paper} token={token} />
-        <PaperSheet paper={paper.content} signers={paper.signers} />
+        <ToRead paper={paper} token={token} />
         {paper.isMyTurn && <Turn paper={paper} token={token} onDone={setPaper} />}
       </div>
       <PolicyLinks className="after-list" />
     </PublicPage>
+  );
+}
+
+/** The owner's own PDF stays as it is, and shows who signed where. */
+function ToRead({ paper: { content, marks, signers, me }, token }: { paper: PaperToSign; token: string }) {
+  return (
+    <>
+      {marks && (
+        <PdfPages url={paperLink.sentPdf(token)}>
+          {(index, page) => (
+            <>
+              <PdfInk index={index} page={page} marks={marks} signers={signers} />
+              <MarkSpots index={index} marks={marks} signers={signers} me={me} />
+            </>
+          )}
+        </PdfPages>
+      )}
+      {(!marks || content.blocks.length > 0) && <PaperSheet paper={content} signers={signers} />}
+    </>
   );
 }
 

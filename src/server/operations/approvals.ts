@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { writePaper } from '../../shared/papers/index.ts';
-import type { Approval, ApprovalDetail } from '../../shared/records.ts';
+import type { Approval, ApprovalDetail, PaperToSend } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { type ClusterOperation, clusterRead, type Operation } from '../operation.ts';
@@ -12,6 +12,7 @@ import { fileIfAny } from './files.ts';
 import { dayFor, findLease, propertyOfLease, tenantsOf, withoutPhone } from './leases.ts';
 import { propertyOfListing } from './listings.ts';
 import { messageIfAny } from './messages.ts';
+import { type SendOwnInput, writeOwn } from './own-papers.ts';
 import { factsAbout } from './papers.ts';
 import { repairIfAny } from './repairs.ts';
 import type { SigningInput } from './signing.ts';
@@ -89,12 +90,27 @@ export const listApprovals = clusterRead({
   },
 });
 
+async function writeAgain(
+  ctx: ClusterContext,
+  operation: string,
+  input: unknown,
+): Promise<PaperToSend | null> {
+  if (operation === 'send_own_paper') {
+    const asked = input as SendOwnInput;
+    const { own, filled, marks, content } = await writeOwn(ctx, asked);
+    if (own.fileId === null) return null;
+    return { content, emails: asked.emails, own: { fileId: own.fileId, filled, marks } };
+  }
+  if (operation !== 'send_for_signing') return null;
+  const { paper, answers = {}, emails, ...about } = input as SigningInput;
+  const facts = await factsAbout(ctx, paper, about, dayFor(ctx, undefined));
+  return { content: writePaper(paper, facts, answers), emails, own: null };
+}
+
 /** The paper as it would go out now. Null when what it's about is gone. */
-async function paperIn(ctx: ClusterContext, input: SigningInput): Promise<ApprovalDetail['toSign']> {
-  const { paper, answers = {}, emails, ...about } = input;
+async function paperIn(ctx: ClusterContext, operation: string, input: unknown): Promise<PaperToSend | null> {
   try {
-    const facts = await factsAbout(ctx, paper, about, dayFor(ctx, undefined));
-    return { content: writePaper(paper, facts, answers), emails };
+    return await writeAgain(ctx, operation, input);
   } catch (thrown) {
     if (thrown instanceof AppError) return null;
     throw thrown;
@@ -131,9 +147,7 @@ export const getApproval = clusterRead({
       ...approval,
       ...records,
       toSign:
-        approval.operation === 'send_for_signing' && approval.status === 'pending'
-          ? await paperIn(ctx, JSON.parse(input))
-          : null,
+        approval.status === 'pending' ? await paperIn(ctx, approval.operation, JSON.parse(input)) : null,
       couldBeRule: approval.operation === 'book_repair' || isUsualMessage,
       noPhone: isText ? withoutPhone(tenantsOf(await findLease(ctx, message.leaseId))) : [],
     };

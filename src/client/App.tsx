@@ -35,6 +35,8 @@ import { MorePage } from './pages/More.tsx';
 import { NewLeasePage } from './pages/NewLease.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
 import { NewRentPage } from './pages/NewRent.tsx';
+import { OwnPaperPage } from './pages/OwnPaper.tsx';
+import { OwnPaperBoxesPage } from './pages/OwnPaperBoxes.tsx';
 import { PacketPage, PacketsPage } from './pages/Packet.tsx';
 import { PaperPage } from './pages/Paper.tsx';
 import { PapersPage } from './pages/Papers.tsx';
@@ -108,6 +110,8 @@ export function App() {
               <Route path="earnings" element={<EarningsPage />} />
               <Route path="papers" element={<PapersPage />} />
               <Route path="papers/:paperId" element={<PaperPage />} />
+              <Route path="papers/own/:ownPaperId" element={<OwnPaperPage />} />
+              <Route path="papers/own/:ownPaperId/boxes" element={<OwnPaperBoxesPage />} />
               <Route path="signings/:signingId" element={<SigningPage />} />
               <Route path="listings" element={<ListingsPage />} />
               <Route path="listings/:listingId" element={<ListingPage />} />

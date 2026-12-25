@@ -43,6 +43,7 @@ const ACCOUNT_OPERATIONS = [
 ];
 const PERSON_ONLY = [
   'accept_invitation',
+  'add_own_paper',
   'agree_to_papers',
   'connect_backup',
   'create_agent_login',
@@ -59,6 +60,7 @@ const PERSON_ONLY = [
   'read_label',
   'read_receipt',
   'restore_backup',
+  'save_own_paper',
   'set_house_rules',
   'set_price_sharing',
   'set_receipt_reading',

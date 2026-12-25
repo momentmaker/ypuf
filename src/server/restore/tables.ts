@@ -3,11 +3,12 @@ import { CATEGORY_IDS } from '../../shared/categories.ts';
 import { EQUIPMENT_KIND_IDS, MADE_ON } from '../../shared/equipment.ts';
 import { PAPER_IDS } from '../../shared/papers/paper.ts';
 import { JOB_IDS } from '../../shared/repairs.ts';
-import { SIGNABLE } from '../../shared/signing.ts';
+import { SIGNED_PAPERS } from '../../shared/signing.ts';
 import type { CLUSTER_TABLES } from '../export.ts';
 import { FILE_TYPES } from '../files.ts';
 import { house, id, webAddress } from '../operations/fields.ts';
 import type { Row } from '../operations/sql.ts';
+import { boxesInput, marksInput } from '../own-boxes.ts';
 
 /** Invitations and approvals were for that moment. Bringing them back could let someone in, or do something twice. */
 export const IS_LEFT_OUT = ['invitations', 'approvals'] as const;
@@ -414,13 +415,24 @@ export const TABLES: Record<TableName, Table> = {
     partOf: { property_id: 'properties' },
     pointsTo: { unit_id: 'units', photo_id: 'files' },
   },
+  own_papers: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      name: oneLine,
+      file_id: maybeId,
+      boxes_json: json(boxesInput),
+      ...madeAndChanged,
+    }),
+    pointsTo: { file_id: 'files' },
+  },
   signings: {
     columns: z.strictObject({
       id,
       ...inCluster,
       property_id: id,
       lease_id: maybeId,
-      paper: z.enum(SIGNABLE),
+      paper: z.enum(SIGNED_PAPERS),
       title: oneLine,
       paper_json: json(z.object({ title: z.string(), blocks: z.array(z.object({ kind: z.string() })) })),
       terms_json: maybe(json(z.object({}))),
@@ -431,10 +443,12 @@ export const TABLES: Record<TableName, Table> = {
       landlords_told_at: maybeMoment,
       done_at: maybeMoment,
       file_id: maybeId,
+      sent_file_id: maybeId,
+      marks_json: maybe(json(marksInput)),
       is_copy_due: flag.default(0),
     }),
     partOf: { property_id: 'properties' },
-    pointsTo: { lease_id: 'leases', file_id: 'files' },
+    pointsTo: { lease_id: 'leases', file_id: 'files', sent_file_id: 'files' },
     people: ['created_by'],
     // Anyone can edit a backup, so ypuf never finishes a paper from one, or sends it to somebody.
     fillIn: (row) => ({

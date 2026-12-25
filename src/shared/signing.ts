@@ -1,3 +1,4 @@
+import type { Mark } from './own-papers.ts';
 import { LINE_TO_FILL } from './papers/blanks.ts';
 import type { Block, Paper, PaperId } from './papers/paper.ts';
 import { t } from './translate.ts';
@@ -6,6 +7,9 @@ import { t } from './translate.ts';
 export const SIGNABLE = ['renewal', 'pets', 'lease'] as const satisfies PaperId[];
 
 export type SignablePaper = (typeof SIGNABLE)[number];
+/** One of ypuf's papers, or a PDF of the owner's own. */
+export const SIGNED_PAPERS = [...SIGNABLE, 'own'] as const;
+export type SignedPaper = (typeof SIGNED_PAPERS)[number];
 
 export const isSignable = (paper: PaperId): paper is SignablePaper =>
   (SIGNABLE as readonly PaperId[]).includes(paper);
@@ -22,6 +26,12 @@ export const PAD_RATIO = 0.3;
 export const MOST_STROKES = 60;
 export const MOST_NUMBERS = 6000;
 export const SIGNING_LIFETIME_DAYS = 30;
+
+/** Someone with a line to sign. */
+export interface Signatory {
+  name: string;
+  role: SignerRole;
+}
 
 export interface Signer {
   id: string;
@@ -43,7 +53,7 @@ export interface Signing {
   clusterId: string;
   propertyId: string;
   leaseId: string | null;
-  paper: SignablePaper;
+  paper: SignedPaper;
   title: string;
   /** Such as "Oakline house". */
   place: string;
@@ -57,7 +67,15 @@ export interface Signing {
 }
 
 export interface SigningDetail extends Signing {
+  /** What ypuf wrote. For the owner's own PDF, only the page at the end. */
   content: Paper;
+  own: OwnSent | null;
+}
+
+/** The owner's own PDF, exactly as everyone reads it, and what each of them puts where. */
+export interface OwnSent {
+  fileId: string;
+  marks: Mark[];
 }
 
 /** What a line to sign shows. */
@@ -67,6 +85,8 @@ export type SignedLine = Pick<Signer, 'name' | 'role' | 'signedAt' | 'typedName'
 export interface PaperToSign {
   title: string;
   content: Paper;
+  /** What each of them puts where on the owner's own PDF. Null when ypuf wrote the paper. */
+  marks: Mark[] | null;
   status: SigningStatus | 'expired';
   /** Who asks for it, and where to write to. */
   from: string;
@@ -126,7 +146,7 @@ export const hasNamesakes = ({ blocks }: Paper): boolean =>
   );
 
 /** Everyone with a line to sign, once, in the order of the paper. */
-export function signersOf({ blocks }: Paper): { name: string; role: SignerRole }[] {
+export function signersOf({ blocks }: Paper): Signatory[] {
   const people = blocks.flatMap((block) => (block.kind === 'signatures' ? block.people : []));
   const seen = new Set<string>();
   return people.flatMap(({ name, role }) => {

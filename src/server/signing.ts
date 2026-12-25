@@ -4,6 +4,7 @@ import { daysAfter, longDate, MS_PER_DAY } from '../shared/dates.ts';
 import { dayOf } from '../shared/format.ts';
 import { firstNamesOf } from '../shared/letters.ts';
 import { toCents } from '../shared/money.ts';
+import type { Mark } from '../shared/own-papers.ts';
 import type { Block, Paper } from '../shared/papers/paper.ts';
 import type { SignedAs } from '../shared/papers/pdf.ts';
 import { HOME_TIME_ZONE } from '../shared/report.ts';
@@ -14,7 +15,7 @@ import {
   MOST_NUMBERS,
   MOST_STROKES,
   type PaperToSign,
-  type SignablePaper,
+  type SignedPaper,
   type Signer,
   type SignerRole,
   type SigningDetail,
@@ -73,7 +74,7 @@ export interface SigningRow {
   clusterId: string;
   propertyId: string;
   leaseId: string | null;
-  paper: SignablePaper;
+  paper: SignedPaper;
   title: string;
   paperJson: string;
   termsJson: string | null;
@@ -83,6 +84,8 @@ export interface SigningRow {
   landlordsToldAt: string | null;
   doneAt: string | null;
   fileId: string | null;
+  sentFileId: string | null;
+  marksJson: string | null;
   isCopyDue: number;
   street: string;
   nickname: string | null;
@@ -116,7 +119,8 @@ export const SELECT_SIGNING = `
   SELECT s.id, s.cluster_id AS clusterId, s.property_id AS propertyId, s.lease_id AS leaseId, s.paper, s.title,
          s.paper_json AS paperJson, s.terms_json AS termsJson, s.status,
          s.created_at AS createdAt, s.expires_at AS expiresAt, s.landlords_told_at AS landlordsToldAt,
-         s.done_at AS doneAt, s.file_id AS fileId, s.is_copy_due AS isCopyDue,
+         s.done_at AS doneAt, s.file_id AS fileId,
+         s.sent_file_id AS sentFileId, s.marks_json AS marksJson, s.is_copy_due AS isCopyDue,
          p.street, p.nickname, un.name AS unit, p.state, p.zip,
          u.id AS senderId, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
   FROM signings s JOIN properties p ON p.id = s.property_id LEFT JOIN leases l ON l.id = s.lease_id
@@ -162,6 +166,10 @@ const present = ({
 const placeOf = ({ street, nickname, unit }: SigningRow): string =>
   unit === null ? (nickname ?? street) : `${nickname ?? street}, ${unitWords(unit)}`;
 
+/** Null for a paper that ypuf wrote. */
+const marksOf = ({ marksJson }: SigningRow): Mark[] | null =>
+  marksJson === null ? null : (JSON.parse(marksJson) as Mark[]);
+
 export const presentSigning = ({ signing, signers }: Loaded): SigningDetail => ({
   id: signing.id,
   clusterId: signing.clusterId,
@@ -177,6 +185,7 @@ export const presentSigning = ({ signing, signers }: Loaded): SigningDetail => (
   fileId: signing.fileId,
   signers: signers.map(present),
   content: JSON.parse(signing.paperJson) as Paper,
+  own: signing.sentFileId === null ? null : { fileId: signing.sentFileId, marks: marksOf(signing) ?? [] },
 });
 
 export async function loadSigning(db: D1Database, signingId: string): Promise<Loaded> {
@@ -215,6 +224,7 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
   return {
     title,
     content: JSON.parse(signing.paperJson) as Paper,
+    marks: marksOf(signing),
     status: isExpired ? 'expired' : status,
     from: senderName ?? senderEmail ?? '',
     contact: senderEmail ?? '',
@@ -231,6 +241,14 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
       strokes: drawn,
     })),
   };
+}
+
+/** The owner's own PDF as it went out, for whoever got a link. */
+export async function readSentPaper(base: Base, token: string): Promise<ReadableStream> {
+  const { signing } = await loadByLink(base, token);
+  const file = signing.sentFileId === null ? null : await base.files.get(signing.sentFileId);
+  if (!file) throw notFound('paper');
+  return file.body;
 }
 
 /** The signed PDF, for whoever signed it. */
@@ -262,7 +280,9 @@ export const originOf = (headers: Headers): Origin => ({
       .slice(0, LONGEST_BROWSER) ?? null,
 });
 
-const lower = (title: string): string => title.charAt(0).toLowerCase() + title.slice(1);
+/** Such as "the lease renewal". What the owner calls their own PDF stays the way they wrote it. */
+export const nameFor = ({ paper, title }: Pick<SigningRow, 'paper' | 'title'>): string =>
+  paper === 'own' ? `“${title}”` : `the ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
 
 /** What came in through a link counts as done by nobody's AI, in the account of whoever sent it. */
 function actingFor(base: Base, { senderId }: SigningRow, name: string): AccountContext {
@@ -312,7 +332,7 @@ export async function signByLink(
   const change = {
     statements: [signStatement(base, me.id, parsed.data, origin)] as [D1PreparedStatement],
     refused: tooLate(),
-    summary: `${me.name} signed the ${lower(signing.title)}`,
+    summary: `${me.name} signed ${nameFor(signing)}`,
     targetId: signing.id,
     afterwards: () => moveOn(base, signing.id),
     result: null,
@@ -340,7 +360,7 @@ export async function declineByLink(base: Base, token: string, body: unknown): P
         .bind(at, reason, me.id),
     ] as [D1PreparedStatement, ...D1PreparedStatement[]],
     refused: tooLate(),
-    summary: `${me.name} said no to the ${lower(signing.title)}`,
+    summary: `${me.name} said no to ${nameFor(signing)}`,
     targetId: signing.id,
     afterwards: () => tellOwner(base, signing, (owner) => declinedEmail(base, owner, signing, me, reason)),
     result: null,
@@ -456,7 +476,7 @@ const firstNameOf = (name: string): string => firstNamesOf([{ name, email: null,
 
 /** Like every letter to a tenant, in English. */
 function askEmail(
-  { title, street, expiresAt, senderName, senderEmail }: SigningRow,
+  { paper, title, street, expiresAt, senderName, senderEmail }: SigningRow,
   { name, email }: { name: string; email: string },
   link: string,
 ): EmailMessage {
@@ -469,7 +489,7 @@ function askEmail(
     ...letter(
       [
         `Hi ${firstNameOf(name)},`,
-        `${from} asks you to sign the ${lower(title)} for ${street}. You can read it first, and you don’t need an account.`,
+        `${from} asks you to sign ${nameFor({ paper, title })} for ${street}. You can read it first, and you don’t need an account.`,
       ],
       { url: link, label: 'Read it and sign' },
       [
@@ -534,7 +554,7 @@ function notRenewedEmail({ settings }: Base, to: string, signing: SigningRow): E
 }
 
 function copyEmail(
-  { title, street, senderName, senderEmail }: SigningRow,
+  { paper, title, street, senderName, senderEmail }: SigningRow,
   { name, email }: { name: string; email: string },
   attachment: NonNullable<EmailMessage['attachments']>[number],
 ): EmailMessage {
@@ -546,7 +566,7 @@ function copyEmail(
     attachments: [attachment],
     ...letter([
       `Hi ${firstNameOf(name)},`,
-      `Everyone has signed the ${lower(title)} for ${street}. Your complete copy is attached. Please keep it.`,
+      `Everyone has signed ${nameFor({ paper, title })} for ${street}. Your complete copy is attached. Please keep it.`,
     ]),
   }));
 }
@@ -558,13 +578,16 @@ const momentWords = (moment: string): string =>
     timeStyle: 'long',
   });
 
-async function fingerprintOf(paperJson: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(paperJson));
+async function fingerprintOf(paper: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', paper);
   return Buffer.from(digest).toString('hex');
 }
 
 /** The last page says who signed, when, and how, so that the PDF proves itself without ypuf. */
-async function howItWasSigned({ signing, signers }: Loaded, host: string): Promise<Block[]> {
+async function howItWasSigned(
+  { signing, signers }: Loaded,
+  { host, read }: { host: string; read: Uint8Array },
+): Promise<Block[]> {
   const people = signers.flatMap((signer): Block[] => [
     { kind: 'heading', text: `${signer.name}, ${signer.role}` },
     {
@@ -590,7 +613,7 @@ async function howItWasSigned({ signing, signers }: Loaded, host: string): Promi
       rows: [
         ['Paper', `${signing.title}, ${signing.street}`],
         ['Sent on', momentWords(signing.createdAt)],
-        ['Fingerprint of the paper (SHA-256)', await fingerprintOf(signing.paperJson)],
+        ['Fingerprint of the paper (SHA-256)', await fingerprintOf(read)],
       ],
     },
     ...people,
@@ -615,16 +638,35 @@ const signaturesOf = (signers: SignerRow[]): SignedAs[] =>
         ],
   );
 
+/** The paper with everyone's signatures, and how each of them was made. */
+async function drawSigned(base: Base, loaded: Loaded): Promise<Uint8Array> {
+  const { signing, signers } = loaded;
+  const { host } = new URL(base.settings.appUrl);
+  const content = JSON.parse(signing.paperJson) as Paper;
+  const signatures = signaturesOf(signers);
+  const marks = marksOf(signing);
+  if (marks === null) {
+    const last = await howItWasSigned(loaded, { host, read: new TextEncoder().encode(signing.paperJson) });
+    return base.drawPaper({ ...content, blocks: [...content.blocks, ...last] }, signatures);
+  }
+  const sent = signing.sentFileId === null ? null : await base.files.get(signing.sentFileId);
+  if (!sent) throw new Error(`The PDF that went out for ${signing.id} is gone`);
+  const read = new Uint8Array(await sent.arrayBuffer());
+  const last = await howItWasSigned(loaded, { host, read });
+  // Its own first page is only for people without a box to sign in.
+  const [, ...howOnly] = last;
+  const end =
+    content.blocks.length > 0
+      ? { title: 'Signatures', blocks: [...content.blocks, ...last] }
+      : { title: 'How this was signed', blocks: howOnly };
+  return base.ownPdf.sign(read, marks, end, signatures);
+}
+
 /** Everyone signed. Makes the PDF, keeps it, renews the lease, and sends each of them a copy. */
 async function finish(base: Base, loaded: Loaded): Promise<void> {
-  const { signing, signers } = loaded;
+  const { signing } = loaded;
   const doneAt = base.now.toISOString();
-  const content = JSON.parse(signing.paperJson) as Paper;
-  const last = await howItWasSigned(loaded, new URL(base.settings.appUrl).host);
-  const bytes = await base.drawPaper(
-    { ...content, blocks: [...content.blocks, ...last] },
-    signaturesOf(signers),
-  );
+  const bytes = await drawSigned(base, loaded);
   const name = fileNameOf({ ...signing, doneAt });
   const file: StoredFile = {
     id: crypto.randomUUID(),
@@ -655,7 +697,7 @@ async function finish(base: Base, loaded: Loaded): Promise<void> {
         .bind(signing.id),
     ] as [D1PreparedStatement, ...D1PreparedStatement[]],
     refused: isAlreadyDone,
-    summary: `Keep the signed ${lower(signing.title)}`,
+    summary: `Keep ${nameFor(signing)} with everyone’s signatures`,
     targetId: signing.id,
     result: null,
   };

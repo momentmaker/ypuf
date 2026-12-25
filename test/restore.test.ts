@@ -8,7 +8,7 @@ import { sweepDeletedFiles } from '../src/server/files.ts';
 import { fetchFileToCome, receiveFileToCome } from '../src/server/restore/files.ts';
 import { IS_LEFT_OUT, TABLES, type TableName } from '../src/server/restore/tables.ts';
 import { FakeBucket } from './fake-bucket.ts';
-import { HTML, JPEG, PDF } from './samples.ts';
+import { HTML, JPEG, PDF, pictureOf } from './samples.ts';
 import {
   addMember,
   asPerson,
@@ -172,7 +172,7 @@ describe('a cluster that is gone', () => {
   beforeAll(async () => {
     const nobody = { userId: '', agentName: null, canWrite: false };
     const { actor: _, ...base } = contextFor(nobody, new Date(), { DEMO: 'on' });
-    const demo: DemoBase = { ...base, readPicture: async () => new Response(JPEG).body };
+    const demo: DemoBase = { ...base, readPicture: pictureOf };
     await refreshSample(demo);
     const owner = await env.DB.prepare(
       `SELECT u.id, u.name, u.email, m.cluster_id AS clusterId
@@ -477,6 +477,43 @@ describe('the files of a backup', () => {
     await receiveFileToCome(personal(sam), photo.id, JPEG);
     // #then
     expect([before, await photoIds()]).toEqual([[null], [photo.id]]);
+  });
+
+  it('go back to the owner’s own papers, and to what went out to sign', async () => {
+    // #given
+    const { sam, call, clusterId, property, upload } = await setUp();
+    const [own, sent] = [await upload('lease.jpg'), await upload('sent.jpg')];
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO own_papers (id, cluster_id, name, file_id, boxes_json, created_at, updated_at) VALUES (?, ?, 'Lease', ?, '[]', ?, ?)",
+      ).bind(crypto.randomUUID(), clusterId, own.id, now, now),
+      env.DB.prepare(
+        `INSERT INTO signings (id, cluster_id, property_id, paper, title, paper_json, marks_json, status, created_at,
+                               expires_at, sent_file_id)
+         VALUES (?1, ?2, ?3, 'own', 'Lease', '{"title":"Lease","blocks":[]}', '[]', 'done', ?4, ?4, ?5)`,
+      ).bind(crypto.randomUUID(), clusterId, property.id, now, sent.id),
+    ]);
+    const fileIds = async () => {
+      const { own_papers, signings } = await recordsIn(clusterId);
+      return [own_papers?.[0]?.file_id, signings?.[0]?.sent_file_id];
+    };
+    const loseAndRestore = async () => {
+      const backup = await backupOf(sam);
+      await call('delete_cluster', { clusterId });
+      await call('restore_backup', backup);
+    };
+    await loseAndRestore();
+    // The second time, the files are still to come from the first backup.
+    await loseAndRestore();
+    const before = await fileIds();
+    // #when
+    for (const { id } of [own, sent]) await receiveFileToCome(personal(sam), id, JPEG);
+    // #then
+    expect([before, await fileIds()]).toEqual([
+      [null, null],
+      [own.id, sent.id],
+    ]);
   });
 
   it('go back to the paper that everyone signed', async () => {

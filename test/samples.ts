@@ -12,3 +12,7 @@ export const PDF = text('%PDF-1.7 lease');
 export const HTML = text('<html><script>alert(1)</script></html>');
 export const SVG = text('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>');
 export const MP4 = join([0, 0, 0, 24], text('ftypisom'), text('video'));
+
+/** One of the demo's pictures, or its PDF. */
+export const pictureOf = async (name: string): Promise<ReadableStream<Uint8Array> | null> =>
+  new Response(name.endsWith('.pdf') ? PDF : JPEG).body;

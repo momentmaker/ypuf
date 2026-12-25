@@ -1,0 +1,25 @@
+.mark-spot {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border-bottom: 1.5px solid #b9770e;
+  border-radius: 2px 2px 0 0;
+  background: rgb(255 209 117 / 38%);
+  color: #5a3a04;
+}
+
+.mark-spot span {
+  overflow: hidden;
+  padding: 0 4px 1px;
+  font-size: min(1.5cqw, 0.8125rem);
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mark-spot.other {
+  border-color: #b4bccb;
+  background: rgb(120 132 158 / 14%);
+  color: #4c5875;
+}

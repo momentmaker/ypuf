@@ -2,6 +2,7 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { ON_THIS_COMPUTER, readHosting } from './scripts/hosting.ts';
+import { pdfViewerFiles } from './scripts/pdf-viewer-files.ts';
 
 const { address } = readHosting() ?? ON_THIS_COMPUTER;
 
@@ -16,7 +17,7 @@ const linkPreview: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), cloudflare(), linkPreview],
+  plugins: [react(), pdfViewerFiles, cloudflare(), linkPreview],
   // The security policy allows fonts from this site only, not fonts written into the stylesheet.
   build: { assetsInlineLimit: 0 },
   // Sign-in only works on the address in APP_URL, so the port may not wander.

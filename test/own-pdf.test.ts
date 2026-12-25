@@ -1,0 +1,92 @@
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { describe, expect, it } from 'vitest';
+import type { FilledBox, Mark } from '../src/shared/own-papers.ts';
+import { checkPdf, fillPdf, PdfProblem, signPdf } from '../src/shared/papers/own-pdf.ts';
+import { LettersMissing } from '../src/shared/papers/pdf.ts';
+import { drawnIn, FONTS, linesIn, ownLease } from './own-pdfs.ts';
+
+const AT = { page: 0, x: 1000, y: 1000, w: 3000, h: 250 };
+const words = (text: string, place = {}): FilledBox => ({ ...AT, text, isTick: false, ...place });
+const dana = { name: 'Dana Ruiz', role: 'Tenant' as const };
+const signedBy = (strokes: number[][] | null) => ({
+  ...dana,
+  typedName: 'Dana Ruiz',
+  signedOn: 'December 25, 2026',
+  strokes,
+});
+const WAVE = [[10, 150, 300, 40, 600, 200, 900, 120]];
+const mark = (kind: Mark['kind']): Mark => ({ ...AT, kind, ...dana });
+const END = { title: 'Lease', blocks: [{ kind: 'text' as const, text: 'How this was signed.' }] };
+
+/** Where the first words that were added start, in the page's own points, and which way they run. */
+async function startOf(file: Uint8Array): Promise<number[]> {
+  const drawn = await drawnIn(file);
+  const [, matrix = ''] = [...drawn.matchAll(/([-\d. e]+) Tm\s+<[0-9A-F]+> Tj/g)].at(-1) ?? [];
+  return matrix
+    .trim()
+    .split(/\s+/)
+    .map((part) => Math.round(Number(part)) + 0);
+}
+
+describe('a PDF of the owner’s own', () => {
+  it('opens when its maker only locked it against changes, and says so', async () => {
+    expect([await checkPdf(await ownLease()), await checkPdf(await ownLease({ password: '' }))]).toEqual([
+      { pages: 2, isLocked: false },
+      { pages: 2, isLocked: true },
+    ]);
+  });
+
+  it.each([
+    ['needs a password to open', () => ownLease({ password: 'secret' })],
+    ['has too many pages', () => ownLease({ pages: 81 })],
+    ['isn’t one at all', async () => new TextEncoder().encode('%PDF-1.7 and nothing else')],
+  ])('is refused when it %s', async (_, make) => {
+    await expect(checkPdf(await make())).rejects.toThrow(PdfProblem);
+  });
+});
+
+describe('filling one in', () => {
+  it.each([
+    [0, [1, 0, 0, 1, 63, 695]],
+    [90, [0, 1, -1, 0, 75, 81]],
+    [180, [-1, 0, 0, -1, 549, 97]],
+    [270, [0, -1, 1, 0, 538, 711]],
+  ])('puts the words where they show on a page that is turned by %i', async (turn, expected) => {
+    const file = await fillPdf(await ownLease({ turn }), [words('Dana Ruiz')], FONTS);
+    expect(await startOf(file)).toEqual(expected);
+  });
+
+  it('leaves no fields that somebody could type in later', async () => {
+    const file = await fillPdf(await ownLease({ hasField: true }), [], FONTS);
+    expect((await PDFDocument.load(file)).getForm().getFields()).toEqual([]);
+  });
+
+  it('opens again after a locked one was filled in', async () => {
+    const file = await fillPdf(await ownLease({ password: '' }), [words('Dana Ruiz')], FONTS);
+    expect(await checkPdf(file)).toEqual({ pages: 2, isLocked: false });
+  });
+
+  it('says which letters it can’t show', async () => {
+    await expect(fillPdf(await ownLease(), [words('王小明')], FONTS)).rejects.toThrow(LettersMissing);
+  });
+
+  it('leaves out a box on a page that isn’t there', async () => {
+    const file = await fillPdf(await ownLease({ pages: 1 }), [words('Dana', { page: 4 })], FONTS);
+    expect((await PDFDocument.load(file)).getPageCount()).toBe(1);
+  });
+});
+
+describe('signing one', () => {
+  const signed = async (kind: Mark['kind'], strokes: number[][] | null) =>
+    signPdf(await ownLease(), [mark(kind)], { end: END, signatures: [signedBy(strokes)] }, FONTS);
+
+  it('draws a signature the way somebody drew it', async () => {
+    expect(
+      (await linesIn(await signed('signature', WAVE))) - (await linesIn(await signed('signature', null))),
+    ).toBe(3);
+  });
+
+  it('adds how it was signed on a page behind it', async () => {
+    expect((await PDFDocument.load(await signed('initials', null))).getPageCount()).toBe(3);
+  });
+});

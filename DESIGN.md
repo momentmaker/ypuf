@@ -251,6 +251,11 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Signing
 The signing pages show the same `PaperSheet`, with what each person drew or typed on their line. The tenant's page (`/sign/:token`) has one thing to do: read, then sign below the paper. It says no word about ypuf and has nothing to sell. The pad (`SignaturePad`) is white with dark ink at night, too, because the ink ends up on paper. Drawing is never needed: a typed name counts the same, for whoever can't draw. The owner's page (`/signings/:id`) starts with where it stands, in one line.
 
+### A PDF of the owner's own
+`PdfPages` shows the PDF itself, page by page, because a phone shows only the first page of one inside a website. What ypuf adds lies on top as `PdfInk`, in dark blue like a pen, and breaks its lines in the same places as the finished file (`src/shared/papers/fit.ts`). Where someone still has to sign is a gold spot with their name (`MarkSpots`), and gray when it's somebody else's turn.
+
+Placing boxes is one page with one tool bar: pick what goes there, tap the page, and drag. Gold boxes get words, blue ones get signed. What's selected has its choices beside the page, or at the bottom of a phone. Everything is saved a moment after it changes, so there is no save button to forget.
+
 ### Your week
 `/report` and the Monday email say the same things in the same order, from one list of sections (`shared/report.ts`). Money comes first as a sentence, not as a row of big numbers. Only what's still open gets a lit window. The email uses the light colors with everything written inline, because mail apps drop stylesheets.
 

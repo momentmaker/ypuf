@@ -15,7 +15,7 @@ import type { WeekReport } from '../src/shared/report.ts';
 import type { TaxOverview } from '../src/shared/taxes.ts';
 import { connectAgent } from './agent.ts';
 import { browser, sentEmails } from './browser.ts';
-import { JPEG } from './samples.ts';
+import { pictureOf } from './samples.ts';
 import { contextFor, createUser, PAINT_READ } from './support.ts';
 
 const DEMO = { DEMO: 'on' } as const;
@@ -23,7 +23,7 @@ const nobody = { userId: '', agentName: null, canWrite: false };
 
 function demoAt(now: Date): DemoBase {
   const { actor: _, ...base } = contextFor(nobody, now, DEMO);
-  return { ...base, readPicture: async () => new Response(JPEG).body };
+  return { ...base, readPicture: pictureOf };
 }
 
 async function visit() {

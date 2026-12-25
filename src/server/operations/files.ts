@@ -24,7 +24,7 @@ import { expenseLabel, paymentLabel } from './expenses.ts';
 import { id, line, room } from './fields.ts';
 import { propertyLabel } from './properties.ts';
 import { repairIfAny } from './repairs.ts';
-import { assignments, clusterOf, withoutUndefined } from './sql.ts';
+import { assignments, clusterOf, isOnShow, withoutUndefined } from './sql.ts';
 
 const LINK_LIFETIME_MS = 60 * 60 * 1000;
 
@@ -228,7 +228,7 @@ export const fileOperations = [
                   (SELECT count(*) FROM expenses WHERE payment_id = e.payment_id) AS parts,
                   e.category, e.vendor, p.street, p.city, f.read_json AS readJson
            FROM files f LEFT JOIN expenses e ON e.id = f.expense_id LEFT JOIN properties p ON p.id = f.property_id
-           WHERE f.cluster_id = ?1 AND (?3 IS NULL OR f.kind = ?3)
+           WHERE f.cluster_id = ?1 AND ${isOnShow('f')} AND (?3 IS NULL OR f.kind = ?3)
              AND (?2 IS NULL OR e.id = ?2 OR e.payment_id = (SELECT payment_id FROM expenses WHERE id = ?2))
              AND (?4 IS NULL OR f.property_id = ?4 OR e.property_id = ?4
                   OR e.payment_id IN (SELECT payment_id FROM expenses WHERE property_id = ?4))

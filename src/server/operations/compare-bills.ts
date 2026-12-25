@@ -219,7 +219,7 @@ export async function compareBills(
 export const compareBillsOperation = clusterRead({
   name: 'compare_bills',
   description:
-    'What repeating bills cost now next to what they cost before, by what was really paid: insurance, property tax, HOA dues, loan payments. Only changes from the last 12 months, and none for bills that differ every time, such as water. Also what every bill on the list adds up to over the next 12 months, by property. Good before a rent increase or an insurance renewal.',
+    'What repeating bills cost now next to what they cost before. It goes by what was really paid, for insurance, property tax, HOA dues, and loan payments. Only changes from the last 12 months, and none for bills that differ every time, such as water. Also what every bill on the list adds up to over the next 12 months, by property. Good before a rent increase or an insurance renewal.',
   input: z.strictObject({ clusterId: id, propertyId: id.optional() }),
   role: 'viewer',
   findCluster: async (_db, input) => input.clusterId,

@@ -1,39 +1,12 @@
-import { decodePDFRawStream, PDFDocument, PDFRawStream } from '@cantoo/pdf-lib';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
-import bold from '../public/fonts/HankenGrotesk-Bold.ttf?inline';
-import regular from '../public/fonts/HankenGrotesk-Regular.ttf?inline';
-import title from '../public/fonts/Marcellus-Regular.ttf?inline';
 import type { Paper } from '../src/shared/papers/paper.ts';
-import { LettersMissing, type PaperFonts, paperPdf } from '../src/shared/papers/pdf.ts';
-
-/** Written into the test as a data address. */
-const bytesOf = (address: string): ArrayBuffer =>
-  Uint8Array.from(atob(address.split(',')[1] ?? ''), (letter) => letter.charCodeAt(0)).buffer;
-
-const fonts: PaperFonts = { regular: bytesOf(regular), bold: bytesOf(bold), title: bytesOf(title) };
+import { LettersMissing, paperPdf } from '../src/shared/papers/pdf.ts';
+import { boxesIn, FONTS as fonts, linesIn } from './own-pdfs.ts';
 
 const paper = (...blocks: Paper['blocks']): Paper => ({ title: 'Lease renewal', blocks });
 const pagesOf = async (one: Paper) => (await PDFDocument.load(await paperPdf(one, fonts))).getPageCount();
 const LONG = 'Tenant looks after the home and tells Landlord about a leak right away. '.repeat(9);
-
-/** What the pages draw, in the PDF's own words. */
-async function drawnIn(file: Uint8Array): Promise<string> {
-  const pdf = await PDFDocument.load(file);
-  return pdf.context
-    .enumerateIndirectObjects()
-    .flatMap(([, object]) => (object instanceof PDFRawStream ? [decodePDFRawStream(object).decode()] : []))
-    .map((bytes) => new TextDecoder('latin1').decode(bytes))
-    .join('\n');
-}
-
-/** How many straight lines the pages have, a drawn signature being many short ones. */
-const linesIn = async (file: Uint8Array) => (await drawnIn(file)).match(/^[\d.-]+ [\d.-]+ l$/gm)?.length ?? 0;
-
-/** Letters are written as numbers of four digits, and zero is the empty box for one that a font lacks. */
-const boxesIn = async (file: Uint8Array) =>
-  [...(await drawnIn(file)).matchAll(/<([0-9A-F]+)> Tj/g)]
-    .flatMap(([, letters = '']) => letters.match(/.{4}/g) ?? [])
-    .filter((letter) => letter === '0000').length;
 
 describe('a paper as a PDF', () => {
   it('is on US Letter, with its title', async () => {

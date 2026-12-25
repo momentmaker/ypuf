@@ -1,4 +1,6 @@
 import type { LabelRead } from '../shared/equipment.ts';
+import type { FilledBox, Mark } from '../shared/own-papers.ts';
+import type { PdfCheck } from '../shared/papers/own-pdf.ts';
 import type { Paper } from '../shared/papers/paper.ts';
 import type { SignedAs } from '../shared/papers/pdf.ts';
 import type { ReceiptRead } from '../shared/receipt-reading.ts';
@@ -66,8 +68,17 @@ export interface AccountContext {
   askRents: ((question: RentQuestion) => Promise<unknown>) | null;
   /** Draws a paper as a PDF, with the signatures on its lines. */
   drawPaper: (paper: Paper, signatures: SignedAs[]) => Promise<Uint8Array>;
+  /** Reads and writes a PDF of the owner's own. */
+  ownPdf: OwnPdfTools;
   /** HUD's rents around a ZIP code. Null when there are none. */
   readGovernmentRents: (zip: string) => Promise<unknown>;
+}
+
+export interface OwnPdfTools {
+  check: (bytes: Uint8Array) => Promise<PdfCheck>;
+  fill: (bytes: Uint8Array, boxes: FilledBox[]) => Promise<Uint8Array>;
+  /** `end` goes on pages of its own behind it. */
+  sign: (bytes: Uint8Array, marks: Mark[], end: Paper, signatures: SignedAs[]) => Promise<Uint8Array>;
 }
 
 export interface ClusterContext extends AccountContext {

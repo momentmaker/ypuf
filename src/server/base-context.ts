@@ -1,3 +1,4 @@
+import { PAPER_FONT_PATHS } from '../shared/papers/font-paths.ts';
 import type { AccountContext, EmailMessage } from './context.ts';
 import type { DemoBase } from './demo/account.ts';
 import { AppError } from './errors.ts';
@@ -36,6 +37,52 @@ function readersWith(claudeKey: string | undefined, images: ImagesBinding): Read
   };
 }
 
+/** Letters that the fonts lack and PDFs that nobody can read are for the person to fix. */
+async function orSay<Result>(work: () => Promise<Result>): Promise<Result> {
+  const [{ LettersMissing }, { PdfProblem }] = await Promise.all([loadPdf(), loadOwnPdf()]);
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof PdfProblem) throw new AppError('invalid_input', error.message);
+    if (!(error instanceof LettersMissing)) throw error;
+    throw new AppError(
+      'invalid_input',
+      `The PDF can’t show these letters: ${error.letters}. Write the name in Latin letters.`,
+    );
+  }
+}
+
+/** Working with PDFs takes more code than everything else here, and few requests need it. */
+const loadPdf = () => import('../shared/papers/pdf.ts');
+const loadOwnPdf = () => import('../shared/papers/own-pdf.ts');
+
+function pdfToolsWith(env: Env): Pick<AccountContext, 'drawPaper' | 'ownPdf'> {
+  const readFonts = async () => {
+    const readFont = async (path: string) => {
+      const response = await env.ASSETS.fetch(new URL(path, env.APP_URL));
+      if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+      return response.arrayBuffer();
+    };
+    const [regular, bold, title] = await Promise.all([
+      readFont(PAPER_FONT_PATHS.regular),
+      readFont(PAPER_FONT_PATHS.bold),
+      readFont(PAPER_FONT_PATHS.title),
+    ]);
+    return { regular, bold, title };
+  };
+  return {
+    drawPaper: (paper, signatures) =>
+      orSay(async () => (await loadPdf()).paperPdf(paper, await readFonts(), signatures)),
+    ownPdf: {
+      check: (bytes) => orSay(async () => (await loadOwnPdf()).checkPdf(bytes)),
+      fill: (bytes, boxes) =>
+        orSay(async () => (await loadOwnPdf()).fillPdf(bytes, boxes, await readFonts())),
+      sign: (bytes, marks, end, signatures) =>
+        orSay(async () => (await loadOwnPdf()).signPdf(bytes, marks, { end, signatures }, await readFonts())),
+    },
+  };
+}
+
 /** Everything an operation needs, except who is asking. */
 export function baseContext(
   env: Env,
@@ -56,29 +103,7 @@ export function baseContext(
     askWeather,
     ...readersWith(claudeKey, env.IMAGES),
     askRents: rentKey ? (question) => askRentCast(rentKey, question) : null,
-    async drawPaper(paper, signatures) {
-      // Drawing takes more code than everything else here, and few requests need it.
-      const { LettersMissing, PAPER_FONT_PATHS, paperPdf } = await import('../shared/papers/pdf.ts');
-      const readFont = async (path: string) => {
-        const response = await env.ASSETS.fetch(new URL(path, env.APP_URL));
-        if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-        return response.arrayBuffer();
-      };
-      const [regular, bold, title] = await Promise.all([
-        readFont(PAPER_FONT_PATHS.regular),
-        readFont(PAPER_FONT_PATHS.bold),
-        readFont(PAPER_FONT_PATHS.title),
-      ]);
-      try {
-        return await paperPdf(paper, { regular, bold, title }, signatures);
-      } catch (error) {
-        if (!(error instanceof LettersMissing)) throw error;
-        throw new AppError(
-          'invalid_input',
-          `The PDF can’t show these letters: ${error.letters}. Write the name in Latin letters.`,
-        );
-      }
-    },
+    ...pdfToolsWith(env),
     async readGovernmentRents(zip) {
       const response = await env.ASSETS.fetch(new URL(areaPath(zip), env.APP_URL));
       return response.ok ? response.json() : null;

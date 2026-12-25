@@ -1,0 +1,246 @@
+.own-about {
+  margin-bottom: 32px;
+}
+
+.own-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 40px 56px;
+  align-items: start;
+}
+
+.own-questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.own-questions .wide {
+  grid-column: 1 / -1;
+}
+
+.own-questions .check {
+  align-self: end;
+}
+
+.own-change {
+  margin-top: 32px;
+}
+
+.own-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-bottom: 14px;
+}
+
+.own-start .lead {
+  max-width: 30ch;
+  margin-bottom: 24px;
+  font: 400 1.5rem / 1.35 var(--display);
+}
+
+.own-intro {
+  display: grid;
+  gap: 8px;
+  max-width: 68ch;
+}
+
+.own-intro:not(:empty) {
+  margin-bottom: 20px;
+}
+
+/* Placing the boxes */
+
+.own-tools {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
+}
+
+.own-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.own-tool {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+.own-tool:hover {
+  background: var(--panel);
+}
+
+.own-tool[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--page);
+}
+
+.own-saved {
+  margin: 0 12px 0 auto;
+}
+
+.own-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 40px;
+  align-items: start;
+}
+
+.own-side {
+  position: sticky;
+  top: 90px;
+}
+
+.own-overall,
+.own-inspector {
+  display: grid;
+  gap: 18px;
+}
+
+.own-last {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.own-inspector .danger {
+  color: var(--danger);
+}
+
+.own-close {
+  display: none;
+}
+
+.own-boxes {
+  position: absolute;
+  inset: 0;
+}
+
+.own-target {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  cursor: crosshair;
+}
+
+/* On white paper at night, too, so these colors are always the ones for the day. */
+.own-box {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  border: 1px solid #b9770e;
+  border-radius: 2px;
+  background: rgb(255 209 117 / 38%);
+  color: #4a3003;
+  cursor: grab;
+  touch-action: none;
+}
+
+.own-box.mark {
+  border-color: #3a62a8;
+  background: rgb(120 162 230 / 26%);
+  color: #17305d;
+}
+
+.own-box[aria-pressed="true"] {
+  z-index: 1;
+  outline: 2px solid #16203a;
+  outline-offset: 1px;
+  cursor: grabbing;
+}
+
+.own-name {
+  overflow: hidden;
+  padding: 0 3px;
+  font-size: min(1.4cqw, 0.8125rem);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.own-corner {
+  position: absolute;
+  right: -9px;
+  bottom: -9px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #16203a;
+  cursor: nwse-resize;
+}
+
+@media (max-width: 1000px) {
+  .own-desk,
+  .own-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .own-side {
+    position: static;
+  }
+
+  /* The box that somebody tapped stays in sight above what they change. */
+  .own-side.open {
+    position: sticky;
+    bottom: 64px;
+    z-index: 3;
+    margin: 0 -20px;
+    padding: 16px 20px 18px;
+    border-top: 1px solid var(--line);
+    background: var(--page);
+  }
+
+  .own-close {
+    display: inline;
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .own-tools {
+    margin: 0 -20px 18px;
+    padding: 10px 20px;
+  }
+
+  /* What is going on, and the way out, stay in sight above the tools, which scroll. */
+  .own-tool-row {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    order: 1;
+    overflow-x: auto;
+    margin: 0 -20px;
+    padding: 4px 20px;
+    scrollbar-width: none;
+  }
+
+  .own-tool {
+    flex: none;
+  }
+
+  .own-saved {
+    margin: 0 auto 0 0;
+  }
+}

@@ -3,6 +3,7 @@ import { EQUIPMENT_KIND_IDS, EQUIPMENT_KINDS } from '../../shared/equipment.ts';
 import { fromCents } from '../../shared/money.ts';
 import { FOUND_KINDS, type Found, type FoundKind, type SearchResult } from '../../shared/search.ts';
 import { accountRead } from '../operation.ts';
+import { isOnShow } from './sql.ts';
 
 const MOST_OF_A_KIND = 10;
 
@@ -83,7 +84,8 @@ const SOURCES: Record<FoundKind, string> = {
            ${NAME_OF_PLACE} AS place, substr(f.created_at, 1, 10) AS "on", NULL AS cents,
            ${words('f.name', 'f.room', 'f.kind', NAME_OF_PLACE)} AS text, f.created_at AS newest
     FROM files f LEFT JOIN expenses e ON e.id = f.expense_id
-      LEFT JOIN properties p ON p.id = COALESCE(f.property_id, e.property_id)`,
+      LEFT JOIN properties p ON p.id = COALESCE(f.property_id, e.property_id)
+    WHERE ${isOnShow('f')}`,
 };
 
 const AMOUNT = /^\$?\d[\d,]*(\.\d{1,2})?$/;

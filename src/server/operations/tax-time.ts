@@ -287,7 +287,7 @@ export const taxTimeOperations = [
   clusterRead({
     name: 'advise_on_work',
     description:
-      'Work out whether a bigger cost sounds like a repair, deducted this year, or an improvement, depreciated over years, and which choices could let the owner deduct it now. Ask the person which of the facts are true. It explains the IRS rules and links to them. The owner decides.',
+      'Work out whether a bigger cost sounds like a repair or an improvement. A repair is deducted this year, and an improvement is depreciated over years. It also says which choices could let the owner deduct it now. Ask the person which of the facts are true. It explains the IRS rules and links to them. The owner decides.',
     input: z.strictObject({
       clusterId: id,
       propertyId: id.optional().describe('Lets it check the limit for small landlords on that building'),

@@ -6,6 +6,7 @@ import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
 import type { ListingGap, ListingWording } from './listings.ts';
 import type { Suggestion } from './matching.ts';
+import type { FilledBox, Mark } from './own-papers.ts';
 import type { Paper } from './papers/paper.ts';
 import type { Playbook } from './playbook.ts';
 import type { ReceiptRead } from './receipt-reading.ts';
@@ -396,6 +397,13 @@ export interface Approval {
 }
 
 /** With the records it is about, so the person can see what they are deciding. */
+/** For a PDF of the owner's own, `content` is only the page at the end. */
+export interface PaperToSend {
+  content: Paper;
+  emails: Record<string, string>;
+  own: { fileId: string; filled: FilledBox[]; marks: Mark[] } | null;
+}
+
 export interface ApprovalDetail extends Approval {
   clusterId: string;
   propertyId: string | null;
@@ -406,7 +414,7 @@ export interface ApprovalDetail extends Approval {
   /** Exactly what will be sent, and to whom. */
   message: Message | null;
   /** The paper that would go out to be signed, and to which addresses. */
-  toSign: { content: Paper; emails: Record<string, string> } | null;
+  toSign: PaperToSend | null;
   /** A house rule can answer the same question next time. */
   couldBeRule: boolean;
   /** Tenants a text won't reach. Empty for anything that isn't a text. */

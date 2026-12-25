@@ -1,19 +1,8 @@
 import fontkit from '@cantoo/fontkit';
 import { PDFDocument, type PDFFont, type PDFPage, rgb } from '@cantoo/pdf-lib';
+import { wrap } from './fit.ts';
+import type { PaperFonts } from './font-paths.ts';
 import type { Block, Paper } from './paper.ts';
-
-/** TrueType files, because a PDF can't take the web's kind. They are in public/fonts. */
-export interface PaperFonts {
-  regular: ArrayBuffer;
-  bold: ArrayBuffer;
-  title: ArrayBuffer;
-}
-
-export const PAPER_FONT_PATHS: Record<keyof PaperFonts, string> = {
-  regular: '/fonts/HankenGrotesk-Regular.ttf',
-  bold: '/fonts/HankenGrotesk-Bold.ttf',
-  title: '/fonts/Marcellus-Regular.ttf',
-};
 
 /** The fonts have no such letters, such as the ones of a Chinese name. */
 export class LettersMissing extends Error {
@@ -77,31 +66,6 @@ interface Type {
   line: number;
 }
 
-/** Breaks where the paper is full, and in the middle of a word only when that alone is too wide. */
-function wrap(text: string, { font, size }: Type, width: number): string[] {
-  const fits = (words: string) => font.widthOfTextAtSize(words, size) <= width;
-  return text.split('\n').flatMap((paragraph) => {
-    const lines: string[] = [];
-    let line = '';
-    for (const word of paragraph.split(' ')) {
-      const longer = line === '' ? word : `${line} ${word}`;
-      if (fits(longer)) {
-        line = longer;
-        continue;
-      }
-      if (line !== '') lines.push(line);
-      line = word;
-      while (!fits(line)) {
-        let end = line.length - 1;
-        while (end > 1 && !fits(line.slice(0, end))) end -= 1;
-        lines.push(line.slice(0, end));
-        line = line.slice(end);
-      }
-    }
-    return [...lines, line];
-  });
-}
-
 /** With this many facts or fewer, they stay on one page. */
 const SHORT_LIST = 7;
 
@@ -116,10 +80,26 @@ function inParts(cells: string[][]): string[][][] {
   );
 }
 
-interface Fonts {
+export interface Fonts {
   regular: PDFFont;
   bold: PDFFont;
   title: PDFFont;
+  /** The font of the headings has fewer letters than the other two, and none for a Vietnamese name. */
+  headingFont: (text: string) => PDFFont;
+}
+
+export async function embedFonts(pdf: PDFDocument, files: PaperFonts): Promise<Fonts> {
+  const embed = (file: ArrayBuffer) => pdf.embedFont(file, { subset: true });
+  const regular = await embed(files.regular);
+  const title = await embed(files.title);
+  const inTitle = new Set(title.getCharacterSet());
+  return {
+    regular,
+    bold: await embed(files.bold),
+    title,
+    headingFont: (text) =>
+      [...text].every((letter) => inTitle.has(letter.codePointAt(0) ?? 0)) ? title : regular,
+  };
 }
 
 /** A stroke as the path of an SVG, which is what a PDF library draws. */
@@ -129,13 +109,9 @@ const pathOf = (stroke: readonly number[], scale: number): string =>
     return `${i === 0 ? 'M' : 'L'}${(x * scale).toFixed(2)} ${(y * scale).toFixed(2)}`;
   }).join(' ');
 
-function piecesFor({ regular, bold, title }: Fonts, everyone: readonly SignedAs[]) {
+function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly SignedAs[]) {
   const body: Type = { font: regular, ...BODY };
   const strong: Type = { font: bold, ...BODY };
-  const inTitle = new Set(title.getCharacterSet());
-  /** The font of the headings has fewer letters than the other two, and none for a Vietnamese name. */
-  const headingFont = (text: string): PDFFont =>
-    [...text].every((letter) => inTitle.has(letter.codePointAt(0) ?? 0)) ? title : regular;
 
   const write = (page: PDFPage, lines: string[], type: Type, x: number, top: number) => {
     lines.forEach((line, i) => {
@@ -334,7 +310,7 @@ function piecesFor({ regular, bold, title }: Fonts, everyone: readonly SignedAs[
 const wordsIn = (paper: Paper, signatures: readonly SignedAs[]): string =>
   JSON.stringify([paper, signatures]).replaceAll('\\n', ' ');
 
-function requireLetters(words: string, { regular, bold }: Fonts): void {
+export function requireLetters(words: string, { regular, bold }: Fonts): void {
   const known = [regular, bold].map((font) => new Set(font.getCharacterSet()));
   const missing = [...new Set(words)].filter((letter) =>
     known.some((letters) => !letters.has(letter.codePointAt(0) ?? 0)),
@@ -347,15 +323,11 @@ export async function paperPdf(
   paper: Paper,
   files: PaperFonts,
   signatures: readonly SignedAs[] = [],
+  { isNumbered = true }: { isNumbered?: boolean } = {},
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  const embed = (file: ArrayBuffer) => pdf.embedFont(file, { subset: true });
-  const fonts = {
-    regular: await embed(files.regular),
-    bold: await embed(files.bold),
-    title: await embed(files.title),
-  };
+  const fonts = await embedFonts(pdf, files);
   requireLetters(wordsIn(paper, signatures), fonts);
   pdf.setTitle(paper.title);
   pdf.setLanguage('en-US');
@@ -381,7 +353,7 @@ export async function paperPdf(
     y -= piece.height;
   });
 
-  const pages = pdf.getPages();
+  const pages = isNumbered ? pdf.getPages() : [];
   pages.forEach((one, i) => {
     const words = `Page ${i + 1} of ${pages.length}`;
     const x = PAGE.width - MARGIN.side - fonts.regular.widthOfTextAtSize(words, SMALL);

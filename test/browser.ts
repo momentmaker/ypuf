@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { createApp } from '../src/server/app.ts';
 import type { EmailMessage } from '../src/server/context.ts';
-import { JPEG } from './samples.ts';
+import { pictureOf } from './samples.ts';
 
 export const ORIGIN = 'http://localhost:8787';
 
@@ -17,7 +17,7 @@ const app = createApp({
     if (message.to === UNDELIVERABLE) throw new Error('No email service would take this');
     sentEmails.push(message);
   },
-  readPicture: async () => new Response(JPEG).body,
+  readPicture: (_, name) => pictureOf(name),
   readWebsite: async () => new Response(WEBSITE),
   askWeather: async () => {
     throw new Error('There is no weather in the tests');

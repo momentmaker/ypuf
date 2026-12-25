@@ -99,6 +99,14 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
     askRents: async () => ({ comparables: [] }),
     drawPaper: async (paper, signatures) =>
       new TextEncoder().encode(`%PDF-1.7 ${JSON.stringify([paper, signatures])}`),
+    ownPdf: {
+      check: async () => ({ pages: 2, isLocked: false }),
+      fill: async (_, boxes) => new TextEncoder().encode(`%PDF-1.7 ${JSON.stringify(boxes)}`),
+      sign: async (bytes, marks, end, signatures) =>
+        new TextEncoder().encode(
+          `${new TextDecoder().decode(bytes)} ${JSON.stringify([marks, end, signatures])}`,
+        ),
+    },
     readGovernmentRents: async (zip) =>
       zip.startsWith('78') ? { year: 2026, rents: { '78664': [1420, 1510, 1790, 2270, 2670] } } : null,
   };

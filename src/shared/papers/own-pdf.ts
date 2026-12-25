@@ -1,0 +1,195 @@
+import fontkit from '@cantoo/fontkit';
+import {
+  degrees,
+  EncryptedPDFError,
+  PDFDocument,
+  type PDFFont,
+  PDFInvalidObject,
+  PDFName,
+  type PDFPage,
+  rgb,
+} from '@cantoo/pdf-lib';
+import { type FilledBox, initialsOf, type Mark, MOST_PAGES, PAGE_PARTS, type Place } from '../own-papers.ts';
+import { fit, LINE, MOST_SIGNATURE, PADDING, placeStrokes } from './fit.ts';
+import type { PaperFonts } from './font-paths.ts';
+import type { Paper } from './paper.ts';
+import { embedFonts, type Fonts, paperPdf, requireLetters, type SignedAs } from './pdf.ts';
+
+const INK = rgb(0.07, 0.09, 0.32);
+/** Why a PDF can't be used, in words for whoever added it. */
+export class PdfProblem extends Error {}
+
+export interface PdfCheck {
+  pages: number;
+  /** Its maker locked it against changes. */
+  isLocked: boolean;
+}
+
+/** The library unlocks a PDF, but copies along its old table of contents, which still says that it's locked. */
+function forgetLock({ context }: PDFDocument): void {
+  for (const [ref, object] of context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFInvalidObject)) continue;
+    const bytes = new Uint8Array(object.sizeInBytes());
+    object.copyBytesInto(bytes, 0);
+    if (new TextDecoder('latin1').decode(bytes).includes('/XRef')) context.delete(ref);
+  }
+}
+
+async function open(bytes: Uint8Array): Promise<PDFDocument> {
+  try {
+    // Many forms are locked with an empty password, which every reader tries first.
+    const pdf = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
+    forgetLock(pdf);
+    if (pdf.getPageCount() > 0) return pdf;
+    throw new Error('It has no pages');
+  } catch (error) {
+    const isSecret = error instanceof Error && error.message.includes('PASSWORD');
+    throw new PdfProblem(
+      isSecret
+        ? 'This PDF opens with a password. Save a copy without one, and add that.'
+        : 'ypuf can’t read this PDF. Print it to a new PDF, and add that.',
+    );
+  }
+}
+
+async function isLocked(bytes: Uint8Array): Promise<boolean> {
+  try {
+    await PDFDocument.load(bytes, { updateMetadata: false });
+    return false;
+  } catch (error) {
+    return error instanceof EncryptedPDFError;
+  }
+}
+
+export async function checkPdf(bytes: Uint8Array): Promise<PdfCheck> {
+  const pdf = await open(bytes);
+  const pages = pdf.getPageCount();
+  if (pages > MOST_PAGES) throw new PdfProblem(`This PDF has more than ${MOST_PAGES} pages.`);
+  return { pages, isLocked: await isLocked(bytes) };
+}
+
+/** A box on the page as it shows, which can be turned or cut off, in the page's own points. */
+interface Spot {
+  width: number;
+  height: number;
+  /** Turns a point inside the box, from its top left corner, into one of the page. */
+  at: (right: number, down: number) => { x: number; y: number };
+  turn: ReturnType<typeof degrees>;
+}
+
+function spotOn(page: PDFPage, { x, y, w, h }: Place): Spot {
+  const { x: left, y: bottom, width, height } = page.getCropBox();
+  const angle = ((page.getRotation().angle % 360) + 360) % 360;
+  const [across, tall] = angle % 180 === 0 ? [width, height] : [height, width];
+  const [startX, startY] = [(x / PAGE_PARTS) * across, (y / PAGE_PARTS) * tall];
+  return {
+    width: (w / PAGE_PARTS) * across,
+    height: (h / PAGE_PARTS) * tall,
+    turn: degrees(angle),
+    at(right, down) {
+      const [sx, sy] = [startX + right, startY + down];
+      if (angle === 90) return { x: left + sy, y: bottom + sx };
+      if (angle === 180) return { x: left + width - sx, y: bottom + sy };
+      if (angle === 270) return { x: left + width - sy, y: bottom + height - sx };
+      return { x: left + sx, y: bottom + height - sy };
+    },
+  };
+}
+
+/** On the bottom of the box, where a form has its line. */
+function write(page: PDFPage, place: Place, text: string, font: PDFFont, most?: number): void {
+  const spot = spotOn(page, place);
+  const { size, lines } = fit(text, font, { ...spot, ...(most && { most }) });
+  lines.forEach((line, i) => {
+    const down = spot.height - PADDING - (lines.length - 1 - i) * size * LINE;
+    page.drawText(line, { ...spot.at(PADDING, down), size, font, color: INK, rotate: spot.turn });
+  });
+}
+
+function tick(page: PDFPage, place: Place, font: PDFFont): void {
+  const spot = spotOn(page, place);
+  const size = Math.min(spot.height, spot.width) * 1.15;
+  const width = font.widthOfTextAtSize('X', size);
+  const start = spot.at((spot.width - width) / 2, spot.height / 2 + size * 0.35);
+  page.drawText('X', { ...start, size, font, color: INK, rotate: spot.turn });
+}
+
+function drawStrokes(page: PDFPage, place: Place, strokes: SignedAs['strokes'] & object): void {
+  const spot = spotOn(page, place);
+  for (const stroke of placeStrokes(strokes, spot)) {
+    stroke.slice(1).forEach((to, i) => {
+      const from = stroke[i] ?? to;
+      page.drawLine({ start: spot.at(...from), end: spot.at(...to), thickness: 1.1, color: INK, lineCap: 1 });
+    });
+  }
+}
+
+/** Fields that someone could still type in would let the paper change after it was signed. */
+function flatten(pdf: PDFDocument): void {
+  if (!pdf.catalog.has(PDFName.of('AcroForm'))) return;
+  try {
+    pdf.getForm().flatten({ updateFieldAppearances: false });
+  } catch {
+    pdf.catalog.delete(PDFName.of('AcroForm'));
+  }
+}
+
+/** Puts the answers on the owner's own PDF. What comes out is what everyone reads and signs. */
+export async function fillPdf(
+  bytes: Uint8Array,
+  boxes: readonly FilledBox[],
+  files: PaperFonts,
+): Promise<Uint8Array> {
+  const pdf = await open(bytes);
+  flatten(pdf);
+  pdf.registerFontkit(fontkit);
+  const fonts = await embedFonts(pdf, files);
+  requireLetters(
+    boxes
+      .map(({ text }) => text)
+      .join(' ')
+      .replaceAll('\n', ' '),
+    fonts,
+  );
+  const pages = pdf.getPages();
+  for (const box of boxes) {
+    const page = pages[box.page];
+    if (!page) continue;
+    if (box.isTick) tick(page, box, fonts.bold);
+    else write(page, box, box.text, fonts.regular);
+  }
+  return pdf.save();
+}
+
+function sign(page: PDFPage, mark: Mark, signed: SignedAs, { regular, headingFont }: Fonts): void {
+  const { typedName, signedOn, strokes } = signed;
+  if (mark.kind === 'signature' && strokes) {
+    drawStrokes(page, mark, strokes);
+    return;
+  }
+  const words = { signature: typedName, initials: initialsOf(typedName), signed_on: signedOn }[mark.kind];
+  const font = mark.kind === 'signed_on' ? regular : headingFont(words);
+  write(page, mark, words, font, mark.kind === 'signature' ? MOST_SIGNATURE : undefined);
+}
+
+/** Puts everyone's signatures where they belong, and `end` on pages of its own behind them. */
+export async function signPdf(
+  bytes: Uint8Array,
+  marks: readonly Mark[],
+  { end, signatures }: { end: Paper; signatures: readonly SignedAs[] },
+  files: PaperFonts,
+): Promise<Uint8Array> {
+  const pdf = await open(bytes);
+  pdf.registerFontkit(fontkit);
+  const fonts = await embedFonts(pdf, files);
+  requireLetters(JSON.stringify(signatures.map(({ typedName, signedOn }) => [typedName, signedOn])), fonts);
+  const pages = pdf.getPages();
+  for (const mark of marks) {
+    const signed = signatures.find(({ name, role }) => name === mark.name && role === mark.role);
+    const page = pages[mark.page];
+    if (signed && page) sign(page, mark, signed, fonts);
+  }
+  const last = await PDFDocument.load(await paperPdf(end, files, signatures, { isNumbered: false }));
+  for (const page of await pdf.copyPages(last, last.getPageIndices())) pdf.addPage(page);
+  return pdf.save();
+}
