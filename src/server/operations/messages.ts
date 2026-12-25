@@ -173,7 +173,7 @@ export const messageOperations = [
   clusterChange({
     name: 'draft_usual_message',
     description:
-      'Let ypuf write one of its own messages to the tenants, from what the books say now: a reminder that rent is open, who comes to do a repair and when, or how to get ready for a hard freeze. send_message and text_message can send these without asking when the house rules say so, as long as nobody changed a word. If the books change first, write a new one.',
+      'Let ypuf write one of its own messages to the tenants, from what the books say now. That can be a reminder that rent is open, who comes to do a repair and when, or how to get ready for a hard freeze. send_message and text_message can send these without asking when the house rules say so, as long as nobody changed a word. If the books change first, write a new one.',
     input: z.strictObject(usualInput),
     role: 'manager',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),

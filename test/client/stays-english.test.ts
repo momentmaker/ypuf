@@ -5,6 +5,7 @@ import {
   freezeWarning,
   rentReminder,
   repairLetter,
+  vendorNote,
   visitNotice,
   writeLetter,
 } from '../../src/shared/letters.ts';
@@ -50,6 +51,33 @@ describe('what a tenant gets while the owner reads ypuf in Chinese', () => {
     ['a freeze warning', freezeWarning(ABOUT, { freeze: FREEZE, waterShutoff: null, emergencyPhone: null })],
   ])('is %s in English', (_what, letter) => {
     expect(`${letter.subject}\n${letter.body}`).not.toMatch(CHINESE);
+  });
+
+  it('is a note for the plumber with the model number, in English', () => {
+    // #when
+    const note = vendorNote({
+      vendor: 'Bluebonnet Plumbing',
+      sender: 'Sam',
+      property: { street: '18 Cedar Bend', city: 'Round Rock' },
+      repair: { title: 'Water heater leaks', unit: 'B' },
+      thing: {
+        kind: 'water_heater',
+        name: null,
+        brand: 'Everwarm',
+        model: 'EW-40',
+        serial: 'A1409',
+        madeOn: '2014-09',
+      },
+    });
+    // #then
+    expect(note).toBe(
+      [
+        'Hi Bluebonnet Plumbing,',
+        'Can you look at this at 18 Cedar Bend, Unit B, Round Rock? “Water heater leaks”',
+        'Water heater: Everwarm, model EW-40, serial number A1409, made in 2014.',
+        'Thank you,\nSam',
+      ].join('\n\n'),
+    );
   });
 
   it('is a sticker with an English address, because they may read it to 911', () => {

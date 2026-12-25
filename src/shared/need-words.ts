@@ -48,6 +48,7 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
         amount: need.amount === null ? null : t`About ${wholeAmount(need.amount)} a year`,
         when: pageNeedTime(need, today),
       };
+    case 'equipment':
     case 'repair':
       return { what: placeWords(need.title), amount: null, when: pageNeedTime(need, today) };
     case 'hearing':
@@ -90,6 +91,7 @@ export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
   deadline: { noun: 'deadline', action: t`Handle it`, path: (id) => `/leases/${id}` },
   message: { noun: 'message to send', action: t`Read it`, path: (id) => `/leases/${id}#messages` },
   repair: { noun: 'repair', action: t`Look at it`, path: (id) => `/repairs/${id}` },
+  equipment: { noun: 'thing to look at', action: t`Look at it`, path: (id) => `/properties/${id}#book` },
   protest: { noun: 'tax protest', action: t`See the case`, path: (id) => `/taxes/${id}` },
   hearing: { noun: 'tax hearing', action: t`See the case`, path: (id) => `/taxes/${id}` },
 };

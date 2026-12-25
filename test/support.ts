@@ -6,6 +6,7 @@ import { execute } from '../src/server/execute.ts';
 import { receiveUpload, type StoredFile } from '../src/server/files.ts';
 import { readSettings } from '../src/server/settings.ts';
 import { createVault } from '../src/server/vault.ts';
+import type { LabelRead } from '../src/shared/equipment.ts';
 import type { ReceiptRead } from '../src/shared/receipt-reading.ts';
 
 export const NOW = new Date('2026-12-23T18:00:00.000Z');
@@ -21,6 +22,17 @@ export const PAINT_READ: ReceiptRead = {
   street: '100 Test Creek Dr',
   zip: '78664',
   unsure: [],
+};
+
+/** What Claude would say about the label of a water heater. */
+export const HEATER_READ: LabelRead = {
+  problem: null,
+  kind: 'water_heater',
+  brand: 'Everwarm',
+  model: 'EW-40',
+  serial: 'A1409',
+  madeOn: '2014-09',
+  unsure: ['madeOn'],
 };
 
 export interface TestUser {
@@ -83,6 +95,7 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
       throw new Error('This test did not set up a weather service');
     },
     readReceipt: async () => PAINT_READ,
+    readLabel: async () => HEATER_READ,
   };
 }
 

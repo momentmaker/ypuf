@@ -19,12 +19,14 @@ const KINDS: Record<FoundKind, { title: string; icon: IconName }> = {
   expense: { title: t`Expenses`, icon: 'expenses' },
   bill: { title: t`Bills`, icon: 'bills' },
   repair: { title: t`Repairs`, icon: 'repairs' },
+  equipment: { title: t`House book`, icon: 'properties' },
   vendor: { title: t`People you call`, icon: 'repairs' },
   listing: { title: t`Listings`, icon: 'listings' },
   file: { title: t`Photos and papers`, icon: 'files' },
 };
 
-function pathTo({ kind, id, clusterId, on }: Found): string {
+function pathTo({ kind, id, clusterId, propertyId, on }: Found): string {
+  if (kind === 'equipment') return `/properties/${propertyId}#book`;
   if (kind === 'property') return `/properties/${id}`;
   if (kind === 'lease') return `/leases/${id}`;
   if (kind === 'expense') {

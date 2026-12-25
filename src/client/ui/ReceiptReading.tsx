@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReceiptRead, ReceiptReading } from '../../shared/receipt-reading.ts';
 import type { ListedFile } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { t } from '../../shared/translate.ts';
 import { type ApiError, op } from '../api.ts';
 import { asApiError, useAction, useRead } from '../data.ts';
 import type { Doubt } from '../receipt-draft.ts';
@@ -47,7 +47,7 @@ export function ReadingChoice() {
   if (!data?.reading) return null;
   const { isOn, left, perMonth } = data.reading;
   return (
-    <Section title={t`Reading receipts`}>
+    <Section title={t`Reading receipts and labels`}>
       <label className="check">
         <input
           type="checkbox"
@@ -55,11 +55,11 @@ export function ReadingChoice() {
           disabled={answer.isBusy}
           onChange={(event) => answer.run(event.target.checked)}
         />
-        {t`Read my receipts and fill in the form`}
+        {t`Read them and fill in the form`}
       </label>
-      <p className="hint">{t`Each receipt in your mailbox goes to Claude, an AI made by Anthropic, which doesn’t train on it. You look over what it found before it counts.`}</p>
+      <p className="hint">{t`Each receipt in your mailbox, and each label you take a photo of for the house book, goes to Claude, an AI made by Anthropic, which doesn’t train on it. You look over what it found before it counts.`}</p>
       {isOn && left !== null && perMonth !== null && (
-        <p className="hint">{tx`${left} of ${plural(perMonth, 'receipt')} left this month.`}</p>
+        <p className="hint">{tx`${left} of ${perMonth} left this month.`}</p>
       )}
       {isOn === false && (
         <p className="hint">{t`The ones you add stay here, even if someone you share with has theirs read.`}</p>

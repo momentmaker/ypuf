@@ -1066,6 +1066,23 @@ form + .section,
   background-color: var(--selected);
 }
 
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.label-photo {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.label-photo .thumb {
+  width: 92px;
+  height: 92px;
+}
+
 .preview figcaption {
   margin-top: 8px;
   color: var(--soft);

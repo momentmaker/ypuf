@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it } from 'vitest';
 import type { ContentType } from '../src/server/files.ts';
-import { MAX_PDF_BYTES, readReceipt } from '../src/server/receipt-reader.ts';
+import { MAX_PDF_BYTES } from '../src/server/picture-reader.ts';
+import { readReceipt } from '../src/server/receipt-reader.ts';
 import { JPEG, PDF } from './samples.ts';
 
 const TODAY = '2026-12-23';

@@ -136,7 +136,7 @@ function earningsOf({ property, spent, stays, rentCents, year: forYear, today }:
 export const earningsOperation = clusterRead({
   name: 'get_earnings',
   description:
-    'What each rental really makes in a year: the rent that came in minus every cost, the whole loan payment, and what was bought to last, also as an amount a month. Also how much the loan shrank, how long it stood empty, and which big costs are not in the books yet. By when the money moved, so it is not the taxable income: for that, use get_tax_worksheet.',
+    'What each rental really makes in a year, after every cost. That is the rent that came in minus costs, whole loan payments, and what was bought to last, also as an amount a month. Also how much the loan shrank, how long it stood empty, and which big costs are not in the books yet. By when the money moved, so it is not the taxable income: for that, use get_tax_worksheet.',
   input: z.strictObject({
     clusterId: id,
     year,

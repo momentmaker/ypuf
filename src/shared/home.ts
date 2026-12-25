@@ -41,7 +41,7 @@ export interface RequestNeed {
 
 /** Something handled on its own page. */
 export interface PageNeed {
-  kind: 'rent' | 'deadline' | 'message' | 'repair' | 'protest' | 'hearing';
+  kind: 'rent' | 'deadline' | 'message' | 'repair' | 'equipment' | 'protest' | 'hearing';
   id: string;
   /** The lease, repair, or property whose page it is on. */
   recordId: string;

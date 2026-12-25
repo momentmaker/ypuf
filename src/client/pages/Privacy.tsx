@@ -67,7 +67,7 @@ export function PrivacyPage() {
               </li>
               {readsReceipts && (
                 <li>
-                  {tx`${<strong>{t`Anthropic,`}</strong>} if you let ypuf read receipts, or someone you share your rentals with does. Its AI, Claude, gets a copy of each receipt in the mailbox and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until one of you turns it on. If you say no, the ones you add are never sent.`}
+                  {tx`${<strong>{t`Anthropic,`}</strong>} if you let ypuf read receipts and labels, or someone you share your rentals with does. Its AI, Claude, gets a copy of each receipt in the mailbox, each photo of a label for the house book, and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until one of you turns it on. If you say no, the ones you add are never sent.`}
                 </li>
               )}
               <li>{tx`${<strong>{t`Your own storage,`}</strong>} if you set up backups.`}</li>

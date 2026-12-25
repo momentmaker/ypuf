@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORY_IDS } from '../../shared/categories.ts';
+import { EQUIPMENT_KIND_IDS, MADE_ON } from '../../shared/equipment.ts';
 import { JOB_IDS } from '../../shared/repairs.ts';
 import type { CLUSTER_TABLES } from '../export.ts';
 import { FILE_TYPES } from '../files.ts';
@@ -380,6 +381,28 @@ export const TABLES: Record<TableName, Table> = {
     partOf: { property_id: 'properties', expense_id: 'expenses', repair_id: 'repairs' },
     pointsTo: { lease_id: 'leases' },
     people: ['account_id'],
+  },
+  equipment: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      unit_id: maybeId,
+      kind: z.enum(EQUIPMENT_KIND_IDS),
+      name: maybeText,
+      brand: maybeText,
+      model: maybeText,
+      serial: maybeText,
+      made_on: maybe(z.string().regex(MADE_ON)),
+      installed_on: maybeDay,
+      warranty_until: maybeDay,
+      is_warranty_seen: flag.default(0),
+      notes: maybeText,
+      photo_id: maybeId,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { unit_id: 'units', photo_id: 'files' },
   },
   listings: {
     columns: z.strictObject({

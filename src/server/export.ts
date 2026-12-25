@@ -1,6 +1,7 @@
 import { downloadZip } from 'client-zip';
 import { type EveryMonths, repeatWords } from '../shared/bills.ts';
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from '../shared/categories.ts';
+import { EQUIPMENT_KINDS, type EquipmentKind } from '../shared/equipment.ts';
 import { fromCents } from '../shared/money.ts';
 import type { Tenant } from '../shared/records.ts';
 import type { RentEntryKind } from '../shared/rent.ts';
@@ -31,6 +32,7 @@ export const CLUSTER_TABLES = [
   'tax_settings',
   'protests',
   'files',
+  'equipment',
   'listings',
   'listing_photos',
   'listing_posts',
@@ -105,6 +107,7 @@ One folder per cluster:
   Properties.csv, Owners.csv, Expenses.csv    open in Excel, Numbers, or Google Sheets
   Bills.csv                                   what is due, and what was paid
   Repairs.csv, Vendors.csv                    what broke, who fixed it, and what it cost
+  House book.csv                              what is in each rental, how old it is, and its warranty
   Stickers.csv                                what the sticker in each rental says
   Listings.csv                                what you wrote to rent a place out, and where it was posted
   Leases.csv, Rent.csv                        who lives where, and what they paid
@@ -263,6 +266,7 @@ class ClusterExport {
       { name: `${this.folder}/Expenses.csv`, input: this.#expensesCsv() },
       { name: `${this.folder}/Bills.csv`, input: this.#billsCsv() },
       { name: `${this.folder}/Repairs.csv`, input: this.#repairsCsv() },
+      { name: `${this.folder}/House book.csv`, input: this.#houseBookCsv() },
       { name: `${this.folder}/Vendors.csv`, input: this.#vendorsCsv() },
       { name: `${this.folder}/Stickers.csv`, input: this.#stickersCsv() },
       { name: `${this.folder}/Listings.csv`, input: this.#listingsCsv() },
@@ -439,6 +443,37 @@ class ClusterExport {
         dollars(repair.quote_cents),
         repair.done_on,
         dollars(this.#expenses.get(repair.expense_id ?? null)?.amount_cents),
+      ]),
+    );
+  }
+
+  #houseBookCsv(): string {
+    return toCsv(
+      [
+        'Property',
+        'Unit',
+        'What',
+        'Name',
+        'Brand',
+        'Model',
+        'Serial number',
+        'Made',
+        'Put in on',
+        'Warranty until',
+        'Notes',
+      ],
+      this.#data.equipment.map((one) => [
+        this.#propertyName(one.property_id),
+        this.#unitName(one.unit_id),
+        EQUIPMENT_KINDS[one.kind as EquipmentKind].label,
+        one.name,
+        one.brand,
+        one.model,
+        one.serial,
+        one.made_on,
+        one.installed_on,
+        one.warranty_until,
+        one.notes,
       ]),
     );
   }

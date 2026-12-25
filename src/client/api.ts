@@ -2,6 +2,7 @@ import type { AiChange } from '../shared/ai-changes.ts';
 import type { BillComparison } from '../shared/bill-changes.ts';
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
 import type { Earnings } from '../shared/earnings.ts';
+import type { Equipment, RepairDetail } from '../shared/equipment.ts';
 import type { Home } from '../shared/home.ts';
 import type { DueMessage, HouseRules } from '../shared/house-rules.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
@@ -99,7 +100,8 @@ export interface Reads {
   look_at_backup: BackupLook;
   list_files_to_come: FilesToCome;
   list_repairs: Repair[];
-  get_repair: Repair;
+  get_repair: RepairDetail;
+  list_equipment: Equipment[];
   list_vendors: Vendor[];
   list_stickers: Sticker[];
   look_up_price: PriceAnswer;

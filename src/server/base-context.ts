@@ -16,11 +16,21 @@ export interface AppDependencies {
   askWeather: AccountContext['askWeather'];
 }
 
+type Readers = Pick<AccountContext, 'readReceipt' | 'readLabel'>;
+
 /** Loads Claude's library on the way, because it's half as big as everything else here and few requests need it. */
-function readerWith(claudeKey: string, images: ImagesBinding): NonNullable<AccountContext['readReceipt']> {
-  return async (receipt) => {
-    const { claudeWith, readReceipt } = await import('./receipt-reader.ts');
-    return readReceipt(claudeWith(claudeKey), images, receipt);
+function readersWith(claudeKey: string | undefined, images: ImagesBinding): Readers {
+  if (!claudeKey) return { readReceipt: null, readLabel: null };
+  const claude = async () => (await import('./picture-reader.ts')).claudeWith(claudeKey);
+  return {
+    async readReceipt(receipt) {
+      const { readReceipt } = await import('./receipt-reader.ts');
+      return readReceipt(await claude(), images, receipt);
+    },
+    async readLabel(label) {
+      const { readLabel } = await import('./label-reader.ts');
+      return readLabel(await claude(), images, label);
+    },
   };
 }
 
@@ -41,7 +51,7 @@ export function baseContext(
     vault: createVault(env.BETTER_AUTH_SECRET),
     sendToBucket: (request) => fetch(request),
     askWeather,
-    readReceipt: claudeKey ? readerWith(claudeKey, env.IMAGES) : null,
+    ...readersWith(claudeKey, env.IMAGES),
   };
 }
 

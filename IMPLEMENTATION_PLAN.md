@@ -85,7 +85,7 @@ Owner (2026-12-24): "great anything else you can dream up that will make our app
 | Slice               | What                                                                                                          | Migration            | Status      |
 | ------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------- | ----------- |
 | What each one makes | Rent minus everything, a month, for each rental. Empty weeks, and how much the loan shrank                    |                      | Built       |
-| House book          | What's in each house, how old it is, and until when it's under warranty. Claude reads the label from a photo  | `0030_equipment.sql` | Not started |
+| House book          | What's in each house, how old it is, and until when it's under warranty. Claude reads the label from a photo  | `0030_equipment.sql` | Built       |
 | The new rent        | One page before a lease ends: what others ask nearby, what went up, what an empty month costs, and the letter | `0031_rents.sql`     | Not started |
 
 **How it works**

@@ -11,6 +11,7 @@ import { compareBillsOperation } from './compare-bills.ts';
 import { conditionOperations } from './condition.ts';
 import { draftOperations } from './drafts.ts';
 import { earningsOperation } from './earnings.ts';
+import { equipmentOperations } from './equipment.ts';
 import { expenseNameOperations } from './expense-names.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
@@ -63,6 +64,7 @@ const all: Operation[] = [
   earningsOperation,
   ...taxOperations,
   ...repairOperations,
+  ...equipmentOperations,
   ...vendorOperations,
   ...stickerOperations,
   ...priceOperations,

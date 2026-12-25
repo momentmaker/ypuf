@@ -4,6 +4,7 @@ export const FOUND_KINDS = [
   'expense',
   'bill',
   'repair',
+  'equipment',
   'vendor',
   'listing',
   'file',

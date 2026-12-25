@@ -21,6 +21,7 @@ import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { ForRent } from '../ui/ForRent.tsx';
+import { HouseBook } from '../ui/HouseBook.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { NeedAction } from '../ui/NeedAction.tsx';
 import { PropertyRepairs } from '../ui/PropertyRepairs.tsx';
@@ -80,6 +81,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
             <LooseEnds needs={looseEnds} property={property} today={today} canWrite={canWrite} />
           )}
           <PropertyRepairs property={property} today={today} canWrite={canWrite} />
+          <HouseBook property={property} canWrite={canWrite} />
         </div>
         <div>
           <Year property={property} />
@@ -343,7 +345,11 @@ function Files({ property, canWrite }: PartProps) {
       ),
     ),
   );
-  const files = data?.filter(({ kind, repairId }) => kind !== 'receipt' && repairId === null);
+  const { data: things } = useRead('list_equipment', { clusterId, propertyId });
+  const labels = new Set(things?.map(({ photoId }) => photoId));
+  const files = data?.filter(
+    ({ id, kind, repairId }) => kind !== 'receipt' && repairId === null && !labels.has(id),
+  );
   return (
     <Section
       title={t`Photos and papers`}

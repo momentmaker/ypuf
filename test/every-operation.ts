@@ -19,6 +19,8 @@ export interface Fixture {
   ownerId: string;
   expenseId: string;
   fileId: string;
+  photoId: string;
+  equipmentId: string;
   invitationId: string;
   approvalId: string;
   billId: string;
@@ -199,6 +201,11 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   finish_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId, doneOn: '2026-12-23' }) },
   reopen_repair: { role: 'manager', input: (f) => ({ repairId: f.doneRepairId }) },
   delete_repair: { role: 'manager', input: (f) => ({ repairId: f.repairId }) },
+  list_equipment: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  create_equipment: { role: 'manager', input: (f) => ({ propertyId: f.propertyId, kind: 'refrigerator' }) },
+  update_equipment: { role: 'manager', input: (f) => ({ equipmentId: f.equipmentId, brand: 'Everwarm' }) },
+  delete_equipment: { role: 'manager', input: (f) => ({ equipmentId: f.equipmentId }) },
+  read_label: { role: 'manager', input: (f) => ({ fileId: f.photoId }) },
   list_vendors: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   create_vendor: { role: 'manager', input: (f) => ({ clusterId: f.clusterId, name: 'Fixture Electric' }) },
   update_vendor: { role: 'manager', input: (f) => ({ vendorId: f.vendorId, trade: 'Plumber' }) },
@@ -359,6 +366,18 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   });
   const link = await call('create_upload', { clusterId, kind: 'receipt', name: 'r.jpg' });
   const file = await sendFile(link.uploadUrl, JPEG);
+  const photoLink = await call('create_upload', {
+    clusterId,
+    propertyId: property.id,
+    kind: 'photo',
+    name: 'label.jpg',
+  });
+  const photo = await sendFile(photoLink.uploadUrl, JPEG);
+  const heater = await call('create_equipment', {
+    propertyId: property.id,
+    kind: 'water_heater',
+    photoId: photo.id,
+  });
   const tenants = [{ name: 'Dana Ruiz', email: 'dana@example.com', phone: '(512) 555-0147' }];
   const lease = await call('create_lease', leaseInput(property.id, { tenants }));
   const pastLease = await call('create_lease', leaseInput(property.id));
@@ -389,6 +408,8 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     ownerId: owner.id,
     expenseId: expense.id,
     fileId: file.id,
+    photoId: photo.id,
+    equipmentId: heater.id,
     invitationId: invitation.id,
     approvalId: parked.approvalId,
     billId: bill.id,

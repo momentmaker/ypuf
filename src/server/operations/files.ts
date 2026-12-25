@@ -55,7 +55,9 @@ function presentListed(row: ListedRow): ListedFile {
   if (cents !== null && parts > 0) belongsTo = paymentLabel({ cents, vendor }, parts);
   else if (cents !== null && category) belongsTo = expenseLabel({ cents, category, vendor });
   else if (street && city) belongsTo = propertyLabel({ street, city });
-  return { ...file, belongsTo, read: readJson === null ? null : (JSON.parse(readJson) as ReceiptRead) };
+  // A photo can have what its label says, and that is no receipt.
+  const isRead = file.kind === 'receipt' && readJson !== null;
+  return { ...file, belongsTo, read: isRead ? (JSON.parse(readJson) as ReceiptRead) : null };
 }
 
 interface Attachment {

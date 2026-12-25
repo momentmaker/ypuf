@@ -14,6 +14,7 @@ export async function tellStory(stage: Stage): Promise<void> {
   const leases = await moveTenantsIn(stage, homes, firstDayOfBooks(stage.day(0)));
   await setHouseRules(stage, homes);
   await fixThings(stage, homes);
+  await fillHouseBook(stage, homes);
   await sortTheBank(stage, homes, leases);
   await Promise.all([
     keepReceipts(stage),
@@ -64,7 +65,7 @@ async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }:
   await landlord(4)('create_repair', {
     propertyId: properties.cedar,
     title: 'Old water heater needs replacing',
-    details: '14 years old, and there’s rust at the bottom. No leak yet.',
+    details: 'It came with the house, and there’s rust at the bottom. No leak yet.',
     job: 'water_heater_new',
     vendorId: vendors.plumber,
     quote: '1780.00',
@@ -91,6 +92,58 @@ async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }:
     ['sink-leak.jpg'],
     0.2,
   );
+}
+
+/** One thing is under warranty, one is worn out, and one breaks right now. The brands are made up. */
+async function fillHouseBook({ day, landlord }: Stage, { properties, units }: Homes): Promise<void> {
+  const add = (propertyId: string, equipment: Record<string, unknown>) =>
+    landlord(5)('create_equipment', { propertyId, ...equipment });
+  const today = day(0);
+  await add(properties.oakline, {
+    kind: 'air_conditioner',
+    brand: 'Coolridge',
+    model: 'CR-36A14',
+    serial: '4826K10377',
+    madeOn: day(-170).slice(0, 7),
+    installedOn: day(-139),
+    warrantyUntil: monthsAfter(day(-139), 120),
+    notes: 'Parts are covered for 10 years. Hill Country Air has the paperwork.',
+  });
+  await add(properties.oakline, {
+    kind: 'garage_opener',
+    brand: 'Liftwell',
+    model: 'LW-800',
+    madeOn: String(Number(today.slice(0, 4)) - 11),
+  });
+  await add(properties.cedar, {
+    kind: 'water_heater',
+    brand: 'Everwarm',
+    model: 'EW-40-2T',
+    serial: 'A1609-55120',
+    madeOn: '2016-02',
+    notes: 'In the garage closet. The shutoff is the blue handle above it.',
+  });
+  await add(properties.cedar, { kind: 'furnace', brand: 'Coolridge', model: 'CF-60', madeOn: '2016' });
+  await add(properties.cedar, {
+    kind: 'refrigerator',
+    brand: 'Frostline',
+    model: 'FL-22S',
+    serial: 'FL9027731',
+    installedOn: day(-61),
+    warrantyUntil: monthsAfter(day(-61), 12),
+  });
+  await add(properties.fourth, {
+    kind: 'smoke_alarm',
+    name: 'Smoke alarms, all units',
+    madeOn: day(-60).slice(0, 7),
+    installedOn: day(-24),
+  });
+  await add(properties.fourth, {
+    unitId: units.d,
+    kind: 'disposal',
+    brand: 'Grindmaster',
+    madeOn: String(Number(today.slice(0, 4)) - 8),
+  });
 }
 
 /** Which expenses have a picture of their receipt, by who was paid. */

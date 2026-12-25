@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { unitWords } from '../../shared/buildings.ts';
 import { CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
 import { MS_PER_DAY } from '../../shared/dates.ts';
+import type { RepairDetail } from '../../shared/equipment.ts';
 import { longDay } from '../../shared/format.ts';
 import type { PageNeed } from '../../shared/home.ts';
 import { BOOKINGS_A_WEEK, repairRuleWords } from '../../shared/house-rules.ts';
@@ -11,6 +12,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
+import { thingsOf } from './equipment.ts';
 import { date, id, line, paragraph, positivePrice } from './fields.ts';
 import { readHouseRules } from './house-rules.ts';
 import { dayFor } from './leases.ts';
@@ -220,11 +222,14 @@ export const repairOperations = [
 
   clusterRead({
     name: 'get_repair',
-    description: `See one repair. Its photos are in list_files with this repairId. ${REPORT_WARNING}`,
+    description: `See one repair. Its photos are in list_files with this repairId. \`things\` are what it seems to be about in the house book: when one is under warranty, tell the owner before anyone is paid. ${REPORT_WARNING}`,
     input: z.strictObject({ repairId: id }),
     role: 'viewer',
     findCluster: (db, input) => clusterOf(db, 'repairs', input.repairId),
-    read: (ctx, { repairId }) => findRepair(ctx, repairId),
+    async read(ctx, { repairId }): Promise<RepairDetail> {
+      const repair = await findRepair(ctx, repairId);
+      return { ...repair, things: await thingsOf(ctx, repair) };
+    },
   }),
 
   clusterChange({

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { EQUIPMENT_KIND_IDS, EQUIPMENT_KINDS } from '../../shared/equipment.ts';
 import { fromCents } from '../../shared/money.ts';
 import { FOUND_KINDS, type Found, type FoundKind, type SearchResult } from '../../shared/search.ts';
 import { accountRead } from '../operation.ts';
@@ -21,6 +22,10 @@ const tenants = (field: string): string =>
 const withoutMarks = (text: string): string =>
   ['(', ')', '-', ' ', '.', '+'].reduce((column, mark) => `replace(${column}, '${mark}', '')`, text);
 const NAME_OF_PLACE = 'COALESCE(p.nickname, p.street)';
+
+/** From the code and never from input, so it may stand in the query. */
+const KIND_WORDS = `CASE q.kind ${EQUIPMENT_KIND_IDS.map((kind) => `WHEN '${kind}' THEN '${EQUIPMENT_KINDS[kind].label}'`).join(' ')} END`;
+const KIND_OF_EQUIPMENT = `COALESCE(q.name, ${KIND_WORDS})`;
 
 /** Each has the columns of FoundRow, `text` to look through, and `newest` to sort by. */
 const SOURCES: Record<FoundKind, string> = {
@@ -55,6 +60,13 @@ const SOURCES: Record<FoundKind, string> = {
            ${NAME_OF_PLACE} AS place, substr(r.created_at, 1, 10) AS "on", NULL AS cents,
            ${words('r.title', 'r.details', 'v.name', NAME_OF_PLACE)} AS text, r.created_at AS newest
     FROM repairs r JOIN properties p ON p.id = r.property_id LEFT JOIN vendors v ON v.id = r.vendor_id`,
+  equipment: `
+    SELECT q.id, q.cluster_id AS clusterId, q.property_id AS propertyId, ${KIND_OF_EQUIPMENT} AS title,
+           json_array(CASE WHEN q.name IS NOT NULL THEN ${KIND_WORDS} END, q.brand, q.model) AS detailsJson,
+           ${NAME_OF_PLACE} AS place, NULL AS "on", NULL AS cents,
+           ${words(KIND_OF_EQUIPMENT, KIND_WORDS, 'q.brand', 'q.model', 'q.serial', 'q.notes', 'u.name', NAME_OF_PLACE)} AS text,
+           q.created_at AS newest
+    FROM equipment q JOIN properties p ON p.id = q.property_id LEFT JOIN units u ON u.id = q.unit_id`,
   vendor: `
     SELECT v.id, v.cluster_id AS clusterId, NULL AS propertyId, v.name AS title,
            json_array(v.phone, v.email) AS detailsJson, NULL AS place, NULL AS "on", NULL AS cents,

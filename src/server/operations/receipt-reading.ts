@@ -1,9 +1,11 @@
 import { z } from 'zod';
+import type { LabelRead } from '../../shared/equipment.ts';
 import type { ReceiptRead, ReceiptReading } from '../../shared/receipt-reading.ts';
 import type { AccountContext, ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import type { ContentType } from '../files.ts';
-import { accountChange, accountRead, clusterChange } from '../operation.ts';
+import { accountChange, accountRead, type Change, clusterChange } from '../operation.ts';
+import type { Receipt } from '../receipt-reader.ts';
 import { UNLIMITED } from '../settings.ts';
 import { id } from './fields.ts';
 import { clusterOf } from './sql.ts';
@@ -49,7 +51,7 @@ async function giveBack({ db, actor, now }: AccountContext): Promise<void> {
     .run();
 }
 
-interface ReceiptFile {
+interface ReadableFile {
   kind: string;
   contentType: ContentType;
   readJson: string | null;
@@ -57,7 +59,7 @@ interface ReceiptFile {
   theirAnswer: number | null;
 }
 
-async function findReceipt({ db, clusterId }: ClusterContext, fileId: string): Promise<ReceiptFile> {
+async function findFile({ db, clusterId }: ClusterContext, fileId: string): Promise<ReadableFile> {
   const file = await db
     .prepare(
       `SELECT f.kind, f.content_type AS contentType, f.read_json AS readJson, r.is_on AS theirAnswer
@@ -65,19 +67,32 @@ async function findReceipt({ db, clusterId }: ClusterContext, fileId: string): P
        WHERE f.id = ? AND f.cluster_id = ?`,
     )
     .bind(fileId, clusterId)
-    .first<ReceiptFile>();
+    .first<ReadableFile>();
   if (!file) throw notFound('file');
-  if (file.kind !== 'receipt') throw new AppError('invalid_input', 'ypuf only reads receipts.');
   return file;
 }
 
-async function read(ctx: ClusterContext, fileId: string): Promise<ReceiptRead> {
-  const { readReceipt } = ctx;
-  if (!readReceipt) throw new AppError('unavailable', 'This ypuf isn’t set up to read receipts.');
-  const { contentType, readJson, theirAnswer } = await findReceipt(ctx, fileId);
-  if (readJson !== null) return JSON.parse(readJson) as ReceiptRead;
+type Read = ReceiptRead | LabelRead;
+
+interface Reading<Found extends Read> {
+  /** Null when this install has no key for it. */
+  reader: ((picture: Receipt) => Promise<Found>) | null;
+  fileKind: 'receipt' | 'photo';
+  /** What to say about any other kind of file. */
+  wrongKind: string;
+}
+
+async function read<Found extends Read>(
+  ctx: ClusterContext,
+  fileId: string,
+  { reader, fileKind, wrongKind }: Reading<Found>,
+): Promise<Found> {
+  if (!reader) throw new AppError('unavailable', 'This ypuf isn’t set up to read receipts.');
+  const { kind, contentType, readJson, theirAnswer } = await findFile(ctx, fileId);
+  if (kind !== fileKind) throw new AppError('invalid_input', wrongKind);
+  if (readJson !== null) return JSON.parse(readJson) as Found;
   if (theirAnswer === 0) {
-    throw new AppError('forbidden', 'Whoever added this receipt doesn’t want it read. You can type it in.');
+    throw new AppError('forbidden', 'Whoever added this doesn’t want it read. You can type it in.');
   }
   const stored = await ctx.files.get(fileId);
   if (!stored) throw new Error(`File ${fileId} is in the database but not in storage`);
@@ -85,15 +100,28 @@ async function read(ctx: ClusterContext, fileId: string): Promise<ReceiptRead> {
   await takeOne(ctx);
   try {
     const bytes = await stored.arrayBuffer();
-    const found = await readReceipt({ bytes, contentType, today: ctx.now.toISOString().slice(0, 10) });
+    const found = await reader({ bytes, contentType, today: ctx.now.toISOString().slice(0, 10) });
     if (found.problem === 'too_long') await giveBack(ctx);
     return found;
   } catch (error) {
     console.error('A receipt could not be read', error);
     await giveBack(ctx);
-    throw new AppError('unavailable', 'ypuf can’t read receipts right now. You can type this one in.');
+    throw new AppError('unavailable', 'ypuf can’t read this right now. You can type it in.');
   }
 }
+
+/** With the file, so that it isn't sent out again. */
+const keep = <Found extends Read>(ctx: ClusterContext, fileId: string, found: Found): Change<Found> => ({
+  statements: [
+    ctx.db
+      .prepare('UPDATE files SET read_json = ? WHERE id = ? AND cluster_id = ?')
+      .bind(JSON.stringify(found), fileId, ctx.clusterId),
+  ],
+  refused: notFound('file'),
+  summary: null,
+  targetId: fileId,
+  result: found,
+});
 
 export const receiptReadingOperations = [
   accountRead({
@@ -148,18 +176,30 @@ export const receiptReadingOperations = [
     findCluster: (db, input) => clusterOf(db, 'files', input.fileId),
     access: 'person',
     async change(ctx, { fileId }) {
-      const found = await read(ctx, fileId);
-      return {
-        statements: [
-          ctx.db
-            .prepare('UPDATE files SET read_json = ? WHERE id = ? AND cluster_id = ?')
-            .bind(JSON.stringify(found), fileId, ctx.clusterId),
-        ],
-        refused: notFound('file'),
-        summary: null,
-        targetId: fileId,
-        result: found,
-      };
+      const found = await read(ctx, fileId, {
+        reader: ctx.readReceipt,
+        fileKind: 'receipt',
+        wrongKind: 'ypuf only reads receipts.',
+      });
+      return keep(ctx, fileId, found);
+    },
+  }),
+
+  clusterChange({
+    name: 'read_label',
+    description:
+      'Have Claude read a photo of the label on a water heater, an AC, or an appliance, to fill in the form with what it says.',
+    input: z.strictObject({ fileId: id }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'files', input.fileId),
+    access: 'person',
+    async change(ctx, { fileId }) {
+      const found = await read(ctx, fileId, {
+        reader: ctx.readLabel,
+        fileKind: 'photo',
+        wrongKind: 'Take a photo of the label.',
+      });
+      return keep(ctx, fileId, found);
     },
   }),
 ];

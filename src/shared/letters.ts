@@ -1,7 +1,9 @@
+import { unitWords } from './buildings.ts';
 import { daysAfter } from './dates.ts';
+import { type Equipment, equipmentName } from './equipment.ts';
 import { listOf, longDay, weekday } from './format.ts';
 import { dollars, fromCents, toCents } from './money.ts';
-import type { Deduction, LeaseDetail, Tenant } from './records.ts';
+import type { Deduction, LeaseDetail, Property, Tenant } from './records.ts';
 import type { Repair } from './repairs.ts';
 import { t, writeIn } from './translate.ts';
 import { type Freeze, freezeNight, freezeSpan } from './weather.ts';
@@ -169,6 +171,35 @@ export const repairLetter = inEnglish((about: Addressed & Pick<About, 'today'>, 
     PICK_A_DAY,
   );
 });
+
+interface ForVendor {
+  vendor: string | null;
+  sender: string;
+  property: Pick<Property, 'street' | 'city'>;
+  repair: Pick<Repair, 'title' | 'unit'>;
+  thing: Pick<Equipment, 'kind' | 'name' | 'brand' | 'model' | 'serial' | 'madeOn'>;
+}
+
+/** What someone who fixes things wants to know before they drive out. */
+export const vendorNote = ({ vendor, sender, property, repair, thing }: ForVendor): string =>
+  writeIn(null, () => {
+    const where = [property.street, repair.unit && unitWords(repair.unit), property.city].filter(Boolean);
+    const { brand, model, serial, madeOn } = thing;
+    const facts = [
+      brand,
+      model && `model ${model}`,
+      serial && `serial number ${serial}`,
+      madeOn && `made in ${madeOn.slice(0, 4)}`,
+    ].filter(Boolean);
+    return [
+      `Hi${vendor ? ` ${vendor}` : ''},`,
+      `Can you look at this at ${where.join(', ')}? “${repair.title}”`,
+      facts.length > 0 && `${equipmentName(thing)}: ${facts.join(', ')}.`,
+      `Thank you,\n${sender}`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  });
 
 export interface Visit {
   vendor: string;

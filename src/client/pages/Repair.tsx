@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { CategoryId } from '../../shared/categories.ts';
+import type { RepairDetail } from '../../shared/equipment.ts';
 import { dayName, dayOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
@@ -25,6 +26,7 @@ import { RepairForm } from '../ui/RepairForm.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { TellTenant } from '../ui/TellTenant.tsx';
+import { ThingsToFix } from '../ui/ThingsToFix.tsx';
 import { Failed } from './Failed.tsx';
 
 const REPAIRS = { to: '/repairs', label: t`Repairs` };
@@ -33,7 +35,7 @@ export function RepairPage() {
   const { repairId = '' } = useParams();
   const { data: repair, error, reload } = useRead('get_repair', { repairId });
   const { data: property } = useRead('get_property', repair ? { propertyId: repair.propertyId } : null);
-  if (repair && property) return <RepairDetail key={repairId} repair={repair} property={property} />;
+  if (repair && property) return <Details key={repairId} repair={repair} property={property} />;
   if (error) return <Failed error={error} onRetry={reload} />;
   return (
     <Page title={t`Repair`} back={REPAIRS}>
@@ -43,13 +45,13 @@ export function RepairPage() {
 }
 
 interface PartProps {
-  repair: Repair;
+  repair: RepairDetail;
   property: PropertyWithOwners;
   today: string;
   canWrite: boolean;
 }
 
-function RepairDetail({ repair, property }: Pick<PartProps, 'repair' | 'property'>) {
+function Details({ repair, property }: Pick<PartProps, 'repair' | 'property'>) {
   const { canWrite } = useRole(repair.clusterId);
   const navigate = useNavigate();
   const part = { repair, property, today: localDate(new Date()), canWrite };
@@ -65,6 +67,7 @@ function RepairDetail({ repair, property }: Pick<PartProps, 'repair' | 'property
       <div className="columns repair">
         <div>
           <About {...part} />
+          <ThingsToFix {...part} />
           <Photos {...part} />
         </div>
         <div>{repair.status === 'done' ? <Done {...part} /> : <GettingItFixed {...part} />}</div>

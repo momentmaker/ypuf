@@ -1,38 +1,16 @@
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
+import type Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { CATEGORIES, CATEGORY_IDS } from '../shared/categories.ts';
 import { readAmount } from '../shared/format.ts';
 import { AMOUNT_PATTERN, fromCents, toCents } from '../shared/money.ts';
 import type { ReadField, ReceiptRead } from '../shared/receipt-reading.ts';
-import type { ContentType } from './files.ts';
-
-const MODEL = 'claude-haiku-5-5';
-/** Lower efforts missed more totals in pancakemaker's test with 41 real receipts. */
-const EFFORT = 'high';
-const MOST_ANSWER_TOKENS = 8000;
-
-/** The most this model looks at. Cloudflare turns the photo upright and drops where it was taken. */
-const LONGEST_SIDE = 2576;
-const QUALITY = 85;
-
-export const MAX_PDF_BYTES = 10 * 1024 * 1024;
-/** Around ten pages. */
-const MOST_PDF_TOKENS = 60_000;
+import { oneLine, type Picture, readPicture } from './picture-reader.ts';
 
 const LONGEST_VENDOR = 200;
 const LONGEST_DESCRIPTION = 500;
 const LONGEST_STREET = 200;
 
-/** Someone is watching the form, so it gives up long before the library would. */
-const GIVE_UP_AFTER_MS = 45_000;
-
-export const claudeWith = (apiKey: string): Anthropic =>
-  new Anthropic({ apiKey, maxRetries: 1, timeout: GIVE_UP_AFTER_MS });
-
-export interface Receipt {
-  bytes: ArrayBuffer;
-  contentType: ContentType;
+export interface Receipt extends Picture {
   today: string;
 }
 
@@ -87,68 +65,19 @@ const nothing = (problem: ReceiptRead['problem']): ReceiptRead => ({
   unsure: [],
 });
 
-const toBase64 = (bytes: ArrayBuffer): string => Buffer.from(bytes).toString('base64');
-
-/** Too big, not a picture, or of a kind it doesn't know. Any other trouble is Cloudflare's own, and passes. */
-const BROKEN_PHOTO = new Set([9402, 9412, 9413, 9520, 9523]);
-
-const isBrokenPhoto = (error: unknown): boolean =>
-  error instanceof Error && 'code' in error && BROKEN_PHOTO.has(Number(error.code));
-
-async function shrink(images: ImagesBinding, { bytes }: Receipt): Promise<string> {
-  const photo = new Blob([bytes]).stream();
-  const smaller = await images
-    .input(photo)
-    .transform({ width: LONGEST_SIDE, height: LONGEST_SIDE, fit: 'scale-down' })
-    .output({ format: 'image/jpeg', quality: QUALITY });
-  return toBase64(await smaller.response().arrayBuffer());
-}
-
-async function fileBlock(
-  images: ImagesBinding,
-  receipt: Receipt,
-): Promise<Anthropic.ImageBlockParam | Anthropic.DocumentBlockParam> {
-  if (receipt.contentType === 'application/pdf') {
-    const data = toBase64(receipt.bytes);
-    return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };
-  }
-  const data = await shrink(images, receipt);
-  return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } };
-}
-
 /** Rejects when it's worth trying again, such as when Claude can't be reached. */
 export async function readReceipt(
   claude: Anthropic,
   images: ImagesBinding,
   receipt: Receipt,
 ): Promise<ReceiptRead> {
-  const isPdf = receipt.contentType === 'application/pdf';
-  if (isPdf && receipt.bytes.byteLength > MAX_PDF_BYTES) return nothing('too_long');
-  try {
-    const file = await fileBlock(images, receipt);
-    const request = { type: 'text', text: `Today is ${receipt.today}. Read this receipt.` } as const;
-    const messages: Anthropic.MessageParam[] = [{ role: 'user', content: [file, request] }];
-    if (isPdf) {
-      const question = { model: MODEL, system: INSTRUCTIONS, messages };
-      const { input_tokens: tokens } = await claude.messages.countTokens(question);
-      if (tokens > MOST_PDF_TOKENS) return nothing('too_long');
-    }
-    const { stop_reason: ending, parsed_output: answer } = await claude.messages.parse({
-      model: MODEL,
-      max_tokens: MOST_ANSWER_TOKENS,
-      system: INSTRUCTIONS,
-      messages,
-      output_config: { effort: EFFORT, format: zodOutputFormat(Answer) },
-    });
-    return ending === 'end_turn' && answer?.is_receipt
-      ? toRead(answer, receipt.today)
-      : nothing('unreadable');
-  } catch (error) {
-    const isUselessAnswer =
-      error instanceof Anthropic.AnthropicError && !(error instanceof Anthropic.APIError);
-    if (isBrokenPhoto(error) || isUselessAnswer) return nothing('unreadable');
-    throw error;
-  }
+  const { problem, answer } = await readPicture(claude, images, receipt, {
+    instructions: INSTRUCTIONS,
+    request: `Today is ${receipt.today}. Read this receipt.`,
+    shape: Answer,
+  });
+  if (problem !== null) return nothing(problem);
+  return answer.is_receipt ? toRead(answer, receipt.today) : nothing('unreadable');
 }
 
 function toRead(answer: z.infer<typeof Answer>, today: string): ReceiptRead {
@@ -166,15 +95,6 @@ function toRead(answer: z.infer<typeof Answer>, today: string): ReceiptRead {
     zip: /^\d{5}/.exec(answer.job_zip ?? '')?.[0] ?? null,
     unsure: [...unsure],
   };
-}
-
-function oneLine(text: string | null, maxLength: number): string | null {
-  const line = (text ?? '')
-    .replace(/[\p{Cc}\s]+/gu, ' ')
-    .trim()
-    .slice(0, maxLength)
-    .toWellFormed();
-  return line || null;
 }
 
 function totalOf(written: string | null): string | null {

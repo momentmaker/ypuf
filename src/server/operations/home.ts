@@ -19,6 +19,7 @@ import { type BackupRow, isRunning } from '../backup.ts';
 import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
 import { taxNeeds } from '../taxes/checks.ts';
+import { equipmentNeeds } from './equipment.ts';
 import { filesOf } from './expenses.ts';
 import { date } from './fields.ts';
 import { leaseNeeds } from './leases.ts';
@@ -90,7 +91,15 @@ const receiptNeeds: NeedSource = {
 };
 
 /** Everything that can light a window, except what agents ask for. */
-const NEED_SOURCES = [billNeeds, receiptNeeds, leaseNeeds, messageNeeds, repairNeeds, taxNeeds];
+const NEED_SOURCES = [
+  billNeeds,
+  receiptNeeds,
+  leaseNeeds,
+  messageNeeds,
+  repairNeeds,
+  equipmentNeeds,
+  taxNeeds,
+];
 
 async function loadRows(ctx: AccountContext, today: string) {
   const [properties, spending, requests, unfiled, invitations, drafts, backup, shared, outside, ...needs] =
@@ -119,6 +128,7 @@ async function loadRows(ctx: AccountContext, today: string) {
                 (SELECT property_id FROM expenses WHERE id = COALESCE(a.input_json ->> 'expenseId', f.expense_id)),
                 (SELECT property_id FROM repairs WHERE id = a.input_json ->> 'repairId'),
                 (SELECT property_id FROM stickers WHERE id = a.input_json ->> 'stickerId'),
+                (SELECT property_id FROM equipment WHERE id = a.input_json ->> 'equipmentId'),
                 f.property_id,
                 (SELECT property_id FROM leases WHERE id = COALESCE(
                   a.input_json ->> 'leaseId',
@@ -245,7 +255,7 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
 export const homeOperation = accountRead({
   name: 'get_home',
   description:
-    "What needs the owner now, across all of their properties: bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. Bills that pay themselves are left out. The mailbox holds what belongs to no property, such as a bill that covers all of them, drafted records to check, or why the automatic backup keeps failing. Also what someone would see outside each one today, such as a repair visit or moving day, and what it has cost this year. This is what the owner's home screen shows.",
+    "What needs the owner now, across all of their properties. That is bills due soon, improvements with no receipt, repairs that tenants reported or that are urgent, and requests from agents, in the order to handle them. Bills that pay themselves are left out. The mailbox holds what belongs to no property, such as a bill that covers all of them, drafted records to check, or why the automatic backup keeps failing. Also what someone would see outside each one today, such as a repair visit or moving day, and what it has cost this year. This is what the owner's home screen shows.",
   input: z.strictObject({ today: date.optional().describe("The person's own date. Leave out to use UTC.") }),
   read: (ctx, input): Promise<Home> => readHome(ctx, input.today ?? ctx.now.toISOString().slice(0, 10)),
 });
