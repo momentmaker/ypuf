@@ -25,6 +25,7 @@ interface BillInSeries {
 
 /** An expense that no bill is behind. */
 interface PaidWithoutBill {
+  id: string;
   propertyId: string | null;
   category: CategoryId;
   vendor: string | null;
@@ -67,34 +68,57 @@ const MONTHS_OFF = 2;
 const sameName = (one: string | null, other: string | null): boolean =>
   one !== null && one.trim().toLowerCase() === other?.trim().toLowerCase();
 
-/** What a yearly bill cost the year before ypuf had it as a bill. Null when it could be more than one thing. */
-function yearBefore(first: BillInSeries, books: PaidWithoutBill[]): { dueOn: string; cents: number } | null {
+const isYearly = (bill: BillInSeries): boolean => isYearlyTax(bill) || bill.everyMonths === YEARLY;
+
+/** What a yearly bill cost the year before ypuf had it as a bill. Undefined when it could be more than one thing. */
+function yearBefore(first: BillInSeries, books: PaidWithoutBill[]): PaidWithoutBill | undefined {
   const from = monthsAfter(first.dueOn, -YEARLY - MONTHS_OFF);
   const to = monthsAfter(first.dueOn, -YEARLY + MONTHS_OFF);
   const possible = books.filter(
-    ({ propertyId, category, spentOn }) =>
-      propertyId === first.propertyId && category === first.category && spentOn >= from && spentOn <= to,
+    ({ propertyId, category, spentOn, vendor }) =>
+      propertyId === first.propertyId &&
+      category === first.category &&
+      spentOn >= from &&
+      spentOn <= to &&
+      (vendor === null || first.vendor === null || sameName(vendor, first.vendor)),
   );
   const same = possible.filter(({ vendor }) => sameName(vendor, first.vendor));
   const [only, ...others] = same.length > 0 ? same : possible;
-  return only && others.length === 0 ? { dueOn: only.spentOn, cents: only.cents } : null;
+  return others.length === 0 ? only : undefined;
+}
+
+/** By the id of the first bill of a series. An expense that fits two of them says nothing about either. */
+function yearsBefore(allSeries: BillInSeries[][], books: PaidWithoutBill[]): Map<string, PaidWithoutBill> {
+  const found = allSeries.flatMap(([first]) => {
+    const expense = first && isYearly(first) ? yearBefore(first, books) : undefined;
+    return first && expense ? [{ billId: first.id, expense }] : [];
+  });
+  const uses = Map.groupBy(found, ({ expense }) => expense.id);
+  return new Map(
+    found.flatMap(({ billId, expense }) => (uses.get(expense.id)?.length === 1 ? [[billId, expense]] : [])),
+  );
 }
 
 function changeIn(
   series: BillInSeries[],
-  books: PaidWithoutBill[],
+  earlier: ReadonlyMap<string, PaidWithoutBill>,
   since: string,
 ): (BillChange & { perYearCents: number }) | null {
-  const [first, newest] = [series[0], series.at(-1)];
-  if (!first || !newest) return null;
+  const newest = series.at(-1);
+  if (!newest) return null;
   const everyMonths = isYearlyTax(newest) ? YEARLY : newest.everyMonths;
   if (everyMonths === null) return null;
-  const known = series.flatMap((bill, i) => {
-    const cents = costOf(bill, series[i - 1]);
+  // A bill that comes twice as often at half the price costs the same.
+  const start = series.findLastIndex((bill) => bill.everyMonths !== newest.everyMonths) + 1;
+  const known = series.slice(start).flatMap((bill, i, same) => {
+    const cents = costOf(bill, same[i - 1]);
     return cents === null ? [] : [{ dueOn: bill.dueOn, cents }];
   });
-  const earlier = everyMonths === YEARLY ? yearBefore(first, books) : null;
-  const change = priceChange(earlier ? [earlier, ...known] : known, everyMonths);
+  const inBooks = earlier.get(series[start]?.id ?? '');
+  const change = priceChange(
+    inBooks ? [{ dueOn: inBooks.spentOn, cents: inBooks.cents }, ...known] : known,
+    everyMonths,
+  );
   if (!change || change.changedOn < since) return null;
   return {
     billId: newest.id,
@@ -124,15 +148,17 @@ function lookAhead(allSeries: BillInSeries[][], today: string): BillComparison['
   const totals = new Map<string | null, number>();
   const unknown: BillComparison['ahead']['unknown'] = [];
   for (const series of allSeries) {
-    const open = series.at(-1);
-    if (!open || open.paidCents !== null) continue;
-    const times = timesDue(open, until);
-    if (times === 0) continue;
-    const { propertyId, title } = open;
     const lastTime = series.findLast(({ paidCents }) => paidCents !== null)?.paidCents ?? null;
-    const cents = costOf(open, series.at(-2)) ?? open.estimateCents ?? lastTime ?? open.amountCents;
-    if (cents === null) unknown.push({ propertyId, title });
-    else totals.set(propertyId, (totals.get(propertyId) ?? 0) + cents * times);
+    for (const [i, bill] of series.entries()) {
+      if (bill.paidCents !== null) continue;
+      // One that was left open is owed once. The ones after it are on the list by themselves.
+      const times = i === series.length - 1 ? timesDue(bill, until) : 1;
+      if (times === 0) continue;
+      const { propertyId, title } = bill;
+      const cents = costOf(bill, series[i - 1]) ?? bill.estimateCents ?? lastTime ?? bill.amountCents;
+      if (cents === null) unknown.push({ propertyId, title });
+      else totals.set(propertyId, (totals.get(propertyId) ?? 0) + cents * times);
+    }
   }
   return {
     total: fromCents([...totals.values()].reduce((sum, cents) => sum + cents, 0)),
@@ -166,7 +192,7 @@ export const compareBillsOperation = clusterRead({
         .bind(ctx.clusterId, propertyId ?? null),
       ctx.db
         .prepare(
-          `SELECT property_id AS propertyId, category, vendor, spent_on AS spentOn, amount_cents AS cents
+          `SELECT id, property_id AS propertyId, category, vendor, spent_on AS spentOn, amount_cents AS cents
          FROM expenses e WHERE cluster_id = ?1 AND (?2 IS NULL OR property_id = ?2) AND payment_id IS NULL
            AND spent_on >= ?3 AND NOT EXISTS (SELECT 1 FROM bills WHERE expense_id = e.id)`,
         )
@@ -175,7 +201,8 @@ export const compareBillsOperation = clusterRead({
     const allSeries = inSeries((bills?.results ?? []) as BillInSeries[]);
     const inBooks = (books?.results ?? []) as PaidWithoutBill[];
     const since = monthsAfter(today, -YEARLY);
-    const changes = allSeries.flatMap((series) => changeIn(series, inBooks, since) ?? []);
+    const earlier = yearsBefore(allSeries, inBooks);
+    const changes = allSeries.flatMap((series) => changeIn(series, earlier, since) ?? []);
     return {
       changes: changes
         .toSorted((a, b) => b.perYearCents - a.perYearCents)

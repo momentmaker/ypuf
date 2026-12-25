@@ -70,6 +70,13 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     ...(vendor ? { vendor } : {}),
     ...(isMissingReceipt ? { hasReceipt: false } : {}),
   });
+  const wanted = params.get('expense');
+  const isBelow = wanted !== null && data !== undefined && !data.expenses.some(({ id }) => id === wanted);
+  // Somebody came for one that is further down than the list goes.
+  const { data: further } = useRead(
+    'list_expenses',
+    isBelow ? { clusterId: cluster.id, expenseId: wanted } : null,
+  );
   const { data: everything } = useRead(
     'list_expenses',
     canWrite ? { clusterId: cluster.id, limit: MOST_ROWS } : null,
@@ -221,12 +228,12 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
       )}
       {data && properties && (
         <ExpenseTable
-          expenses={data.expenses}
+          expenses={isBelow ? [...(further?.expenses ?? []), ...data.expenses] : data.expenses}
           properties={properties}
           past={everything?.expenses ?? []}
           today={today}
           canWrite={canWrite}
-          wanted={params.get('expense')}
+          wanted={wanted}
           entry={
             canWrite && (
               <NewExpenseRow

@@ -132,6 +132,17 @@ describe('what went up', () => {
     expect(changes).toMatchObject([{ title: 'Property tax', before: '8900.00', perYear: '500.00' }]);
   });
 
+  it('doesn’t take a bill that comes more often for a cheaper one', async () => {
+    // #given
+    const { on, addBill, compare } = await setUp();
+    const yearly = { dueOn: '2026-06-21', amount: '1200.00', everyMonths: 12 };
+    const { id: billId } = await addBill('2026-06-01', yearly);
+    const { nextBillId } = await on('2026-06-21')('pay_bill', { billId, paidOn: '2026-06-21' });
+    await on('2026-07-01')('update_bill', { billId: nextBillId, amount: '600.00', everyMonths: 6 });
+    // #then
+    expect((await compare('2026-07-02')).changes).toEqual([]);
+  });
+
   it('forgets a change after a year', async () => {
     // #given
     const { on, addBill, compare } = await setUp();
@@ -210,6 +221,22 @@ describe('a yearly bill that is new in ypuf', () => {
     expect(await before()).toEqual([]);
   });
 
+  it('isn’t compared with what another company got', async () => {
+    const { spend, addBill, before } = await setUpBooks();
+    await spend('2026-01-14', '2145.00', { vendor: 'State Farm' });
+    const flood = { vendor: 'Flood Inc', dueOn: '2027-01-11', amount: '610.00', everyMonths: 12 };
+    await addBill('2026-12-01', flood);
+    expect(await before()).toEqual([]);
+  });
+
+  it('doesn’t share last year’s payment with another new bill', async () => {
+    const { spend, isNew, addBill, before } = await setUpBooks();
+    await spend('2026-01-14', '2145.00');
+    await isNew();
+    await addBill('2026-12-01', { title: 'Flood', dueOn: '2027-01-20', amount: '610.00', everyMonths: 12 });
+    expect(await before()).toEqual([]);
+  });
+
   it('takes the one that was paid to the same company', async () => {
     // #given
     const { spend, addBill, before } = await setUpBooks();
@@ -252,6 +279,20 @@ describe('the next 12 months', () => {
     await on('2026-12-20')('pay_bill', { billId, paidOn: '2026-12-20', amount: '1000.00' });
     // #then
     expect((await compare()).ahead.total).toBe('10000.00');
+  });
+
+  it('counts an unpaid bill even when the one after it is on the list, too', async () => {
+    // #given
+    const { on, addBill, compare } = await setUp();
+    const { id: billId } = await addBill('2026-12-01', {
+      dueOn: '2026-12-20',
+      amount: '2400.00',
+      everyMonths: 12,
+    });
+    const { expenseId } = await on('2026-12-20')('pay_bill', { billId, paidOn: '2026-12-20' });
+    await on('2026-12-21')('delete_expense', { expenseId });
+    // #then
+    expect((await compare()).ahead.total).toBe('4800.00');
   });
 
   it('names a bill that nobody knows the amount of', async () => {

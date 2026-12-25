@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
@@ -17,39 +17,40 @@ export function AddReceipt({ className }: { className: string }) {
 interface TakeReceiptsProps {
   me: Me;
   className: string;
-  /** There is nobody to send them to right now. */
-  hasNoSignal?: boolean;
   onTaken?: () => void;
+  /** There is nobody to send them to right now. True while someone is taking one, so that nothing gets in the way. */
+  whenNoSignal?: (isTaking: boolean) => void;
 }
 
 /** Keeps each receipt on this device first, so that no signal or a closed app can't lose it. */
-export function TakeReceipts({ me, className, hasNoSignal = false, onTaken }: TakeReceiptsProps) {
+export function TakeReceipts({ me, className, onTaken, whenNoSignal }: TakeReceiptsProps) {
   const { userId, clusters } = me;
   const dialog = useRef<HTMLDialogElement>(null);
   const [taken, setTaken] = useState<File[]>([]);
   const send = useAction(
     async (files: File[], clusterId: string) => {
       await outbox.keep({ userId, clusterId }, files);
-      if (!hasNoSignal) await outbox.sendAll(userId);
+      if (!whenNoSignal) await outbox.sendAll(userId);
     },
-    hasNoSignal ? async () => {} : refresh,
+    whenNoSignal ? async () => {} : refresh,
   );
+  const finish = useCallback(() => whenNoSignal?.(false), [whenNoSignal]);
 
   async function sendTo(clusterId: string, files: File[]) {
     if (await send.run(files, clusterId)) {
       dialog.current?.close();
+      finish();
       onTaken?.();
+    } else {
+      dialog.current?.showModal();
     }
   }
 
   function pick(files: File[]) {
-    const [only] = clusters;
-    if (clusters.length === 1 && only) {
-      void sendTo(only.id, files);
-      return;
-    }
     setTaken(files);
-    dialog.current?.showModal();
+    const [only] = clusters;
+    if (clusters.length === 1 && only) void sendTo(only.id, files);
+    else dialog.current?.showModal();
   }
 
   return (
@@ -59,9 +60,15 @@ export function TakeReceipts({ me, className, hasNoSignal = false, onTaken }: Ta
         isBusy={send.isBusy}
         isMultiple
         onPick={pick}
+        onOpen={() => whenNoSignal?.(true)}
+        onCancel={finish}
       >{t`Add receipt`}</FilePicker>
-      <dialog ref={dialog} className="dialog" aria-label={t`Add receipt`}>
-        <p>{t`Which properties is this for? You can choose the house when you file it.`}</p>
+      <dialog ref={dialog} className="dialog" aria-label={t`Add receipt`} onClose={finish}>
+        {send.error ? (
+          <Problem error={send.error} />
+        ) : (
+          <p>{t`Which properties is this for? You can choose the house when you file it.`}</p>
+        )}
         <div className="choices">
           {clusters.map(({ id, name }) => (
             <button
@@ -71,7 +78,7 @@ export function TakeReceipts({ me, className, hasNoSignal = false, onTaken }: Ta
               disabled={send.isBusy}
               onClick={() => sendTo(id, taken)}
             >
-              {name}
+              {clusters.length === 1 ? t`Try again` : name}
             </button>
           ))}
           <button
@@ -80,7 +87,6 @@ export function TakeReceipts({ me, className, hasNoSignal = false, onTaken }: Ta
             onClick={() => dialog.current?.close()}
           >{t`Cancel`}</button>
         </div>
-        <Problem error={send.error} />
       </dialog>
     </>
   );

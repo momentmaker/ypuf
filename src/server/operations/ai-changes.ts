@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { type AiChange, UNDO_DAYS } from '../../shared/ai-changes.ts';
 import { MS_PER_DAY } from '../../shared/dates.ts';
 import { type ClusterContext, NOT_AGENTS } from '../context.ts';
-import { AppError, notFound } from '../errors.ts';
+import { AppError } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import {
@@ -19,7 +19,7 @@ import {
 import { id } from './fields.ts';
 import { countOf, inParts, insertMany, type Row } from './sql.ts';
 
-const MOST_AT_ONCE = 200;
+const MOST_AT_ONCE = 1000;
 
 type AiChangeRow = Omit<AiChange, 'undo'> & { isUndone: number; canUndo: number };
 
@@ -39,8 +39,14 @@ interface LoggedChange {
 const WHY_KEPT: Record<WhyKept, string> = {
   changed: 'Somebody changed it since, so it stays the way it is now.',
   in_use: 'Something else hangs on it by now, so it stays.',
+  place_taken: 'Something else has its place by now, so it stays.',
   files_gone: 'Files were deleted with it, and those are gone for good.',
 };
+
+/** Somebody may save while an undo is being worked out. Whatever they do adds a line to the log. */
+const NOTHING_NEW = '(SELECT max(rowid) FROM activity_log WHERE cluster_id = ?2) = ?3';
+/** That the first statement went through. */
+const IS_DONE = 'EXISTS (SELECT 1 FROM undone_changes WHERE change_id = ?)';
 
 /** Newest first, and only what can still be taken back. */
 async function findChanges(
@@ -78,34 +84,60 @@ async function findChanges(
   }));
 }
 
-async function loadRecords({ db, clusterId }: ClusterContext): Promise<Records> {
-  const tables = await db.batch<Row>(
-    NOTED_TABLES.map((table) => db.prepare(`SELECT * FROM ${table} WHERE cluster_id = ?`).bind(clusterId)),
-  );
-  return new Map(NOTED_TABLES.map((table, i) => [table, tables[i]?.results ?? []]));
+/** Everything in the cluster, and the last line of its log, which grows with every change. */
+async function loadRecords({
+  db,
+  clusterId,
+}: ClusterContext): Promise<{ records: Records; lastLine: number }> {
+  const [log, ...tables] = await db.batch<Row>([
+    db.prepare('SELECT max(rowid) AS lastLine FROM activity_log WHERE cluster_id = ?').bind(clusterId),
+    ...NOTED_TABLES.map((table) => db.prepare(`SELECT * FROM ${table} WHERE cluster_id = ?`).bind(clusterId)),
+  ]);
+  return {
+    records: new Map(NOTED_TABLES.map((table, i) => [table, tables[i]?.results ?? []])),
+    lastLine: Number(log?.results[0]?.lastLine),
+  };
 }
 
-/** Rows point at each other in every direction, so the links are only checked once all of them are right. */
-function statementsFor({ db, clusterId }: ClusterContext, { remove, put }: UndoPlan): D1PreparedStatement[] {
+/** Two rows can swap names, and then neither can have its old one back before the other gives it up. */
+const NAMED: NotedTable[] = ['units', 'expense_names'];
+
+/**
+ * Rows point at each other in every direction, so the links are only checked once all of them are right. Nothing
+ * happens unless `isDone` holds, which has one placeholder for `mark`.
+ */
+function statementsFor(
+  { db, clusterId }: ClusterContext,
+  { remove, put }: UndoPlan,
+  { isDone, mark }: { isDone: string; mark: string },
+): D1PreparedStatement[] {
   const byTable = (rows: UndoPlan['put']) =>
     [...Map.groupBy(rows, ({ table }) => table)].flatMap(([table, all]) =>
       inParts(all.map(({ row }) => row)).map((part) => ({ table, rows: part })),
     );
+  const isOneOf = (table: NotedTable) => {
+    const isIt = keyColumns(table).map((column) => `${table}.${column} = value ->> '$.${column}'`);
+    return `cluster_id = ?1 AND ${isDone.replace('?', '?3')}
+      AND EXISTS (SELECT 1 FROM json_each(?2) WHERE ${isIt.join(' AND ')})`;
+  };
   return [
     db.prepare('PRAGMA defer_foreign_keys = on'),
-    ...byTable(remove).map(({ table, rows }) => {
-      const isIt = keyColumns(table).map((column) => `${table}.${column} = value ->> '$.${column}'`);
-      return db
-        .prepare(
-          `DELETE FROM ${table} WHERE cluster_id = ?1 AND EXISTS (SELECT 1 FROM json_each(?2) WHERE ${isIt.join(' AND ')})`,
-        )
-        .bind(clusterId, JSON.stringify(rows));
-    }),
+    ...byTable(remove).map(({ table, rows }) =>
+      db.prepare(`DELETE FROM ${table} WHERE ${isOneOf(table)}`).bind(clusterId, JSON.stringify(rows), mark),
+    ),
+    ...byTable(put)
+      .filter(({ table }) => NAMED.includes(table))
+      .map(({ table, rows }) =>
+        db
+          .prepare(`UPDATE ${table} SET name = 'undo ' || id WHERE ${isOneOf(table)}`)
+          .bind(clusterId, JSON.stringify(rows), mark),
+      ),
     ...byTable(put).map(({ table, rows }) => {
       const keys = keyColumns(table);
       const others = Object.keys(rows[0] ?? {}).filter((column) => !keys.includes(column));
-      const replace = `true ON CONFLICT (${keys.join(', ')}) DO UPDATE SET ${others.map((column) => `${column} = excluded.${column}`).join(', ')}`;
-      return insertMany(db, table, rows, replace);
+      const replace = others.map((column) => `${column} = excluded.${column}`).join(', ');
+      const where = `${isDone.replace('?', '?2')} ON CONFLICT (${keys.join(', ')}) DO UPDATE SET ${replace}`;
+      return insertMany(db, table, rows, where, [mark]);
     }),
   ];
 }
@@ -152,22 +184,26 @@ export const aiChangeOperations = [
       const changes = await findChanges(ctx, changeIds);
       const [newest] = changes;
       if (!newest) throw new AppError('conflict', 'That was taken back already, or it’s too long ago.');
-      const plan = planUndo(changes, await loadRecords(ctx));
+      const { records, lastLine } = await loadRecords(ctx);
+      const plan = planUndo(changes, records);
       const [firstKept] = plan.kept;
       if (plan.undone.length === 0 && firstKept) throw new AppError('conflict', WHY_KEPT[firstKept.why]);
+      const [mark = ''] = plan.undone;
       const undoneAt = ctx.now.toISOString();
       const done = plan.undone.map((changeId) => ({ change_id: changeId, undone_at: undoneAt }));
       const [only, ...others] = changes.filter((change) => plan.undone.includes(change.id));
       const summaryOf = new Map(changes.map((change) => [change.id, change.summary]));
       return {
         statements: [
-          insertMany(ctx.db, 'undone_changes', done),
-          ...statementsFor(ctx, plan),
+          insertMany(ctx.db, 'undone_changes', done, NOTHING_NEW, [ctx.clusterId, lastLine]),
+          ...statementsFor(ctx, plan, { isDone: IS_DONE, mark }),
           ctx.db
-            .prepare('DELETE FROM row_changes WHERE change_id IN (SELECT value FROM json_each(?))')
-            .bind(JSON.stringify(plan.undone)),
+            .prepare(
+              `DELETE FROM row_changes WHERE change_id IN (SELECT value FROM json_each(?)) AND ${IS_DONE}`,
+            )
+            .bind(JSON.stringify(plan.undone), mark),
         ],
-        refused: notFound('change'),
+        refused: new AppError('conflict', 'Something changed just now. Try again.'),
         summary:
           only && others.length === 0
             ? `Undo “${only.summary}”`

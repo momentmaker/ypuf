@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { forgetOldNotes } from '../src/server/operations/ai-changes.ts';
 import { operations } from '../src/server/operations/index.ts';
-import { keyColumns, NOTED_TABLES } from '../src/server/undo.ts';
+import { keyColumns, NOTED_TABLES, UNIQUE } from '../src/server/undo.ts';
 import type { AiChange } from '../src/shared/ai-changes.ts';
 import { buildFixture, CLUSTER_RULES } from './every-operation.ts';
 import { JPEG } from './samples.ts';
@@ -72,6 +72,35 @@ describe('what the database notes', () => {
     expect(rows.toSorted()).toEqual([...names, ...names, ...names, ...names].toSorted());
     const keys = columns.filter(({ pk }) => pk > 0).toSorted((a, b) => a.pk - b.pk);
     expect(keyColumns(table)).toEqual(keys.map(({ name }) => name));
+  });
+
+  it('has every name that only one row can have', async () => {
+    const found = await Promise.all(
+      NOTED_TABLES.map(async (table) => {
+        const { results: indexes } = await env.DB.prepare(`PRAGMA index_list(${table})`).all<{
+          name: string;
+          unique: number;
+          origin: string;
+        }>();
+        const unique = indexes.filter((index) => index.unique === 1 && index.origin !== 'pk');
+        const columns = await Promise.all(
+          unique.map(async ({ name }) => {
+            const { results } = await env.DB.prepare(`PRAGMA index_info(${name})`).all<{
+              name: string | null;
+            }>();
+            return results.map((column) => column.name);
+          }),
+        );
+        // An id is unique by itself. One sticker for each place is checked by the property and unit it belongs to.
+        const others = columns.filter((names) => !names.includes('id') && !names.includes(null));
+        return [table, others.map((names) => names.join()).sort()];
+      }),
+    );
+    const known = NOTED_TABLES.map((table) => [
+      table,
+      (UNIQUE[table] ?? []).map((names) => names.join()).sort(),
+    ]);
+    expect(found).toEqual(known);
   });
 
   it('is only what agents do', async () => {
@@ -265,6 +294,72 @@ describe('what a person did since', () => {
     const attempt = call('undo_changes', { clusterId, changeIds: [older?.id] });
     expect(await errorCode(attempt)).toBe('conflict');
     expect(await expenses()).toMatchObject([{ vendor: 'Second' }]);
+  });
+});
+
+describe('names that only one thing can have', () => {
+  it('go back where they were after a swap', async () => {
+    // #given
+    const { claude, call, clusterId, propertyId, undo } = await setUp();
+    const { units } = await call('set_units', { propertyId, units: [{ name: 'A' }, { name: 'B' }] });
+    const before = await recordsIn(clusterId);
+    const [a, b] = units;
+    await claude('set_units', {
+      propertyId,
+      units: [
+        { unitId: a.id, name: 'B' },
+        { unitId: b.id, name: 'A' },
+      ],
+    });
+    // #when
+    await undo();
+    // #then
+    expect(await recordsIn(clusterId)).toEqual(before);
+  });
+
+  it('stay when somebody else has the old one by now', async () => {
+    // #given
+    const { claude, call, clusterId, undo } = await setUp();
+    const lawn = { clusterId, name: 'Lawn', category: 'cleaning_maintenance' };
+    const { id: nameId } = await call('create_expense_name', lawn);
+    await claude('update_expense_name', { nameId, name: 'Yard' });
+    await call('create_expense_name', lawn);
+    // #then
+    expect(await errorMessage(undo())).toBe('Something else has its place by now, so it stays.');
+  });
+});
+
+describe('a change at the same moment', () => {
+  it('wins, and the undo asks to try again', async () => {
+    // #given
+    const { sam, claude, spend, call, clusterId, changes, expenses } = await setUp();
+    const { id: expenseId } = await spend({}, call);
+    await claude('update_expense', { expenseId, amount: '50.00' });
+    const [newest] = await changes();
+    // Somebody saves between what the undo reads and what it writes.
+    let hasSaved = false;
+    const racing = new Proxy(env.DB, {
+      get(target, name) {
+        const value = Reflect.get(target, name);
+        if (name !== 'batch') return typeof value === 'function' ? value.bind(target) : value;
+        return async (statements: D1PreparedStatement[]) => {
+          const results = await env.DB.batch(statements);
+          if (!hasSaved && statements.length > NOTED_TABLES.length) {
+            hasSaved = true;
+            await call('update_expense', { expenseId, amount: '60.00' });
+          }
+          return results;
+        };
+      },
+    });
+    // #when
+    const attempt = asPerson(sam, { tools: { db: racing } })('undo_changes', {
+      clusterId,
+      changeIds: [newest?.id],
+    });
+    // #then
+    expect(await errorMessage(attempt)).toBe('Something changed just now. Try again.');
+    expect(await expenses()).toMatchObject([{ amount: '60.00' }]);
   });
 });
 

@@ -68,7 +68,9 @@ describe('search', () => {
     ['a rental by its street', 'test creek', 'property Creek house'],
     ['something that broke', 'SINK', 'repair Kitchen sink leaks'],
     ['a vendor by phone', '555-0110', 'vendor Bluebonnet Plumbing'],
-    ['a phone number, however it is typed', '5125550110', 'vendor Bluebonnet Plumbing'],
+    ['a phone number without its marks', '5125550110', 'vendor Bluebonnet Plumbing'],
+    ['a phone number with other marks', '512-555-0110', 'vendor Bluebonnet Plumbing'],
+    ['a phone number with spaces', '(512) 555 0110', 'vendor Bluebonnet Plumbing'],
     ['a bill', 'hoa', 'bill HOA dues'],
     ['a paper', 'survey', 'file Survey.jpg'],
   ])('finds %s', async (_, query, wanted) => {

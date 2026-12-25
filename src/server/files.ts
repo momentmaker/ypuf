@@ -1,3 +1,4 @@
+import { MS_PER_DAY } from '../shared/dates.ts';
 import type { AccountContext } from './context.ts';
 import { AppError } from './errors.ts';
 import type { Change } from './operation.ts';
@@ -88,17 +89,23 @@ interface UploadLink {
 const LIVE_LINK = `
   FROM upload_links l
   JOIN memberships m ON m.cluster_id = l.cluster_id AND m.user_id = l.user_id AND m.role IN ('manager', 'admin')
-  WHERE l.token_hash = ? AND l.expires_at > ?`;
+  WHERE l.token_hash = ? AND l.expires_at > ? AND l.used_at IS NULL`;
+
+async function whyGone(db: D1Database, tokenHash: string): Promise<AppError> {
+  const used = await db
+    .prepare('SELECT 1 FROM upload_links WHERE token_hash = ? AND used_at IS NOT NULL')
+    .bind(tokenHash)
+    .first();
+  return used
+    ? new AppError('conflict', 'This upload link was already used. Ask for a new one.')
+    : new AppError('not_found', 'This upload link expired. Ask for a new one.');
+}
 
 export async function receiveUpload(
   base: Omit<AccountContext, 'actor'>,
   token: string,
   body: ReadableStream<Uint8Array> | null,
 ): Promise<StoredFile> {
-  const linkIsGone = new AppError(
-    'not_found',
-    'This upload link was already used, or it expired. Ask for a new one.',
-  );
   const tokenHash = await hashToken(token);
   const now = base.now.toISOString();
   const link = await base.db
@@ -108,7 +115,7 @@ export async function receiveUpload(
     )
     .bind(tokenHash, now)
     .first<UploadLink>();
-  if (!link) throw linkIsGone;
+  if (!link) throw await whyGone(base.db, tokenHash);
 
   const bytes = await readUpTo(body, MAX_FILE_BYTES);
   const contentType = typeOf(bytes, link.kind);
@@ -131,11 +138,11 @@ export async function receiveUpload(
         .bind(file.id, contentType, bytes.length, now, tokenHash, now, bytes.length, storageLimitBytes),
       base.db
         .prepare(
-          'DELETE FROM upload_links WHERE token_hash = ? AND EXISTS (SELECT 1 FROM files WHERE id = ?)',
+          'UPDATE upload_links SET used_at = ? WHERE token_hash = ? AND EXISTS (SELECT 1 FROM files WHERE id = ?)',
         )
-        .bind(tokenHash, file.id),
+        .bind(now, tokenHash, file.id),
     ],
-    refused: linkIsGone,
+    refused: new AppError('conflict', 'This upload link was already used. Ask for a new one.'),
     summary: `Add ${link.kind} ${link.name}`,
     targetId: file.id,
     result: null,
@@ -203,6 +210,13 @@ export async function sweepDeletedFiles(db: D1Database, files: R2Bucket): Promis
   }
 }
 
+/** A phone can be without a signal for a while before it asks again. */
+const DAYS_USED_LINKS_STAY = 30;
+
 export async function removeExpiredUploadLinks(db: D1Database, now: Date): Promise<void> {
-  await db.prepare('DELETE FROM upload_links WHERE expires_at <= ?').bind(now.toISOString()).run();
+  const longAgo = new Date(now.getTime() - DAYS_USED_LINKS_STAY * MS_PER_DAY).toISOString();
+  await db
+    .prepare('DELETE FROM upload_links WHERE expires_at <= ? AND (used_at IS NULL OR used_at <= ?)')
+    .bind(now.toISOString(), longAgo)
+    .run();
 }

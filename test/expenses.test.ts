@@ -35,6 +35,14 @@ describe('expenses', () => {
     },
   );
 
+  it('finds one by its id, however far down the list it is', async () => {
+    const { call, sam, spend } = await setUp();
+    const { id: expenseId } = await spend({ amount: '80.00' });
+    await spend({ amount: '30.00' });
+    const { expenses } = await call('list_expenses', { clusterId: sam.clusterId, expenseId });
+    expect(expenses).toMatchObject([{ id: expenseId, amount: '80.00' }]);
+  });
+
   it('accepts a refund as a negative amount', async () => {
     const { call, sam, spend } = await setUp();
     await spend({ amount: '80.00' });

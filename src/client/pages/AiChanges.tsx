@@ -27,7 +27,7 @@ export function AiChangesPage() {
 }
 
 const CHANGES_AT_FIRST = 50;
-const MOST_CHANGES = 200;
+const MOST_CHANGES = 1000;
 
 function Visits({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const { canWrite } = useRole(clusterId);

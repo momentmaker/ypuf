@@ -2,10 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../src/client/api.ts';
 import { createOutbox, inMemory, type OutboxServer, type WaitingReceipt } from '../../src/client/outbox.ts';
 
-const NOW = new Date('2026-12-24T18:00:00.000Z');
-const IN_AN_HOUR = '2026-12-24T19:00:00.000Z';
-const AFTER_THAT = new Date('2026-12-24T20:00:00.000Z');
-
 const NO_SIGNAL = new ApiError('unreachable', 'Can’t reach ypuf.');
 const photo = (words = 'a photo') => new File([words], 'IMG_1.jpg', { type: 'image/jpeg' });
 
@@ -18,7 +14,7 @@ function setUp({ asking = [], sending = [] }: { asking?: ApiError[]; sending?: A
       const problem = asking.shift();
       if (problem) throw problem;
       asked.push(`${name} for ${clusterId}`);
-      return { url: `/link-${asked.length}`, expiresAt: IN_AN_HOUR };
+      return `/link-${asked.length}`;
     },
     async send(url) {
       sent.push(url);
@@ -26,18 +22,10 @@ function setUp({ asking = [], sending = [] }: { asking?: ApiError[]; sending?: A
       if (problem) throw problem;
     },
   };
-  let now = NOW;
-  const outbox = createOutbox({ store: inMemory(), server, now: () => now });
+  const store = inMemory();
+  const outbox = createOutbox({ store, server });
   const waiting = async (userId = 'sam') => (await outbox.waitingFor(userId)).map(({ name }) => name);
-  return {
-    outbox,
-    asked,
-    sent,
-    waiting,
-    later: () => {
-      now = AFTER_THAT;
-    },
-  };
+  return { outbox, store, server, asked, sent, waiting };
 }
 
 const sam = { userId: 'sam', clusterId: 'rentals' };
@@ -75,7 +63,7 @@ describe('a receipt on its way', () => {
     expect(sent).toHaveLength(1);
   });
 
-  it.each(['unauthenticated', 'internal', 'unavailable', 'too_many_tries'])(
+  it.each(['unauthenticated', 'internal', 'unavailable', 'too_many_tries', 'timeout'])(
     'waits without a word after %s, because it passes',
     async (code) => {
       const { outbox } = setUp({ asking: [new ApiError(code, 'Not now')] });
@@ -97,9 +85,10 @@ describe('a receipt on its way', () => {
 });
 
 describe('a receipt whose answer got lost', () => {
-  const USED = new ApiError('not_found', 'This upload link was already used, or it expired.');
+  const USED = new ApiError('conflict', 'This upload link was already used.');
+  const EXPIRED = new ApiError('not_found', 'This upload link expired.');
 
-  it('isn’t sent twice, because its link only works once', async () => {
+  it('isn’t sent twice, because its link says that it was used', async () => {
     // #given
     const { outbox, asked, waiting } = setUp({ sending: [NO_SIGNAL, USED] });
     await outbox.keep(sam, [photo()]);
@@ -110,17 +99,121 @@ describe('a receipt whose answer got lost', () => {
     expect([asked.length, await waiting()]).toEqual([1, []]);
   });
 
-  it('gets a new link once the old one ran out', async () => {
+  it('is never taken for one that arrived when its link only ran out', async () => {
     // #given
-    const { outbox, sent, later } = setUp({ sending: [NO_SIGNAL] });
+    const { outbox, sent, waiting } = setUp({ sending: [NO_SIGNAL, EXPIRED] });
     await outbox.keep(sam, [photo()]);
     await outbox.sendAll('sam');
     // #when
-    later();
     await outbox.sendAll('sam');
     // #then
-    expect(sent).toEqual(['/link-1', '/link-2']);
+    expect([sent, await waiting()]).toEqual([['/link-1', '/link-1', '/link-2'], []]);
   });
+
+  it('stays on the phone when the person may not add receipts any more', async () => {
+    // #given
+    const { outbox, store, server } = setUp({ sending: [NO_SIGNAL, EXPIRED] });
+    await outbox.keep(sam, [photo()]);
+    await outbox.sendAll('sam');
+    server.ask = async () => {
+      throw new ApiError('forbidden', 'This needs the manager role.');
+    };
+    // #when
+    await outbox.sendAll('sam');
+    // #then
+    expect((await store.all()).map(({ problem }) => problem)).toEqual(['This needs the manager role.']);
+  });
+});
+
+describe('several receipts', () => {
+  const TOO_SLOW = new ApiError('timeout', 'Too slow.');
+  const BROKEN = new ApiError('internal', 'Something went wrong on our side.');
+  const names = (count: number) => Array.from({ length: count }, (_, i) => new File(['x'], `${i + 1}.jpg`));
+
+  it.each([
+    ['one that takes too long', TOO_SLOW],
+    ['one that the server trips over', BROKEN],
+  ])('aren’t held up by %s', async (_, problem) => {
+    const { outbox, waiting } = setUp({ sending: [problem] });
+    await outbox.keep(sam, names(3));
+    await outbox.sendAll('sam');
+    expect(await waiting()).toEqual(['1.jpg']);
+  });
+
+  it('say so about one that never gets through', async () => {
+    const { outbox } = setUp({ sending: Array(5).fill(BROKEN) });
+    await outbox.keep(sam, [photo()]);
+    for (let i = 0; i < 4; i++) await outbox.sendAll('sam');
+    const early = (await outbox.waitingFor('sam'))[0]?.problem;
+    await outbox.sendAll('sam');
+    expect([early, (await outbox.waitingFor('sam'))[0]?.problem]).toEqual([null, BROKEN.message]);
+  });
+
+  it('are all kept or none, so that trying again can’t add some of them twice', async () => {
+    // #given
+    const { outbox, store, waiting } = setUp();
+    const putAll = store.putAll;
+    store.putAll = async () => {
+      throw new Error('There is no room on this phone');
+    };
+    await outbox.keep(sam, names(3)).catch(() => {});
+    store.putAll = putAll;
+    // #when
+    await outbox.keep(sam, names(3));
+    // #then
+    expect(await waiting()).toEqual(['1.jpg', '2.jpg', '3.jpg']);
+  });
+
+  it('don’t send one that was thrown away meanwhile', async () => {
+    // #given
+    const { outbox, server, sent, waiting } = setUp();
+    await outbox.keep(sam, names(2));
+    const second = (await outbox.waitingFor('sam'))[1]?.id ?? '';
+    const { send } = server;
+    server.send = async (url, file) => {
+      await outbox.drop(second);
+      return send(url, file);
+    };
+    // #when
+    await outbox.sendAll('sam');
+    // #then
+    expect([sent, await waiting()]).toEqual([['/link-1'], []]);
+  });
+
+  it('don’t bring back one that was thrown away while it was failing', async () => {
+    // #given
+    const { outbox, server, waiting } = setUp();
+    await outbox.keep(sam, [photo()]);
+    const [only] = await outbox.waitingFor('sam');
+    server.send = async () => {
+      await outbox.drop(only?.id ?? '');
+      throw new ApiError('limit_reached', 'There is no room left.');
+    };
+    // #when
+    await outbox.sendAll('sam');
+    // #then
+    expect(await waiting()).toEqual([]);
+  });
+});
+
+it('sends each receipt once when somebody taps Send now in the middle', async () => {
+  // #given
+  const queue: Promise<void>[] = [];
+  const { store, server, asked } = setUp();
+  const outbox = createOutbox({
+    store,
+    server,
+    alone: (work) => {
+      const turn = (queue.at(-1) ?? Promise.resolve()).then(work);
+      queue.push(turn.catch(() => {}));
+      return turn;
+    },
+  });
+  await outbox.keep(sam, [photo()]);
+  // #when
+  await Promise.all([outbox.sendAll('sam'), outbox.tryAgain('sam')]);
+  // #then
+  expect(asked).toHaveLength(1);
 });
 
 describe('a receipt that ypuf won’t take', () => {

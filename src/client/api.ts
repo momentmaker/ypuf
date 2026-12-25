@@ -145,7 +145,7 @@ function tooManyTries(seconds: string | null): ApiError {
 async function send<Result>(url: string, init: RequestInit): Promise<Result> {
   const headers = { ...init.headers, 'accept-language': pageLocale() };
   const response = await fetch(url, { ...init, headers }).catch(() => {
-    throw UNREACHABLE;
+    throw init.signal?.aborted ? new ApiError('timeout', UNREACHABLE.message) : UNREACHABLE;
   });
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) return body as Result;

@@ -91,9 +91,24 @@ describe('uploading', () => {
       errorCode(sendFile(uploadUrl, JPEG)),
       errorCode(sendFile(uploadUrl, JPEG)),
     ]);
-    expect(codes.sort()).toEqual(['no error', 'not_found']);
+    expect(codes.sort()).toEqual(['conflict', 'no error']);
     expect(await call('list_files', { clusterId: sam.clusterId })).toHaveLength(1);
     expect((await env.FILES.list()).objects).toHaveLength(storedBefore + 1);
+  });
+
+  it('says that it was used, and not only that it is gone, so that a phone knows its receipt arrived', async () => {
+    // #given
+    const { sam, call } = await setUp();
+    const { uploadUrl } = await call('create_upload', {
+      clusterId: sam.clusterId,
+      kind: 'receipt',
+      name: 'a.jpg',
+    });
+    await sendFile(uploadUrl, JPEG);
+    // #then
+    expect(await errorCode(sendFile(uploadUrl, JPEG))).toBe('conflict');
+    const later = new Date(NOW.getTime() + HOUR + 1);
+    expect(await errorCode(sendFile(uploadUrl, JPEG, { now: later }))).toBe('conflict');
   });
 
   it('stops working after an hour', async () => {

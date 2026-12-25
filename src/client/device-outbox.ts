@@ -1,4 +1,4 @@
-import { askForUpload, sendTo } from './api.ts';
+import { ApiError, askForUpload, sendTo } from './api.ts';
 import { createOutbox, inMemory, type Store, type WaitingReceipt } from './outbox.ts';
 
 const DATABASE = 'ypuf';
@@ -10,6 +10,13 @@ const finished = <Result>(request: IDBRequest<Result>): Promise<Result> =>
     request.onerror = () => reject(request.error);
   });
 
+/** A full phone can still say no after every request went well, so nothing is kept before this. */
+const landed = (transaction: IDBTransaction): Promise<void> =>
+  new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
+
 function openDatabase(): Promise<IDBDatabase> {
   const request = indexedDB.open(DATABASE, 1);
   request.onupgradeneeded = () => request.result.createObjectStore(RECEIPTS, { keyPath: 'id' });
@@ -18,46 +25,64 @@ function openDatabase(): Promise<IDBDatabase> {
 
 /** Stays on this device until it's sent, even when the page or the phone is closed. */
 function onDevice(): Store {
-  const backup = inMemory();
-  const opened = openDatabase().catch((error: unknown) => {
-    console.error('This browser won’t keep receipts', error);
-    return null;
-  });
-  const receipts = async (mode: IDBTransactionMode) =>
-    (await opened)?.transaction(RECEIPTS, mode).objectStore(RECEIPTS);
+  let opened = openDatabase();
+
+  async function using<Result>(
+    mode: IDBTransactionMode,
+    work: (receipts: IDBObjectStore) => Promise<Result>,
+  ): Promise<Result> {
+    const start = async () => (await opened).transaction(RECEIPTS, mode);
+    // iPhones drop the connection of an app that was in the background for a while.
+    const transaction = await start().catch(() => {
+      opened = openDatabase();
+      return start();
+    });
+    const hasLanded = landed(transaction);
+    const [result] = await Promise.all([work(transaction.objectStore(RECEIPTS)), hasLanded]);
+    return result;
+  }
+
   return {
-    async all() {
-      const kept = await receipts('readonly');
-      return kept ? finished<WaitingReceipt[]>(kept.getAll()) : backup.all();
-    },
-    async put(receipt) {
-      const kept = await receipts('readwrite');
-      return kept ? finished(kept.put(receipt)) : backup.put(receipt);
-    },
-    async remove(id) {
-      const kept = await receipts('readwrite');
-      return kept ? finished(kept.delete(id)) : backup.remove(id);
-    },
+    all: () => using('readonly', (receipts) => finished<WaitingReceipt[]>(receipts.getAll())),
+    get: (id) => using('readonly', (receipts) => finished<WaitingReceipt | undefined>(receipts.get(id))),
+    putAll: (all) =>
+      using('readwrite', async (receipts) => {
+        await Promise.all(all.map((receipt) => finished(receipts.put(receipt))));
+      }),
+    change: (id, update) =>
+      using('readwrite', async (receipts) => {
+        const receipt = await finished<WaitingReceipt | undefined>(receipts.get(id));
+        if (receipt) await finished(receipts.put(update(receipt)));
+        return receipt !== undefined;
+      }),
+    remove: (id) =>
+      using('readwrite', async (receipts) => {
+        await finished(receipts.delete(id));
+      }),
   };
 }
 
-/** With one bar of signal, a request can hang for minutes. The receipt is safe here, so it tries again later. */
 const MS_TO_ASK = 15_000;
-const MS_TO_SEND = 120_000;
+/** Slower than this isn't a connection. */
+const SLOWEST_BYTES_PER_MS = 20;
+const MS_TO_SEND_ANYTHING = 60_000;
 
 export const outbox = createOutbox({
-  store: onDevice(),
+  store: 'indexedDB' in window ? onDevice() : inMemory(),
   server: {
     async ask({ clusterId, name, file }) {
       const about = { name, size: file.size };
-      const { uploadUrl, expiresAt } = await askForUpload(
-        about,
-        { clusterId, kind: 'receipt' },
-        AbortSignal.timeout(MS_TO_ASK),
-      );
-      return { url: uploadUrl, expiresAt };
+      const where = { clusterId, kind: 'receipt' } as const;
+      try {
+        return (await askForUpload(about, where, AbortSignal.timeout(MS_TO_ASK))).uploadUrl;
+      } catch (error) {
+        // With one bar of signal, a request can hang for minutes. That's as good as none.
+        const isHanging = error instanceof ApiError && error.code === 'timeout';
+        throw isHanging ? new ApiError('unreachable', error.message) : error;
+      }
     },
-    send: (url, file) => sendTo(url, file, AbortSignal.timeout(MS_TO_SEND)),
+    send: (link, file) =>
+      sendTo(link, file, AbortSignal.timeout(MS_TO_SEND_ANYTHING + file.size / SLOWEST_BYTES_PER_MS)),
   },
   // Two tabs would send the same receipt twice.
   alone: (work) => navigator.locks.request('ypuf-receipts', work),

@@ -314,6 +314,7 @@ export const expenseOperations = [
       vendor: line(200).optional().describe('Whoever was paid, however their name was capitalized'),
       hasReceipt: z.boolean().optional(),
       paymentId: id.optional().describe('Every part of one payment'),
+      expenseId: id.optional().describe('Only this one'),
       limit: z.number().int().min(1).max(500).default(100),
       offset: z.number().int().min(0).default(0),
     }),
@@ -328,7 +329,7 @@ export const expenseOperations = [
         AND ${isAt('name_id', input.nameId, '?5')}
         AND (?6 IS NULL OR trim(e.vendor) = trim(?6) COLLATE NOCASE)
         AND (?7 IS NULL OR EXISTS (SELECT 1 FROM files WHERE ${filesOf('e')}) = ?7)
-        AND (?8 IS NULL OR e.payment_id = ?8)`;
+        AND (?8 IS NULL OR e.payment_id = ?8) AND (?9 IS NULL OR e.id = ?9)`;
       const values = [
         ctx.clusterId,
         input.propertyId ?? null,
@@ -338,6 +339,7 @@ export const expenseOperations = [
         input.vendor ?? null,
         input.hasReceipt === undefined ? null : Number(input.hasReceipt),
         input.paymentId ?? null,
+        input.expenseId ?? null,
       ];
       const [totals, page] = await Promise.all([
         ctx.db
@@ -347,7 +349,7 @@ export const expenseOperations = [
           .bind(...values)
           .first<{ count: number; cents: number }>(),
         ctx.db
-          .prepare(`${SELECT_EXPENSE} WHERE ${matches} ${NEWEST_FIRST} LIMIT ?9 OFFSET ?10`)
+          .prepare(`${SELECT_EXPENSE} WHERE ${matches} ${NEWEST_FIRST} LIMIT ?10 OFFSET ?11`)
           .bind(...values, input.limit, input.offset)
           .all<ExpenseRow>(),
       ]);

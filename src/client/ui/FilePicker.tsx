@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { t } from '../../shared/translate.ts';
 
 /** Leaves HEIC out so that iPhones send a JPEG, which every browser and spreadsheet can show. */
@@ -15,6 +15,10 @@ interface FilePickerProps {
   /** What kinds of file, when it isn't a receipt, photo, or paper. */
   accept?: string;
   onPick: (files: File[]) => void;
+  /** The camera or the list of files is open. */
+  onOpen?: () => void;
+  /** They came back without anything. */
+  onCancel?: () => void;
 }
 
 export function FilePicker({
@@ -25,11 +29,23 @@ export function FilePicker({
   isFolder = false,
   accept = ACCEPTED_FILES,
   onPick,
+  onOpen,
+  onCancel,
 }: FilePickerProps) {
   const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const picker = input.current;
+    if (!picker || !onCancel) return;
+    picker.addEventListener('cancel', onCancel);
+    return () => picker.removeEventListener('cancel', onCancel);
+  }, [onCancel]);
+  const open = () => {
+    onOpen?.();
+    input.current?.click();
+  };
   return (
     <>
-      <button type="button" className={className} disabled={isBusy} onClick={() => input.current?.click()}>
+      <button type="button" className={className} disabled={isBusy} onClick={open}>
         {isBusy ? t`Uploading…` : children}
       </button>
       <input

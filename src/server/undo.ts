@@ -40,8 +40,11 @@ export interface NotedChange {
 /** Everything in a cluster now, by table. */
 export type Records = ReadonlyMap<NotedTable, readonly Row[]>;
 
-/** changed: somebody changed it since. in_use: something else hangs on it by now. files_gone: deleted files are. */
-export type WhyKept = 'changed' | 'in_use' | 'files_gone';
+/**
+ * changed: somebody changed it since. in_use: something else hangs on it by now. place_taken: something else has its
+ * name, or whatever else only one may have. files_gone: deleted files are.
+ */
+export type WhyKept = 'changed' | 'in_use' | 'place_taken' | 'files_gone';
 
 export interface UndoPlan {
   undone: string[];
@@ -86,6 +89,32 @@ function isOrphan(state: State, { table, before }: Step): boolean {
   return Object.entries(TABLES[table].partOf ?? {}).some(
     ([column, to]) => before?.[column] != null && !isThere(state, to, before[column]),
   );
+}
+
+/** What no two rows of a table may have in common, besides their keys. Empty cells don't count. */
+export const UNIQUE: Partial<Record<NotedTable, string[][]>> = {
+  units: [['property_id', 'name']],
+  expense_names: [['cluster_id', 'name']],
+  bills: [['previous_id']],
+  stickers: [['token']],
+  leases: [['renews_id']],
+  bank_lines: [['cluster_id', 'posted_on', 'amount_cents', 'description', 'occurrence']],
+  protests: [['property_id', 'tax_year']],
+  drafts: [['cluster_id', 'kind', 'source']],
+};
+
+/** The names of expenses are the same however they are capitalized. */
+const plain = (value: Row[string] | undefined) => (typeof value === 'string' ? value.toLowerCase() : value);
+
+function isPlaceTaken(state: State, { table, key, before }: Step): boolean {
+  if (!before) return false;
+  return (UNIQUE[table] ?? []).some((columns) => {
+    if (columns.some((column) => before[column] === null)) return false;
+    return [...(state.get(table) ?? [])].some(
+      ([other, row]) =>
+        other !== key && columns.every((column) => plain(row[column]) === plain(before[column])),
+    );
+  });
 }
 
 /** Only bills keep a link to something that may be gone: the bill before. */
@@ -136,9 +165,10 @@ function takeBack(state: State, change: NotedChange): WhyKept | null {
   if (steps.some((step) => !isSame(isNow(step), step.after))) return 'changed';
   const now = steps.map((step) => isNow(step) ?? null);
   for (const step of steps) take(state, step, step.before);
-  if (!steps.some((step) => isMissed(state, step) || isOrphan(state, step))) return null;
+  const isInUse = steps.some((step) => isMissed(state, step) || isOrphan(state, step));
+  if (!isInUse && !steps.some((step) => isPlaceTaken(state, step))) return null;
   for (const [i, step] of steps.entries()) take(state, step, now[i] ?? null);
-  return 'in_use';
+  return isInUse ? 'in_use' : 'place_taken';
 }
 
 /**

@@ -76,11 +76,19 @@ const SOURCES: Record<FoundKind, string> = {
 
 const AMOUNT = /^\$?\d[\d,]*(\.\d{1,2})?$/;
 
-/** The database only knows the small letters of English. Amounts are looked for the way they are kept. */
-const toLookFor = (word: string): string =>
-  (AMOUNT.test(word) ? word.replace(/[$,]/g, '') : word).replace(/[A-Z]+/g, (letters) =>
-    letters.toLowerCase(),
-  );
+/** Seven digits or more, with whatever people put between them. */
+const PHONE = /^[+(]?\d[\d\s().-]{5,}\d$/;
+const DAY = /^\d{4}-\d\d-\d\d$/;
+
+/** The database only knows the small letters of English. Amounts and phone numbers are looked for the way they are kept. */
+function toLookFor(query: string): string[] {
+  const isPhone = PHONE.test(query) && !DAY.test(query) && !AMOUNT.test(query);
+  if (isPhone) return [query.replace(/\D/g, '')];
+  return query
+    .split(/\s+/)
+    .map((word) => (AMOUNT.test(word) ? word.replace(/[$,]/g, '') : word))
+    .map((word) => word.replace(/[A-Z]+/g, (letters) => letters.toLowerCase()));
+}
 
 const LONGEST_DETAIL = 140;
 
@@ -106,7 +114,7 @@ export const searchOperation = accountRead({
     'Find anything by a few words: rentals, tenants, expenses, open bills, repairs, vendors, listings, and papers, across every cluster this person is in. Every word has to be there, in any order. It takes parts of words, amounts such as "86.42", and days such as "2026-06-15".',
   input: z.strictObject({ query: z.string().trim().min(2, 'Type at least two letters.').max(100) }),
   async read({ db, actor }, { query }): Promise<SearchResult> {
-    const wanted = JSON.stringify(query.split(/\s+/).map(toLookFor));
+    const wanted = JSON.stringify(toLookFor(query));
     const results = await db.batch<FoundRow>(
       FOUND_KINDS.map((kind) =>
         db

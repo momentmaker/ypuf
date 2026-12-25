@@ -146,6 +146,9 @@ function SignedIn() {
   useEffect(() => {
     if (language !== undefined) followAccount(language, (now) => void op('set_language', { language: now }));
   }, [language]);
+  const [isTaking, setTaking] = useState(false);
+  // The account can arrive while the camera is open. A new screen would lose the photo.
+  if (isTaking) return <OnTheWay error={error} reload={reload} isTaking onTaking={setTaking} />;
   if (error?.code === 'unauthenticated') return <SignedOut />;
   if (account) {
     return (
@@ -158,7 +161,7 @@ function SignedIn() {
       </AccountProvider>
     );
   }
-  return <OnTheWay error={error} reload={reload} />;
+  return <OnTheWay error={error} reload={reload} isTaking={false} onTaking={setTaking} />;
 }
 
 /** Gets this device ready for a day without a signal. */
@@ -174,7 +177,14 @@ function OnThisDevice() {
 /** One bar of signal can keep a page waiting for a minute. */
 const MS_UNTIL_SLOW = 7000;
 
-function OnTheWay({ error, reload }: { error: ApiError | undefined; reload: () => void }) {
+interface OnTheWayProps {
+  error: ApiError | undefined;
+  reload: () => void;
+  isTaking: boolean;
+  onTaking: (isTaking: boolean) => void;
+}
+
+function OnTheWay({ error, reload, isTaking, onTaking }: OnTheWayProps) {
   useSunsetForStrangers();
   useEffect(() => {
     window.addEventListener('online', reload);
@@ -186,7 +196,7 @@ function OnTheWay({ error, reload }: { error: ApiError | undefined; reload: () =
     return () => clearTimeout(timer);
   }, []);
   const hasNoSignal = error ? error.code === 'unreachable' : isSlow;
-  const me = hasNoSignal ? whoWasHere() : null;
+  const me = hasNoSignal || isTaking ? whoWasHere() : null;
   return (
     <Backdrop>
       <Say>
@@ -194,7 +204,7 @@ function OnTheWay({ error, reload }: { error: ApiError | undefined; reload: () =
           <>
             <h1>{t`The lights are out.`}</h1>
             {me && me.clusters.length > 0 ? (
-              <NoSignal me={me} reload={reload} />
+              <NoSignal me={me} reload={reload} onTaking={onTaking} />
             ) : (
               <>
                 <p>{error?.message ?? t`ypuf isn’t answering. Your signal may be weak.`}</p>
@@ -209,7 +219,11 @@ function OnTheWay({ error, reload }: { error: ApiError | undefined; reload: () =
 }
 
 /** The one thing that can't wait for a signal is a receipt in somebody's hand. */
-function NoSignal({ me, reload }: { me: Me; reload: () => void }) {
+interface NoSignalProps extends Pick<OnTheWayProps, 'reload' | 'onTaking'> {
+  me: Me;
+}
+
+function NoSignal({ me, reload, onTaking }: NoSignalProps) {
   const waiting = useWaitingReceipts(me.userId);
   return (
     <>
@@ -219,7 +233,7 @@ function NoSignal({ me, reload }: { me: Me; reload: () => void }) {
           : tx`${plural(waiting.length, 'receipt')} on this device. They go up once there’s a signal.`}
       </p>
       <div className="form-actions">
-        <TakeReceipts me={me} className="button" hasNoSignal />
+        <TakeReceipts me={me} className="button" whenNoSignal={onTaking} />
         <button type="button" className="text-button" onClick={reload}>{t`Try again`}</button>
       </div>
     </>

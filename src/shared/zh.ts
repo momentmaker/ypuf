@@ -2605,8 +2605,10 @@ export const zh: Dictionary = {
     'This ypuf is not a demo.': '这个 ypuf 不是演示版。',
     "That {0} was not found, or you don't have access to it.": '没有找到这个{0*}，或者你没有访问权限。',
     'There is no operation called {0}.': '没有叫 {0} 的操作。',
-    'This upload link was already used, or it expired. Ask for a new one.':
-      '这个上传链接已经用过或过期了。请重新获取一个。',
+    'This upload link was already used. Ask for a new one.': '这个上传链接已经用过了。请重新获取一个。',
+    'This upload link expired. Ask for a new one.': '这个上传链接过期了。请重新获取一个。',
+    'Something changed just now. Try again.': '刚才有东西变了。请再试一次。',
+    'Something else has its place by now, so it stays.': '它的位置现在被别的占了，所以保留。',
     'Send a photo (JPEG, PNG, WebP, or HEIC) or a PDF.': '请上传照片（JPEG、PNG、WebP 或 HEIC）或 PDF。',
     'That is a PDF. Send a photo (JPEG, PNG, WebP, or HEIC).':
       '这是 PDF。请上传照片（JPEG、PNG、WebP 或 HEIC）。',
