@@ -41,13 +41,21 @@ function isSmall({ building, unitCount }: PlaceRow): boolean | null {
   return building !== null && SMALL_BUILDINGS.includes(building) ? true : null;
 }
 
-const agreedOn = async ({ db, actor }: AccountContext): Promise<string | null> => {
+export const agreedOn = async ({ db, actor }: AccountContext): Promise<string | null> => {
   const agreedAt = await db
     .prepare('SELECT agreed_at FROM paper_agreements WHERE user_id = ? AND version = ?')
     .bind(actor.userId, PAPER_TERMS_VERSION)
     .first<string>('agreed_at');
   return agreedAt?.slice(0, 10) ?? null;
 };
+
+export async function requireAgreement(ctx: AccountContext): Promise<void> {
+  if ((await agreedOn(ctx)) !== null) return;
+  throw new AppError(
+    'conflict',
+    'First read what these papers are and aren’t, under Papers on the ypuf website, and say yes there.',
+  );
+}
 
 interface PlaceRow {
   id: string;
@@ -175,7 +183,7 @@ async function savedAnswers({ db, clusterId }: ClusterContext, paper: PaperId): 
   return saved === null ? {} : (JSON.parse(saved) as Answers);
 }
 
-async function factsAbout(
+export async function factsAbout(
   ctx: ClusterContext,
   paper: PaperId,
   about: About,
@@ -234,7 +242,7 @@ async function factsAbout(
   };
 }
 
-const answers = z
+export const answers = z
   .record(z.string().max(40), z.string().max(LONGEST_ANSWER))
   .refine((all) => Object.keys(all).length <= MOST_ANSWERS, 'Too many answers');
 
@@ -296,12 +304,7 @@ export const paperOperations = [
     role: 'viewer',
     findCluster: async (_, input) => input.clusterId,
     async read(ctx, { paper, today, answers: typed = {}, ...about }): Promise<WrittenPaper> {
-      if ((await agreedOn(ctx)) === null) {
-        throw new AppError(
-          'conflict',
-          'First read what these papers are and aren’t, under Papers on the ypuf website, and say yes there.',
-        );
-      }
+      await requireAgreement(ctx);
       const facts = await factsAbout(ctx, paper, about, dayFor(ctx, today));
       const form = PAPERS[paper];
       return {

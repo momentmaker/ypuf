@@ -1,4 +1,6 @@
 import type { LabelRead } from '../shared/equipment.ts';
+import type { Paper } from '../shared/papers/paper.ts';
+import type { SignedAs } from '../shared/papers/pdf.ts';
 import type { ReceiptRead } from '../shared/receipt-reading.ts';
 import type { Role } from '../shared/roles.ts';
 import type { SendToBucket } from './bucket.ts';
@@ -12,11 +14,13 @@ import type { Vault } from './vault.ts';
 export const STICKER_NAME = 'Unit sticker';
 export const EMAIL_NAME = 'Email';
 export const AUTOPAY_NAME = 'Autopay';
+/** Somebody with a link signed a paper, or said no to it. */
+export const SIGNING_NAME = 'Signing link';
 /** Sends what the house rules allow, and adds each year's property tax bill. */
 export const YPUF_NAME = 'ypuf';
 
 /** Names in the log that are nobody's AI. */
-export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME, YPUF_NAME];
+export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME, SIGNING_NAME, YPUF_NAME];
 
 /** Whether somebody's AI is doing this, and not the person or ypuf itself. */
 export const isAgent = ({ agentName }: Pick<Actor, 'agentName'>): boolean =>
@@ -37,6 +41,8 @@ export interface EmailMessage {
   /** Whose name it carries. Leave out for a message from ypuf itself. */
   fromName?: string;
   replyTo?: string;
+  /** `content` is in base64. */
+  attachments?: { filename: string; content: string; type: string }[];
 }
 
 export interface AccountContext {
@@ -58,6 +64,8 @@ export interface AccountContext {
   readLabel: ((label: Label) => Promise<LabelRead>) | null;
   /** Asks RentCast what similar homes ask. Null when this install has no key for it. */
   askRents: ((question: RentQuestion) => Promise<unknown>) | null;
+  /** Draws a paper as a PDF, with the signatures on its lines. */
+  drawPaper: (paper: Paper, signatures: SignedAs[]) => Promise<Uint8Array>;
   /** HUD's rents around a ZIP code. Null when there are none. */
   readGovernmentRents: (zip: string) => Promise<unknown>;
 }

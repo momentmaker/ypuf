@@ -82,6 +82,13 @@ async function addToBooks(
       )
       .bind(id),
     db
+      .prepare(
+        `UPDATE signings SET file_id = ?1
+         WHERE file_id IS NULL AND EXISTS (SELECT 1 FROM files WHERE id = ?1)
+           AND id = (SELECT signing_id FROM files_to_come c WHERE c.id = ?1 AND c.cluster_id = signings.cluster_id)`,
+      )
+      .bind(id),
+    db
       .prepare('DELETE FROM files_to_come WHERE id = ?1 AND EXISTS (SELECT 1 FROM files WHERE id = ?1)')
       .bind(id),
     db.prepare('SELECT id FROM files WHERE id = ?').bind(id),

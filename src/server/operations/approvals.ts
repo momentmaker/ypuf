@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { writePaper } from '../../shared/papers/index.ts';
 import type { Approval, ApprovalDetail } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -8,10 +9,12 @@ import { billIfAny } from './bills.ts';
 import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
 import { fileIfAny } from './files.ts';
-import { findLease, propertyOfLease, tenantsOf, withoutPhone } from './leases.ts';
+import { dayFor, findLease, propertyOfLease, tenantsOf, withoutPhone } from './leases.ts';
 import { propertyOfListing } from './listings.ts';
 import { messageIfAny } from './messages.ts';
+import { factsAbout } from './papers.ts';
 import { repairIfAny } from './repairs.ts';
+import type { SigningInput } from './signing.ts';
 import { clusterOf } from './sql.ts';
 import { stickerPlace } from './stickers.ts';
 import { isUsual } from './usual-messages.ts';
@@ -86,6 +89,18 @@ export const listApprovals = clusterRead({
   },
 });
 
+/** The paper as it would go out now. Null when what it's about is gone. */
+async function paperIn(ctx: ClusterContext, input: SigningInput): Promise<ApprovalDetail['toSign']> {
+  const { paper, answers = {}, emails, ...about } = input;
+  try {
+    const facts = await factsAbout(ctx, paper, about, dayFor(ctx, undefined));
+    return { content: writePaper(paper, facts, answers), emails };
+  } catch (thrown) {
+    if (thrown instanceof AppError) return null;
+    throw thrown;
+  }
+}
+
 export const getApproval = clusterRead({
   name: 'get_approval',
   description:
@@ -115,6 +130,10 @@ export const getApproval = clusterRead({
     return {
       ...approval,
       ...records,
+      toSign:
+        approval.operation === 'send_for_signing' && approval.status === 'pending'
+          ? await paperIn(ctx, JSON.parse(input))
+          : null,
       couldBeRule: approval.operation === 'book_repair' || isUsualMessage,
       noPhone: isText ? withoutPhone(tenantsOf(await findLease(ctx, message.leaseId))) : [],
     };

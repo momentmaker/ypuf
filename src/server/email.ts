@@ -31,7 +31,12 @@ export function emailSender({
     await backup(message);
   };
 
-  async function sendWithResend({ fromName, replyTo, ...message }: EmailMessage): Promise<string | null> {
+  async function sendWithResend({
+    fromName,
+    replyTo,
+    attachments,
+    ...message
+  }: EmailMessage): Promise<string | null> {
     const response = await request(RESEND_URL, {
       method: 'POST',
       headers: { authorization: `Bearer ${resendKey}`, 'content-type': 'application/json' },
@@ -39,6 +44,13 @@ export function emailSender({
         from: `${senderName(fromName)} <${from}>`,
         ...message,
         ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(attachments && {
+          attachments: attachments.map(({ filename, content, type }) => ({
+            filename,
+            content,
+            content_type: type,
+          })),
+        }),
       }),
       signal: AbortSignal.timeout(RESEND_TIMEOUT_MS),
     });

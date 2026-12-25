@@ -41,17 +41,30 @@ const LABEL_SHARE = 0.36;
 const CELL = { side: 7, top: 6 };
 const WRITING_LINE = 24;
 const SIGNATURE = { height: 35, date: 0.3, gap: 18 };
+/** How wide a drawn signature is on the paper. The pad is 0.3 times as high. */
+const DRAWN_WIDTH = 104;
+const TYPED_SIZE = 17;
 
 const INK = rgb(0.1, 0.1, 0.12);
 const LINE = rgb(0.6, 0.6, 0.64);
 const SOFT = rgb(0.36, 0.36, 0.4);
+
+/** Somebody's signature, for every line with their name. */
+export interface SignedAs {
+  name: string;
+  role: string;
+  typedName: string;
+  /** How they drew it, as in src/shared/signing.ts. Null when they only typed it. */
+  strokes: readonly (readonly number[])[] | null;
+  signedOn: string;
+}
 
 /** Something that stays on one page. */
 interface Piece {
   /** Above it, unless it's the first on a page. */
   gap: number;
   height: number;
-  /** A heading never ends a page. */
+  /** A heading never ends a page, and a short list stays whole. */
   staysWithNext?: boolean;
   startsPage?: boolean;
   /** `top` is counted from the bottom of the page, the way a PDF does. */
@@ -89,6 +102,9 @@ function wrap(text: string, { font, size }: Type, width: number): string[] {
   });
 }
 
+/** With this many facts or fewer, they stay on one page. */
+const SHORT_LIST = 7;
+
 /** As many as fit on one page below the head of a table. */
 const MOST_LINES = Math.floor((ROOM - 4 * BODY.line) / BODY.line);
 
@@ -106,7 +122,14 @@ interface Fonts {
   title: PDFFont;
 }
 
-function piecesFor({ regular, bold, title }: Fonts) {
+/** A stroke as the path of an SVG, which is what a PDF library draws. */
+const pathOf = (stroke: readonly number[], scale: number): string =>
+  Array.from({ length: Math.floor(stroke.length / 2) }, (_, i) => {
+    const [x = 0, y = 0] = [stroke[2 * i], stroke[2 * i + 1]];
+    return `${i === 0 ? 'M' : 'L'}${(x * scale).toFixed(2)} ${(y * scale).toFixed(2)}`;
+  }).join(' ');
+
+function piecesFor({ regular, bold, title }: Fonts, everyone: readonly SignedAs[]) {
   const body: Type = { font: regular, ...BODY };
   const strong: Type = { font: bold, ...BODY };
 
@@ -153,7 +176,7 @@ function piecesFor({ regular, bold, title }: Fonts) {
       : [part(lines, true)];
   };
 
-  const fact = ([label, value]: [string, string], i: number): Piece[] => {
+  const fact = ([label, value]: [string, string], i: number, rows: [string, string][]): Piece[] => {
     const left = WIDTH * LABEL_SHARE;
     const cells = [wrap(label, body, left - 12), wrap(value, strong, WIDTH - left)];
     return inParts(cells).map(([labels = [], values = []], part) => {
@@ -161,6 +184,7 @@ function piecesFor({ regular, bold, title }: Fonts) {
       return {
         gap: part > 0 ? 0 : i === 0 ? 8 : 3,
         height,
+        staysWithNext: rows.length <= SHORT_LIST && i < rows.length - 1,
         draw(page, top) {
           write(page, labels, body, MARGIN.side, top);
           write(page, values, strong, MARGIN.side + left, top);
@@ -198,6 +222,22 @@ function piecesFor({ regular, bold, title }: Fonts) {
     });
   };
 
+  const putSignature = (page: PDFPage, { strokes, typedName }: SignedAs, x: number, y: number) => {
+    if (strokes === null) {
+      page.drawText(typedName, { x, y: y + 5, size: TYPED_SIZE, font: title, color: INK });
+      return;
+    }
+    const scale = DRAWN_WIDTH / 1000;
+    for (const stroke of strokes) {
+      page.drawSvgPath(pathOf(stroke, scale), {
+        x,
+        y: y + DRAWN_WIDTH * 0.3 + 1,
+        borderColor: INK,
+        borderWidth: 1.1,
+      });
+    }
+  };
+
   /** All of them on the same page when they fit on one, so that nobody signs apart from the others. */
   const signatures = ({ people }: Extract<Block, { kind: 'signatures' }>): Piece[] => {
     const date = WIDTH * SIGNATURE.date;
@@ -211,6 +251,11 @@ function piecesFor({ regular, bold, title }: Fonts) {
           const y = top - SIGNATURE.height + 2;
           rule(page, MARGIN.side, y, sign, INK);
           rule(page, MARGIN.side + sign + SIGNATURE.gap, y, date, INK);
+          const signed = everyone.find((one) => one.name === name && one.role === role);
+          if (signed) {
+            putSignature(page, signed, MARGIN.side + 4, y);
+            write(page, [signed.signedOn], body, MARGIN.side + sign + SIGNATURE.gap, y + BODY.line + 1);
+          }
           write(page, who, body, MARGIN.side, y - 2);
           write(page, ['Date'], body, MARGIN.side + sign + SIGNATURE.gap, y - 2);
         },
@@ -282,18 +327,23 @@ function piecesFor({ regular, bold, title }: Fonts) {
 }
 
 /** Everything it says, to see whether the fonts have the letters for it. */
-const wordsIn = (paper: Paper): string => JSON.stringify(paper).replaceAll('\\n', ' ');
+const wordsIn = (paper: Paper, signatures: readonly SignedAs[]): string =>
+  JSON.stringify([paper, signatures]).replaceAll('\\n', ' ');
 
-function requireLetters(paper: Paper, { regular, bold }: Fonts): void {
+function requireLetters(words: string, { regular, bold }: Fonts): void {
   const known = [regular, bold].map((font) => new Set(font.getCharacterSet()));
-  const missing = [...new Set(wordsIn(paper))].filter((letter) =>
+  const missing = [...new Set(words)].filter((letter) =>
     known.some((letters) => !letters.has(letter.codePointAt(0) ?? 0)),
   );
   if (missing.length > 0) throw new LettersMissing(missing.join(''));
 }
 
 /** A clean file, without the date and address that a browser prints around a page. */
-export async function paperPdf(paper: Paper, files: PaperFonts): Promise<Uint8Array> {
+export async function paperPdf(
+  paper: Paper,
+  files: PaperFonts,
+  signatures: readonly SignedAs[] = [],
+): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const embed = (file: ArrayBuffer) => pdf.embedFont(file, { subset: true });
@@ -302,20 +352,22 @@ export async function paperPdf(paper: Paper, files: PaperFonts): Promise<Uint8Ar
     bold: await embed(files.bold),
     title: await embed(files.title),
   };
-  requireLetters(paper, fonts);
+  requireLetters(wordsIn(paper, signatures), fonts);
   pdf.setTitle(paper.title);
   pdf.setLanguage('en-US');
   pdf.setCreator('ypuf');
   pdf.setProducer('ypuf');
 
-  const pieces = piecesFor(fonts)(paper);
+  const pieces = piecesFor(fonts, signatures)(paper);
   const top = PAGE.height - MARGIN.top;
   let page = pdf.addPage([PAGE.width, PAGE.height]);
   let y = top;
   pieces.forEach((piece, i) => {
-    const next = piece.staysWithNext ? pieces[i + 1] : undefined;
     const isFirst = y === top;
-    const needed = piece.gap + piece.height + (next ? next.gap + next.height : 0);
+    let needed = piece.gap + piece.height;
+    for (let at = i; pieces[at]?.staysWithNext && pieces[at + 1]; at += 1) {
+      needed += (pieces[at + 1]?.gap ?? 0) + (pieces[at + 1]?.height ?? 0);
+    }
     if (!isFirst && (piece.startsPage || y - Math.min(needed, ROOM) < MARGIN.bottom)) {
       page = pdf.addPage([PAGE.width, PAGE.height]);
       y = top;

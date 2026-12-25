@@ -52,6 +52,7 @@ import type {
 } from '../shared/repairs.ts';
 import type { WeekReport } from '../shared/report.ts';
 import type { SearchResult } from '../shared/search.ts';
+import type { PaperToSign, Signing, SigningDetail, Strokes } from '../shared/signing.ts';
 import type { TaxWorksheet } from '../shared/tax-time.ts';
 import type { CountyHome, PropertyTaxes, PublicCheck, PublicHome, TaxOverview } from '../shared/taxes.ts';
 import { pageLocale, plural, say, t } from '../shared/translate.ts';
@@ -85,6 +86,8 @@ export interface Reads {
   get_lease: LeaseDetail;
   compare_rent: RentAdvice;
   list_papers: PaperShelf;
+  list_signings: Signing[];
+  get_signing: SigningDetail;
   write_paper: WrittenPaper;
   summarize_rent: RentReceived;
   list_bank_lines: BankLineList;
@@ -277,6 +280,23 @@ export const sticker = {
     );
     return sent.filter(({ status }) => status === 'rejected').length;
   },
+};
+
+export interface Signature {
+  name: string;
+  /** Null when they only typed their name. */
+  strokes: Strokes | null;
+  consentVersion: string;
+}
+
+const toSign = (token: string) => `/api/sign/${encodeURIComponent(token)}`;
+
+/** For whoever got a link to sign a paper. They don't sign in. */
+export const paperLink = {
+  read: (token: string) => send<PaperToSign>(toSign(token), {}),
+  sign: (token: string, signature: Signature) => postJson<PaperToSign>(toSign(token), signature),
+  decline: (token: string, reason: string) => postJson<PaperToSign>(`${toSign(token)}/no`, { reason }),
+  pdf: (token: string) => `${toSign(token)}/paper.pdf`,
 };
 
 interface Redirect {

@@ -1,0 +1,24 @@
+/* Paper stays paper at night, so the ink on it does, too. */
+.signature-pad svg {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.signature-pad line {
+  stroke: #9a9aa3;
+  stroke-width: 2;
+}
+
+.signature-pad path {
+  fill: none;
+  stroke: #1b1b1f;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

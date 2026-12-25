@@ -37,7 +37,12 @@ export async function copyCluster({ db, files }: Storage, from: Place, to: Place
   const statements = tables.flatMap(({ results }, i) => {
     const table = COPIED[i];
     if (!table) return [];
-    const rows = renamed(results).map((row) => ('token' in row ? { ...row, token: newToken() } : row));
+    const rows = renamed(results).map((row) => ({
+      ...row,
+      ...('token' in row && { token: newToken() }),
+      // A link to sign opens the sample's paper, and no two may be the same.
+      ...('token_hash' in row && { token_hash: null }),
+    }));
     return insertInParts(db, table, rows);
   });
   // Records point at each other in every direction, so the links are checked once all of them are there.

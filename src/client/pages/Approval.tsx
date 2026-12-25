@@ -15,6 +15,7 @@ import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { PaperSheet } from '../ui/PaperSheet.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
 
@@ -33,7 +34,9 @@ const ACTS: Record<string, string> = {
   remove_member: t`Remove them`,
   replace_sticker: t`Replace it`,
   revoke_invitation: t`Take it back`,
+  send_for_signing: t`Send it to sign`,
   send_message: t`Email it`,
+  send_signing_again: t`Send it again`,
   set_how_to_pay: t`Change it`,
   text_message: t`Let it text them`,
   transfer_property: t`Transfer it`,
@@ -42,6 +45,7 @@ const ACTS: Record<string, string> = {
 /** What the summary doesn't say, and can't be undone. */
 const WARNINGS: Record<string, string> = {
   replace_sticker: t`The one you printed stops working for good. You print the new one and put it up.`,
+  send_for_signing: t`You still sign last yourself, and nothing counts before that.`,
   text_message: t`It gets their numbers and these exact words, and sends them from its own phone.`,
   set_how_to_pay: t`Tenants send their rent where this says. Check every letter and number first.`,
 };
@@ -88,6 +92,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
       <div className="decide">
         <h2 className="ask">{say(summary)}</h2>
         <About approval={approval} propertyName={home && nameOf(home)} today={today} />
+        {approval.toSign && <PaperSheet paper={approval.toSign.content} />}
         {isWaiting ? (
           <>
             {WARNINGS[approval.operation] && <p>{WARNINGS[approval.operation]}</p>}
@@ -143,7 +148,7 @@ interface AboutProps {
 
 /** The record itself, so nobody has to say yes to a summary. */
 function About({ approval, propertyName, today }: AboutProps) {
-  const { clusterId, propertyId, expense, bill, file, message, repair } = approval;
+  const { clusterId, propertyId, expense, bill, file, message, repair, toSign } = approval;
   const facts: [string, ReactNode][] = [];
   if (file) {
     facts.push([
@@ -183,6 +188,10 @@ function About({ approval, propertyName, today }: AboutProps) {
     const isText = approval.operation === 'text_message';
     const to = isText ? message.phones.map(({ name, phone }) => `${name}, ${phone}`) : message.to;
     facts.push([t`To`, listOf(to)], [t`Subject`, message.subject], [t`Message`, message.body]);
+  }
+  if (toSign) {
+    const to = Object.entries(toSign.emails).filter(([, email]) => email);
+    facts.push([t`To`, listOf(to.map(([name, email]) => `${name}, ${email}`))]);
   }
   if (bill) {
     facts.push(

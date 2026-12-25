@@ -1,0 +1,236 @@
+import { useState } from 'react';
+import { useLocation, useParams } from 'react-router';
+import { placeWords } from '../../shared/buildings.ts';
+import { dayName, dayOf, localDate } from '../../shared/format.ts';
+import { isTurnOf, type Signer, type SigningDetail } from '../../shared/signing.ts';
+import { known, t } from '../../shared/translate.ts';
+import { useRole } from '../account.tsx';
+import { op, type Signature } from '../api.ts';
+import { useAction, useRead } from '../data.ts';
+import { houseOf, useHomes } from '../properties.ts';
+import { isExpired, signingWords } from '../signing.ts';
+import { Confirm } from '../ui/Confirm.tsx';
+import { Field, Problem } from '../ui/Field.tsx';
+import { fileUrl } from '../ui/FileThumb.tsx';
+import { PaperSheet } from '../ui/PaperSheet.tsx';
+import { Section } from '../ui/Section.tsx';
+import type { DemoLink } from '../ui/SendToSign.tsx';
+import { Page } from '../ui/Shell.tsx';
+import { SignForm } from '../ui/SignForm.tsx';
+import { Failed } from './Failed.tsx';
+import './signing-page.css';
+
+/** One paper that went out: who has signed, and the owner's own turn at the end. */
+export function SigningPage() {
+  const { signingId = '' } = useParams();
+  const { data: signing, error, reload } = useRead('get_signing', { signingId });
+  const { homes } = useHomes();
+  if (error && !signing) return <Failed error={error} onRetry={reload} />;
+  const home = homes?.find(({ id }) => id === signing?.propertyId);
+  return (
+    <Page
+      title={signing ? known(signing.title) : t`A paper to sign`}
+      {...(signing && { subtitle: placeWords(signing.place) })}
+      {...(home && { house: houseOf(home) })}
+      back={
+        signing?.leaseId
+          ? { to: `/leases/${signing.leaseId}`, label: t`Lease` }
+          : { to: '/papers', label: t`Papers` }
+      }
+    >
+      {signing && <Follow signing={signing} />}
+    </Page>
+  );
+}
+
+const linksIn = (state: unknown): DemoLink[] => {
+  const links = (state as { links?: DemoLink[] } | null)?.links;
+  return Array.isArray(links) ? links : [];
+};
+
+function Follow({ signing }: { signing: SigningDetail }) {
+  const { canWrite } = useRole(signing.clusterId);
+  const { state } = useLocation();
+  const [links, setLinks] = useState<DemoLink[]>(() => linksIn(state));
+  const { signers, status, fileId } = signing;
+  const isOut = status === 'out' && !isExpired(signing, new Date());
+  const mine = signers.find(
+    (signer) => signer.role === 'Landlord' && signer.email === null && isTurnOf(signer, signers),
+  );
+  return (
+    <div className="signing-desk">
+      <div>
+        <p className="signing-stands">{signingWords(signing, new Date())}.</p>
+        {isOut && mine && (
+          <p className="signing-last">
+            {signing.paper === 'renewal'
+              ? t`Every tenant has signed. Once you do, it’s final: everyone gets the PDF, and the new term is in your records.`
+              : t`Every tenant has signed. Once you do, it’s final, and everyone gets the PDF.`}
+          </p>
+        )}
+        {fileId && (
+          <p className="after">
+            <a className="button" href={fileUrl(fileId)} target="_blank" rel="noreferrer">
+              {t`Open the signed PDF`}
+            </a>
+          </p>
+        )}
+        <Section title={t`Who signs`}>
+          <ul className="rows">
+            {signers.map((signer) => (
+              <SignerRow
+                key={signer.id}
+                signer={signer}
+                signing={signing}
+                canSendAgain={canWrite && isOut}
+                demoLink={links.find(({ name }) => name === signer.name)?.link}
+                onLinks={setLinks}
+              />
+            ))}
+          </ul>
+        </Section>
+        {canWrite && isOut && mine && <MyTurn key={mine.id} signing={signing} signer={mine} />}
+        {canWrite && (status === 'out' || status === 'declined') && <TakeBack signing={signing} />}
+      </div>
+      <PaperSheet paper={signing.content} signers={signers} />
+    </div>
+  );
+}
+
+interface SignerRowProps {
+  signer: Signer;
+  signing: SigningDetail;
+  canSendAgain: boolean;
+  /** In a demo no email goes out, so the page has the tenant's link. */
+  demoLink: string | undefined;
+  onLinks: (links: DemoLink[]) => void;
+}
+
+function SignerRow({ signer, signing, canSendAgain, demoLink, onLinks }: SignerRowProps) {
+  const { id: signerId, name, role, email, signedAt, typedName, declinedAt, reason } = signer;
+  const hasOtherName =
+    role === 'Tenant' && typedName !== null && typedName.toLowerCase() !== name.toLowerCase();
+  const today = localDate(new Date());
+  const stands =
+    signedAt !== null
+      ? t`Signed ${dayName(dayOf(signedAt), today)}`
+      : declinedAt !== null
+        ? t`Said no ${dayName(dayOf(declinedAt), today)}`
+        : isTurnOf(signer, signing.signers)
+          ? t`Hasn’t signed yet`
+          : t`Signs last`;
+  return (
+    <li className="row">
+      <span className="grow">
+        <span className="name">{name}</span>
+        <span className="soft">{role === 'Landlord' && email === null ? t`Signs here in ypuf` : email}</span>
+        {hasOtherName && <span className="soft">{t`Typed the name “${typedName}”`}</span>}
+        {reason && <span className="soft">{t`“${reason}”`}</span>}
+        {demoLink && signedAt === null && (
+          <span className="soft">
+            {t`The demo doesn’t send emails.`}{' '}
+            <a href={demoLink} target="_blank" rel="noreferrer">{t`Open the link as ${name}`}</a>
+          </span>
+        )}
+        {canSendAgain && email !== null && isTurnOf(signer, signing.signers) && (
+          <SendAgain
+            key={email}
+            signingId={signing.id}
+            signerId={signerId}
+            name={name}
+            email={email}
+            onLinks={onLinks}
+          />
+        )}
+      </span>
+      <span className="soft">{stands}</span>
+    </li>
+  );
+}
+
+interface SendAgainProps {
+  signingId: string;
+  signerId: string;
+  name: string;
+  email: string;
+  onLinks: (links: DemoLink[]) => void;
+}
+
+/** A new link, to the same address or the right one. */
+function SendAgain({ signingId, signerId, name, email, onLinks }: SendAgainProps) {
+  const [to, setTo] = useState<string | null>(null);
+  const again = useAction(async () => {
+    const { links } = await op<{ links?: DemoLink[] }>('send_signing_again', {
+      signingId,
+      signerId,
+      email: to,
+    });
+    if (links) onLinks(links);
+    setTo(null);
+  });
+  if (to === null) {
+    return (
+      <button type="button" className="text-button" onClick={() => setTo(email)}>
+        {t`Send it again`}
+      </button>
+    );
+  }
+  return (
+    <form
+      className="send-again"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void again.run();
+      }}
+    >
+      <Field label={t`Email of ${name}`} hint={t`The link they have now stops working.`}>
+        {(ids) => (
+          <input {...ids} type="email" required value={to} onChange={(event) => setTo(event.target.value)} />
+        )}
+      </Field>
+      <div className="form-actions">
+        <button type="submit" className="button" disabled={again.isBusy}>
+          {again.isBusy ? t`Sending…` : t`Send it`}
+        </button>
+        <button type="button" className="text-button" onClick={() => setTo(null)}>
+          {t`Never mind`}
+        </button>
+      </div>
+      <Problem error={again.error} />
+    </form>
+  );
+}
+
+function MyTurn({ signing, signer }: { signing: SigningDetail; signer: Signer }) {
+  const sign = useAction((signature: Signature) =>
+    op('sign_paper', { signingId: signing.id, signerId: signer.id, ...signature }),
+  );
+  return (
+    <SignForm
+      name={signer.name}
+      asker={null}
+      isBusy={sign.isBusy}
+      error={sign.error}
+      onSign={(signature) => sign.run(signature)}
+    />
+  );
+}
+
+function TakeBack({ signing }: { signing: SigningDetail }) {
+  const isOver = signing.status === 'declined';
+  return (
+    <div className="after-list">
+      <Confirm
+        label={isOver ? t`Put it away` : t`Take it back`}
+        question={isOver ? t`Put this paper away?` : t`Take this paper back?`}
+        yes={isOver ? t`Put it away` : t`Take it back`}
+        isQuiet={isOver}
+        onYes={() => op('take_back_signing', { signingId: signing.id })}
+      >
+        {isOver
+          ? t`It leaves your home screen. You can write a new one and send that.`
+          : t`The links stop working, and what somebody signed already doesn’t count. To change something, take it back and send a new one.`}
+      </Confirm>
+    </div>
+  );
+}

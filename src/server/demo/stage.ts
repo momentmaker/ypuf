@@ -1,8 +1,10 @@
 import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
 import type { ReceiptRead } from '../../shared/receipt-reading.ts';
+import { CONSENT_VERSION } from '../../shared/signing.ts';
 import { execute } from '../execute.ts';
 import { receiveUpload } from '../files.ts';
 import { UNLIMITED } from '../settings.ts';
+import { signByLink } from '../signing.ts';
 import { receiveReport } from '../sticker.ts';
 import type { DemoBase } from './account.ts';
 import type { Place } from './copy.ts';
@@ -35,6 +37,8 @@ export interface Stage {
   haveRead: (fileId: string, read: ReceiptRead) => Promise<void>;
   /** What others ask nearby is made up, too. */
   haveAsked: (leaseId: string, answer: unknown, daysAgo: number) => Promise<void>;
+  /** Signs the way a tenant does: with the link from the email. */
+  signByLink: (link: string, signature: Input, daysAgo: number) => Promise<void>;
   /** Reports a repair the way a tenant does: by scanning the sticker. */
   reportFromSticker: (token: string, report: Input, pictures: string[], daysAgo: number) => Promise<void>;
 }
@@ -82,6 +86,11 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
       const actor = { userId, agentName: null, canWrite: true };
       const ctx = { ...baseAt(daysAgo), settings, actor, askRents: async () => answer };
       await execute(ctx, 'look_up_rents', { leaseId });
+    },
+    async signByLink(link, signature, daysAgo) {
+      const token = link.split('/').at(-1) ?? '';
+      const origin = { ip: '203.0.113.24', browser: 'Safari on an iPhone' };
+      await signByLink(baseAt(daysAgo), token, { ...signature, consentVersion: CONSENT_VERSION }, origin);
     },
     async reportFromSticker(token, report, pictures, daysAgo) {
       const body = new Response(JSON.stringify({ ...report, photos: pictures.length })).body;

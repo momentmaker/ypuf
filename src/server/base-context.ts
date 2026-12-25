@@ -56,6 +56,21 @@ export function baseContext(
     askWeather,
     ...readersWith(claudeKey, env.IMAGES),
     askRents: rentKey ? (question) => askRentCast(rentKey, question) : null,
+    async drawPaper(paper, signatures) {
+      // Drawing takes more code than everything else here, and few requests need it.
+      const { PAPER_FONT_PATHS, paperPdf } = await import('../shared/papers/pdf.ts');
+      const readFont = async (path: string) => {
+        const response = await env.ASSETS.fetch(new URL(path, env.APP_URL));
+        if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+        return response.arrayBuffer();
+      };
+      const [regular, bold, title] = await Promise.all([
+        readFont(PAPER_FONT_PATHS.regular),
+        readFont(PAPER_FONT_PATHS.bold),
+        readFont(PAPER_FONT_PATHS.title),
+      ]);
+      return paperPdf(paper, { regular, bold, title }, signatures);
+    },
     async readGovernmentRents(zip) {
       const response = await env.ASSETS.fetch(new URL(areaPath(zip), env.APP_URL));
       return response.ok ? response.json() : null;

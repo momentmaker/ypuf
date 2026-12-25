@@ -439,7 +439,7 @@ export const leaseOperations = [
   clusterRead({
     name: 'get_lease',
     description:
-      'See one lease in full: the rent ledger, payments, messages to the tenants, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee.',
+      'See one lease in full. It has the rent ledger, payments, messages to the tenants, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee.',
     input: z.strictObject({ leaseId: id, today }),
     role: 'viewer',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),

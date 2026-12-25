@@ -353,7 +353,7 @@ function PickANumber({ lease, advice, today }: AdviceProps) {
       <p className="hint">{t`You read it before it goes out.`}</p>
       {newRent !== null && (
         <p className="after">
-          {tx`Both sides agree? ${<Link to={`/papers/renewal?cluster=${lease.clusterId}&lease=${lease.id}&rent=${newRent}`}>{t`Print the renewal to sign`}</Link>}.`}
+          {tx`Both sides agree? ${<Link to={`/papers/renewal?cluster=${lease.clusterId}&lease=${lease.id}&rent=${newRent}`}>{t`Send the renewal to sign`}</Link>}.`}
         </p>
       )}
       <Problem error={write.error} />

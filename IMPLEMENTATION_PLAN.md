@@ -117,7 +117,7 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
 
 ---
 
-## Next: signing, right in ypuf (the owner said yes on 2026-12-25)
+## Signing, right in ypuf (the owner said yes on 2026-12-25)
 
 Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants can sign on the site, maybe at sign.ypuf.com, then "should we do it with vercel/postgres or integrate natively to ours then?". Natively: one login, one place for the records, one backup, nothing more to host or pay for, and people who host ypuf themselves get it, too.
 
@@ -140,8 +140,12 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 
 - Pages at `/sign/:token` in the same app, not at a subdomain: tenants see a name they know, and nobody who hosts ypuf needs a second address. The link works for 30 days, only its hash is stored, and the same answer comes back for a wrong link and an old one, like the stickers.
 - Opening a link never counts for anything, because email programs open links by themselves. Only a tap does.
-- Three tables: `papers`, `paper_signers`, and `paper_events`. Each event holds the hash of the one before, so a changed history shows. They come with the export, the restore, and demo data, like every table.
-- The signed PDF gets a last page: who signed, when, from which address on the internet, what they agreed to, and the fingerprint of what they read. Everyone has the same copy in their email, and `/check-paper` says whether a file is the one that was signed. The privacy policy says what we keep.
+- Two tables: `signings` (the paper, word for word, as it went out) and `signers` (who, when, and what they drew or typed). They come with the export, the restore, and demo data, like every table. A restored paper never gets its links back.
+- The signed PDF gets a last page: who signed, when, from which address on the internet, and the fingerprint of the paper. Everyone has the same copy in their email. The privacy policy says what we keep.
+- Left out, because the copies that everyone has say more than our word: a history where each entry holds the hash of the one before, and a page that checks a file.
+- The link ends with the offer. When the renewal says "signed by January 13", nobody can sign it on January 14.
+- Nobody can write on a screen, so a paper only goes out when every place is filled in.
+- Built for the three papers that both sides sign: the renewal, the pet agreement, and the lease (`SIGNABLE`). The move-in checklist and the guaranty come with their own slices.
 - No certificate seal for now. One that ypuf signs by itself shows up as "unknown" in PDF readers, and that scares people more than it helps.
 - Nothing can be edited once it's sent. Changing it takes it back and starts over.
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
@@ -154,7 +158,7 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - Nobody has to place anything: without boxes, a signature page goes at the end.
 - The page viewer needs `pdfjs-dist` (Apache-2.0), loaded only there. SignuDoc's way of placing boxes on a small phone screen is worth reading before building ours.
 
-**From SignuDoc** (github.com/nyllon-software/SignuDoc, MIT): the words that explain signing on a screen, the chained history, and what goes on the last page. Listed in `NOTICE.md` with the first slice. The rest is a Next.js app for Vercel and Postgres, about 94,000 lines, and stays there.
+**From SignuDoc** (github.com/nyllon-software/SignuDoc, MIT): the words that explain signing on a screen, the chained history, and what goes on the last page. We read it for ideas and copied nothing, so `NOTICE.md` doesn't list it. The rest is a Next.js app for Vercel and Postgres, about 94,000 lines, and stays there.
 
 **Tried on 2026-12-25:** `pdf-lib` in Cloudflare's own runtime adds a signature page with a drawn signature to a 16-page PDF in about 40 ms, with English and Chinese names. That's more than the 10 ms of Cloudflare's free plan, so people who host ypuf for free need the paid plan to sign. It adds about 1.3 MB of code, loaded only when a paper is finished. Its last release was in 2021, so compare the maintained fork (`@cantoo/pdf-lib`) before choosing.
 
@@ -166,6 +170,8 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - The two notices are never for signing on a screen. They get printed and delivered.
 
 **Decided (2026-12-25):** ypuf writes the renewal page, and the link goes by email only. The renewal is one of the papers above, so signing starts from there.
+
+**Slice 1 is built (2026-12-25)** and works on this computer, with two tenants on a phone and the owner last. Still to try: a real email with the PDF attached, which only goes out on ypuf.com.
 
 ---
 

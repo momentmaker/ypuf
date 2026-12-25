@@ -6,6 +6,7 @@ import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
 import type { ListingGap, ListingWording } from './listings.ts';
 import type { Suggestion } from './matching.ts';
+import type { Paper } from './papers/paper.ts';
 import type { Playbook } from './playbook.ts';
 import type { ReceiptRead } from './receipt-reading.ts';
 import type { RentEntryKind } from './rent.ts';
@@ -404,6 +405,8 @@ export interface ApprovalDetail extends Approval {
   repair: Repair | null;
   /** Exactly what will be sent, and to whom. */
   message: Message | null;
+  /** The paper that would go out to be signed, and to which addresses. */
+  toSign: { content: Paper; emails: Record<string, string> } | null;
   /** A house rule can answer the same question next time. */
   couldBeRule: boolean;
   /** Tenants a text won't reach. Empty for anything that isn't a text. */

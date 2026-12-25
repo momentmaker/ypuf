@@ -93,7 +93,7 @@ async function recordsIn(clusterId: string): Promise<Record<string, Row[]>> {
 }
 
 /** What Claude made of a receipt isn't in a backup. A receipt that still waits is read again. */
-const withoutReading = ({ read_json: _, ...row }: Row): Row => row;
+const withoutWhatStays = ({ read_json: _, token_hash: __, ...row }: Row): Row => row;
 
 const inOrder = (rows: Row[] = []) => rows.map((row) => JSON.stringify(row)).sort();
 
@@ -206,7 +206,13 @@ describe('a cluster that is gone', () => {
   );
 
   it.each(exact)('has the same %s as before', (table) => {
-    expect(inOrder(after[table]?.map(withoutReading))).toEqual(inOrder(before[table]?.map(withoutReading)));
+    expect(inOrder(after[table]?.map(withoutWhatStays))).toEqual(
+      inOrder(before[table]?.map(withoutWhatStays)),
+    );
+  });
+
+  it('leaves the links to sign behind, because a backup is a file that anyone can edit', () => {
+    expect(after.signers?.map(({ token_hash }) => token_hash)).toEqual(before.signers?.map(() => null));
   });
 
   it('has its name', () => {
@@ -463,6 +469,27 @@ describe('the files of a backup', () => {
     await receiveFileToCome(personal(sam), photo.id, JPEG);
     // #then
     expect([before, await photoIds()]).toEqual([[null], [photo.id]]);
+  });
+
+  it('go back to the paper that everyone signed', async () => {
+    // #given
+    const { sam, call, clusterId, property, upload } = await setUp();
+    const pdf = await upload('signed.jpg');
+    await env.DB.prepare(
+      `INSERT INTO signings (id, cluster_id, property_id, paper, title, paper_json, status, created_at, expires_at, file_id)
+       VALUES (?1, ?2, ?3, 'pets', 'Pet agreement', '{"title":"Pet agreement","blocks":[]}', 'done', ?4, ?4, ?5)`,
+    )
+      .bind(crypto.randomUUID(), clusterId, property.id, new Date().toISOString(), pdf.id)
+      .run();
+    const fileIds = async () => (await recordsIn(clusterId)).signings?.map(({ file_id }) => file_id);
+    const backup = await backupOf(sam);
+    await call('delete_cluster', { clusterId });
+    await call('restore_backup', backup);
+    const before = await fileIds();
+    // #when
+    await receiveFileToCome(personal(sam), pdf.id, JPEG);
+    // #then
+    expect([before, await fileIds()]).toEqual([[null], [pdf.id]]);
   });
 
   it('survive a sweep that hadn’t got to them yet', async () => {

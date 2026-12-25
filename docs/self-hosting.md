@@ -13,7 +13,7 @@ You get your own ypuf at your own address, in your own Cloudflare account. Nobod
 | Cloudflare D1 (data)  | 5 GB                                                  | You won't need more                          |
 | Sign-in emails        | 100 a day with Resend, or only to you with Cloudflare | More than that                               |
 
-**Do you need the paid plan?** Cloudflare's free plan stops any request that computes for longer than 10 milliseconds. Everyday pages and requests from an AI stay under that: 3 to 7 milliseconds on our computer. Downloading everything and the weekly backup go over it: 30 to 50 milliseconds with 50 files. On the free plan they may stop partway. If they do, the $5 plan fixes it, and you don't have to change anything else.
+**Do you need the paid plan?** Cloudflare's free plan stops any request that computes for longer than 10 milliseconds. Everyday pages and requests from an AI stay under that: 3 to 7 milliseconds on our computer. Downloading everything and the weekly backup go over it: 30 to 50 milliseconds with 50 files. On the free plan they may stop partway. The PDF of a paper that everyone signed takes about 40 milliseconds, so signing needs the paid plan. If something stops, the $5 plan fixes it, and you don't have to change anything else.
 
 ## What you need
 

@@ -1,0 +1,13 @@
+.send-to-sign {
+  display: grid;
+  gap: 18px;
+  margin: 20px 0;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.send-emails {
+  display: grid;
+  gap: 14px;
+}

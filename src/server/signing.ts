@@ -1,0 +1,633 @@
+import { z } from 'zod';
+import { placeWords, unitWords } from '../shared/buildings.ts';
+import { daysAfter, longDate, MS_PER_DAY } from '../shared/dates.ts';
+import { dayOf } from '../shared/format.ts';
+import { firstNamesOf } from '../shared/letters.ts';
+import type { Block, Paper } from '../shared/papers/paper.ts';
+import type { SignedAs } from '../shared/papers/pdf.ts';
+import { HOME_TIME_ZONE } from '../shared/report.ts';
+import {
+  CONSENT_VERSION,
+  hasEveryone,
+  isTurnOf,
+  MOST_NUMBERS,
+  MOST_STROKES,
+  type PaperToSign,
+  type SignablePaper,
+  type Signer,
+  type SignerRole,
+  type SigningDetail,
+  type SigningStatus,
+  type Strokes,
+} from '../shared/signing.ts';
+import { t, writeIn } from '../shared/translate.ts';
+import { type AccountContext, type EmailMessage, SIGNING_NAME, YPUF_NAME } from './context.ts';
+import { emailButton, emailPage, escapeHtml } from './email.ts';
+import { AppError, notFound } from './errors.ts';
+import { hashToken, keepFile, type StoredFile } from './files.ts';
+import { inLanguage, languageOfAccount } from './language.ts';
+import { date, line } from './operations/fields.ts';
+import { leaseOperations } from './operations/leases.ts';
+import { applyChange, runOperation } from './run.ts';
+import { newToken } from './sticker.ts';
+
+type Base = Omit<AccountContext, 'actor'>;
+
+const LONGEST_BROWSER = 200;
+
+/** What a renewal changes in the records once everyone has signed. */
+const Terms = z.strictObject({ startsOn: date, endsOn: date.nullable(), rent: z.string() });
+export type RenewalTerms = z.infer<typeof Terms>;
+
+const strokes = z
+  .array(z.array(z.number().int().min(-50).max(1050)).min(2))
+  .min(1)
+  .max(MOST_STROKES)
+  .refine((all) => all.reduce((sum, { length }) => sum + length, 0) <= MOST_NUMBERS, 'Too many points');
+
+/** `strokes` is how they drew it. Leave it out when they only typed their name. */
+export const signatureFields = {
+  name: line(100),
+  strokes: strokes.nullable().optional(),
+  consentVersion: z.literal(CONSENT_VERSION),
+};
+const Signature = z.strictObject(signatureFields);
+export type Signature = z.infer<typeof Signature>;
+
+const Refusal = z.strictObject({ reason: z.string().trim().max(1000).optional() });
+
+export interface SigningRow {
+  id: string;
+  clusterId: string;
+  propertyId: string;
+  leaseId: string | null;
+  paper: SignablePaper;
+  title: string;
+  paperJson: string;
+  termsJson: string | null;
+  status: SigningStatus;
+  createdBy: string | null;
+  createdAt: string;
+  expiresAt: string;
+  doneAt: string | null;
+  fileId: string | null;
+  street: string;
+  nickname: string | null;
+  unit: string | null;
+  state: string;
+  zip: string;
+  senderName: string | null;
+  senderEmail: string | null;
+}
+
+interface SignerRow {
+  id: string;
+  signingId: string;
+  role: SignerRole;
+  name: string;
+  email: string | null;
+  tokenHash: string | null;
+  signedAt: string | null;
+  typedName: string | null;
+  strokesJson: string | null;
+  ip: string | null;
+  browser: string | null;
+  declinedAt: string | null;
+  reason: string | null;
+}
+
+export const SELECT_SIGNING = `
+  SELECT s.id, s.cluster_id AS clusterId, s.property_id AS propertyId, s.lease_id AS leaseId, s.paper, s.title,
+         s.paper_json AS paperJson, s.terms_json AS termsJson, s.status, s.created_by AS createdBy,
+         s.created_at AS createdAt, s.expires_at AS expiresAt, s.done_at AS doneAt, s.file_id AS fileId,
+         p.street, p.nickname, un.name AS unit, p.state, p.zip, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
+  FROM signings s JOIN properties p ON p.id = s.property_id LEFT JOIN leases l ON l.id = s.lease_id
+    LEFT JOIN units un ON un.id = l.unit_id LEFT JOIN "user" u ON u.id = s.created_by`;
+
+export const SELECT_SIGNER = `
+  SELECT id, signing_id AS signingId, role, name, email, token_hash AS tokenHash, signed_at AS signedAt,
+         typed_name AS typedName, strokes_json AS strokesJson, ip, browser, declined_at AS declinedAt, reason
+  FROM signers`;
+
+export interface Loaded {
+  signing: SigningRow;
+  signers: SignerRow[];
+}
+
+const present = ({
+  id,
+  name,
+  role,
+  email,
+  signedAt,
+  typedName,
+  strokesJson,
+  declinedAt,
+  reason,
+}: SignerRow): Signer => ({
+  id,
+  name,
+  role,
+  email,
+  signedAt,
+  typedName,
+  strokes: strokesJson === null ? null : (JSON.parse(strokesJson) as Strokes),
+  declinedAt,
+  reason,
+});
+
+const placeOf = ({ street, nickname, unit }: SigningRow): string =>
+  unit === null ? (nickname ?? street) : `${nickname ?? street}, ${unitWords(unit)}`;
+
+export const presentSigning = ({ signing, signers }: Loaded): SigningDetail => ({
+  id: signing.id,
+  clusterId: signing.clusterId,
+  propertyId: signing.propertyId,
+  leaseId: signing.leaseId,
+  paper: signing.paper,
+  title: signing.title,
+  place: placeOf(signing),
+  status: signing.status,
+  createdAt: signing.createdAt,
+  expiresAt: signing.expiresAt,
+  doneAt: signing.doneAt,
+  fileId: signing.fileId,
+  signers: signers.map(present),
+  content: JSON.parse(signing.paperJson) as Paper,
+});
+
+export async function loadSigning(db: D1Database, signingId: string): Promise<Loaded> {
+  const [found, people] = await db.batch<unknown>([
+    db.prepare(`${SELECT_SIGNING} WHERE s.id = ?`).bind(signingId),
+    db.prepare(`${SELECT_SIGNER} WHERE signing_id = ? ORDER BY position`).bind(signingId),
+  ]);
+  const signing = found?.results[0] as SigningRow | undefined;
+  if (!signing) throw notFound('paper');
+  return { signing, signers: (people?.results ?? []) as SignerRow[] };
+}
+
+/** The same answer for a link that never existed and one that is over, so guessing teaches nothing. */
+const noSuchLink = () =>
+  new AppError('not_found', 'This link doesn’t work anymore. Ask the person who sent it for a new one.');
+
+async function loadByLink(db: D1Database, token: string): Promise<Loaded & { me: SignerRow }> {
+  const hash = await hashToken(token);
+  const signingId = await db
+    .prepare('SELECT signing_id FROM signers WHERE token_hash = ?')
+    .bind(hash)
+    .first<string>('signing_id');
+  if (signingId === null) throw noSuchLink();
+  const loaded = await loadSigning(db, signingId);
+  const me = loaded.signers.find(({ tokenHash }) => tokenHash === hash);
+  if (!me || loaded.signing.status === 'taken_back') throw noSuchLink();
+  return { ...loaded, me };
+}
+
+export async function readPaperToSign({ db, now }: Base, token: string): Promise<PaperToSign> {
+  const { signing, signers, me } = await loadByLink(db, token);
+  const { title, status, expiresAt, state, zip, senderName, senderEmail } = signing;
+  const isExpired = status === 'out' && expiresAt <= now.toISOString();
+  return {
+    title,
+    content: JSON.parse(signing.paperJson) as Paper,
+    status: isExpired ? 'expired' : status,
+    from: senderName ?? senderEmail ?? '',
+    contact: senderEmail ?? '',
+    state,
+    zip,
+    expiresAt,
+    me: { name: me.name, role: me.role, signedAt: me.signedAt },
+    isMyTurn: status === 'out' && !isExpired && isTurnOf(me, signers),
+    signers: signers.map(present).map(({ name, role, signedAt, typedName, strokes: drawn }) => ({
+      name,
+      role,
+      signedAt,
+      typedName,
+      strokes: drawn,
+    })),
+  };
+}
+
+/** The signed PDF, for whoever signed it. */
+export async function readSignedPaper(
+  { db, files }: Base,
+  token: string,
+): Promise<{ body: ReadableStream; name: string }> {
+  const { signing } = await loadByLink(db, token);
+  const file = signing.fileId === null ? null : await files.get(signing.fileId);
+  if (!file) throw notFound('paper');
+  return { body: file.body, name: fileNameOf(signing) };
+}
+
+const fileNameOf = ({ title, street, doneAt }: Pick<SigningRow, 'title' | 'street' | 'doneAt'>): string =>
+  `${title}, ${street}${doneAt === null ? '' : `, signed ${doneAt.slice(0, 10)}`}.pdf`;
+
+/** Where a signature came from, as far as the internet tells. */
+export interface Origin {
+  ip: string | null;
+  browser: string | null;
+}
+
+export const originOf = (headers: Headers): Origin => ({
+  ip: headers.get('cf-connecting-ip'),
+  browser: headers.get('user-agent')?.slice(0, LONGEST_BROWSER) ?? null,
+});
+
+const lower = (title: string): string => title.charAt(0).toLowerCase() + title.slice(1);
+
+/** What came in through a link counts as done by nobody's AI, in the account of whoever sent it. */
+function actingFor(base: Base, { createdBy }: SigningRow, name: string): AccountContext {
+  if (createdBy === null) throw noSuchLink();
+  return { ...base, actor: { userId: createdBy, agentName: name, canWrite: true } };
+}
+
+const tooLate = () =>
+  new AppError('conflict', 'This can’t be signed right now. Reload the page to see where it stands.');
+
+/** One statement, so that nobody signs twice, out of turn, or after it's over. */
+export function signStatement(
+  { db, now }: Pick<Base, 'db' | 'now'>,
+  signerId: string,
+  { name, strokes: drawn, consentVersion }: Signature,
+  { ip, browser }: Origin,
+): D1PreparedStatement {
+  const at = now.toISOString();
+  return db
+    .prepare(
+      `UPDATE signers SET signed_at = ?1, typed_name = ?2, strokes_json = ?3, consent_version = ?4, ip = ?5, browser = ?6
+       WHERE id = ?7 AND signed_at IS NULL AND declined_at IS NULL
+         AND EXISTS (SELECT 1 FROM signings s WHERE s.id = signing_id AND s.status = 'out' AND s.expires_at > ?1)
+         AND (role = 'Tenant' OR NOT EXISTS (
+           SELECT 1 FROM signers other
+           WHERE other.signing_id = signers.signing_id AND other.role = 'Tenant' AND other.signed_at IS NULL))`,
+    )
+    .bind(at, name, drawn ? JSON.stringify(drawn) : null, consentVersion, ip, browser, signerId);
+}
+
+export async function signByLink(
+  base: Base,
+  token: string,
+  body: unknown,
+  origin: Origin,
+): Promise<PaperToSign> {
+  const parsed = Signature.safeParse(body);
+  if (!parsed.success) throw new AppError('invalid_input', 'Type your name first, and tick the box.');
+  const { signing, me } = await loadByLink(base.db, token);
+  const change = {
+    statements: [signStatement(base, me.id, parsed.data, origin)] as [D1PreparedStatement],
+    refused: tooLate(),
+    summary: `${me.name} signed the ${lower(signing.title)}`,
+    targetId: signing.id,
+    afterwards: () => moveOn(base, signing.id),
+    result: null,
+  };
+  await applyChange(actingFor(base, signing, SIGNING_NAME), 'sign_paper', change, signing.clusterId);
+  return readPaperToSign(base, token);
+}
+
+export async function declineByLink(base: Base, token: string, body: unknown): Promise<PaperToSign> {
+  const parsed = Refusal.safeParse(body);
+  if (!parsed.success) throw new AppError('invalid_input', 'That’s too long. Write a little less.');
+  const { signing, me } = await loadByLink(base.db, token);
+  const at = base.now.toISOString();
+  const reason = parsed.data.reason || null;
+  const change = {
+    statements: [
+      base.db
+        .prepare(
+          `UPDATE signings SET status = 'declined' WHERE id = ?1 AND status = 'out' AND expires_at > ?2
+             AND EXISTS (SELECT 1 FROM signers WHERE id = ?3 AND signed_at IS NULL)`,
+        )
+        .bind(signing.id, at, me.id),
+      base.db
+        .prepare('UPDATE signers SET declined_at = ?1, reason = ?2 WHERE id = ?3 AND signed_at IS NULL')
+        .bind(at, reason, me.id),
+    ] as [D1PreparedStatement, ...D1PreparedStatement[]],
+    refused: tooLate(),
+    summary: `${me.name} said no to the ${lower(signing.title)}`,
+    targetId: signing.id,
+    afterwards: () => tellOwner(base, signing, (owner) => declinedEmail(base, owner, signing, me, reason)),
+    result: null,
+  };
+  await applyChange(actingFor(base, signing, SIGNING_NAME), 'sign_paper', change, signing.clusterId);
+  return readPaperToSign(base, token);
+}
+
+/** After each signature: the landlords' turn once every tenant has signed, and the end once everybody has. */
+export async function moveOn(base: Base, signingId: string): Promise<void> {
+  const loaded = await loadSigning(base.db, signingId);
+  if (loaded.signing.status !== 'out') return;
+  if (hasEveryone(loaded.signers)) return finish(base, loaded);
+  const isLandlordsTurn = loaded.signers.some(
+    (signer) => signer.role === 'Landlord' && isTurnOf(signer, loaded.signers),
+  );
+  if (!isLandlordsTurn) return;
+  const told = await base.db
+    .prepare('UPDATE signings SET landlords_told_at = ? WHERE id = ? AND landlords_told_at IS NULL')
+    .bind(base.now.toISOString(), signingId)
+    .run();
+  if (told.meta.changes === 0) return;
+  const waiting = loaded.signers.filter(({ role, signedAt }) => role === 'Landlord' && signedAt === null);
+  for (const landlord of waiting.filter(({ email }) => email !== null)) {
+    await quietly(() => sendLink(base, loaded.signing, landlord));
+  }
+  if (waiting.some(({ email }) => email === null)) {
+    await tellOwner(base, loaded.signing, (owner) => yourTurnEmail(base, owner, loaded));
+  }
+}
+
+/** A signature counts whether or not an email about it goes out. */
+async function quietly(send: () => Promise<unknown>): Promise<void> {
+  try {
+    await send();
+  } catch (error) {
+    console.error(
+      'An email about a paper to sign did not go out',
+      error instanceof Error ? error.name : 'unknown',
+    );
+  }
+}
+
+async function tellOwner(
+  base: Base,
+  { createdBy, senderEmail }: SigningRow,
+  write: (owner: string) => EmailMessage,
+): Promise<void> {
+  if (createdBy === null || senderEmail === null) return;
+  const message = inLanguage(await languageOfAccount(base.db, createdBy), () => write(senderEmail));
+  await quietly(() => base.sendEmail(message));
+}
+
+/** Makes a new link, because only its hash is kept. The one before stops working. */
+export async function sendLink(
+  base: Base,
+  signing: SigningRow,
+  signer: Pick<SignerRow, 'id' | 'name' | 'email'>,
+): Promise<string> {
+  const token = newToken();
+  const link = new URL(`/sign/${token}`, base.settings.appUrl).toString();
+  await base.db
+    .prepare('UPDATE signers SET token_hash = ? WHERE id = ? AND signed_at IS NULL')
+    .bind(await hashToken(token), signer.id)
+    .run();
+  if (signer.email !== null)
+    await base.sendEmail(askEmail(signing, { ...signer, email: signer.email }, link));
+  return link;
+}
+
+const asParagraph = (words: string) => `<p style="margin:0 0 16px">${escapeHtml(words)}</p>`;
+
+const letter = (paragraphs: string[], button?: { url: string; label: string }, after: string[] = []) => ({
+  text: [...paragraphs, ...(button ? [`${button.label}: ${button.url}`] : []), ...after].join('\n\n'),
+  html: emailPage([
+    ...paragraphs.map(asParagraph),
+    ...(button ? [`<p style="margin:8px 0 24px">${emailButton(button.url, button.label)}</p>`] : []),
+    ...after.map(asParagraph),
+  ]),
+});
+
+const firstNameOf = (name: string): string => firstNamesOf([{ name, email: null, phone: null }]);
+
+/** Like every letter to a tenant, in English. */
+function askEmail(
+  { title, street, expiresAt, senderName, senderEmail }: SigningRow,
+  { name, email }: { name: string; email: string },
+  link: string,
+): EmailMessage {
+  const from = senderName ?? senderEmail ?? 'Your landlord';
+  return writeIn(null, () => ({
+    to: email,
+    subject: `Please sign: ${title} for ${street}`,
+    fromName: from,
+    ...(senderEmail && { replyTo: senderEmail }),
+    ...letter(
+      [
+        `Hi ${firstNameOf(name)},`,
+        `${from} asks you to sign the ${lower(title)} for ${street}. You can read it first, and you don’t need an account.`,
+      ],
+      { url: link, label: 'Read it and sign' },
+      [
+        `The link is only for you, so please don’t pass it on. It works until ${longDate(expiresAt.slice(0, 10))}.`,
+        'If you’d rather sign on paper, or if something in it isn’t right, just reply to this email.',
+      ],
+    ),
+  }));
+}
+
+const pageOf = ({ settings }: Base, signingId: string): string =>
+  new URL(`/signings/${signingId}`, settings.appUrl).toString();
+
+function yourTurnEmail(base: Base, to: string, { signing, signers }: Loaded): EmailMessage {
+  const tenants = firstNamesOf(
+    signers.filter(({ role }) => role === 'Tenant').map(({ name }) => ({ name, email: null, phone: null })),
+  );
+  const place = placeWords(placeOf(signing));
+  return {
+    to,
+    subject: t`${tenants} signed. It’s your turn`,
+    ...letter([t`${tenants} signed the paper for ${place}. It’s final once you sign it, too.`], {
+      url: pageOf(base, signing.id),
+      label: t`Sign it`,
+    }),
+  };
+}
+
+function declinedEmail(
+  base: Base,
+  to: string,
+  signing: SigningRow,
+  { name }: SignerRow,
+  reason: string | null,
+): EmailMessage {
+  const place = placeWords(placeOf(signing));
+  return {
+    to,
+    subject: t`${name} didn’t sign`,
+    ...letter(
+      [
+        t`${name} said no to the paper for ${place}.`,
+        ...(reason === null ? [t`They didn’t say why.`] : [t`They wrote: “${reason}”`]),
+      ],
+      { url: pageOf(base, signing.id), label: t`Open it` },
+    ),
+  };
+}
+
+function copyEmail(
+  { title, street, senderName, senderEmail }: SigningRow,
+  { name, email }: { name: string; email: string },
+  attachment: NonNullable<EmailMessage['attachments']>[number],
+): EmailMessage {
+  return writeIn(null, () => ({
+    to: email,
+    subject: `Signed by everyone: ${title} for ${street}`,
+    ...(senderName && { fromName: senderName }),
+    ...(senderEmail && { replyTo: senderEmail }),
+    attachments: [attachment],
+    ...letter([
+      `Hi ${firstNameOf(name)},`,
+      `Everyone has signed the ${lower(title)} for ${street}. Your complete copy is attached. Please keep it.`,
+    ]),
+  }));
+}
+
+const momentWords = (moment: string): string =>
+  new Date(moment).toLocaleString('en-US', {
+    timeZone: HOME_TIME_ZONE,
+    dateStyle: 'long',
+    timeStyle: 'long',
+  });
+
+async function fingerprintOf(paperJson: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(paperJson));
+  return Buffer.from(digest).toString('hex');
+}
+
+/** The last page says who signed, when, and how, so that the PDF proves itself without ypuf. */
+async function howItWasSigned({ signing, signers }: Loaded, host: string): Promise<Block[]> {
+  const people = signers.flatMap((signer): Block[] => [
+    { kind: 'heading', text: `${signer.name}, ${signer.role}` },
+    {
+      kind: 'facts',
+      rows: [
+        ['Signed on', signer.signedAt === null ? '' : momentWords(signer.signedAt)],
+        ['Typed their name as', signer.typedName ?? ''],
+        ['Signature', signer.strokesJson === null ? 'Typed' : 'Drawn on the screen'],
+        ...(signer.email === null ? [] : [['Got the link at', signer.email] satisfies [string, string]]),
+        ...(signer.ip === null ? [] : [['Internet address', signer.ip] satisfies [string, string]]),
+        ['Signed with', signer.browser ?? 'Not known'],
+      ],
+    },
+  ]);
+  return [
+    { kind: 'page', title: 'How this was signed' },
+    {
+      kind: 'text',
+      text: `Everyone below was shown this paper on ${host}, agreed to sign it on a screen instead of on paper, and then signed it. Nothing in it changed after it was sent.`,
+    },
+    {
+      kind: 'facts',
+      rows: [
+        ['Paper', `${signing.title}, ${signing.street}`],
+        ['Sent on', momentWords(signing.createdAt)],
+        ['Fingerprint of the paper (SHA-256)', await fingerprintOf(signing.paperJson)],
+      ],
+    },
+    ...people,
+  ];
+}
+
+const signaturesOf = (signers: SignerRow[]): SignedAs[] =>
+  signers.flatMap((signer) =>
+    signer.signedAt === null
+      ? []
+      : [
+          {
+            name: signer.name,
+            role: signer.role,
+            typedName: signer.typedName ?? signer.name,
+            strokes: signer.strokesJson === null ? null : (JSON.parse(signer.strokesJson) as Strokes),
+            signedOn: new Date(signer.signedAt).toLocaleDateString('en-US', {
+              timeZone: HOME_TIME_ZONE,
+              dateStyle: 'long',
+            }),
+          },
+        ],
+  );
+
+/** Everyone signed. Makes the PDF, keeps it, renews the lease, and sends each of them a copy. */
+async function finish(base: Base, loaded: Loaded): Promise<void> {
+  const { signing, signers } = loaded;
+  const doneAt = base.now.toISOString();
+  const content = JSON.parse(signing.paperJson) as Paper;
+  const last = await howItWasSigned(loaded, new URL(base.settings.appUrl).host);
+  const bytes = await base.drawPaper(
+    { ...content, blocks: [...content.blocks, ...last] },
+    signaturesOf(signers),
+  );
+  const name = fileNameOf({ ...signing, doneAt });
+  const file: StoredFile = {
+    id: crypto.randomUUID(),
+    name,
+    contentType: 'application/pdf',
+    sizeBytes: bytes.length,
+  };
+  const ctx = actingFor(base, signing, YPUF_NAME);
+  const isAlreadyDone = new AppError('conflict', 'Everyone has signed this already.');
+  const change = {
+    statements: [
+      base.db
+        .prepare(
+          `INSERT INTO files (id, cluster_id, account_id, property_id, lease_id, kind, name, content_type, size_bytes,
+                              created_at)
+           SELECT ?1, cluster_id, created_by, property_id, lease_id, 'document', ?2, ?3, ?4, ?5 FROM signings
+           WHERE id = ?6 AND status = 'out'`,
+        )
+        .bind(file.id, name, file.contentType, file.sizeBytes, doneAt, signing.id),
+      base.db
+        .prepare(
+          "UPDATE signings SET status = 'done', done_at = ?1, file_id = ?2 WHERE id = ?3 AND status = 'out'",
+        )
+        .bind(doneAt, file.id, signing.id),
+    ] as [D1PreparedStatement, ...D1PreparedStatement[]],
+    refused: isAlreadyDone,
+    summary: `Keep the signed ${lower(signing.title)}`,
+    targetId: signing.id,
+    result: null,
+  };
+  try {
+    await keepFile(base.files, file, bytes, () => applyChange(ctx, 'sign_paper', change, signing.clusterId));
+  } catch (error) {
+    if (error === isAlreadyDone) return;
+    throw error;
+  }
+  await renewLease(ctx, signing);
+  const attachment = {
+    filename: name,
+    content: Buffer.from(bytes).toString('base64'),
+    type: file.contentType,
+  };
+  const landlord = signing.senderEmail && {
+    name: signing.senderName ?? signing.senderEmail,
+    email: signing.senderEmail,
+  };
+  const everyone = [...signers.filter((signer) => signer.email !== null), ...(landlord ? [landlord] : [])];
+  const byEmail = new Map(everyone.map((person) => [person.email?.toLowerCase(), person]));
+  for (const { name: who, email } of byEmail.values()) {
+    if (email !== null)
+      await quietly(() => base.sendEmail(copyEmail(signing, { name: who, email }, attachment)));
+  }
+}
+
+/** The signatures were the yes. When somebody renewed it by hand in the meantime, that stands. */
+async function renewLease(ctx: AccountContext, { leaseId, termsJson }: SigningRow): Promise<void> {
+  if (leaseId === null || termsJson === null) return;
+  const renew = leaseOperations.find(({ name }) => name === 'renew_lease');
+  if (!renew) throw new Error('There is no way to renew a lease');
+  try {
+    await runOperation(ctx, renew, { leaseId, ...Terms.parse(JSON.parse(termsJson)) });
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    console.warn(`A signed renewal did not change the lease (${error.code})`);
+  }
+}
+
+/** For the ones where something went wrong after the last signature, such as drawing the PDF. */
+export async function finishWhatIsSigned(base: Base): Promise<void> {
+  const { results } = await base.db
+    .prepare(
+      `SELECT id FROM signings s WHERE status = 'out'
+         AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL) LIMIT 20`,
+    )
+    .all<{ id: string }>();
+  for (const { id } of results) await moveOn(base, id);
+}
+
+export const expiryFrom = (now: Date, days: number): string =>
+  new Date(now.getTime() + days * MS_PER_DAY).toISOString();
+
+/** The last moment of a day in Texas, in summer or in winter. */
+export const endOfDay = (day: string): string => {
+  const inWinter = `${daysAfter(day, 1)}T05:59:59.999Z`;
+  return dayOf(inWinter, HOME_TIME_ZONE) === day ? inWinter : `${daysAfter(day, 1)}T04:59:59.999Z`;
+};

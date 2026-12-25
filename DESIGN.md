@@ -248,6 +248,9 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Papers for tenants
 `PaperSheet` draws a lease or a notice as a white sheet with dark ink, day and night, next to its questions (`.desk`). It changes while someone types. What the law wants to stand out is bold and underlined, and nothing else is. An empty answer is a line to write on, and a choice nobody made is a box to tick for each way. Never state a fact for the owner that they didn't give: what ypuf fills in comes from its records. An empty form has nothing in it, except what the owner saved for every time. A line on the paper is a button (`.paper-tap`) that leads to its question, and looks like paper until someone points at it. The notice about lawyers is on the page beside the paper, in bold, and not on the paper. "Save as PDF" draws a clean file itself (`src/shared/papers/pdf.ts`), and "Print" is the browser's. When one of the two looks changes, change the other.
 
+### Signing
+The signing pages show the same `PaperSheet`, with what each person drew or typed on their line. The tenant's page (`/sign/:token`) has one thing to do: read, then sign below the paper. It says no word about ypuf and has nothing to sell. The pad (`SignaturePad`) is white with dark ink at night, too, because the ink ends up on paper. Drawing is never needed: a typed name counts the same, for whoever can't draw. The owner's page (`/signings/:id`) starts with where it stands, in one line.
+
 ### Your week
 `/report` and the Monday email say the same things in the same order, from one list of sections (`shared/report.ts`). Money comes first as a sentence, not as a row of big numbers. Only what's still open gets a lit window. The email uses the light colors with everything written inline, because mail apps drop stylesheets.
 

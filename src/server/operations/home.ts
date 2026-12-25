@@ -28,6 +28,7 @@ import { messageNeeds } from './messages.ts';
 import { type AtProperty, MINE, type NeedSource } from './needs.ts';
 import { outsideStatement, readOutside } from './outside.ts';
 import { repairNeeds } from './repairs.ts';
+import { signingNeeds } from './signing.ts';
 
 /** Texas tax bills arrive by December and are due January 31. This leaves time to plan for one. */
 const DAYS_AHEAD = 45;
@@ -98,6 +99,7 @@ const NEED_SOURCES = [
   messageNeeds,
   repairNeeds,
   equipmentNeeds,
+  signingNeeds,
   taxNeeds,
 ];
 

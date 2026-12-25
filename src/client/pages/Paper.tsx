@@ -22,6 +22,7 @@ import {
   type Tip,
 } from '../../shared/papers/paper.ts';
 import type { Property } from '../../shared/records.ts';
+import { isSignable, signersOf } from '../../shared/signing.ts';
 import { say, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
@@ -33,6 +34,7 @@ import { Field, Problem } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
 import { Section } from '../ui/Section.tsx';
+import { SendToSign } from '../ui/SendToSign.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { NotFoundPage } from './Failed.tsx';
 import { BeforeTheFirst } from './Papers.tsx';
@@ -225,6 +227,18 @@ function Desk({ id, about, clusterId, facts, start }: DeskProps) {
           </button>
           <CopyPaper from={sheet} />
         </div>
+        {canWrite && isSignable(id) && (
+          <SendToSign
+            key={signersOf(paper)
+              .map(({ name }) => name)
+              .join()}
+            id={id}
+            clusterId={clusterId}
+            paper={paper}
+            answers={typed}
+            tenants={facts.tenants}
+          />
+        )}
         <div role="status" className="no-print">
           {problemsWith(id, facts, typed).map((problem) => (
             <p key={problem} className="problem">

@@ -1351,7 +1351,6 @@ export const zh: Dictionary = {
       '如果可以，先在 ypuf 里看看我的账单涨了多少。然后上网找附近正在出租的类似房子，至少 5 套，每套都写上地址、租金、面积、挂了多久和链接。只算你真正打开看过的，找不够就直说。最后告诉我大多数要多少。租金由我来定。',
     'Papers for this lease': '这份租约的文件',
     'Both sides agree? {0}.': '双方都同意了？{0}。',
-    'Print the renewal to sign': '打印续租文件来签字',
     'Who and where': '谁和哪里',
     'An empty form': '空白表格',
     Rentals: '出租房',
@@ -1746,8 +1745,8 @@ export const zh: Dictionary = {
     '{0} runs our servers and stores everything, in the United States.':
       '{0} 运行我们的服务器并保存所有东西，都在美国。',
     Cloudflare: 'Cloudflare',
-    '{0} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, and what you send to tenants. If it can’t, Cloudflare does.':
-      '{0} 发送我们的邮件：登录验证码、邀请、周一的周报、别人要求的提醒，以及你发给租客的信息。如果它发不了，就由 Cloudflare 来发。',
+    '{0} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, what you send to tenants, and papers to sign with the signed copies. If it can’t, Cloudflare does.':
+      '{0} 发送我们的邮件：登录验证码、邀请、周一的周报、别人要求的提醒、你发给租客的信息，以及要签的文件和签好的副本。如果它发不了，就由 Cloudflare 来发。',
     Resend: 'Resend',
     '{0} gives us the forecast. We ask about the area around your rentals, by the first three digits of the ZIP code. Never an address or a name.':
       '{0} 提供天气预报。我们用邮编的前三位查询你出租房一带的天气，绝不会给出地址或名字。',
@@ -3009,8 +3008,128 @@ export const zh: Dictionary = {
     'You asked for this on Mondays.': '这是你要的每周一周报。',
     'Stop it here': '在这里停止',
     'Open ypuf': '打开 ypuf',
+    'Send it to sign': '发去签字',
+    'You still sign last yourself, and nothing counts before that.':
+      '最后仍然由你自己签，在那之前什么都不算数。',
+    'Send the renewal to sign': '把续租文件发去签字',
+    'Nothing to sign here': '这里没有要签的文件',
+    'From {0}': '来自 {0}',
+    'Everyone has signed': '大家都签好了',
+    'This won’t be signed': '这份不签了',
+    'This ran out of time': '这份已经过期',
+    'Thank you. You’ve signed': '谢谢，你已经签好了',
+    'Please read this and sign': '请阅读并签字',
+    'It isn’t your turn yet': '还没轮到你',
+    'Your copy went out by email, too. Please keep it.': '你的那份也已经用邮件发出，请保存好。',
+    'Open the signed PDF': '打开签好的 PDF',
+    'Somebody said no to it, so nobody needs to sign. Write to {0} at {1} with any questions.':
+      '有人不同意签，所以大家都不用签了。有问题请写信给 {0}：{1}。',
+    'Ask {0} at {1} to send it again.': '请联系 {0}（{1}）重新发一次。',
+    'Once everyone has signed, you get the finished paper by email.':
+      '大家都签完之后，你会收到邮件发来的正式文件。',
+    'You sign after the tenants. We’ll send you an email then.': '租客签完之后才轮到你，到时会发邮件通知你。',
+    'Take your time. It works until {0}, and nothing happens until you tap “Sign” below the paper.':
+      '慢慢看，最晚可以在{0}签。在你点文件下方的“签字”之前，什么都不会发生。',
+    'What isn’t right?': '哪里不对？',
+    '{0} gets to read this. You can also leave it empty.': '{0} 会看到你写的内容。也可以留空。',
+    'Say no to it': '不同意签',
+    'I don’t want to sign this': '我不想签这份文件',
+    'A paper to sign': '要签的文件',
+    'Who signs': '谁来签',
+    'Signed {0}': '{0}已签',
+    'When you sign a paper from a link, we keep your name, your signature, the time, your network address, and the kind of browser, because that shows later that it was you. It’s all on the last page of the signed PDF, and everyone who signed gets a copy. If you only open the link, none of that is saved. If you say no, your landlord can read why.':
+      '你从链接签文件时，我们会保存你的姓名、签名、时间、网络地址和浏览器类型，以便日后证明是你签的。这些都写在签好的 PDF 的最后一页，每个签字的人都会收到一份。只是打开链接，不会保存这些。如果你不同意签，你的房东能看到你写的原因。',
+    'When people sign a paper here, it’s between them. We pass it along and keep the signed copy. We aren’t part of it, and we don’t check who someone is, other than that the link went to their email address.':
+      '大家在这里签的文件，是他们之间的事。我们只负责传递，并保存签好的那一份。我们不是其中一方，也不核实签字人的身份，只知道链接发到了对方的邮箱。',
+    'Typed the name “{0}”': '输入的姓名是“{0}”',
+    'Said no {0}': '{0}表示不签',
+    'Hasn’t signed yet': '还没签',
+    'Signs last': '最后签',
+    'Signs here in ypuf': '在 ypuf 里签',
+    'The demo doesn’t send emails.': '演示版不会发邮件。',
+    'Open the link as {0}': '以 {0} 的身份打开链接',
+    'Every tenant has signed. Once you do, it’s final: everyone gets the PDF, and the new term is in your records.':
+      '租客都签好了。你一签就正式生效：每个人都会收到 PDF，新租期也会记进你的记录。',
+    'Every tenant has signed. Once you do, it’s final, and everyone gets the PDF.':
+      '租客都签好了。你一签就正式生效，每个人都会收到 PDF。',
+    'Put this paper away?': '把这份文件收起来？',
+    'Take this paper back?': '收回这份文件？',
+    'It leaves your home screen. You can write a new one and send that.':
+      '它会从主页消失。你可以重新写一份再发。',
+    'The links stop working, and what somebody signed already doesn’t count. To change something, take it back and send a new one.':
+      '链接会失效，已经签的也不算数。要改内容，就先收回，再发一份新的。',
+    'Signed by everyone {0}': '{0}全部签完',
+    '{0} said no': '{0} 不同意签',
+    'It ran out before everyone signed': '还没签完就过期了',
+    'Everyone has signed. The PDF is on its way': '大家都签好了，PDF 马上就来',
+    'Your turn to sign': '轮到你签字',
+    'Waiting for {0}': '在等 {0}',
+    Signatures: '签字',
+    'Pick the tenants above first, so ypuf knows who signs.': '请先在上面选租客，ypuf 才知道谁来签。',
+    'One place on the paper is still empty. Tap it to fill it in.': '文件上还有 1 处空着。点一下就能填。',
+    '{0} places on the paper are still empty. Tap each one to fill it in.':
+      '文件上还有 {0} 处空着。点一下就能填。',
+    'Each tenant gets a link by email and signs on their phone or computer, without an account. You sign last, and nothing counts before that. Then everyone gets the signed PDF.':
+      '每位租客会收到邮件里的链接，在手机或电脑上签，不用注册。你最后签，在那之前什么都不算数。签完后每个人都会收到签好的 PDF。',
+    'Send it to {0}': '发给 {0}',
+    'Email of {0}': '{0} 的邮箱',
+    'The link they have now stops working.': '对方现在的链接会失效。',
+    'Leave it empty if you sign for them here in ypuf.': '如果他们就在这个 ypuf 里签，可以留空。',
+    'Type your full name': '输入你的全名',
+    'You’re signing as {0}.': '你以 {0} 的身份签字。',
+    'Draw your signature': '画出你的签名',
+    'With a finger or a mouse. If you can’t, leave it empty, and your typed name counts as your signature.':
+      '用手指或鼠标都行。画不了就留空，你输入的姓名就算签名。',
+    'I agree to sign this on a screen': '我同意在屏幕上签这份文件',
+    'What that means': '这是什么意思',
+    Sign: '签字',
+    'Draw your signature here': '在这里画签名',
+    'You sign on this screen instead of on paper, and it counts the same.':
+      '你在屏幕上签，而不是在纸上签，效力相同。',
+    'You don’t have to. To sign on paper, or to get a paper copy later for free, write to {0} at {1}.':
+      '你可以不这样签。想在纸上签，或以后想免费要一份纸质版，请写信给 {0}：{1}。',
+    'You can still change your mind until you tap “Sign”.': '在点“签字”之前，你随时可以改变主意。',
+    'You need something that opens websites and PDFs, and your email address. The signed paper comes there, so keep it.':
+      '你需要能打开网页和 PDF 的设备，还有你的邮箱。签好的文件会发到那里，请保存好。',
+    'This is only for this one paper.': '这只针对这一份文件。',
+    '{0} signed. It’s your turn': '{0} 签好了，轮到你了',
+    '{0} signed the paper for {1}. It’s final once you sign it, too.':
+      '{0} 签好了 {1} 的文件。你也签了就正式生效。',
+    'Sign it': '去签字',
+    '{0} signature': '{0} 份签字',
+    '{0} didn’t sign': '{0} 没有签',
+    '{0} said no to the paper for {1}.': '{0} 不同意签 {1} 的文件。',
+    'They didn’t say why.': '对方没有说原因。',
+    'They wrote: “{0}”': '对方写道：“{0}”',
   },
   fromServer: {
+    'A renewal needs the lease that it renews.': '续租需要指明是续哪一份租约。',
+    'Pick the rental that it’s for first.': '请先选是哪个出租房。',
+    'Something in the paper is still empty. Nobody can write on a screen, so fill in everything first.':
+      '文件里还有空着的地方。屏幕上没法手写补填，请先全部填好。',
+    'The day to sign by is over already. Pick a later one.': '签字期限已经过了，请选一个更晚的日期。',
+    'The rent has to be more than zero.': '房租必须大于零。',
+    'Every tenant needs an email address, because the link goes there.':
+      '每位租客都要有邮箱，链接会发到那里。',
+    'ypuf sends up to {0} papers a day to be signed. Try tomorrow.':
+      'ypuf 每天最多发 {0} 份文件去签字。请明天再试。',
+    'The email didn’t go out, so nobody can sign it. Try again later.':
+      '邮件没有发出去，所以没人能签。过一会儿再试。',
+    'This can’t be signed right now. Reload the page to see where it stands.':
+      '现在不能签。请刷新页面看看进展。',
+    'They signed already, or it isn’t their turn.': '对方已经签了，或者还没轮到。',
+    'Everyone has signed this already.': '这份文件大家都已经签好了。',
+    'This link doesn’t work anymore. Ask the person who sent it for a new one.':
+      '这个链接已经失效。请让发给你的人重新发一个。',
+    'Type your name first, and tick the box.': '请先输入你的姓名，并勾选方框。',
+    'That’s too long. Write a little less.': '太长了，请写短一点。',
+    'Send the {0} to {1} to sign': '把{0*}发给 {1} 签字',
+    'Sign the {0} as {1}': '以 {1} 的身份签{0*}',
+    'Send the {0} to {1} again, at {2}': '把{0*}重新发给 {1}（{2}）',
+    'Take back the {0}': '收回{0*}',
+    'Your turn to sign the {0}': '轮到你签{0*}',
+    '{0} said no to the {1}': '{0} 不同意签{1*}',
+    'Not everyone signed the {0} in time': '{0*}没有在期限内签完',
     // Errors
     'This login doesn’t work here. Your person may have disconnected you.':
       '这个登录在这里不能用。你的主人可能已经断开了你。',

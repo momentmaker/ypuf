@@ -102,6 +102,7 @@ type ScopedTable =
   | 'leases'
   | 'rent_entries'
   | 'messages'
+  | 'signings'
   | 'protests';
 
 export async function clusterOf(db: D1Database, table: ScopedTable, id: string): Promise<string | null> {

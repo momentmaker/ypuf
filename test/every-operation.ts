@@ -1,5 +1,7 @@
+import { env } from 'cloudflare:workers';
 import { PAPER_TERMS_VERSION } from '../src/shared/papers/index.ts';
 import type { Role } from '../src/shared/roles.ts';
+import { CONSENT_VERSION } from '../src/shared/signing.ts';
 import { JPEG } from './samples.ts';
 import {
   addMember,
@@ -7,6 +9,7 @@ import {
   asPerson,
   createUser,
   leaseInput,
+  NOW,
   propertyInput,
   sendFile,
   type TestUser,
@@ -40,6 +43,12 @@ export interface Fixture {
   pastLeaseId: string;
   /** In time for a new rent. */
   endingLeaseId: string;
+  /** Nobody has signed it yet. */
+  signingId: string;
+  tenantSignerId: string;
+  /** The tenants have signed this one. */
+  readySigningId: string;
+  landlordSignerId: string;
   entryId: string;
   messageId: string;
   lineIds: string[];
@@ -249,6 +258,26 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   delete_rent_entry: { role: 'manager', input: (f) => ({ entryId: f.entryId }) },
   compare_rent: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
   look_up_rents: { role: 'manager', input: (f) => ({ leaseId: f.endingLeaseId }) },
+  send_for_signing: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, ...petAgreement(f.leaseId) }),
+  },
+  list_signings: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  get_signing: { role: 'viewer', input: (f) => ({ signingId: f.signingId }) },
+  sign_paper: {
+    role: 'manager',
+    input: (f) => ({
+      signingId: f.readySigningId,
+      signerId: f.landlordSignerId,
+      name: 'Admin',
+      consentVersion: CONSENT_VERSION,
+    }),
+  },
+  send_signing_again: {
+    role: 'manager',
+    input: (f) => ({ signingId: f.signingId, signerId: f.tenantSignerId }),
+  },
+  take_back_signing: { role: 'manager', input: (f) => ({ signingId: f.signingId }) },
   save_usual_answers: {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, paper: 'lease', answers: { smoking: 'outside' } }),
@@ -331,6 +360,13 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   list_activity: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
 };
 
+const petAgreement = (leaseId: string) => ({
+  paper: 'pets',
+  leaseId,
+  answers: { pets: 'A small dog', petDeposit: '0', petFee: '0', petRent: '25' },
+  emails: { 'Dana Ruiz': 'dana@example.com' },
+});
+
 export async function buildFixture(member: { user: TestUser; role: Role } | null): Promise<Fixture> {
   const admin = await createUser('Admin');
   const bystander = await createUser('Bystander');
@@ -410,6 +446,14 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   const lineIds = bank.lines.map((line: { id: string }) => line.id);
   await call('settle_bank_lines', { clusterId, decisions: [{ lineId: lineIds[1], as: 'ignore' }] });
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
+  await call('agree_to_papers', { version: PAPER_TERMS_VERSION });
+  const sendPets = () => call('send_for_signing', { clusterId, ...petAgreement(lease.id) });
+  const [signing, ready] = [await sendPets(), await sendPets()];
+  await env.DB.prepare("UPDATE signers SET signed_at = ? WHERE signing_id = ? AND role = 'Tenant'")
+    .bind(NOW.toISOString(), ready.id)
+    .run();
+  const [tenantSigner] = (await call('get_signing', { signingId: signing.id })).signers;
+  const [, landlordSigner] = (await call('get_signing', { signingId: ready.id })).signers;
   await call('draft_records', {
     clusterId,
     expenses: [{ source: 'row 2', spentOn: '2026-04-02', amount: '26.00', category: 'repairs' }],
@@ -441,6 +485,10 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     leaseId: lease.id,
     pastLeaseId: pastLease.id,
     endingLeaseId: endingLease.id,
+    signingId: signing.id,
+    tenantSignerId: tenantSigner.id,
+    readySigningId: ready.id,
+    landlordSignerId: landlordSigner.id,
     entryId: entry.id,
     messageId: note.id,
     lineIds,

@@ -66,7 +66,7 @@ async function countHandled({ db, actor }: AccountContext, asked: string): Promi
 export const yearOperation = accountRead({
   name: 'get_year',
   description:
-    'A whole year of all the rentals in a few numbers: how many rent payments, bills, expenses, repairs, and messages were taken care of, the rent that came in, and how often an AI helped. Good for "how did my year go?". The page at /year draws it as a picture without addresses that the owner can share.',
+    'A whole year of all the rentals in a few numbers. It has how many rent payments, bills, expenses, repairs, and messages were taken care of, the rent that came in, and how often an AI helped. Good for "how did my year go?". The page at /year draws it as a picture without addresses that the owner can share.',
   input: z.strictObject({
     year: year.optional().describe('Leave out for this year, or for last year in January and February.'),
     today: date.optional().describe("The person's own date. Leave out for the date in Texas."),

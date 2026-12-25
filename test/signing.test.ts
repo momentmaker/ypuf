@@ -1,0 +1,421 @@
+import { env } from 'cloudflare:workers';
+import { describe, expect, it } from 'vitest';
+import { declineByLink, finishWhatIsSigned, readPaperToSign, signByLink } from '../src/server/signing.ts';
+import { isTurnOf, openPlaces, signersOf } from '../src/shared/signing.ts';
+import {
+  asAgent,
+  asPerson,
+  contextFor,
+  createUser,
+  errorCode,
+  leaseInput,
+  NOW,
+  propertyInput,
+  sentEmails,
+} from './support.ts';
+
+const DAY = 24 * 60 * 60 * 1000;
+const WAVE = [[10, 150, 300, 40, 600, 200, 900, 120]];
+const ORIGIN = { ip: '203.0.113.9', browser: 'A phone' };
+const VERSION = '2026-12-25';
+const signature = (name: string, strokes: number[][] | null = WAVE) => ({
+  name,
+  strokes,
+  consentVersion: VERSION,
+});
+
+/** Two tenants with a lease that ends, and everything a renewal asks for. */
+async function setUp({ now = NOW, tools = {} }: { now?: Date; tools?: object } = {}) {
+  const sam = await createUser();
+  const { clusterId } = sam;
+  const call = asPerson(sam, { now, tools });
+  const { id: propertyId } = await call('create_property', propertyInput(clusterId));
+  const people = ['dana', 'lee'].map((name) => `${name}-${crypto.randomUUID().slice(0, 8)}@example.com`);
+  const [dana = '', lee = ''] = people;
+  const tenants = [
+    { name: 'Dana Ruiz', email: dana },
+    { name: 'Lee Park', email: lee },
+  ];
+  const lease = leaseInput(propertyId, { startsOn: '2026-02-01', endsOn: '2027-01-31', tenants });
+  const { id: leaseId } = await call('create_lease', lease);
+  await call('agree_to_papers', { version: VERSION });
+  const input = {
+    clusterId,
+    paper: 'renewal',
+    leaseId,
+    answers: { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950', signBy: '' },
+    emails: { 'Dana Ruiz': dana, 'Lee Park': lee },
+  };
+  const send = (more = {}, as = call) => as('send_for_signing', { ...input, ...more });
+  const mailTo = (to: string) => sentEmails.filter((email) => email.to === to);
+  const linkOf = (to: string) => /\/sign\/([\w-]+)/.exec(mailTo(to).at(-1)?.text ?? '')?.[1] ?? '';
+  const { actor: _, ...plain } = contextFor({ userId: '', agentName: null, canWrite: false }, now);
+  const base = { ...plain, ...tools };
+  const sign = (to: string, name: string) => signByLink(base, linkOf(to), signature(name), ORIGIN);
+  const signAsOwner = async (signingId: string) => {
+    const { signers } = await call('get_signing', { signingId });
+    const { id: signerId } = signers.find(({ role }: { role: string }) => role === 'Landlord');
+    return call('sign_paper', { signingId, signerId, ...signature('Sam') });
+  };
+  const detail = (signingId: string) => call('get_signing', { signingId });
+  return {
+    sam,
+    call,
+    clusterId,
+    propertyId,
+    leaseId,
+    dana,
+    lee,
+    send,
+    mailTo,
+    linkOf,
+    base,
+    sign,
+    signAsOwner,
+    detail,
+  };
+}
+
+describe('who signs when', () => {
+  const signer = (role: 'Tenant' | 'Landlord', signedAt: string | null = null) => ({ role, signedAt });
+
+  it('lets tenants sign in any order, and landlords after all of them', () => {
+    const [dana, lee, sam] = [signer('Tenant', 'now'), signer('Tenant'), signer('Landlord')];
+    expect([
+      isTurnOf(lee, [dana, lee, sam]),
+      isTurnOf(sam, [dana, lee, sam]),
+      isTurnOf(sam, [dana, sam]),
+    ]).toEqual([true, false, true]);
+  });
+
+  it('asks everyone once, however many lines have their name', () => {
+    const people = [
+      { name: 'Dana Ruiz', role: 'Tenant' },
+      { name: 'Sam', role: 'Landlord' },
+    ];
+    const lines = { kind: 'signatures' as const, people };
+    expect(signersOf({ title: 'Lease', blocks: [lines, lines] })).toEqual(people);
+  });
+
+  it('counts every kind of empty place', () => {
+    const open = openPlaces({
+      title: 'Lease',
+      blocks: [
+        { kind: 'text', text: 'Rent is $______________ a month.' },
+        { kind: 'facts', rows: [['Address', '']] },
+        { kind: 'boxes', items: [{ text: 'No pets', isTicked: false }] },
+        { kind: 'room', lines: 2 },
+        { kind: 'signatures', people: [{ name: '', role: 'Tenant' }] },
+        { kind: 'text', text: 'All is said.' },
+      ],
+    });
+    expect(open).toBe(5);
+  });
+});
+
+describe('sending a paper to sign', () => {
+  it('gives each tenant a link of their own, from the owner', async () => {
+    const { send, dana, lee, mailTo, linkOf, sam } = await setUp();
+    await send();
+    expect(linkOf(dana)).not.toBe(linkOf(lee));
+    expect(mailTo(dana)).toMatchObject([
+      { subject: 'Please sign: Lease renewal for 100 Test Creek Dr', fromName: 'Sam', replyTo: sam.email },
+    ]);
+  });
+
+  it('only keeps a hash of each link', async () => {
+    const { send, dana, linkOf } = await setUp();
+    await send();
+    const { results } = await env.DB.prepare('SELECT * FROM signers').all();
+    expect(JSON.stringify(results)).not.toContain(linkOf(dana));
+  });
+
+  it('waits for the owner’s yes when an AI asks', async () => {
+    const { send, sam, dana, mailTo } = await setUp();
+    const asked = await send({}, asAgent(sam));
+    expect([asked.status, mailTo(dana)]).toEqual(['needs_approval', []]);
+  });
+
+  it.each([
+    ['something is still empty', { answers: { startsOn: '2027-02-01', endsOn: '', rent: '1950' } }],
+    ['a tenant has no email address', { emails: {} }],
+    ['the rent is zero', { answers: { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '0' } }],
+  ])('refuses when %s', async (_, more) => {
+    const { send } = await setUp();
+    expect(await errorCode(send(more))).toBe('invalid_input');
+  });
+
+  it('never leaves one out there when the email didn’t go', async () => {
+    const sendEmail = async () => {
+      throw new Error('No email today');
+    };
+    const { send, call, clusterId } = await setUp({ tools: { sendEmail } });
+    const attempt = await errorCode(send());
+    expect([attempt, (await call('list_signings', { clusterId }))[0].status]).toEqual([
+      'unavailable',
+      'taken_back',
+    ]);
+  });
+
+  it('isn’t for a lease that is renewed already', async () => {
+    const { send, call, leaseId } = await setUp();
+    await call('renew_lease', { leaseId, startsOn: '2027-02-01', endsOn: '2028-01-31' });
+    expect(await errorCode(send())).toBe('conflict');
+  });
+});
+
+describe('signing by link', () => {
+  it('shows exactly what was sent, and whose turn it is', async () => {
+    const { send, base, linkOf, dana } = await setUp();
+    await send();
+    const paper = await readPaperToSign(base, linkOf(dana));
+    expect(paper).toMatchObject({
+      title: 'Lease renewal',
+      status: 'out',
+      isMyTurn: true,
+      me: { name: 'Dana Ruiz' },
+    });
+    expect(JSON.stringify(paper.content)).toContain('the rent is $1,950 a month');
+  });
+
+  it('changes nothing by only opening it', async () => {
+    const { send, base, linkOf, dana, detail } = await setUp();
+    const { id } = await send();
+    await readPaperToSign(base, linkOf(dana));
+    expect(
+      (await detail(id)).signers.every(({ signedAt }: { signedAt: string | null }) => signedAt === null),
+    ).toBe(true);
+  });
+
+  it('counts once', async () => {
+    const { send, sign, dana } = await setUp();
+    await send();
+    await sign(dana, 'Dana Ruiz');
+    expect(await errorCode(sign(dana, 'Somebody Else'))).toBe('conflict');
+  });
+
+  it.each([
+    ['without a name', { ...signature('Dana'), name: ' ' }],
+    ['without agreeing to sign on a screen', { name: 'Dana', strokes: WAVE }],
+    ['with something that isn’t a drawing', { ...signature('Dana'), strokes: [['<svg>']] }],
+  ])('isn’t possible %s', async (_, body) => {
+    const { send, base, linkOf, dana } = await setUp();
+    await send();
+    expect(await errorCode(signByLink(base, linkOf(dana), body, ORIGIN))).toBe('invalid_input');
+  });
+
+  it('tells the owner once, when every tenant has signed', async () => {
+    const { send, sign, dana, lee, sam, mailTo } = await setUp();
+    await send();
+    await sign(dana, 'Dana Ruiz');
+    const before = mailTo(sam.email).length;
+    await sign(lee, 'Lee Park');
+    expect([before, mailTo(sam.email).map(({ subject }) => subject)]).toEqual([
+      0,
+      ['Dana and Lee signed. It’s your turn'],
+    ]);
+  });
+
+  it('says no with a reason, and stops the others', async () => {
+    // #given
+    const { send, base, linkOf, dana, lee, sam, sign, mailTo, detail } = await setUp();
+    const { id } = await send();
+    // #when
+    await declineByLink(base, linkOf(dana), { reason: 'We are moving to Dallas.' });
+    // #then
+    expect(await errorCode(sign(lee, 'Lee Park'))).toBe('conflict');
+    expect([(await detail(id)).status, mailTo(sam.email)[0]?.text]).toEqual([
+      'declined',
+      expect.stringContaining('We are moving to Dallas.'),
+    ]);
+  });
+
+  it('is over after 30 days', async () => {
+    const { send, base, linkOf, dana } = await setUp();
+    await send();
+    const later = { ...base, now: new Date(NOW.getTime() + 31 * DAY) };
+    const { status, isMyTurn } = await readPaperToSign(later, linkOf(dana));
+    const attempt = await errorCode(signByLink(later, linkOf(dana), signature('Dana Ruiz'), ORIGIN));
+    expect([status, isMyTurn, attempt]).toEqual(['expired', false, 'conflict']);
+  });
+
+  it('is over when the offer is, at midnight in Texas', async () => {
+    const { send, base, linkOf, dana } = await setUp({ now: new Date('2026-12-01T18:00:00Z') });
+    await send({
+      answers: { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950', signBy: '2026-12-13' },
+    });
+    expect((await readPaperToSign(base, linkOf(dana))).expiresAt).toBe('2026-12-14T05:59:59.999Z');
+  });
+
+  it('can’t go out with an offer that is over', async () => {
+    const { send } = await setUp({ now: new Date('2026-12-14T18:00:00Z') });
+    const answers = { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950', signBy: '2026-12-13' };
+    expect(await errorCode(send({ answers }))).toBe('invalid_input');
+  });
+
+  it('shows the owner which name they typed', async () => {
+    const { send, sign, dana, detail } = await setUp();
+    const { id: signingId } = await send();
+    await sign(dana, 'Dana R.');
+    expect((await detail(signingId)).signers[0].typedName).toBe('Dana R.');
+  });
+
+  it('doesn’t work once the owner took it back', async () => {
+    const { send, call, base, linkOf, dana } = await setUp();
+    const { id: signingId } = await send();
+    await call('take_back_signing', { signingId });
+    expect(await errorCode(readPaperToSign(base, linkOf(dana)))).toBe('not_found');
+  });
+
+  it('works with a new link, and not with the one before', async () => {
+    // #given
+    const { send, call, base, linkOf, dana, detail } = await setUp();
+    const { id: signingId } = await send();
+    const old = linkOf(dana);
+    // #when
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    await call('send_signing_again', { signingId, signerId });
+    // #then
+    expect(await errorCode(readPaperToSign(base, old))).toBe('not_found');
+    expect((await readPaperToSign(base, linkOf(dana))).me.name).toBe('Dana Ruiz');
+  });
+});
+
+describe('the owner’s signature', () => {
+  it('has to wait for the tenants', async () => {
+    const { send, sign, signAsOwner, dana } = await setUp();
+    const { id } = await send();
+    await sign(dana, 'Dana Ruiz');
+    expect(await errorCode(signAsOwner(id))).toBe('conflict');
+  });
+
+  it('is never an AI’s', async () => {
+    const { send, sam, detail } = await setUp();
+    const { id: signingId } = await send();
+    const { id: signerId } = (await detail(signingId)).signers[2];
+    const attempt = asAgent(sam)('sign_paper', { signingId, signerId, ...signature('Sam') });
+    expect(await errorCode(attempt)).toBe('forbidden');
+  });
+
+  it('can’t stand in for a tenant’s', async () => {
+    const { send, call, detail } = await setUp();
+    const { id: signingId } = await send();
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    expect(await errorCode(call('sign_paper', { signingId, signerId, ...signature('Dana Ruiz') }))).toBe(
+      'not_found',
+    );
+  });
+
+  it('lights up the home screen when it’s their turn', async () => {
+    // #given
+    const { send, sign, call, dana, lee } = await setUp();
+    const needs = async () =>
+      (await call('get_home')).homes[0].needs.map(({ title }: { title: string }) => title);
+    await send();
+    const before = await needs();
+    // #when
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    // #then
+    expect([before.includes('Your turn to sign the lease renewal'), await needs()]).toEqual([
+      false,
+      expect.arrayContaining(['Your turn to sign the lease renewal']),
+    ]);
+  });
+});
+
+describe('once everyone has signed', () => {
+  const finished = async (options = {}) => {
+    const all = await setUp(options);
+    const { id } = await all.send();
+    await all.sign(all.dana, 'Dana Ruiz');
+    await all.sign(all.lee, 'Lee Park');
+    await all.signAsOwner(id);
+    return { ...all, id };
+  };
+
+  it('keeps the signed PDF with the property', async () => {
+    const { call, clusterId, id, detail } = await finished();
+    const { status, fileId } = await detail(id);
+    const files = await call('list_files', { clusterId });
+    expect([status, files]).toEqual([
+      'done',
+      [
+        expect.objectContaining({
+          id: fileId,
+          kind: 'document',
+          name: 'Lease renewal, 100 Test Creek Dr, signed 2026-12-23.pdf',
+        }),
+      ],
+    ]);
+  });
+
+  it('has every signature in it, and how each was made', async () => {
+    const { id, detail } = await finished();
+    const file = await env.FILES.get((await detail(id)).fileId);
+    const words = (await file?.text()) ?? '';
+    expect(words).toContain('How this was signed');
+    expect(words).toContain('203.0.113.9');
+    expect(words.match(/"strokes":\[\[10,150/g)).toHaveLength(3);
+  });
+
+  it('sends everyone the PDF itself, because the law wants the tenants to have it', async () => {
+    const { dana, lee, sam, mailTo } = await finished();
+    const attached = [dana, lee, sam.email].map((to) => mailTo(to).at(-1)?.attachments?.[0]?.type);
+    expect(attached).toEqual(['application/pdf', 'application/pdf', 'application/pdf']);
+  });
+
+  it('starts the new term in the records', async () => {
+    const { call, clusterId } = await finished();
+    const leases = await call('list_leases', { clusterId, today: '2027-02-02' });
+    expect(leases).toContainEqual(
+      expect.objectContaining({ startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950.00' }),
+    );
+  });
+
+  it('leaves a lease alone that somebody renewed by hand in the meantime', async () => {
+    // #given
+    const { send, sign, signAsOwner, call, dana, lee, leaseId, detail, clusterId } = await setUp();
+    const { id } = await send();
+    await call('renew_lease', { leaseId, startsOn: '2027-02-01', endsOn: '2027-07-31', rent: '2000.00' });
+    // #when
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    await signAsOwner(id);
+    // #then
+    const leases = await call('list_leases', { clusterId, today: '2027-02-02' });
+    expect([(await detail(id)).status, leases.map(({ rent }: { rent: string }) => rent)]).toEqual([
+      'done',
+      expect.not.arrayContaining(['1950.00']),
+    ]);
+  });
+
+  it('tries again later when the PDF couldn’t be drawn', async () => {
+    // #given
+    let isBroken = true;
+    const drawPaper = async () => {
+      if (isBroken) throw new Error('No ink');
+      return new TextEncoder().encode('%PDF-1.7');
+    };
+    const { send, sign, signAsOwner, dana, lee, detail, base } = await setUp({ tools: { drawPaper } });
+    const { id } = await send();
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    await signAsOwner(id).catch(() => {});
+    const before = await detail(id);
+    // #when
+    isBroken = false;
+    await finishWhatIsSigned(base);
+    // #then
+    expect([before.status, before.signers[2].signedAt !== null, (await detail(id)).status]).toEqual([
+      'out',
+      true,
+      'done',
+    ]);
+  });
+
+  it('can’t be taken back', async () => {
+    const { call, id } = await finished();
+    expect(await errorCode(call('take_back_signing', { signingId: id }))).toBe('conflict');
+  });
+});

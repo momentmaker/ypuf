@@ -3,6 +3,7 @@ import { CATEGORY_IDS } from '../../shared/categories.ts';
 import { EQUIPMENT_KIND_IDS, MADE_ON } from '../../shared/equipment.ts';
 import { PAPER_IDS } from '../../shared/papers/paper.ts';
 import { JOB_IDS } from '../../shared/repairs.ts';
+import { SIGNABLE } from '../../shared/signing.ts';
 import type { CLUSTER_TABLES } from '../export.ts';
 import { FILE_TYPES } from '../files.ts';
 import { house, id, webAddress } from '../operations/fields.ts';
@@ -412,6 +413,51 @@ export const TABLES: Record<TableName, Table> = {
     }),
     partOf: { property_id: 'properties' },
     pointsTo: { unit_id: 'units', photo_id: 'files' },
+  },
+  signings: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      property_id: id,
+      lease_id: maybeId,
+      paper: z.enum(SIGNABLE),
+      title: oneLine,
+      paper_json: json(z.object({ title: z.string(), blocks: z.array(z.object({ kind: z.string() })) })),
+      terms_json: maybe(json(z.object({}))),
+      status: z.enum(['out', 'done', 'declined', 'taken_back']),
+      created_by: maybePerson,
+      created_at: moment,
+      expires_at: moment,
+      landlords_told_at: maybeMoment,
+      done_at: maybeMoment,
+      file_id: maybeId,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { lease_id: 'leases', file_id: 'files' },
+    people: ['created_by'],
+  },
+  signers: {
+    columns: z.strictObject({
+      id,
+      signing_id: id,
+      ...inCluster,
+      position: whole,
+      role: z.enum(['Tenant', 'Landlord']),
+      name: oneLine,
+      email: maybe(oneLine),
+      token_hash: maybeText,
+      signed_at: maybeMoment,
+      typed_name: maybeText,
+      strokes_json: maybe(json(z.array(z.array(z.number())))),
+      consent_version: maybeText,
+      ip: maybeText,
+      browser: maybeText,
+      declined_at: maybeMoment,
+      reason: maybeText,
+    }),
+    partOf: { signing_id: 'signings' },
+    // Nobody's link comes back. The owner can send a new one.
+    fillIn: (row) => ({ ...row, token_hash: null }),
   },
   listings: {
     columns: z.strictObject({

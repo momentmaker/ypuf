@@ -12,6 +12,7 @@ import { forgetOldNotes } from './operations/ai-changes.ts';
 import { forgetUnconfirmed, sendDueReminders } from './reminders.ts';
 import { sendDueReports } from './report-emails.ts';
 import { readSettings } from './settings.ts';
+import { finishWhatIsSigned } from './signing.ts';
 import { addTaxBills } from './taxes/bills.ts';
 import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
@@ -23,8 +24,12 @@ const dependencies: AppDependencies = {
     const send = emailSender({
       resendKey: env.RESEND_API_KEY,
       from: env.EMAIL_FROM,
-      backup: async ({ fromName, ...email }) => {
-        await env.EMAIL.send({ from: { email: env.EMAIL_FROM, name: senderName(fromName) }, ...email });
+      backup: async ({ fromName, attachments = [], ...email }) => {
+        await env.EMAIL.send({
+          from: { email: env.EMAIL_FROM, name: senderName(fromName) },
+          ...email,
+          attachments: attachments.map((file) => ({ ...file, disposition: 'attachment' as const })),
+        });
       },
     });
     return send(message);
@@ -67,6 +72,7 @@ export default {
       sendWhatRulesAllow(baseContext(env, dependencies)),
       sendDueReports(baseContext(env, dependencies)),
       forgetUnconfirmed(env.DB, now),
+      finishWhatIsSigned(baseContext(env, dependencies)),
       sendDueReminders(baseContext(env, dependencies)),
       backUpWhoeverIsDue(
         {

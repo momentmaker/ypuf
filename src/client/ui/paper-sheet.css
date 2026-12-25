@@ -157,6 +157,34 @@
   right: 0;
 }
 
+.paper-drawn {
+  position: absolute;
+  left: 4px;
+  bottom: calc(1.5em + 2px);
+  width: min(170px, 60%);
+}
+
+.paper-typed {
+  position: absolute;
+  left: 4px;
+  bottom: calc(1.5em + 4px);
+  font: 400 1.375rem / 1 var(--display);
+}
+
+.paper-signed-on {
+  position: absolute;
+  left: 0;
+  bottom: calc(1.5em + 4px);
+}
+
+.paper-drawn path {
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .paper-page {
   margin-top: 56px;
   padding-top: 40px;

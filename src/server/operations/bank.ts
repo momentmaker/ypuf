@@ -407,7 +407,7 @@ export const bankOperations = [
   clusterChange({
     name: 'settle_bank_lines',
     description:
-      'Say what open bank lines are, and put them in the books: rent from a lease, payment of a bill, an expense already recorded, a new expense, one payment split into parts, or nothing to do with the rentals. All of them are saved together, or none. Settle the ones where the suggestion is sure, and ask the owner about the rest.',
+      'Say what open bank lines are, and put them in the books. That can be rent from a lease, payment of a bill, an expense already recorded, a new expense, one payment split into parts, or nothing to do with the rentals. All of them are saved together, or none. Settle the ones where the suggestion is sure, and ask the owner about the rest.',
     input: z.strictObject({ clusterId: id, decisions: z.array(decision).min(1).max(MOST_DECISIONS) }),
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,

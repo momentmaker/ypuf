@@ -102,6 +102,7 @@ export const UNIQUE: Partial<Record<NotedTable, string[][]>> = {
   bank_lines: [['cluster_id', 'posted_on', 'amount_cents', 'description', 'occurrence']],
   protests: [['property_id', 'tax_year']],
   drafts: [['cluster_id', 'kind', 'source']],
+  signers: [['token_hash']],
 };
 
 /** The names of expenses are the same however they are capitalized. */

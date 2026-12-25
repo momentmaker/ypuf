@@ -21,6 +21,7 @@ import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
+import { OutToSign } from '../ui/OutToSign.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
 import { RemindAboutLease } from '../ui/RemindByText.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -71,6 +72,7 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
       </div>
       <Messages lease={lease} today={today} canWrite={canWrite} />
       <Rooms lease={lease} canWrite={canWrite} />
+      <OutToSign clusterId={lease.clusterId} leaseId={lease.id} />
       <Papers lease={lease} canWrite={canWrite} />
     </Page>
   );

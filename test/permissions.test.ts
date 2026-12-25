@@ -62,6 +62,7 @@ const PERSON_ONLY = [
   'set_house_rules',
   'set_price_sharing',
   'set_receipt_reading',
+  'sign_paper',
   'undo_changes',
 ];
 

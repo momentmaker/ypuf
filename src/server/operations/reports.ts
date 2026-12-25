@@ -180,7 +180,7 @@ export const reportOperations = [
   accountRead({
     name: 'get_report',
     description:
-      'Seven days of all the rentals in one look: rent that came in, what was spent, repairs reported and fixed, and what AI agents did, plus everything that is open now. Good for "how was my week?". Counts and totals are complete; each list holds the first 20.',
+      'Seven days of all the rentals in one look. It has the rent that came in, what was spent, repairs reported and fixed, and what AI agents did, plus everything that is open now. Good for "how was my week?". Counts and totals are complete; each list holds the first 20.',
     input: z.strictObject({
       through: date.optional().describe('The last of the seven days. Leave out for today.'),
       timeZone,

@@ -34,6 +34,8 @@ export const CLUSTER_TABLES = [
   'protests',
   'files',
   'equipment',
+  'signings',
+  'signers',
   'listings',
   'listing_photos',
   'listing_posts',
@@ -703,11 +705,16 @@ class ClusterExport {
   records() {
     const { coming, ...data } = this.#data;
     const files = data.files.map(({ read_json: _, ...file }) => ({ ...file, path: this.pathOf(file) }));
-    const comingFiles = coming.map(({ listings_json: _, equipment_json: __, ...file }) => file);
+    const comingFiles = coming.map(
+      ({ listings_json: _, equipment_json: __, signing_id: ___, ...file }) => file,
+    );
     const photoOf = new Map(
       coming.flatMap(({ id, equipment_json }) =>
         (JSON.parse(String(equipment_json)) as string[]).map((thing) => [thing, id] as const),
       ),
+    );
+    const pdfOf = new Map(
+      coming.flatMap(({ id, signing_id }) => (signing_id ? [[String(signing_id), id] as const] : [])),
     );
     const comingPhotos = coming.flatMap(({ id, cluster_id, listings_json }) =>
       (JSON.parse(String(listings_json)) as Row[]).map((listing) => ({
@@ -723,6 +730,10 @@ class ClusterExport {
       equipment: data.equipment.map((one) => ({
         ...one,
         photo_id: one.photo_id ?? photoOf.get(String(one.id)) ?? null,
+      })),
+      signings: data.signings.map((one) => ({
+        ...one,
+        file_id: one.file_id ?? pdfOf.get(String(one.id)) ?? null,
       })),
     };
   }

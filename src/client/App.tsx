@@ -50,7 +50,9 @@ import { RestorePage } from './pages/Restore.tsx';
 import { RoomsPage } from './pages/Rooms.tsx';
 import { SearchPage } from './pages/Search.tsx';
 import { SettingsPage } from './pages/Settings.tsx';
+import { SignPage } from './pages/Sign.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
+import { SigningPage } from './pages/Signing.tsx';
 import { StickersPage } from './pages/Stickers.tsx';
 import { TaxCasePage } from './pages/TaxCase.tsx';
 import { TaxesPage } from './pages/Taxes.tsx';
@@ -81,6 +83,7 @@ export function App() {
             <Route path="check" element={<CheckPage />} />
             <Route path="reminders/:id" element={<ReminderPage />} />
             <Route path="unit/:token" element={<UnitPage />} />
+            <Route path="sign/:token" element={<SignPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
             <Route path="terms" element={<TermsPage />} />
             <Route element={<SignedIn />}>
@@ -105,6 +108,7 @@ export function App() {
               <Route path="earnings" element={<EarningsPage />} />
               <Route path="papers" element={<PapersPage />} />
               <Route path="papers/:paperId" element={<PaperPage />} />
+              <Route path="signings/:signingId" element={<SigningPage />} />
               <Route path="listings" element={<ListingsPage />} />
               <Route path="listings/:listingId" element={<ListingPage />} />
               <Route path="expenses/names" element={<ExpenseNamesPage />} />

@@ -1,20 +1,28 @@
 import type { ReactNode, Ref } from 'react';
+import { longDate } from '../../shared/dates.ts';
+import { localDate } from '../../shared/format.ts';
 import { LINE_TO_FILL, placeOf, WHOLE } from '../../shared/papers/blanks.ts';
 import type { Block, Paper } from '../../shared/papers/paper.ts';
+import type { SignedLine } from '../../shared/signing.ts';
 import { t } from '../../shared/translate.ts';
+import { Drawn } from './SignaturePad.tsx';
 import './paper-sheet.css';
+
+const NOWHERE: ReadonlyMap<string, string> = new Map();
 
 interface PaperSheetProps {
   paper: Paper;
   ref?: Ref<HTMLElement>;
   /** Which question fills in which place, from questionsBehind. */
-  behind: ReadonlyMap<string, string>;
+  behind?: ReadonlyMap<string, string>;
   /** Somebody tapped a place that this question fills in. */
-  onAsk: (questionId: string) => void;
+  onAsk?: (questionId: string) => void;
+  /** Who has signed, for the lines at the end. */
+  signers?: readonly SignedLine[];
 }
 
 /** The paper itself, the way it prints. Always in English. */
-export function PaperSheet({ paper, ref, behind, onAsk }: PaperSheetProps) {
+export function PaperSheet({ paper, ref, behind = NOWHERE, onAsk, signers = [] }: PaperSheetProps) {
   return (
     <article className="paper-sheet" lang="en" ref={ref}>
       <h2>{paper.title}</h2>
@@ -30,13 +38,13 @@ export function PaperSheet({ paper, ref, behind, onAsk }: PaperSheetProps) {
               className="paper-tap"
               tabIndex={-1}
               title={t`Fill this in`}
-              onClick={() => onAsk(questionId)}
+              onClick={() => onAsk?.(questionId)}
             >
               {children}
             </button>
           );
         };
-        return <Part key={i} block={block} tap={tap} />;
+        return <Part key={i} block={block} tap={tap} signers={signers} />;
       })}
     </article>
   );
@@ -45,6 +53,7 @@ export function PaperSheet({ paper, ref, behind, onAsk }: PaperSheetProps) {
 interface PartProps {
   block: Block;
   tap: (place: number | string, children: ReactNode) => ReactNode;
+  signers: readonly SignedLine[];
 }
 
 function withLines(text: string, tap: PartProps['tap']): ReactNode[] {
@@ -57,7 +66,17 @@ function withLines(text: string, tap: PartProps['tap']): ReactNode[] {
   return [...parts, text.slice(from)];
 }
 
-function Part({ block, tap }: PartProps) {
+/** What somebody put on their line. */
+function OnTheLine({ name, typedName, strokes }: SignedLine) {
+  if (strokes === null) return <span className="paper-typed">{typedName ?? name}</span>;
+  return (
+    <svg className="paper-drawn" viewBox="0 0 1000 300" role="img" aria-label={`Signature of ${name}`}>
+      <Drawn strokes={strokes} />
+    </svg>
+  );
+}
+
+function Part({ block, tap, signers }: PartProps) {
   switch (block.kind) {
     case 'page':
       return <h2 className="paper-page">{block.title}</h2>;
@@ -138,12 +157,27 @@ function Part({ block, tap }: PartProps) {
       return (
         <table className="paper-signatures">
           <tbody>
-            {block.people.map(({ name, role }, i) => (
-              <tr key={i}>
-                <td>{name ? `${name}, ${role}` : role}</td>
-                <td>Date</td>
-              </tr>
-            ))}
+            {block.people.map(({ name, role }, i) => {
+              const signed = signers.find(
+                (one) => one.name === name && one.role === role && one.signedAt !== null,
+              );
+              return (
+                <tr key={i}>
+                  <td>
+                    {signed && <OnTheLine {...signed} />}
+                    {name ? `${name}, ${role}` : role}
+                  </td>
+                  <td>
+                    {signed?.signedAt && (
+                      <span className="paper-signed-on">
+                        {longDate(localDate(new Date(signed.signedAt)))}
+                      </span>
+                    )}
+                    Date
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       );

@@ -673,7 +673,7 @@ function leadNotice(answers: Answers): Block[] {
     },
     { kind: 'heading', text: 'What Tenant got' },
     text(
-      'Tenant has received the information above, copies of every record and report it lists, and the booklet “Protect Your Family From Lead in Your Home”.   Tenant’s initials: ______ ______',
+      'Tenant has received the information above, copies of every record and report it lists, and the booklet “Protect Your Family From Lead in Your Home”.',
     ),
     text('Everyone who signs says that what they stated here is true, as far as they know.'),
     signedByBoth(answers),

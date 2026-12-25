@@ -34,6 +34,7 @@ import { repairOperations } from './repairs.ts';
 import { reportOperations } from './reports.ts';
 import { restoreOperations } from './restore.ts';
 import { searchOperation } from './search.ts';
+import { signingOperations } from './signing.ts';
 import { stickerOperations } from './stickers.ts';
 import { taxTimeOperations } from './tax-time.ts';
 import { taxOperations } from './taxes.ts';
@@ -69,6 +70,7 @@ const all: Operation[] = [
   ...repairOperations,
   ...equipmentOperations,
   ...vendorOperations,
+  ...signingOperations,
   ...stickerOperations,
   ...priceOperations,
   ...leaseOperations,

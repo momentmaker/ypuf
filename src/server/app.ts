@@ -29,10 +29,13 @@ import { operations } from './operations/index.ts';
 import { askForReminder, confirmReminder, dropReminder } from './reminders.ts';
 import { fetchFileToCome, receiveFileToCome } from './restore/files.ts';
 import { readSettings } from './settings.ts';
+import { declineByLink, originOf, readPaperToSign, readSignedPaper, signByLink } from './signing.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { taxPack } from './tax-pack/pack.ts';
 import { checkAddress } from './taxes/public-check.ts';
 import { worksheetCsv } from './worksheet-csv.ts';
+
+const MAX_SIGNATURE_BYTES = 64 * 1024;
 
 const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
   invalid_input: 400,
@@ -306,6 +309,43 @@ export function createApp(dependencies: AppDependencies) {
     c.json(await receiveReport(baseContext(c.env, dependencies), c.req.param('token'), c.req.raw.body), 201),
   );
 
+  /** For whoever got a link to sign a paper. Reading it changes nothing, because mail programs open links by themselves. */
+  app.get('/api/sign/:token', async (c) =>
+    c.json(await readPaperToSign(baseContext(c.env, dependencies), c.req.param('token'))),
+  );
+
+  app.post('/api/sign/:token', async (c) =>
+    c.json(
+      await signByLink(
+        baseContext(c.env, dependencies),
+        c.req.param('token'),
+        await readSmallJson(c.req.raw),
+        originOf(c.req.raw.headers),
+      ),
+    ),
+  );
+
+  app.post('/api/sign/:token/no', async (c) =>
+    c.json(
+      await declineByLink(
+        baseContext(c.env, dependencies),
+        c.req.param('token'),
+        await readSmallJson(c.req.raw),
+      ),
+    ),
+  );
+
+  app.get('/api/sign/:token/paper.pdf', async (c) => {
+    const { body, name } = await readSignedPaper(baseContext(c.env, dependencies), c.req.param('token'));
+    return new Response(body, {
+      headers: {
+        'content-type': 'application/pdf',
+        'content-disposition': `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
+        'cache-control': 'private, no-store',
+      },
+    });
+  });
+
   app.get('/api/site', (c) => {
     const { isDemo, people, isOpeningSoon, contactEmail, sourceUrl, runBy, lawOf } = readSettings(c.env);
     const { readReceipt, askRents } = baseContext(c.env, dependencies);
@@ -407,6 +447,16 @@ function refuseOtherSites(env: Env, request: Request): void {
 }
 
 /** Requiring JSON means a form on another site cannot make a signed-in person's browser send this. */
+/** From somebody without an account, who may send anything. A drawn signature is about 20 KB. */
+async function readSmallJson(request: Request): Promise<unknown> {
+  const bytes = await readUpTo(request.body, MAX_SIGNATURE_BYTES);
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new AppError('invalid_input', 'That is not valid JSON.');
+  }
+}
+
 async function readJson(request: Request): Promise<unknown> {
   const contentType = request.headers.get('content-type') ?? '';
   if (!contentType.startsWith('application/json')) throw new AppError('invalid_input', 'Send JSON.');

@@ -1,7 +1,9 @@
 import { monthsAfter } from '../../shared/dates.ts';
+import { PAPER_TERMS_VERSION } from '../../shared/papers/index.ts';
 import type { ExpenseList } from '../../shared/records.ts';
 import { buyHomes, type Homes, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
 import { PAINT } from './paint-receipt.ts';
+import { GRACE } from './signature.ts';
 import type { Stage } from './stage.ts';
 import { firstDayOfBooks, sortTheBank } from './year.ts';
 
@@ -25,6 +27,7 @@ export async function tellStory(stage: Stage): Promise<void> {
     advertise(stage, homes),
     bringInOldRecords(stage),
     askForRent(stage, leases),
+    sendPetPaper(stage, leases),
     seeWhatOthersAsk(stage, leases),
   ]);
 }
@@ -115,6 +118,24 @@ async function answerOnce({ clusterId, landlord }: Stage): Promise<void> {
       emergencyPhone: '(512) 555-0100',
     },
   });
+}
+
+/** Grace signed for the dog yesterday. Now it's the visitor's turn. */
+async function sendPetPaper({ clusterId, landlord, signByLink }: Stage, { grace }: Leases): Promise<void> {
+  await landlord(2)('agree_to_papers', { version: PAPER_TERMS_VERSION });
+  const { links } = await landlord(2)<{ links: { link: string }[] }>('send_for_signing', {
+    clusterId,
+    paper: 'pets',
+    leaseId: grace,
+    answers: {
+      pets: 'Dog, beagle, Biscuit, 4 years old, 24 pounds',
+      petDeposit: '300',
+      petFee: '0',
+      petRent: '25',
+    },
+    emails: { 'Grace Lindgren': 'grace@example.com' },
+  });
+  await signByLink(links[0]?.link ?? '', { name: 'Grace Lindgren', strokes: GRACE }, 1);
 }
 
 async function fillHouseBook({ day, landlord }: Stage, { properties, units }: Homes): Promise<void> {

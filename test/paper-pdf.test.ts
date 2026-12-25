@@ -1,4 +1,4 @@
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFDocument, PDFRawStream } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import bold from '../public/fonts/HankenGrotesk-Bold.ttf?inline';
 import regular from '../public/fonts/HankenGrotesk-Regular.ttf?inline';
@@ -15,6 +15,16 @@ const fonts: PaperFonts = { regular: bytesOf(regular), bold: bytesOf(bold), titl
 const paper = (...blocks: Paper['blocks']): Paper => ({ title: 'Lease renewal', blocks });
 const pagesOf = async (one: Paper) => (await PDFDocument.load(await paperPdf(one, fonts))).getPageCount();
 const LONG = 'Tenant looks after the home and tells Landlord about a leak right away. '.repeat(9);
+
+/** How many straight lines the pages have, a drawn signature being many short ones. */
+async function linesIn(file: Uint8Array): Promise<number> {
+  const pdf = await PDFDocument.load(file);
+  const drawings = pdf.context
+    .enumerateIndirectObjects()
+    .flatMap(([, object]) => (object instanceof PDFRawStream ? [decodePDFRawStream(object).decode()] : []))
+    .map((bytes) => new TextDecoder('latin1').decode(bytes));
+  return drawings.join('\n').match(/^[\d.-]+ [\d.-]+ l$/gm)?.length ?? 0;
+}
 
 describe('a paper as a PDF', () => {
   it('is on US Letter, with its title', async () => {
@@ -50,6 +60,15 @@ describe('a paper as a PDF', () => {
       rows: [['Kitchen', LONG.repeat(4), '']],
     };
     expect(await pagesOf(paper(table))).toBe(3);
+  });
+
+  it('draws a signature the way somebody drew it', async () => {
+    const lines = paper({ kind: 'signatures', people: [{ name: 'Dana Ruiz', role: 'Tenant' }] });
+    const dana = { name: 'Dana Ruiz', role: 'Tenant', typedName: 'Dana Ruiz', signedOn: 'December 25, 2026' };
+    const strokes = [[10, 150, 300, 40, 600, 200, 900, 120]];
+    const drawn = await linesIn(await paperPdf(lines, fonts, [{ ...dana, strokes }]));
+    const typed = await linesIn(await paperPdf(lines, fonts, [{ ...dana, strokes: null }]));
+    expect(drawn - typed).toBe(3);
   });
 
   it('has room for a long name under its line', async () => {
