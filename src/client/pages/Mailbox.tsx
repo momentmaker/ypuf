@@ -22,7 +22,13 @@ import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } fro
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
-import { DoubtMark, OfferReading, ReadingNote, useReceiptReader } from '../ui/ReceiptReading.tsx';
+import {
+  DoubtMark,
+  OfferReading,
+  type Reader,
+  ReadingNote,
+  useReceiptReader,
+} from '../ui/ReceiptReading.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SplitPayment } from '../ui/SplitPayment.tsx';
@@ -150,7 +156,7 @@ export function MailboxPage() {
 function ReceiptsToFile({ cluster, title, today }: { cluster: Cluster; title: string; today: string }) {
   const clusterId = cluster.id;
   const waiting = { clusterId, kind: 'receipt', isUnfiled: true, limit: 100 };
-  const { data: files, reload: reloadFiles } = useRead('list_files', waiting);
+  const { data: files } = useRead('list_files', waiting);
   const { data: answer, reload: reloadReading } = useRead('get_receipt_reading');
   const { data: expenses } = useRead('list_expenses', { clusterId, limit: MOST_ROWS });
   const properties = usePropertyNames(clusterId);
@@ -159,11 +165,10 @@ function ReceiptsToFile({ cluster, title, today }: { cluster: Cluster; title: st
   const [start, setStart] = useState<Draft | null>(null);
   const [first] = files ?? [];
   const current = files?.find(({ id }) => id === chosen) ?? first;
-  const following = current && files?.[files.indexOf(current) + 1];
-  const reader = useReceiptReader(answer?.reading, current, following, () => {
-    reloadFiles();
-    reloadReading();
-  });
+  // Stays on this one when newer receipts come in, so that what is being typed isn't lost.
+  if (current && current.id !== chosen) setChosen(current.id);
+  const following = files?.find((file) => file !== current);
+  const reader = useReceiptReader(answer?.reading, current, following, reloadReading);
   if (!files || !current || !expenses || !properties || !homes) return null;
   return (
     <Section title={title} action={<p className="soft">{tx`${plural(files.length, 'receipt')} left`}</p>}>
@@ -219,13 +224,13 @@ interface FileReceiptProps {
   past: Expense[];
   today: string;
   reading: ReceiptReading | null | undefined;
-  reader: ReturnType<typeof useReceiptReader>;
+  reader: Reader;
   onFiled: (next: Draft) => void;
 }
 
 function FileReceipt(props: FileReceiptProps) {
   const { file, properties, homes, past, today, reading, reader, onFiled } = props;
-  const { read } = file;
+  const { read } = reader;
   const [start] = useState(props.start);
   const [draft, setDraft] = useState(start);
   const [isFilledIn, setFilledIn] = useState(false);
@@ -233,7 +238,7 @@ function FileReceipt(props: FileReceiptProps) {
     setFilledIn(true);
     setDraft(fillIn(draft, start, read, { past, homes }));
   }
-  const doubts: Doubts = read?.problem === null ? doubtsAbout(draft, start, read) : {};
+  const doubts: Doubts = read?.problem === null ? doubtsAbout(draft, start, read, homes) : {};
   const twin = findTwin(draft, past);
   /** Kept so that trying again after a lost connection does not add the expense twice. */
   const created = useRef<string | null>(null);
@@ -258,12 +263,7 @@ function FileReceipt(props: FileReceiptProps) {
     <div className="file-receipt">
       <Preview file={file} isReading={reader.isReading} />
       <form className="form" onSubmit={submit}>
-        <ReadingNote
-          read={read}
-          reader={reader}
-          reading={reading}
-          hasDoubts={Object.keys(doubts).length > 0}
-        />
+        <ReadingNote reader={reader} reading={reading} hasDoubts={Object.keys(doubts).length > 0} />
         <ExpenseInputs
           clusterId={file.clusterId}
           draft={draft}

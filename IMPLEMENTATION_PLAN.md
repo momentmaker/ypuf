@@ -90,10 +90,10 @@ Owner (2026-12-24): "are our receipts auto-recognized when scanning like how ../
 
 **How it works**
 
-- Off until each person says yes, because it sends their receipts to Anthropic. The question comes up once, in the mailbox, when there is a receipt. Settings has it for later.
+- Off until a person says yes, because it sends receipts to Anthropic. Whoever has the mailbox open has said yes, and a receipt that someone else added stays when that person said no. The question comes up once, in the mailbox, when there is a receipt. Settings has it for later.
 - What is sent: the file, today's date, and the same instructions for everyone. No names, no addresses, no list of rentals. The address on the receipt is compared with the owner's rentals in the browser.
 - Cloudflare Images shrinks a photo, turns it upright, and drops where it was taken. Its docs say it takes iPhone HEIC photos, too, which Claude doesn't. Not tried yet.
-- The receipt on the screen is read first, then the one after it. The result stays in `files.read_json`, so each one is only paid for once. It isn't exported, because the receipt says it better.
+- The receipt on the screen is read first, then the one after it. The result stays in `files.read_json`, so it isn't sent again. Two devices at the same moment can still pay twice. It isn't exported, because the receipt says it better.
 - For a store that always went on one tax line, that line wins. Otherwise it's what was bought. When the two disagree, the form says so.
 - 100 a month for each person, counted in one statement so that many at once can't get past it. An outage or a PDF that is too long doesn't count.
 - Agents can't use it, because they can look at the file themselves. They do see what it found.

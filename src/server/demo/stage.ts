@@ -2,6 +2,7 @@ import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
 import type { ReceiptRead } from '../../shared/receipt-reading.ts';
 import { execute } from '../execute.ts';
 import { receiveUpload } from '../files.ts';
+import { UNLIMITED } from '../settings.ts';
 import { receiveReport } from '../sticker.ts';
 import type { DemoBase } from './account.ts';
 import type { Place } from './copy.ts';
@@ -69,7 +70,8 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
     },
     async haveRead(fileId, read) {
       const actor = { userId, agentName: null, canWrite: true };
-      const ctx = { ...base, actor, readReceipt: async () => read };
+      const settings = { ...base.settings, receiptReadsPerMonth: UNLIMITED };
+      const ctx = { ...base, settings, actor, readReceipt: async () => read };
       await execute(ctx, 'set_receipt_reading', { isOn: true });
       await execute(ctx, 'read_receipt', { fileId });
     },

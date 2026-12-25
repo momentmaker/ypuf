@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReceiptRead, ReceiptReading } from '../../shared/receipt-reading.ts';
 import type { ListedFile } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
@@ -61,13 +61,30 @@ export function ReadingChoice() {
       {isOn && left !== null && perMonth !== null && (
         <p className="hint">{tx`${left} of ${plural(perMonth, 'receipt')} left this month.`}</p>
       )}
+      {isOn === false && (
+        <p className="hint">{t`The ones you add stay here, even if someone you share with has theirs read.`}</p>
+      )}
       <Problem error={answer.error} />
     </Section>
   );
 }
 
-interface Reader {
+/** Kept outside the page, so that leaving it and coming back doesn't send a receipt twice. */
+const underway = new Map<string, Promise<ReceiptRead>>();
+
+function readOnce(fileId: string): Promise<ReceiptRead> {
+  const known = underway.get(fileId);
+  if (known) return known;
+  const reading = op<ReceiptRead>('read_receipt', { fileId }).finally(() => underway.delete(fileId));
+  underway.set(fileId, reading);
+  return reading;
+}
+
+type Outcome = { read: ReceiptRead; error?: never } | { read?: never; error: ApiError };
+
+export interface Reader {
   isReading: boolean;
+  read: ReceiptRead | null;
   error: ApiError | undefined;
   tryAgain: () => void;
 }
@@ -77,49 +94,51 @@ export function useReceiptReader(
   reading: ReceiptReading | null | undefined,
   current: ListedFile | undefined,
   following: ListedFile | undefined,
-  onRead: () => void,
+  onSettled: () => void,
 ): Reader {
-  const [errors, setErrors] = useState<Record<string, ApiError>>({});
-  const started = useRef(new Set<string>());
-  const latestOnRead = useRef(onRead);
-  latestOnRead.current = onRead;
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const isOn = reading?.isOn === true && reading.left !== 0;
-  const isWaiting = (file: ListedFile | undefined) => file?.read === null && !errors[file.id];
+  const isWaiting = (file: ListedFile | undefined) => file?.read === null && !outcomes[file.id];
   const nextId = isOn ? [current, following].find(isWaiting)?.id : undefined;
 
   useEffect(() => {
-    if (nextId === undefined || started.current.has(nextId)) return;
-    started.current.add(nextId);
-    op('read_receipt', { fileId: nextId }).then(
-      () => latestOnRead.current(),
-      (thrown) => {
-        setErrors((before) => ({ ...before, [nextId]: asApiError(thrown) }));
-        latestOnRead.current();
-      },
+    if (nextId === undefined) return;
+    let hasLeft = false;
+    const settle = (outcome: Outcome) => {
+      if (hasLeft) return;
+      setOutcomes((before) => ({ ...before, [nextId]: outcome }));
+      onSettled();
+    };
+    readOnce(nextId).then(
+      (read) => settle({ read }),
+      (thrown) => settle({ error: asApiError(thrown) }),
     );
-  }, [nextId]);
+    return () => {
+      hasLeft = true;
+    };
+  }, [nextId, onSettled]);
 
+  const outcome = current && outcomes[current.id];
   return {
     isReading: isOn && isWaiting(current),
-    error: current && errors[current.id],
-    tryAgain: () => {
-      if (!current) return;
-      started.current.delete(current.id);
-      setErrors(({ [current.id]: _, ...others }) => others);
-    },
+    read: current?.read ?? outcome?.read ?? null,
+    error: outcome?.error,
+    tryAgain: () => current && setOutcomes(({ [current.id]: _, ...others }) => others),
   };
 }
 
+/** Trying again can't change these. */
+const FINAL = ['limit_reached', 'forbidden'];
+
 interface ReadingNoteProps {
-  read: ReceiptRead | null;
   reader: Reader;
   reading: ReceiptReading | null | undefined;
   hasDoubts: boolean;
 }
 
 /** Says where the words in the form came from, or why there are none. */
-export function ReadingNote({ read, reader, reading, hasDoubts }: ReadingNoteProps) {
-  const { isReading, error, tryAgain } = reader;
+export function ReadingNote({ reader, reading, hasDoubts }: ReadingNoteProps) {
+  const { isReading, read, error, tryAgain } = reader;
   return (
     <div className="reading-note" role="status">
       {isReading && <p>{t`Reading the receipt…`}</p>}
@@ -127,7 +146,7 @@ export function ReadingNote({ read, reader, reading, hasDoubts }: ReadingNotePro
       {error && (
         <>
           <p>{error.message}</p>
-          {error.code !== 'limit_reached' && (
+          {!FINAL.includes(error.code) && (
             <button type="button" className="text-button" onClick={tryAgain}>{t`Try again`}</button>
           )}
         </>

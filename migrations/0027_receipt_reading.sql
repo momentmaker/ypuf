@@ -1,5 +1,5 @@
 -- What automatic reading made of a receipt, as JSON (ReceiptRead in src/shared/receipt-reading.ts). Kept with the file so
--- that each receipt is only sent out once. It only fills in a form, and the expense is what a person saves from there.
+-- that a receipt isn't sent out again. It only fills in a form, and the expense is what a person saves from there.
 ALTER TABLE files ADD COLUMN read_json TEXT;
 
 -- Whether a person lets ypuf send their receipts to be read, and how many were read in the month. No row means that they

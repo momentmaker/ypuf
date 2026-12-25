@@ -2,10 +2,10 @@ import { z } from 'zod';
 import type { ReceiptRead, ReceiptReading } from '../../shared/receipt-reading.ts';
 import type { AccountContext, ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import type { ContentType } from '../files.ts';
 import { accountChange, accountRead, clusterChange } from '../operation.ts';
 import { UNLIMITED } from '../settings.ts';
 import { id } from './fields.ts';
-import { findFile } from './files.ts';
 import { clusterOf } from './sql.ts';
 
 const monthOf = (now: Date): string => now.toISOString().slice(0, 7);
@@ -49,11 +49,36 @@ async function giveBack({ db, actor, now }: AccountContext): Promise<void> {
     .run();
 }
 
+interface ReceiptFile {
+  kind: string;
+  contentType: ContentType;
+  readJson: string | null;
+  /** What whoever added it answered. Null when they haven't. */
+  theirAnswer: number | null;
+}
+
+async function findReceipt({ db, clusterId }: ClusterContext, fileId: string): Promise<ReceiptFile> {
+  const file = await db
+    .prepare(
+      `SELECT f.kind, f.content_type AS contentType, f.read_json AS readJson, r.is_on AS theirAnswer
+       FROM files f LEFT JOIN receipt_reading r ON r.user_id = f.account_id
+       WHERE f.id = ? AND f.cluster_id = ?`,
+    )
+    .bind(fileId, clusterId)
+    .first<ReceiptFile>();
+  if (!file) throw notFound('file');
+  if (file.kind !== 'receipt') throw new AppError('invalid_input', 'ypuf only reads receipts.');
+  return file;
+}
+
 async function read(ctx: ClusterContext, fileId: string): Promise<ReceiptRead> {
   const { readReceipt } = ctx;
   if (!readReceipt) throw new AppError('unavailable', 'This ypuf isn’t set up to read receipts.');
-  const { kind, contentType } = await findFile(ctx, fileId);
-  if (kind !== 'receipt') throw new AppError('invalid_input', 'ypuf only reads receipts.');
+  const { contentType, readJson, theirAnswer } = await findReceipt(ctx, fileId);
+  if (readJson !== null) return JSON.parse(readJson) as ReceiptRead;
+  if (theirAnswer === 0) {
+    throw new AppError('forbidden', 'Whoever added this receipt doesn’t want it read. You can type it in.');
+  }
   const stored = await ctx.files.get(fileId);
   if (!stored) throw new Error(`File ${fileId} is in the database but not in storage`);
 

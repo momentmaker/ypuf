@@ -89,6 +89,12 @@ const nothing = (problem: ReceiptRead['problem']): ReceiptRead => ({
 
 const toBase64 = (bytes: ArrayBuffer): string => Buffer.from(bytes).toString('base64');
 
+/** Too big, not a picture, or of a kind it doesn't know. Any other trouble is Cloudflare's own, and passes. */
+const BROKEN_PHOTO = new Set([9402, 9412, 9413, 9520, 9523]);
+
+const isBrokenPhoto = (error: unknown): boolean =>
+  error instanceof Error && 'code' in error && BROKEN_PHOTO.has(Number(error.code));
+
 async function shrink(images: ImagesBinding, { bytes }: Receipt): Promise<string> {
   const photo = new Blob([bytes]).stream();
   const smaller = await images
@@ -118,16 +124,10 @@ export async function readReceipt(
 ): Promise<ReceiptRead> {
   const isPdf = receipt.contentType === 'application/pdf';
   if (isPdf && receipt.bytes.byteLength > MAX_PDF_BYTES) return nothing('too_long');
-  const messages: Anthropic.MessageParam[] = [
-    {
-      role: 'user',
-      content: [
-        await fileBlock(images, receipt),
-        { type: 'text', text: `Today is ${receipt.today}. Read this receipt.` },
-      ],
-    },
-  ];
   try {
+    const file = await fileBlock(images, receipt);
+    const request = { type: 'text', text: `Today is ${receipt.today}. Read this receipt.` } as const;
+    const messages: Anthropic.MessageParam[] = [{ role: 'user', content: [file, request] }];
     if (isPdf) {
       const question = { model: MODEL, system: INSTRUCTIONS, messages };
       const { input_tokens: tokens } = await claude.messages.countTokens(question);
@@ -144,10 +144,9 @@ export async function readReceipt(
       ? toRead(answer, receipt.today)
       : nothing('unreadable');
   } catch (error) {
-    const isBroken = isPdf && error instanceof Anthropic.BadRequestError;
     const isUselessAnswer =
       error instanceof Anthropic.AnthropicError && !(error instanceof Anthropic.APIError);
-    if (isBroken || isUselessAnswer) return nothing('unreadable');
+    if (isBrokenPhoto(error) || isUselessAnswer) return nothing('unreadable');
     throw error;
   }
 }

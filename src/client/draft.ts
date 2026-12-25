@@ -30,6 +30,8 @@ export interface Draft extends Purpose {
   depreciatesAs: AssetKind;
   /** The name came from the vendor, so a different vendor may change it. */
   isNameGuessed: boolean;
+  /** The tax line that the receipt looks like, for when nothing else says. */
+  looksLike: CategoryId | '';
 }
 
 export function emptyDraft(spentOn: string, propertyId: string): Draft {
@@ -45,6 +47,7 @@ export function emptyDraft(spentOn: string, propertyId: string): Draft {
     depreciatesAs: 'building',
     isCategoryGuessed: true,
     isNameGuessed: true,
+    looksLike: '',
   };
 }
 
@@ -61,6 +64,7 @@ export function draftOf(expense: Expense): Draft {
     depreciatesAs: expense.depreciatesAs ?? 'building',
     isCategoryGuessed: false,
     isNameGuessed: false,
+    looksLike: '',
   };
 }
 
@@ -84,7 +88,7 @@ export function typeVendor(draft: Draft, vendor: string, past: Expense[]): Draft
     ...draft,
     vendor,
     name: last?.name ?? '',
-    category: draft.isCategoryGuessed ? (last?.category ?? '') : draft.category,
+    category: draft.isCategoryGuessed ? (last?.category ?? draft.looksLike) : draft.category,
   };
 }
 
@@ -102,7 +106,7 @@ export function typeName<Typed extends Purpose>(
 }
 
 export function typeDraftName(draft: Draft, name: string, names: ExpenseName[], past: Expense[]): Draft {
-  const usual = lastPaidTo(draft.vendor, past)?.category;
+  const usual = lastPaidTo(draft.vendor, past)?.category ?? draft.looksLike;
   return { ...typeName(draft, name, names, usual), isNameGuessed: name.trim() === '' };
 }
 

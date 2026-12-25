@@ -4,6 +4,7 @@ import type { Receipt } from '../src/server/receipt-reader.ts';
 import type { ReceiptRead } from '../src/shared/receipt-reading.ts';
 import { JPEG } from './samples.ts';
 import {
+  addMember,
   asAgent,
   asPerson,
   createUser,
@@ -17,9 +18,9 @@ import {
 const NEXT_MONTH = new Date('2027-01-02T18:00:00.000Z');
 const TWO_A_MONTH = { RECEIPT_READS_PER_MONTH: '2' } as never;
 
-async function addReceipt({ id, clusterId, ...user }: TestUser, kind = 'receipt'): Promise<string> {
-  const call = asPerson({ id, clusterId, ...user });
-  const { uploadUrl } = await call('create_upload', { clusterId, kind, name: 'IMG_1.jpg' });
+async function addReceipt(user: TestUser, kind = 'receipt'): Promise<string> {
+  const { clusterId } = user;
+  const { uploadUrl } = await asPerson(user)('create_upload', { clusterId, kind, name: 'IMG_1.jpg' });
   return (await sendFile(uploadUrl, JPEG)).id;
 }
 
@@ -87,6 +88,35 @@ describe('having a receipt read', () => {
     ]);
   });
 
+  it('doesn’t send it again', async () => {
+    // #given
+    const { sam, call, fileId } = await setUp();
+    await call('read_receipt', { fileId });
+    // #when
+    const again = await asPerson(sam, { tools: { readReceipt: outage } })('read_receipt', { fileId });
+    // #then
+    expect([again, (await call('get_receipt_reading')).reading.left]).toEqual([PAINT_READ, 99]);
+  });
+
+  describe('that somebody else added', () => {
+    const share = async (answer: boolean | null) => {
+      const { sam } = await setUp();
+      const bo = await createUser('Bo');
+      await addMember(sam.clusterId, bo, 'manager');
+      if (answer !== null) await asPerson(bo)('set_receipt_reading', { isOn: answer });
+      const fileId = await addReceipt({ ...bo, clusterId: sam.clusterId });
+      return errorCode(asPerson(sam)('read_receipt', { fileId }));
+    };
+
+    it('isn’t sent when they said no', async () => {
+      expect(await share(false)).toBe('forbidden');
+    });
+
+    it.each([true, null])('is sent when their answer is %s', async (answer) => {
+      expect(await share(answer)).toBe('no error');
+    });
+  });
+
   it('adds no expense', async () => {
     const { sam, call, fileId } = await setUp();
     await call('read_receipt', { fileId });
@@ -134,7 +164,8 @@ describe('the monthly limit', () => {
   it('holds when many are read at once', async () => {
     const { sam, fileId } = await setUp();
     const call = asPerson(sam, { vars: TWO_A_MONTH });
-    const codes = await Promise.all([1, 2, 3, 4].map(() => errorCode(call('read_receipt', { fileId }))));
+    const files = [fileId, ...(await Promise.all([1, 2, 3].map(() => addReceipt(sam))))];
+    const codes = await Promise.all(files.map((one) => errorCode(call('read_receipt', { fileId: one }))));
     expect(codes.filter((code) => code === 'limit_reached')).toHaveLength(2);
   });
 

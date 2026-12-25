@@ -1181,6 +1181,8 @@ export const zh: Dictionary = {
     'Read my receipts and fill in the form': '读我的收据，并填好表格',
     'Each receipt in your mailbox goes to Claude, an AI made by Anthropic, which doesn’t train on it. You look over what it found before it counts.':
       '信箱里的每张收据会发给 Claude，Anthropic 做的 AI。Anthropic 不会拿它来训练。读出来的内容你看过才算数。',
+    'The ones you add stay here, even if someone you share with has theirs read.':
+      '你添加的收据会留在这里，就算跟你共享的人打开了读收据。',
     '{0} of {1} left this month.': '这个月还能读 {0} 张，一共 {1}。',
     'Reading the receipt…': '正在读这张收据…',
     'ypuf has read all the receipts it can for you this month. It goes on next month.':
@@ -1275,8 +1277,8 @@ export const zh: Dictionary = {
     '{0} once you connect it. What it reads goes to the company that makes it, and their privacy policy covers it from there. Settings cuts it off at once.':
       '{0}在你连接之后。它读到的内容会传到开发它的公司，之后就按那家公司的隐私政策处理。在设置里可以马上断开。',
     'Anthropic,': 'Anthropic，',
-    '{0} if you let ypuf read your receipts. Its AI, Claude, gets a copy of each receipt in your mailbox and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until you turn it on.':
-      '{0}前提是你让 ypuf 读你的收据。它的 AI Claude 会收到信箱里每张收据的副本和当天的日期。照片里不带拍摄地点。Anthropic 不得拿它来训练，通常会在 30 天内删除。你打开之前，它一直是关着的。',
+    '{0} if you let ypuf read receipts, or someone you share your rentals with does. Its AI, Claude, gets a copy of each receipt in the mailbox and today’s date. A photo goes without where it was taken. Anthropic may not train on it, and usually deletes it within 30 days. It’s off until one of you turns it on. If you say no, the ones you add are never sent.':
+      '{0}前提是你或跟你共享出租房的人让 ypuf 读收据。它的 AI Claude 会收到信箱里每张收据的副本和当天的日期。照片里不带拍摄地点。Anthropic 不得拿它来训练，通常会在 30 天内删除。你们当中有人打开之前，它一直是关着的。如果你选了不用，你添加的收据绝不会发出去。',
     'Your AI,': '你的 AI，',
     '{0} if you set up backups.': '{0}如果你设置了备份。',
     'Your own storage,': '你自己的存储，',
@@ -2616,6 +2618,8 @@ export const zh: Dictionary = {
       '这个月能帮你读的收据已经读完了，下个月接着读。',
     'This ypuf isn’t set up to read receipts.': '这个 ypuf 还没有设置读收据。',
     'ypuf only reads receipts.': 'ypuf 只读收据。',
+    'Whoever added this receipt doesn’t want it read. You can type it in.':
+      '添加这张收据的人不想让它被读。你可以自己填。',
     'ypuf can’t read receipts right now. You can type this one in.':
       'ypuf 现在读不了收据。这一张你可以自己填。',
     'The lease ends before it starts.': '租约的结束日期早于开始日期。',

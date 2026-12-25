@@ -78,7 +78,7 @@ export function fileIfAny(ctx: ClusterContext, fileId: string): Promise<FileRow 
     .first<FileRow>();
 }
 
-export async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
+async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
   const row = await fileIfAny(ctx, fileId);
   if (!row) throw notFound('file');
   return row;

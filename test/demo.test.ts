@@ -5,6 +5,7 @@ import { type MadeUpHome, madeUpSql } from '../scripts/counties/made-up.ts';
 import type { DemoBase } from '../src/server/demo/account.ts';
 import { removeOldGuests } from '../src/server/demo/guests.ts';
 import { refreshSample } from '../src/server/demo/sample.ts';
+import { openStage } from '../src/server/demo/stage.ts';
 import { firstDayOfBooks } from '../src/server/demo/year.ts';
 import { CLUSTER_TABLES } from '../src/server/export.ts';
 import { sweepDeletedFiles } from '../src/server/files.ts';
@@ -14,7 +15,7 @@ import type { TaxOverview } from '../src/shared/taxes.ts';
 import { connectAgent } from './agent.ts';
 import { browser, sentEmails } from './browser.ts';
 import { JPEG } from './samples.ts';
-import { contextFor } from './support.ts';
+import { contextFor, createUser, PAINT_READ } from './support.ts';
 
 const DEMO = { DEMO: 'on' } as const;
 const nobody = { userId: '', agentName: null, canWrite: false };
@@ -101,6 +102,19 @@ describe('a regular install', () => {
   it('lets nobody in without an email address', async () => {
     expect((await browser().postJson('/api/auth/sign-in/anonymous', {})).status).toBe(404);
   });
+});
+
+it('makes its sample even where no receipt may be read', async () => {
+  // #given
+  const { id: userId, clusterId } = await createUser();
+  const base = demoAt(new Date());
+  const settings = { ...base.settings, receiptReadsPerMonth: 0 };
+  const stage = openStage({ ...base, settings }, { userId, clusterId });
+  const fileId = await stage.addPicture('receipt-paint.jpg', 'receipt', 'Paint store', {});
+  // #when
+  await stage.haveRead(fileId, PAINT_READ);
+  // #then
+  expect(await stage.landlord()('list_files', { clusterId })).toMatchObject([{ read: PAINT_READ }]);
 });
 
 describe('a visitor', () => {

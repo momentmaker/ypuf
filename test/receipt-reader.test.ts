@@ -24,10 +24,17 @@ interface Setup {
   stopReason?: string;
   tokens?: number;
   status?: number;
+  photoError?: number;
 }
 
 /** Claude and Cloudflare Images, as far as reading a receipt goes. Keeps what each one was sent. */
-function setUp({ answer = PAINT, stopReason = 'end_turn', tokens = 1000, status = 200 }: Setup = {}) {
+function setUp({
+  answer = PAINT,
+  stopReason = 'end_turn',
+  tokens = 1000,
+  status = 200,
+  photoError,
+}: Setup = {}) {
   const requests: { path: string; body: Anthropic.MessageCreateParamsNonStreaming }[] = [];
   const shapes: unknown[] = [];
   const claude = new Anthropic({
@@ -57,6 +64,7 @@ function setUp({ answer = PAINT, stopReason = 'end_turn', tokens = 1000, status 
       return handle;
     },
     output: async (shape: unknown) => {
+      if (photoError) throw Object.assign(new Error('No'), { code: photoError });
       shapes.push(shape);
       return { response: () => new Response(SHRUNK) };
     },
@@ -177,9 +185,17 @@ describe('what can’t be read', () => {
     expect([problem, requests]).toEqual(['too_long', []]);
   });
 
-  it('is a PDF that Claude can’t open', async () => {
-    const { read } = setUp({ status: 400 });
-    expect(await read(PDF, 'application/pdf')).toMatchObject({ problem: 'unreadable' });
+  it('is a photo that Cloudflare can’t open', async () => {
+    const { read, requests } = setUp({ photoError: 9412 });
+    expect([(await read()).problem, requests]).toEqual(['unreadable', []]);
+  });
+
+  it('is not a photo that met Cloudflare’s own limit, so it can be tried again', async () => {
+    await expect(setUp({ photoError: 9422 }).read()).rejects.toMatchObject({ code: 9422 });
+  });
+
+  it('is not a PDF that met a 400, which can also mean that the money ran out', async () => {
+    await expect(setUp({ status: 400 }).read(PDF, 'application/pdf')).rejects.toThrow(Anthropic.APIError);
   });
 
   it.each([401, 402, 429, 500, 529])(
