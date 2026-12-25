@@ -1,5 +1,6 @@
 import { readAmount } from '../format.ts';
-import { writeIn } from '../translate.ts';
+import { AMOUNT_PATTERN } from '../money.ts';
+import { t, writeIn } from '../translate.ts';
 import { APPLICATION, RENTAL_HISTORY } from './before.ts';
 import { LEASE } from './lease.ts';
 import type { Answers, Paper, PaperFacts, PaperForm, PaperId, Question } from './paper.ts';
@@ -32,24 +33,39 @@ export const PAPER_TERMS_VERSION = '2026-12-25';
 const isDay = (typed: string): boolean =>
   /^[12]\d{3}-\d\d-\d\d$/.test(typed) && new Date(`${typed}T00:00:00Z`).toJSON()?.slice(0, 10) === typed;
 
-/** Null when it isn't an answer to that. Then the paper has the usual one. */
-function readAnswer({ type, options }: Question, typed: string): string | null {
+/** Null when it isn't an answer to that. */
+function readAnswer(
+  { type, options, most = Number.POSITIVE_INFINITY }: Question,
+  typed: string,
+): string | null {
   const plain = typed.trim();
   if (type === 'choice') return options?.some(({ id }) => id === plain) ? plain : null;
   if (plain === '' || type === 'text' || type === 'long') return plain;
-  if (type === 'amount') return plain.startsWith('-') ? null : readAmount(plain);
   if (type === 'date') return isDay(plain) ? plain : null;
-  return /^\d{1,4}$/.test(plain) ? plain : null;
+  if (type === 'number') return /^\d{1,3}$/.test(plain) && Number(plain) <= most ? plain : null;
+  const amount = readAmount(plain);
+  return amount !== null && !amount.startsWith('-') && AMOUNT_PATTERN.test(amount) ? amount : null;
 }
 
-/** What somebody typed, on top of what ypuf knows. */
+/** What somebody typed, on top of what ypuf knows. Never an old answer in place of one that ypuf can't read. */
 export function answersFor(id: PaperId, facts: PaperFacts, typed: Answers): Answers {
   return Object.fromEntries(
     PAPERS[id].questions(facts).map((question) => {
       const answer = typed[question.id];
-      return [question.id, (answer === undefined ? null : readAnswer(question, answer)) ?? question.usual];
+      return [question.id, answer === undefined ? question.usual : (readAnswer(question, answer) ?? '')];
     }),
   );
+}
+
+export function problemsWith(id: PaperId, facts: PaperFacts, typed: Answers): string[] {
+  const { questions, problems } = PAPERS[id];
+  const unread = questions(facts).flatMap((question) => {
+    const answer = typed[question.id];
+    return answer === undefined || readAnswer(question, answer) !== null
+      ? []
+      : [t`ypuf can’t read “${answer}” under ${question.label}, so it isn’t on the paper.`];
+  });
+  return [...unread, ...(problems?.(answersFor(id, facts, typed)) ?? [])];
 }
 
 /** In English, whatever language the page is in, because it goes to tenants and courts. */

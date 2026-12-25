@@ -14,7 +14,7 @@ const FIXED = [
   '12-25',
   '12-26',
 ];
-/** The ones that federal offices make up for on Monday when they fall on a Sunday. */
+/** On a weekend, federal offices close on the Friday before or the Monday after instead. */
 const FEDERAL_FIXED = ['01-01', '06-19', '07-04', '11-11', '12-25'];
 
 const SUNDAY = 0;
@@ -32,10 +32,11 @@ const isThanksgiving = (date: string): boolean => isNth(date, '11', THURSDAY, 4)
 
 /** State and federal holidays in Texas. */
 export function isTexasHoliday(date: string): boolean {
-  const yesterday = daysAfter(date, -1);
+  const [yesterday, tomorrow] = [daysAfter(date, -1), daysAfter(date, 1)];
   return (
     FIXED.includes(date.slice(5)) ||
     (weekdayOf(yesterday) === SUNDAY && FEDERAL_FIXED.includes(yesterday.slice(5))) ||
+    (weekdayOf(tomorrow) === SATURDAY && FEDERAL_FIXED.includes(tomorrow.slice(5))) ||
     isNth(date, '01', MONDAY, 3) ||
     isNth(date, '02', MONDAY, 3) ||
     (weekdayOf(date) === MONDAY && date.slice(5, 7) === '05' && daysAfter(date, 7).slice(5, 7) === '06') ||

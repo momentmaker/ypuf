@@ -1,7 +1,7 @@
 import { longDate } from '../dates.ts';
 import { wholeAmount } from '../format.ts';
 import { t } from '../translate.ts';
-import { askAddress, askLandlord } from './common.ts';
+import { askAddress, askLandlord, isNone, landlordLine, landlordOf } from './common.ts';
 import { type Answers, orBlank, type PaperForm, texasLaw } from './paper.ts';
 
 const FAIR_HOUSING =
@@ -34,7 +34,7 @@ export const APPLICATION: PaperForm = {
     {
       id: 'fee',
       label: t`Application fee`,
-      hint: t`What checking someone costs you. Leave it empty for none.`,
+      hint: t`What checking someone costs you. 0 for none.`,
       type: 'amount',
       usual: '',
     },
@@ -92,7 +92,7 @@ export const APPLICATION: PaperForm = {
           kind: 'facts',
           rows: [
             ['The home', answers.address ?? ''],
-            ['Landlord', answers.landlord ?? ''],
+            ['Landlord', landlordLine(answers)],
           ],
         },
         { kind: 'text', text: `I look at these things for everyone who applies. ${FAIR_HOUSING}` },
@@ -114,7 +114,7 @@ export const APPLICATION: PaperForm = {
             ['Rent a month', money(answers.rent)],
             ['Deposit', money(answers.deposit)],
             ['Ready to move in on', day(answers.readyOn)],
-            ['Application fee', money(answers.fee) || 'None'],
+            ['Application fee', isNone(answers.fee) ? 'None' : money(answers.fee)],
             ['Send it to', answers.returnTo ?? ''],
           ],
         },
@@ -164,7 +164,7 @@ export const APPLICATION: PaperForm = {
         { kind: 'heading', text: 'Your okay' },
         {
           kind: 'text',
-          text: `What I wrote here is true and complete. ${orBlank(answers.landlord)} may check it. For that, my landlords and employers may answer questions about me, and a screening company may give a report on my credit, my rental history, and any criminal record. This is only for deciding on this application. It isn’t a lease, and nobody has promised me the home yet.`,
+          text: `What I wrote here is true and complete. ${landlordOf(answers)} may check it. For that, my landlords and employers may answer questions about me, and a screening company may give a report on my credit, my rental history, and any criminal record. This is only for deciding on this application. It isn’t a lease, and nobody has promised me the home yet.`,
         },
         { kind: 'signatures', people: [{ name: '', role: 'Applicant' }] },
       ],
@@ -224,7 +224,8 @@ export const RENTAL_HISTORY: PaperForm = {
       text: t`Look up who owns the place before you believe a landlord you only know from the application. The county’s website says so.`,
     },
   ],
-  write({ to, applicant, rented, landlord, replyTo, by }) {
+  write(answers) {
+    const { to, applicant, rented, replyTo, by } = answers;
     return {
       title: 'Rental history check',
       blocks: [
@@ -240,7 +241,7 @@ export const RENTAL_HISTORY: PaperForm = {
           kind: 'text',
           text: `${orBlank(applicant)} has applied to rent a home from me and gave your name as an earlier landlord. Could you answer these questions${by ? ` by ${longDate(by)}` : ''}? Please send them to ${orBlank(replyTo)}. Thank you.`,
         },
-        { kind: 'text', text: orBlank(landlord) },
+        { kind: 'text', text: landlordOf(answers) },
         { kind: 'facts', rows: ASKED.map((question) => [question, '']) },
         {
           kind: 'facts',
@@ -253,7 +254,7 @@ export const RENTAL_HISTORY: PaperForm = {
         { kind: 'heading', text: 'The applicant’s okay' },
         {
           kind: 'text',
-          text: `I’m okay with my earlier landlord answering these questions for ${orBlank(landlord)}, who uses the answers only to decide on my application.`,
+          text: `I’m okay with my earlier landlord answering these questions for ${landlordOf(answers)}, who uses the answers only to decide on my application.`,
         },
         { kind: 'signatures', people: [{ name: applicant?.trim() ?? '', role: 'Applicant' }] },
       ],

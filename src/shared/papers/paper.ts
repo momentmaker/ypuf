@@ -45,12 +45,16 @@ export interface Paper {
 export interface PaperFacts {
   today: string;
   /** Who rents it out: the owners on record, or else whoever asks. */
-  landlord: string;
+  landlords: string[];
+  /** Only who is on record. Empty when nobody is. */
+  owners: string[];
   landlordEmail: string;
   address: string;
   yearBuilt: number | null;
-  /** How many rentals are at the address. */
+  /** How many rentals at the address are in ypuf. */
   unitCount: number;
+  /** Up to four homes in the building. Null when ypuf can't tell, such as for a condo. */
+  isSmallBuilding: boolean | null;
   bedrooms: number | null;
   bathrooms: number | null;
   tenants: Tenant[];
@@ -77,6 +81,8 @@ export interface Question {
   hint?: string;
   type: 'text' | 'long' | 'date' | 'amount' | 'number' | 'choice';
   options?: { id: string; label: string }[];
+  /** For a number. */
+  most?: number;
   /** What it starts with. */
   usual: string;
 }
@@ -96,7 +102,7 @@ export interface PaperForm {
   questions: (facts: PaperFacts) => Question[];
   tips: Tip[];
   /** What in the answers goes past what the law allows, as far as ypuf can tell. */
-  problems?: (answers: Answers, facts: PaperFacts) => string[];
+  problems?: (answers: Answers) => string[];
   /** Always in English. */
   write: (answers: Answers, facts: PaperFacts) => Paper;
 }
@@ -108,7 +114,7 @@ export const orBlank = (value: string | undefined): string => value?.trim() || B
 /** "Dana Ruiz, Lee Park and Kim" as three names. */
 export const namesIn = (typed: string | undefined): string[] =>
   (typed ?? '')
-    .split(/\s*[,;\n]\s*|\s+and\s+|\s+&\s+/)
+    .split(/\s*[,;\n]\s*(?:and\s+|&\s*)?|\s+and\s+|\s+&\s+/i)
     .map((name) => name.trim())
     .filter(Boolean);
 

@@ -88,7 +88,10 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 - **Why it's allowed:** Government Code 81.101(c) says that offering forms isn't practicing law "if the products clearly and conspicuously state that the products are not a substitute for the advice of an attorney". That sentence is on every page and every printed sheet. Everyone also reads what the papers are once, and says so, before the first one (`paper_agreements`). New words there need a new `PAPER_TERMS_VERSION`, which asks everyone again.
 - **ypuf never states something for the owner.** The boxes about floods and lead start empty.
 - **What we left out on purpose:** Social Security numbers and dates of birth, a lien on what tenants own, and questions that fair housing law doesn't like. A lawyer can add the rest.
-- Nothing is saved. What somebody types stays in the tab. Saving comes with signing.
+- An empty answer is a line to write on, and only a 0 says that there is none. What ypuf can't read is left off the paper, and the page says so.
+- **A second reading against the law (2026-12-25)** found every notice that the law asks for, and nothing void. It did find traps, which are fixed: the 12% cap on late fees is 10% in a building with more than four homes, the deposit is due 30 days after they move out even when the new address comes later, and a payment that went to a fee must not look like unpaid rent.
+- **For the lawyer:** does the bold part about repairs say enough for 92.056(g)? Is the deposit deadline worded right when the new address comes late? Does the guaranty end where it should when the lease goes on from month to month?
+- Nothing is saved. What somebody types stays in the tab, and goes when they sign out. Saving comes with signing.
 - Only for rentals in Texas. Read the laws again each September, after a session of the legislature takes effect.
 
 ---

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { placeWords } from '../../shared/buildings.ts';
+import { placeWords, unitWords } from '../../shared/buildings.ts';
 import { localDate } from '../../shared/format.ts';
 import { firstNamesOf } from '../../shared/letters.ts';
-import { answersFor, PAPERS, writePaper } from '../../shared/papers/index.ts';
+import { PAPERS, problemsWith, writePaper } from '../../shared/papers/index.ts';
 import {
   type Answers,
   PAPER_IDS,
@@ -12,9 +12,12 @@ import {
   type Question,
   type Tip,
 } from '../../shared/papers/paper.ts';
+import type { Property } from '../../shared/records.ts';
 import { say, t } from '../../shared/translate.ts';
+import { useAccount } from '../account.tsx';
 import { useRead } from '../data.ts';
-import { nameOf, useHomes } from '../properties.ts';
+import { answersBefore, keepAnswers } from '../paper-answers.ts';
+import { nameOf } from '../properties.ts';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
@@ -41,14 +44,22 @@ export function PaperPage() {
   );
 }
 
-const PLACE_PARAMS = ['lease', 'property'];
+const PLACE_PARAMS = ['cluster', 'lease', 'property', 'unit'];
 
 function FillIn({ id, clusterId }: { id: PaperId; clusterId: string }) {
   const [params] = useSearchParams();
   const leaseId = params.get('lease') ?? undefined;
   const propertyId = params.get('property') ?? undefined;
+  const unitId = params.get('unit') ?? undefined;
   const today = localDate(new Date());
-  const { data, error } = useRead('write_paper', { clusterId, paper: id, leaseId, propertyId, today });
+  const { data, error } = useRead('write_paper', {
+    clusterId,
+    paper: id,
+    leaseId,
+    propertyId,
+    unitId,
+    today,
+  });
   const about = params.toString();
   return (
     <>
@@ -68,59 +79,61 @@ function FillIn({ id, clusterId }: { id: PaperId; clusterId: string }) {
 const sentAlong = (params: URLSearchParams): Answers =>
   Object.fromEntries([...params].filter(([name]) => !PLACE_PARAMS.includes(name)));
 
+interface Choice {
+  label: string;
+  about: Record<string, string>;
+}
+
+/** Each unit of a building is a rental of its own. */
+const rentalsAt = (property: Property): Choice[] =>
+  property.units.length === 0
+    ? [{ label: nameOf(property), about: { property: property.id } }]
+    : property.units.map((unit) => ({
+        label: `${nameOf(property)}, ${unitWords(unit.name)}`,
+        about: { property: property.id, unit: unit.id },
+      }));
+
+const choiceId = (about: Record<string, string>): string => about.lease ?? about.unit ?? about.property ?? '';
+
 /** Which lease or rental it's about. */
 function AboutSelect({ clusterId, today }: { clusterId: string; today: string }) {
   const [params, setParams] = useSearchParams();
   const { data: leases } = useRead('list_leases', { clusterId, today });
-  const { homes } = useHomes();
-  const places = homes?.filter((home) => home.clusterId === clusterId) ?? [];
-  const value = params.get('lease') ?? params.get('property') ?? '';
-  const choose = (chosen: string) => {
-    const next = new URLSearchParams(params);
-    for (const name of PLACE_PARAMS) next.delete(name);
-    if (leases?.some((lease) => lease.id === chosen)) next.set('lease', chosen);
-    else if (chosen !== '') next.set('property', chosen);
-    setParams(next, { replace: true });
+  const { data: properties } = useRead('list_properties', { clusterId });
+  const tenants = leases?.map(
+    (lease): Choice => ({
+      label: `${firstNamesOf(lease.tenants)}, ${placeWords(lease.place)}`,
+      about: { lease: lease.id },
+    }),
+  );
+  const groups = [
+    { label: t`Tenants`, choices: tenants ?? [] },
+    { label: t`Rentals`, choices: properties?.flatMap(rentalsAt) ?? [] },
+  ].filter(({ choices }) => choices.length > 0);
+  // What another page sent along was about the lease it came from, so it doesn't go to the next one.
+  const choose = (value: string) => {
+    const chosen = groups.flatMap(({ choices }) => choices).find(({ about }) => choiceId(about) === value);
+    setParams({ cluster: clusterId, ...chosen?.about }, { replace: true });
   };
   return (
     <select
       className="input"
       aria-label={t`Who and where`}
-      value={value}
+      value={choiceId(Object.fromEntries(params))}
       onChange={(event) => choose(event.target.value)}
     >
       <option value="">{t`An empty form`}</option>
-      {leases && leases.length > 0 && (
-        <optgroup label={t`Tenants`}>
-          {leases.map((lease) => (
-            <option key={lease.id} value={lease.id}>
-              {`${firstNamesOf(lease.tenants)}, ${placeWords(lease.place)}`}
+      {groups.map(({ label, choices }) => (
+        <optgroup key={label} label={label}>
+          {choices.map(({ label: words, about }) => (
+            <option key={choiceId(about)} value={choiceId(about)}>
+              {words}
             </option>
           ))}
         </optgroup>
-      )}
-      {places.length > 0 && (
-        <optgroup label={t`Rentals`}>
-          {places.map((home) => (
-            <option key={home.id} value={home.id}>
-              {nameOf(home)}
-            </option>
-          ))}
-        </optgroup>
-      )}
+      ))}
     </select>
   );
-}
-
-const storageKey = (id: PaperId, about: string) => `paper ${id} ${about}`;
-
-/** What was typed stays in this tab, so that a reload or a look at another page doesn't lose it. */
-function typedBefore(key: string): Answers {
-  try {
-    return JSON.parse(sessionStorage.getItem(key) ?? '{}') as Answers;
-  } catch {
-    return {};
-  }
 }
 
 interface DeskProps {
@@ -131,22 +144,22 @@ interface DeskProps {
 }
 
 function Desk({ id, about, facts, start }: DeskProps) {
-  const key = storageKey(id, about);
-  const [typed, setTyped] = useState<Answers>(() => ({ ...start, ...typedBefore(key) }));
+  const { user } = useAccount();
+  const key = `${user.id} ${id} ${about}`;
+  const [typed, setTyped] = useState<Answers>(() => ({ ...start, ...answersBefore(key) }));
   const sheet = useRef<HTMLElement>(null);
-  const { questions, problems, tips } = PAPERS[id];
+  const { questions, tips } = PAPERS[id];
   const type = (questionId: string, answer: string) => {
     const next = { ...typed, [questionId]: answer };
     setTyped(next);
-    sessionStorage.setItem(key, JSON.stringify(next));
+    keepAnswers(key, next);
   };
-  const found = problems?.(answersFor(id, facts, typed), facts) ?? [];
   return (
     <div className="desk">
       <div className="desk-form no-print">
         <Tips tips={tips} />
         <Section title={t`Fill it in`}>
-          <p className="hint">{t`What you leave empty becomes a line to write on. The paper is in English, whatever language you read this in.`}</p>
+          <p className="hint">{t`What you leave empty becomes a line to write on, and 0 means none. The paper is in English, whatever language you read this in.`}</p>
           <div className="desk-questions">
             {questions(facts).map((question) => (
               <Ask
@@ -167,7 +180,7 @@ function Desk({ id, about, facts, start }: DeskProps) {
           <CopyPaper from={sheet} />
         </div>
         <div role="status" className="no-print">
-          {found.map((problem) => (
+          {problemsWith(id, facts, typed).map((problem) => (
             <p key={problem} className="problem">
               {problem}
             </p>
@@ -237,11 +250,31 @@ function Ask({ question: { label, hint, type, options }, value, onType }: AskPro
 
 const SHOWN_FOR_MS = 2000;
 
+/** The styles don't go along into another program, so the lines to sign and write on do it by themselves. */
+const LINES: [selector: string, style: Partial<CSSStyleDeclaration>][] = [
+  ['.paper-facts td, .paper-room span', { borderBottom: '1px solid #999999' }],
+  ['.paper-room span', { display: 'block', height: '24px' }],
+  ['.paper-table :is(th, td)', { border: '1px solid #999999' }],
+  ['.paper-signatures td', { borderTop: '1px solid #000000' }],
+  ['.paper-signatures tr', { height: '48px' }],
+  ['.paper-signatures', { marginTop: '36px' }],
+  ['table', { width: '100%', borderCollapse: 'collapse' }],
+  ['.paper-page', { pageBreakBefore: 'always' }],
+];
+
+function richText(paper: HTMLElement): string {
+  const copy = paper.cloneNode(true) as HTMLElement;
+  for (const [selector, style] of LINES) {
+    for (const part of copy.querySelectorAll<HTMLElement>(selector)) Object.assign(part.style, style);
+  }
+  return copy.innerHTML;
+}
+
 const ENDS_A_LINE = 'h2, h3, p, li, tr, span';
 
 function plainText(paper: HTMLElement): string {
   return [...paper.querySelectorAll(ENDS_A_LINE)]
-    .map((line) => [...line.childNodes].map((part) => part.textContent).join(' '))
+    .map((line) => [...line.childNodes].map((part) => part.textContent || '______________').join(' '))
     .join('\n');
 }
 
@@ -254,7 +287,7 @@ function CopyPaper({ from }: { from: { current: HTMLElement | null } }) {
     try {
       const as = (type: string, words: string) => ({ [type]: new Blob([words], { type }) });
       await navigator.clipboard.write([
-        new ClipboardItem({ ...as('text/html', paper.innerHTML), ...as('text/plain', plainText(paper)) }),
+        new ClipboardItem({ ...as('text/html', richText(paper)), ...as('text/plain', plainText(paper)) }),
       ]);
       setState('copied');
       setTimeout(() => setState('ready'), SHOWN_FOR_MS);

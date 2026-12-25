@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answersFor, PAPERS, writePaper } from '../src/shared/papers/index.ts';
+import { answersFor, PAPERS, problemsWith, writePaper } from '../src/shared/papers/index.ts';
 import { type Block, namesIn, PAPER_IDS, type PaperFacts, type PaperId } from '../src/shared/papers/paper.ts';
 import { isTexasHoliday, lastDayOfNotice } from '../src/shared/papers/texas-days.ts';
 import { speak } from '../src/shared/translate.ts';
@@ -9,11 +9,13 @@ import { asAgent, asPerson, createUser, errorCode, leaseInput, propertyInput } f
 const TODAY = '2026-12-23';
 const FACTS: PaperFacts = {
   today: TODAY,
-  landlord: 'Rivera Rentals LLC',
+  landlords: ['Rivera Rentals LLC'],
+  owners: ['Rivera Rentals LLC'],
   landlordEmail: 'sam@example.com',
   address: '100 Test Creek Dr, Round Rock, TX 78664',
   yearBuilt: 1999,
   unitCount: 1,
+  isSmallBuilding: true,
   bedrooms: 3,
   bathrooms: 2,
   tenants: [{ name: 'Dana Ruiz', email: 'dana@example.com', phone: null }],
@@ -31,7 +33,8 @@ const FACTS: PaperFacts = {
 };
 const BLANK_FACTS: PaperFacts = {
   ...FACTS,
-  landlord: '',
+  landlords: [],
+  owners: [],
   landlordEmail: '',
   address: '',
   yearBuilt: null,
@@ -81,6 +84,7 @@ describe('how Texas counts the days of a notice', () => {
     ['a Tuesday, past Christmas and the weekend after it', '2026-12-22', '2026-12-28'],
     ['a Friday before Labor Day, past the holiday', '2027-09-03', '2027-09-07'],
     ['a Monday before Thanksgiving, past the Friday after it', '2027-11-22', '2027-11-29'],
+    ['a Tuesday, past a Juneteenth that offices keep on a Friday', '2027-06-15', '2027-06-21'],
   ])('starts the day after they get it on %s', (_, receivedOn, last) => {
     expect(lastDayOfNotice(receivedOn, 3)).toBe(last);
   });
@@ -139,11 +143,56 @@ describe('the lease', () => {
     expect(ticked).toEqual([]);
   });
 
-  it('says so when a late fee goes past what Texas counts as fair', () => {
-    const { problems } = PAPERS.lease;
-    const found = (lateFee: string, unitCount = 1) =>
-      problems?.({ rent: '1000.00', graceDays: '2', lateFee }, { ...FACTS, unitCount }).length;
-    expect([found('120.00'), found('120.01'), found('100.00', 5), found('100.01', 5)]).toEqual([0, 1, 0, 1]);
+  it.each([
+    ['in a small building', true, '120.00', '120.01'],
+    ['in a big one', false, '100.00', '100.01'],
+    ['when nobody knows how big it is', null, '100.00', '100.01'],
+  ])('says so when a late fee goes past what Texas counts as fair %s', (_, isSmallBuilding, fair, unfair) => {
+    const found = (lateFee: string) =>
+      problemsWith('lease', { ...FACTS, isSmallBuilding }, { rent: '1000', lateFee }).length;
+    expect([found(fair), found(unfair)]).toEqual([0, 1]);
+  });
+
+  it('says so when both sides pay for the same thing', () => {
+    expect(problemsWith('lease', FACTS, { landlordPays: 'Water and lawn care' })).toEqual([
+      'You and the tenants both pay for water. Take it out of one of the two.',
+    ]);
+  });
+
+  it('says so when it ends before it starts', () => {
+    expect(problemsWith('lease', FACTS, { startsOn: '2027-01-01', endsOn: '2026-12-31' })).toEqual([
+      'The last day has to come after the first.',
+    ]);
+  });
+
+  it('doesn’t take cash and refuse it at the same time', () => {
+    const words = wordsIn('lease', { payHow: 'cash or check' });
+    expect([/not in cash/.test(words), /gives a receipt for cash/.test(words)]).toEqual([false, true]);
+  });
+
+  it('has an address for notices for everyone who signs, and nobody else', () => {
+    const tenants = [
+      { name: 'Dana Ruiz', email: 'dana@example.com', phone: null },
+      { name: 'Lee Park', email: 'lee@example.com', phone: null },
+    ];
+    const rows = written('lease', { tenants: 'Dana Ruiz, Kim Andrews' }, { tenants }).flatMap((block) =>
+      block.kind === 'facts' ? block.rows.filter(([label]) => /^(Dana|Lee|Kim)/.test(label)) : [],
+    );
+    expect(rows).toEqual([
+      ['Dana Ruiz’s email', 'dana@example.com'],
+      ['Kim Andrews’s email', ''],
+    ]);
+  });
+
+  it('doesn’t say who owns the home when nobody is on record', () => {
+    const rows = written('lease', {}, { owners: [] }).flatMap((block) =>
+      block.kind === 'facts' ? block.rows : [],
+    );
+    expect(rows).toContainEqual(['Owner on the deed', '']);
+  });
+
+  it('never gives the deposit more time than the law does', () => {
+    expect(wordsIn('lease')).toContain('no later than 30 days after Tenant has moved out');
   });
 
   it('never waits less than two full days for a late fee', () => {
@@ -181,9 +230,25 @@ describe('a notice', () => {
     expect(wordsIn('vacate', { what: 'Two dogs since May.' })).not.toMatch(/you can stay/);
   });
 
+  it('gives as many days as the owner types', () => {
+    expect(wordsIn('vacate', { receivedOn: '2027-01-04', days: '120' })).toContain(
+      'by the end of May 4, 2027',
+    );
+  });
+
   it('says so when it gives fewer days than Texas does', () => {
-    const found = (days: string) => PAPERS.vacate.problems?.({ days }, FACTS).length;
-    expect([found('2'), found('3')]).toEqual([1, 0]);
+    const found = (days: string) => problemsWith('vacate', FACTS, { days }).length;
+    expect([found('0'), found('2'), found('3')]).toEqual([1, 1, 0]);
+  });
+});
+
+describe('a renewal', () => {
+  it.each([
+    ['2027-09-30', '2027-09-01'],
+    ['2027-01-10', ''],
+  ])('of a lease that ends %s never asks for signatures by a day that is gone', (endsOn, signBy) => {
+    const lease = FACTS.lease && { ...FACTS.lease, endsOn };
+    expect(answersFor('renewal', { ...FACTS, lease }, {}).signBy).toBe(signBy);
   });
 });
 
@@ -206,24 +271,55 @@ describe('every paper', () => {
     }
   });
 
-  it('keeps the usual answer when somebody types nonsense', () => {
-    const nonsense = {
-      rent: 'a lot',
-      deposit: '-5',
-      startsOn: '2027-02-31',
-      dueDay: '-1',
-      pets: 'dragon',
-      other: 'x',
-    };
-    expect(answersFor('lease', FACTS, nonsense)).toEqual(answersFor('lease', FACTS, {}));
+  it.each([
+    ['rent', '2,400/mo'],
+    ['rent', '1850000000'],
+    ['deposit', '-5'],
+    ['startsOn', '2027-02-31'],
+    ['dueDay', 'first'],
+    ['dueDay', '45'],
+  ])('leaves a line instead of an old answer, and says so, when it can’t read %s: %s', (question, typed) => {
+    const answers = { [question]: typed };
+    expect([
+      answersFor('lease', FACTS, answers)[question],
+      problemsWith('lease', FACTS, answers).length,
+    ]).toEqual(['', 1]);
   });
 
   it('reads an amount the way people type it', () => {
     expect(answersFor('lease', FACTS, { rent: '$2,400' }).rent).toBe('2400');
   });
 
-  it('splits the names of who signs', () => {
-    expect(namesIn('Dana Ruiz, Lee Park and Kim Andrews')).toEqual(['Dana Ruiz', 'Lee Park', 'Kim Andrews']);
+  it.each([
+    'Dana Ruiz, Lee Park and Kim Andrews',
+    'Dana Ruiz, Lee Park, and Kim Andrews',
+    'Dana Ruiz & Lee Park, & Kim Andrews',
+  ])('splits the names of who signs in %s', (typed) => {
+    expect(namesIn(typed)).toEqual(['Dana Ruiz', 'Lee Park', 'Kim Andrews']);
+  });
+
+  it('gives each landlord a line to sign, and leaves company names whole', () => {
+    const landlords = ['Oak and Elm Homes, LLC', 'Ana Rivera'];
+    const signed = written('pets', {}, { landlords }).find(({ kind }) => kind === 'signatures');
+    expect(signed).toMatchObject({
+      people: [
+        { name: 'Dana Ruiz', role: 'Tenant' },
+        { name: 'Oak and Elm Homes, LLC', role: 'Landlord' },
+        { name: 'Ana Rivera', role: 'Landlord' },
+      ],
+    });
+  });
+
+  it('never says that there is none when somebody only left it empty', () => {
+    const empty = (id: PaperId) =>
+      wordsIn(id, Object.fromEntries(PAPERS[id].questions(FACTS).map((question) => [question.id, ''])));
+    const words = PAPER_IDS.map(empty).join('\n');
+    expect(words).not.toMatch(/There is no (deposit|late fee|limit)|Nothing extra|^None$/m);
+  });
+
+  it('says that there is none for a 0', () => {
+    const words = wordsIn('lease', { deposit: '0', lateFee: '0', dailyFee: '0' });
+    expect(words).toMatch(/There is no late fee\.[\s\S]*There is no deposit\./);
   });
 });
 
@@ -285,6 +381,62 @@ describe('filling one in', () => {
     });
   });
 
+  it('counts what they paid for the rent first, so that a fee never looks like unpaid rent', async () => {
+    // #given
+    const { call, clusterId, propertyId, agree } = await setUp();
+    await agree();
+    const lease = leaseInput(propertyId, {
+      startsOn: '2026-12-01',
+      countFrom: '2026-12-01',
+      rent: '2000.00',
+    });
+    const { id: leaseId } = await call('create_lease', lease);
+    await call('add_charge', {
+      leaseId,
+      kind: 'charge',
+      on: '2026-12-01',
+      amount: '100.00',
+      note: 'Lost key',
+    });
+    await call('record_payment', { leaseId, paidOn: '2026-12-10', amount: '2000.00' });
+    // #when
+    const { facts } = await call('write_paper', { clusterId, paper: 'pay_or_vacate', leaseId, today: TODAY });
+    // #then
+    expect(facts.lease).toMatchObject({ unpaidRent: '0.00', unpaidSince: null });
+  });
+
+  it('doesn’t call rent late on the day it’s due', async () => {
+    // #given
+    const { call, clusterId, propertyId, agree } = await setUp();
+    await agree();
+    const lease = leaseInput(propertyId, { startsOn: '2026-12-01', countFrom: '2026-12-01' });
+    const { id: leaseId } = await call('create_lease', lease);
+    // #when
+    const about = { leaseId, today: '2026-12-01' };
+    const { facts } = await call('write_paper', { clusterId, paper: 'pay_or_vacate', ...about });
+    // #then
+    expect(facts.lease.unpaidRent).toBe('0.00');
+  });
+
+  it('is about one unit when they pick one', async () => {
+    // #given
+    const { call, clusterId, propertyId, agree } = await setUp();
+    await agree();
+    const { units } = await call('set_units', {
+      propertyId,
+      units: [{ name: 'A' }, { name: 'B', bedrooms: 2 }],
+    });
+    // #when
+    const about = { propertyId, unitId: units[1].id };
+    const { facts } = await call('write_paper', { clusterId, paper: 'lease', ...about });
+    // #then
+    expect(facts).toMatchObject({
+      address: '100 Test Creek Dr, Unit B, Round Rock, TX 78664',
+      bedrooms: 2,
+      unitCount: 2,
+    });
+  });
+
   it('names the owner on record as the landlord', async () => {
     // #given
     const { call, clusterId, propertyId, agree } = await setUp();
@@ -298,7 +450,7 @@ describe('filling one in', () => {
     // #when
     const { facts } = await call('write_paper', { clusterId, paper: 'lease', propertyId });
     // #then
-    expect(facts.landlord).toBe('Rivera Rentals LLC');
+    expect([facts.landlords, facts.owners]).toEqual([['Rivera Rentals LLC'], ['Rivera Rentals LLC']]);
   });
 
   it('is only for Texas', async () => {

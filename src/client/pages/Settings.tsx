@@ -8,6 +8,7 @@ import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { languageNow, switchLanguage } from '../language.ts';
 import { forgetMe } from '../me.ts';
+import { forgetAnswers } from '../paper-answers.ts';
 import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
@@ -57,6 +58,7 @@ function You({ isDemo }: { isDemo: boolean }) {
   const leave = useAction(async () => {
     await auth.signOut();
     forgetMe();
+    forgetAnswers();
     navigate('/sign-in', { replace: true });
     forgetEverything();
   });
@@ -348,6 +350,7 @@ function DeleteAccount() {
         onYes={async () => {
           await op('delete_account');
           forgetMe();
+          forgetAnswers();
           navigate('/sign-in', { replace: true });
           forgetEverything();
         }}

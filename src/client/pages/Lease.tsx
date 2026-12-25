@@ -248,7 +248,10 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
                 className="text-button"
                 to={`/leases/${lease.id}/rent`}
               >{t`What should the new rent be?`}</Link>
-              <Link className="text-button" to={`/papers?lease=${lease.id}`}>{t`Papers for this lease`}</Link>
+              <Link
+                className="text-button"
+                to={`/papers?cluster=${lease.clusterId}&lease=${lease.id}`}
+              >{t`Papers for this lease`}</Link>
               <button
                 type="button"
                 className="text-button"

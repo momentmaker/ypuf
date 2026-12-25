@@ -4,11 +4,17 @@ import { fromCents, toCents } from '../money.ts';
 import { STATE_RULES } from '../state-rules.ts';
 import { t } from '../translate.ts';
 import {
+  amountOrBlank,
   askSpecial,
+  askTerm,
   askWhoAndWhere,
+  datesProblem,
   FLOOD_QUESTIONS,
   FLOOD_TIP,
   floodNotice,
+  isNone,
+  landlordLine,
+  landlordOf,
   signedByBoth,
   special,
   tenantsOf,
@@ -17,6 +23,7 @@ import {
   type Answers,
   BLANK,
   type Block,
+  namesIn,
   orBlank,
   type PaperFacts,
   type PaperForm,
@@ -31,29 +38,24 @@ const EPA_BOOKLET = 'https://www.epa.gov/lead/protect-your-family-lead-your-home
 
 const mayHaveLead = ({ yearBuilt }: PaperFacts): boolean => yearBuilt === null || yearBuilt < LEAD_YEAR;
 
-const amountOr = (amount: string | undefined): string => (amount?.trim() ? wholeAmount(amount) : `$${BLANK}`);
-
-const isMoney = (amount: string | undefined): amount is string =>
-  Boolean(amount?.trim()) && toCents(amount ?? '0') > 0;
-
-/** The share of the rent that Texas counts as a reasonable late fee without any proof. */
-const mostPercent = ({ unitCount }: PaperFacts): number => {
+/** The share of the rent that Texas counts as a fair late fee without any proof. The lower one when nobody is sure. */
+const mostPercent = ({ building }: Answers): number => {
   const { smallPercent, bigPercent } = STATE_RULES.TX?.lateFee ?? { smallPercent: 0, bigPercent: 0 };
-  return unitCount > 4 ? bigPercent : smallPercent;
+  return building === 'small' ? smallPercent : bigPercent;
 };
 
 const usualFee = (rent: string): string =>
   fromCents(Math.round((toCents(rent) * USUAL_FEE_PERCENT) / 100 / 500) * 500);
 
 function questions(facts: PaperFacts): Question[] {
-  const { lease, landlordEmail, unitCount } = facts;
+  const { lease, landlordEmail, owners, unitCount } = facts;
   return [
     ...askWhoAndWhere(facts),
     { id: 'startsOn', label: t`First day`, type: 'date', usual: lease?.startsOn ?? '' },
+    askTerm(facts),
     {
       id: 'endsOn',
       label: t`Last day`,
-      hint: t`Leave it empty for month to month.`,
       type: 'date',
       usual: lease?.endsOn ?? '',
     },
@@ -72,12 +74,13 @@ function questions(facts: PaperFacts): Question[] {
       id: 'dueDay',
       label: t`Day of the month it’s due`,
       type: 'number',
+      most: 31,
       usual: lease ? String(lease.dueDay) : '1',
     },
     {
       id: 'payHow',
       label: t`How they pay`,
-      hint: t`Something that leaves a record. Without this line, you’d have to take cash.`,
+      hint: t`Ways that leave a record. You have to take cash unless the lease says otherwise.`,
       type: 'text',
       usual: 'check, money order, or bank transfer',
     },
@@ -87,21 +90,34 @@ function questions(facts: PaperFacts): Question[] {
       label: t`Full days late before a fee`,
       hint: t`At least 2 in Texas`,
       type: 'number',
+      most: 31,
       usual: String(Math.max(FEWEST_GRACE_DAYS, lease?.graceDays ?? FEWEST_GRACE_DAYS)),
     },
     {
       id: 'lateFee',
       label: t`Late fee`,
-      hint: t`Texas counts up to ${mostPercent(facts)}% of the rent as fair, with the daily fees in it.`,
+      hint: t`Texas counts up to 12% of the rent as fair, or 10% in a building with 5 homes or more. 0 for none.`,
       type: 'amount',
       usual: lease ? usualFee(lease.rent) : '',
     },
     {
       id: 'dailyFee',
       label: t`And for each day after that`,
-      hint: t`Leave it empty for none.`,
+      hint: t`0 for none`,
       type: 'amount',
-      usual: '',
+      usual: '0',
+    },
+    {
+      id: 'building',
+      label: t`Homes in the building`,
+      hint: t`It sets the most for a late fee.`,
+      type: 'choice',
+      options: [
+        { id: '', label: t`I’m not sure` },
+        { id: 'small', label: t`1 to 4` },
+        { id: 'big', label: t`5 or more` },
+      ],
+      usual: facts.isSmallBuilding === null ? '' : facts.isSmallBuilding ? 'small' : 'big',
     },
     { id: 'deposit', label: t`Deposit`, type: 'amount', usual: lease?.deposit ?? '' },
     {
@@ -173,6 +189,13 @@ function questions(facts: PaperFacts): Question[] {
       usual: 'suggested',
     },
     {
+      id: 'owner',
+      label: t`Owner on the deed`,
+      hint: t`Texas tenants have a right to know.`,
+      type: 'text',
+      usual: owners.join(' and '),
+    },
+    {
       id: 'landlordAddress',
       label: t`Your address for mail`,
       hint: t`Texas tenants have a right to it.`,
@@ -232,21 +255,25 @@ const LEAD_QUESTIONS = (): Question[] => [
   },
 ];
 
-function problems(answers: Answers, facts: PaperFacts): string[] {
-  const found: string[] = [];
-  const percent = mostPercent(facts);
-  if (isMoney(answers.lateFee) && isMoney(answers.rent)) {
-    const most = Math.floor((toCents(answers.rent) * percent) / 100);
-    if (toCents(answers.lateFee) > most) {
-      found.push(
-        t`That late fee is more than ${percent}% of the rent, which is ${wholeAmount(fromCents(most))}. If a court finds it unfair, you’d owe them $100, three times the fee, and their lawyer.`,
-      );
-    }
-  }
-  if (Number(answers.graceDays) < FEWEST_GRACE_DAYS) {
-    found.push(t`In Texas, a late fee has to wait until the rent is 2 full days late.`);
-  }
-  return found;
+const billsIn = (typed: string | undefined): string[] => namesIn(typed).map((bill) => bill.toLowerCase());
+
+function problems(answers: Answers): string[] {
+  const { rent, lateFee, graceDays, tenantPays, landlordPays } = answers;
+  const percent = mostPercent(answers);
+  const most = Math.floor((toCents(rent || '0') * percent) / 100);
+  const both = billsIn(landlordPays).filter((bill) => billsIn(tenantPays).includes(bill));
+  return [
+    ...datesProblem(answers),
+    ...(rent && lateFee && toCents(lateFee) > most
+      ? [
+          t`That late fee is more than ${percent}% of the rent, which is ${wholeAmount(fromCents(most))}. If a court finds it unfair, you’d owe them $100, three times the fee, and their lawyer.`,
+        ]
+      : []),
+    ...(graceDays !== '' && Number(graceDays) < FEWEST_GRACE_DAYS
+      ? [t`In Texas, a late fee has to wait until the rent is 2 full days late.`]
+      : []),
+    ...both.map((bill) => t`You and the tenants both pay for ${bill}. Take it out of one of the two.`),
+  ];
 }
 
 /** Numbers the parts by itself, so that one can be left out. */
@@ -264,80 +291,82 @@ const list = (...items: (string | false)[]): Block => ({
   items: items.filter((item) => item !== false),
 });
 
-function term({ startsOn, endsOn, after }: Answers): Block[] {
+function term({ startsOn, endsOn, term: length, after }: Answers): Block[] {
   const start = startsOn ? longDate(startsOn) : BLANK;
   const monthly =
     'Either side can end it with at least one month’s notice in writing. Rent is then due up to the day it ends.';
+  const notReady = text(
+    'If Tenant can’t move in on the first day because the home isn’t ready, no rent is due for the days before it is. If that takes more than 7 days, Tenant may cancel this lease and get back everything paid.',
+  );
+  if (length === 'monthly') {
+    return [text(`The lease starts on ${start} and goes on from month to month. ${monthly}`), notReady];
+  }
   return [
+    text(`The lease starts on ${start} and ends on ${endsOn ? longDate(endsOn) : BLANK}.`),
     text(
-      endsOn
-        ? `The lease starts on ${start} and ends on ${longDate(endsOn)}.`
-        : `The lease starts on ${start} and goes on from month to month. ${monthly}`,
+      after === 'over'
+        ? 'It ends that day without a notice from anyone. If Tenant wants to stay longer, both sides sign a new term first.'
+        : `After that day it goes on from month to month, and everything else in it stays the same. ${monthly} If either side wants it to end on the last day itself, they say so in writing at least one month ahead.`,
     ),
-    ...(endsOn
-      ? [
-          text(
-            after === 'over'
-              ? 'It ends that day without a notice from anyone. If Tenant wants to stay longer, both sides sign a new term first.'
-              : `After that day it goes on from month to month, and everything else in it stays the same. ${monthly} If either side wants it to end on the last day itself, they say so in writing at least one month ahead.`,
-          ),
-        ]
-      : []),
-    text(
-      'If Tenant can’t move in on the first day because the home isn’t ready, no rent is due for the days before it is. If that takes more than 7 days, Tenant may cancel this lease and get back everything paid.',
-    ),
+    notReady,
   ];
 }
 
-function rentParts(answers: Answers, facts: PaperFacts): { title: string; blocks: Block[] }[] {
-  const { rent, dueDay, payHow, payTo, graceDays, lateFee, dailyFee, deposit } = answers;
-  const day = Number(dueDay) >= 1 ? ordinal(Number(dueDay)) : BLANK;
+function payingBy({ payHow, payTo }: Answers): Block {
+  const how = /\bcash\b/i.test(payHow ?? '')
+    ? `Tenant pays by ${orBlank(payHow)}. Landlord gives a receipt for cash each time.`
+    : `Tenant pays by ${orBlank(payHow)}, so that there is always a record, and not in cash.`;
+  return text(`${how} Payments go to ${orBlank(payTo)}.`);
+}
+
+function lateFees(answers: Answers): Block {
+  const { graceDays, lateFee, dailyFee } = answers;
   const grace = Math.max(FEWEST_GRACE_DAYS, Number(graceDays) || FEWEST_GRACE_DAYS);
   const fees = [
-    isMoney(lateFee) && `a late fee of ${wholeAmount(lateFee)}`,
-    isMoney(dailyFee) &&
-      `a late fee of ${wholeAmount(dailyFee)} for each day after that until the rent is paid`,
+    !isNone(lateFee) && `a late fee of ${amountOrBlank(lateFee)}`,
+    !isNone(dailyFee) &&
+      `a late fee of ${amountOrBlank(dailyFee)} for each day after that until the rent is paid`,
   ].filter((fee) => fee !== false);
+  if (fees.length === 0) return text('There is no late fee.');
+  return text(
+    `If any part of the rent is still unpaid ${grace} full days after the day it was due, Tenant pays ${fees.join(', and ')}. All late fees for one month together never come to more than ${mostPercent(answers)}% of that month’s rent.`,
+  );
+}
+
+function rentParts(answers: Answers): { title: string; blocks: Block[] }[] {
+  const { rent, dueDay, deposit } = answers;
   return [
     {
       title: 'Rent',
       blocks: [
         text(
-          `Rent is ${amountOr(rent)} a month. It is due on the ${day} of each month. If the first or last month isn’t a whole one, Tenant pays for the days in it.`,
+          `Rent is ${amountOrBlank(rent)} a month. It is due on the ${dueDay ? ordinal(Number(dueDay)) : BLANK} of each month. If the first or last month isn’t a whole one, Tenant pays for the days in it.`,
         ),
-        text(
-          `Tenant pays by ${orBlank(payHow)}, so that there is always a record, and not in cash. Payments go to ${orBlank(payTo)}.`,
-        ),
+        payingBy(answers),
       ],
     },
     {
       title: 'Paying late',
       blocks: [
-        ...(fees.length > 0
-          ? [
-              text(
-                `If any part of the rent is still unpaid ${grace} full days after the day it was due, Tenant pays ${fees.join(', and ')}. All late fees for one month together never come to more than ${mostPercent(facts)}% of that month’s rent.`,
-              ),
-            ]
-          : [text('There is no late fee.')]),
+        lateFees(answers),
         text('If the bank returns a payment, Tenant pays Landlord a fee of $30 and makes the payment again.'),
       ],
     },
     {
       title: 'Deposit',
-      blocks: isMoney(deposit)
-        ? [
+      blocks: isNone(deposit)
+        ? [text('There is no deposit.')]
+        : [
             text(
-              `Tenant pays a deposit of ${wholeAmount(deposit)} before moving in. It isn’t rent, and Tenant may not hold back the last month’s rent because of it.`,
+              `Tenant pays a deposit of ${amountOrBlank(deposit)} before moving in. It isn’t rent, and Tenant may not hold back the last month’s rent because of it.`,
             ),
             text(
-              'Landlord returns the deposit within 30 days after Tenant has moved out and has given Landlord a new address in writing. Landlord may take out unpaid rent, fees that Tenant owes under this lease, and the cost of repairing damage. Normal wear and tear is never taken out. If Landlord keeps any of it, Tenant gets the rest with a written list of what was taken out and why.',
+              'Landlord returns the deposit no later than 30 days after Tenant has moved out, but doesn’t have to send it before Tenant has given a new address in writing. Landlord may take out unpaid rent, fees that Tenant owes under this lease, and the cost of repairing damage. Normal wear and tear is never taken out. If Landlord keeps any of it, Tenant gets the rest with a written list of what was taken out and why.',
             ),
             legal(
               'If Tenant moves out in breach of this lease, Landlord may take the reasonable cost of rekeying the locks out of the deposit.',
             ),
-          ]
-        : [text('There is no deposit.')],
+          ],
     },
   ];
 }
@@ -406,13 +435,13 @@ function livingParts(answers: Answers): { title: string; blocks: Block[] }[] {
       title: 'Repairs',
       blocks: [
         text(
-          `Tenant asks for repairs in writing, at the address or email in this lease where notices go. In an emergency, Tenant calls ${orBlank(emergencyPhone)} at any hour.`,
+          `Tenant asks for repairs in writing, where the rent is paid or where this lease says notices go. In an emergency, Tenant calls ${orBlank(emergencyPhone)} at any hour.`,
         ),
         text(
-          'Landlord makes a diligent effort to repair what materially affects the physical health or safety of an ordinary tenant, and to keep hot water at 120 °F or more, once Tenant has asked for it and is not behind on the rent. That doesn’t cover what Tenant, someone who lives there, or a guest broke, unless it was normal wear and tear.',
+          'Landlord makes a diligent effort to repair what materially affects the physical health or safety of an ordinary tenant, and to keep hot water at 120 °F or more, once Tenant has asked for it and was not behind on the rent when asking. That doesn’t cover what Tenant, someone who lives there, or a guest broke, unless it was normal wear and tear.',
         ),
         legal(
-          'Tenant’s remedies: if Landlord is liable under Section 92.056 of the Texas Property Code because such a condition was not repaired, Tenant may (1) end this lease; (2) have the condition repaired as Section 92.0561 allows; (3) take the cost of that repair out of the rent as Section 92.0561 allows, without going to court first; and (4) ask a court for the remedies in Section 92.0563. Those sections say which notices Tenant has to give first and how long Landlord has. Seven days is presumed to be a reasonable time. A tenant who ends the lease this way gets back the rent for the days after that and the deposit as the law says, and may not use the repair remedies as well.',
+          'Tenant’s remedies: if Landlord is liable under Section 92.056 of the Texas Property Code because such a condition was not repaired, Tenant may (1) end this lease; (2) have the condition repaired as Section 92.0561 allows; (3) take the cost of that repair out of the rent as Section 92.0561 allows, without going to court first, up to one month’s rent or $500, whichever is more; and (4) ask a court for the remedies in Section 92.0563. Those sections say which notices Tenant has to give first and how long Landlord has. Seven days is presumed to be a reasonable time. A tenant who ends the lease this way gets back the rent from the day it ends or the day Tenant moves out, whichever is later, and may take the deposit out of the rent or get it back as the law says, but may not use the repair remedies as well.',
         ),
       ],
     },
@@ -431,7 +460,7 @@ function livingParts(answers: Answers): { title: string; blocks: Block[] }[] {
       title: 'Locks',
       blocks: [
         text(
-          'Landlord rekeys the outside locks no later than 7 days after Tenant moves in, and pays for it. Tenant can ask for more rekeying at any time, and pays for that. Only Landlord changes the locks.',
+          'Landlord rekeys the outside locks no later than 7 days after Tenant moves in, and pays for it. Tenant can ask for more rekeying at any time, and pays for that. About a lock, asking out loud is enough. Tenant changes a lock only with Landlord’s yes, or where the Texas Property Code lets a tenant do it.',
         ),
         legal(
           'Tenant pays for repairing or replacing a lock, latch, or other security device that Tenant, a member of Tenant’s family, someone who lives there, or a guest misused or damaged, but not for normal wear and tear.',
@@ -507,24 +536,30 @@ const ENDING_PARTS: { title: string; blocks: Block[] }[] = [
 ];
 
 function contacts(answers: Answers, facts: PaperFacts): Block[] {
-  const { landlord, landlordAddress, landlordEmail, emailCounts } = answers;
-  const emails = facts.tenants.flatMap(({ name, email }) => (email ? [[name, email]] : [])) as [
-    string,
-    string,
-  ][];
+  const { owner, landlordAddress, landlordEmail, emailCounts } = answers;
+  const emailOf = (tenant: string) =>
+    facts.tenants.find(({ name }) => name.toLowerCase() === tenant.toLowerCase())?.email ?? '';
+  const names = namesIn(answers.tenants);
+  const emails: [string, string][] = [
+    ['Landlord’s email', landlordEmail ?? ''],
+    ...(names.length > 0 ? names : ['Tenant']).map((name): [string, string] => [
+      `${name}’s email`,
+      emailOf(name),
+    ]),
+  ];
   return [
     text(
       emailCounts === 'no'
-        ? 'Notices are in writing, on paper. They are handed over or mailed.'
+        ? 'Notices are in writing, on paper. They are handed over, mailed, or left in plain sight inside the home.'
         : 'Notices are in writing. Both sides agree that email counts, also for a notice to vacate or to pay rent or vacate, when it goes to the address below. Either side can give the other a new address in writing.',
     ),
     {
       kind: 'facts',
       rows: [
-        ['Landlord, who owns the home', landlord ?? ''],
+        ['Landlord', landlordLine(answers)],
+        ['Owner on the deed', owner ?? ''],
         ['Landlord’s address', landlordAddress ?? ''],
-        ['Landlord’s email', landlordEmail ?? ''],
-        ...(emails.length > 0 ? emails : [['Tenant’s email', ''] as [string, string]]),
+        ...(emailCounts === 'no' ? [] : emails),
       ],
     },
   ];
@@ -591,7 +626,7 @@ export const LEASE: PaperForm = {
     },
     FLOOD_TIP,
     {
-      text: t`For a home built before 1978, hand over EPA’s booklet before anyone signs, and keep the signed lead page for 3 years.`,
+      text: t`For a home built before 1978, hand over EPA’s booklet before anyone signs, and keep the signed lead page for 3 years. If an agent helps you rent it out, that page needs their statement, too.`,
       cite: '40 CFR 745.113',
       url: EPA_BOOKLET,
     },
@@ -603,12 +638,12 @@ export const LEASE: PaperForm = {
     { text: t`Cities can add rules of their own. Look on your city’s website for the ones about rentals.` },
   ],
   write(answers, facts) {
-    const { address, others, comesWith, landlord } = answers;
+    const { address, others, comesWith } = answers;
     return {
       title: 'Residential lease',
       blocks: [
         text(
-          `This lease is between ${orBlank(landlord)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”, which means everyone who signs as a tenant). Each of them owes the whole rent and everything else in this lease, and not only a share.`,
+          `This lease is between ${landlordOf(answers)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”, which means everyone who signs as a tenant). Each of them owes the whole rent and everything else in this lease, and not only a share.`,
         ),
         ...numbered([
           {
@@ -628,7 +663,7 @@ export const LEASE: PaperForm = {
             ],
           },
           { title: 'How long', blocks: term(answers) },
-          ...rentParts(answers, facts),
+          ...rentParts(answers),
           ...livingParts(answers),
           ...ENDING_PARTS,
           { title: 'Notices', blocks: contacts(answers, facts) },

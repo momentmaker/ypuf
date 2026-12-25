@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { unitWords } from '../../shared/buildings.ts';
+import { type Building, unitWords } from '../../shared/buildings.ts';
 import { fromCents } from '../../shared/money.ts';
 import {
-  answersFor,
   NOT_A_LAWYER,
   PAPER_TERMS_VERSION,
   PAPERS,
+  problemsWith,
   writePaper,
 } from '../../shared/papers/index.ts';
 import { PAPER_IDS, type PaperFacts } from '../../shared/papers/paper.ts';
@@ -19,6 +19,14 @@ import { dayFor, findLease, type LeaseRow, senderOf, standing, tenantsOf } from 
 const MOST_ANSWERS = 60;
 const LONGEST_ANSWER = 4000;
 const STATE = 'TX';
+
+const SMALL_BUILDINGS: Building[] = ['house', 'manufactured', 'duplex', 'triplex', 'fourplex'];
+
+/** A condo or a townhouse can be one of many in the same building, and nobody told ypuf. */
+function isSmall({ building, unitCount }: PlaceRow): boolean | null {
+  if (unitCount > 4 || building === 'apartments') return false;
+  return building !== null && SMALL_BUILDINGS.includes(building) ? true : null;
+}
 
 const agreedOn = async ({ db, actor }: AccountContext): Promise<string | null> => {
   const agreedAt = await db
@@ -37,6 +45,7 @@ interface PlaceRow {
   unit: string | null;
   yearBuilt: number | null;
   unitCount: number;
+  building: Building | null;
   bedrooms: number | null;
   bathrooms: number | null;
 }
@@ -49,7 +58,7 @@ async function findPlace(
 ): Promise<PlaceRow> {
   const row = await db
     .prepare(
-      `SELECT p.id, p.street, p.city, p.state, p.zip, u.name AS unit, p.year_built AS yearBuilt,
+      `SELECT p.id, p.street, p.city, p.state, p.zip, u.name AS unit, p.year_built AS yearBuilt, p.building,
               max(1, (SELECT count(*) FROM units WHERE property_id = p.id)) AS unitCount,
               CASE WHEN u.id IS NULL THEN p.bedrooms ELSE u.bedrooms END AS bedrooms,
               CASE WHEN u.id IS NULL THEN p.bathrooms ELSE u.bathrooms END AS bathrooms
@@ -86,13 +95,21 @@ async function roomsOf({ db }: ClusterContext, leaseId: string): Promise<PaperFa
   return results;
 }
 
-/** Rent alone, because a notice about late rent shouldn't ask for fees. */
+/**
+ * Rent alone, because a notice about late rent can't ask for fees. What they paid counts for the rent first here, and not
+ * for whatever is oldest, or a fee would look like rent. Rent that is due today isn't late yet.
+ */
 function unpaidRent(lease: LeaseRow, day: string): { unpaidRent: string; unpaidSince: string | null } {
-  const open = standing(lease, day).owed.filter(
-    ({ kind, cents, paidCents }) => kind === 'rent' && cents > paidCents,
-  );
+  const { owed } = standing(lease, day);
+  let paid = owed.reduce((sum, { paidCents }) => sum + paidCents, 0);
+  const open = owed.flatMap(({ kind, on, cents }) => {
+    if (kind !== 'rent' || on >= day) return [];
+    const covered = Math.min(paid, cents);
+    paid -= covered;
+    return covered < cents ? [{ on, cents: cents - covered }] : [];
+  });
   return {
-    unpaidRent: fromCents(open.reduce((sum, { cents, paidCents }) => sum + cents - paidCents, 0)),
+    unpaidRent: fromCents(open.reduce((sum, { cents }) => sum + cents, 0)),
     unpaidSince: open[0]?.on ?? null,
   };
 }
@@ -110,11 +127,13 @@ async function factsAbout(ctx: ClusterContext, about: About, today: string): Pro
   ]);
   const blank: PaperFacts = {
     today,
-    landlord: me,
+    landlords: [me],
+    owners: [],
     landlordEmail: account ?? '',
     address: '',
     yearBuilt: null,
     unitCount: 1,
+    isSmallBuilding: null,
     bedrooms: null,
     bathrooms: null,
     tenants: [],
@@ -134,10 +153,12 @@ async function factsAbout(ctx: ClusterContext, about: About, today: string): Pro
   const [owners, rooms] = await Promise.all([ownersOf(ctx, propertyId), lease ? roomsOf(ctx, lease.id) : []]);
   return {
     ...blank,
-    landlord: owners.length > 0 ? owners.join(' and ') : me,
+    landlords: owners.length > 0 ? owners : [me],
+    owners,
     address: `${[place.street, ...(place.unit === null ? [] : [unitWords(place.unit)]), place.city].join(', ')}, ${place.state} ${place.zip}`,
     yearBuilt: place.yearBuilt,
     unitCount: place.unitCount,
+    isSmallBuilding: isSmall(place),
     bedrooms: place.bedrooms,
     bathrooms: place.bathrooms,
     tenants: lease ? tenantsOf(lease) : [],
@@ -227,7 +248,7 @@ export const paperOperations = [
       return {
         facts,
         questions: form.questions(facts),
-        problems: form.problems?.(answersFor(paper, facts, typed), facts) ?? [],
+        problems: problemsWith(paper, facts, typed),
         tips: form.tips,
         paper: writePaper(paper, facts, typed),
         notice: NOT_A_LAWYER,

@@ -1355,8 +1355,6 @@ export const zh: Dictionary = {
     'Who and where': '谁和哪里',
     'An empty form': '空白表格',
     Rentals: '出租房',
-    'What you leave empty becomes a line to write on. The paper is in English, whatever language you read this in.':
-      '空着的地方会变成一条横线，可以手写。不管你用哪种语言看这一页，文件本身都是英文的。',
     'A template, and not a substitute for the advice of an attorney. Have a lawyer read it before you use it.':
       '这是模板，不能代替律师的意见。用之前请律师看一遍。',
     'Good to know first': '先了解这些',
@@ -1395,7 +1393,6 @@ export const zh: Dictionary = {
       '第一页写你怎么挑选租客，后面是你要问每个人的内容',
     'Ready to move in on': '可以入住的日期',
     'Application fee': '申请费',
-    'What checking someone costs you. Leave it empty for none.': '审核一个人要花的钱。不收就空着。',
     'Where they send it': '寄到哪里',
     'Income you ask for': '对收入的要求',
     'Rental history you ask for': '对租房记录的要求',
@@ -1436,21 +1433,15 @@ export const zh: Dictionary = {
     'The flood notice comes with it. Both of you sign it, before or when you sign the lease.':
       '后面附有洪水告知。双方在签租约之前或同时签字。',
     'First day': '第一天',
-    'Leave it empty for month to month.': '按月续租就空着。',
     'After the last day': '最后一天之后',
     'It goes on from month to month': '按月继续',
     'It’s over, unless you both sign again': '到期结束，除非双方重新签字',
     'Day of the month it’s due': '每月几号交租',
     'How they pay': '怎么付',
-    'Something that leaves a record. Without this line, you’d have to take cash.':
-      '要能留下记录的方式。没有这一条，你就必须收现金。',
     'Where they pay': '付到哪里',
     'Full days late before a fee': '迟几个整天后才收费',
     'At least 2 in Texas': '德州至少 2 天',
-    'Texas counts up to {0}% of the rent as fair, with the daily fees in it.':
-      '在德州，连每日费用一起，不超过租金的 {0}% 算合理。',
     'And for each day after that': '之后每天再加',
-    'Leave it empty for none.': '没有就空着。',
     'Who else lives there': '还有谁住在那里',
     'People who don’t sign, such as children. Write “nobody” if that’s so.':
       '不签字的人，比如孩子。没有就写“nobody”。',
@@ -1488,8 +1479,6 @@ export const zh: Dictionary = {
       '德州住宅的完整租约，包含法律要求的各项告知',
     'Give the tenants a complete copy within 3 business days after the last signature.':
       '最后一个人签字后 3 个工作日内，给租客一份完整副本。',
-    'For a home built before 1978, hand over EPA’s booklet before anyone signs, and keep the signed lead page for 3 years.':
-      '1978 年以前建的房子，签字前要先给 EPA 的小册子，签过字的含铅告知要保留 3 年。',
     'Rekey the outside locks within 7 days after they move in.': '入住后 7 天内给外门的锁换锁芯。',
     'Test every smoke alarm on the day they move in.': '入住当天测试每个烟雾报警器。',
     'Cities can add rules of their own. Look on your city’s website for the ones about rentals.':
@@ -1535,9 +1524,7 @@ export const zh: Dictionary = {
     'The pets': '宠物',
     'One on each line: what kind, breed, name, age, and weight': '每行一只：种类、品种、名字、年龄和体重',
     'More deposit': '追加押金',
-    'They get it back like the rest of the deposit.': '跟其他押金一样会退。',
     'One-time fee': '一次性费用',
-    'You keep it.': '归你，不退。',
     'Pet rent a month': '每月宠物租金',
     'An animal that helps with a disability isn’t a pet. Don’t use this paper for one, and don’t charge for it.':
       '帮助残障人士的动物不是宠物。不要用这份文件，也不要收费。',
@@ -1550,7 +1537,6 @@ export const zh: Dictionary = {
     'Their phone and email': '担保人电话和邮箱',
     'Last day of the lease': '租约最后一天',
     'The most they’d pay': '最多付多少',
-    'Leave it empty for no limit.': '没有上限就空着。',
     'It only covers the first term. When you renew, ask them to sign again.':
       '只担保第一个租期。续租时请他们重新签字。',
     'Give them a copy of the lease before they sign.': '签字前给他们一份租约副本。',
@@ -1572,6 +1558,35 @@ export const zh: Dictionary = {
     'Sign by': '签字截止',
     'Someone who guaranteed the first lease isn’t bound by this one until they sign, too.':
       '第一份租约的担保人，也要签了字才对这份负责。',
+    'What you leave empty becomes a line to write on, and 0 means none. The paper is in English, whatever language you read this in.':
+      '空着的地方会变成一条横线，可以手写；填 0 表示没有。不管你用哪种语言看这一页，文件本身都是英文的。',
+    'What checking someone costs you. 0 for none.': '审核一个人要花的钱。不收就填 0。',
+    'Everyone who rents it out, one on each line': '所有出租人，每行一个',
+    'How long': '租多久',
+    'Until a last day': '到最后一天为止',
+    'From month to month': '按月',
+    'The last day has to come after the first.': '最后一天要在第一天之后。',
+    'ypuf can’t read “{0}” under {1}, so it isn’t on the paper.':
+      'ypuf 看不懂“{1}”里的“{0}”，所以没有写进文件。',
+    'Ways that leave a record. You have to take cash unless the lease says otherwise.':
+      '要能留下记录的方式。除非租约另有规定，否则你必须收现金。',
+    'Texas counts up to 12% of the rent as fair, or 10% in a building with 5 homes or more. 0 for none.':
+      '在德州，不超过租金的 12% 算合理；一栋楼有 5 户或更多时是 10%。不收就填 0。',
+    '0 for none': '没有就填 0',
+    'Homes in the building': '楼里有几户',
+    'It sets the most for a late fee.': '它决定滞纳金的上限。',
+    'I’m not sure': '不确定',
+    '1 to 4': '1 到 4 户',
+    '5 or more': '5 户或更多',
+    'Owner on the deed': '房契上的业主',
+    'Texas tenants have a right to know.': '德州的租客有权知道。',
+    'You and the tenants both pay for {0}. Take it out of one of the two.':
+      '你和租客都要付 {0}。请从其中一边去掉。',
+    'For a home built before 1978, hand over EPA’s booklet before anyone signs, and keep the signed lead page for 3 years. If an agent helps you rent it out, that page needs their statement, too.':
+      '1978 年以前建的房子，签字前要先给 EPA 的小册子，签过字的含铅告知要保留 3 年。如果有中介帮你出租，那一页还需要中介的声明。',
+    'They get it back like the rest of the deposit. 0 for none.': '跟其他押金一样会退。没有就填 0。',
+    'You keep it. 0 for none.': '归你，不退。没有就填 0。',
+    '0 for no limit': '没有上限就填 0',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',

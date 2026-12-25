@@ -1,16 +1,21 @@
 import { daysAfter, longDate, monthsAfter, ordinal } from '../dates.ts';
-import { wholeAmount } from '../format.ts';
-import { toCents } from '../money.ts';
 import { plural, t } from '../translate.ts';
 import {
+  amountOrBlank,
   askAddress,
   askLandlord,
   askSpecial,
   askTenants,
+  askTerm,
   askWhoAndWhere,
+  datesProblem,
   FLOOD_QUESTIONS,
   FLOOD_TIP,
   floodNotice,
+  isNone,
+  landlordLine,
+  landlordOf,
+  landlordSigns,
   signedByBoth,
   special,
   tenantsOf,
@@ -29,11 +34,6 @@ import {
 
 const text = (words: string): Block => ({ kind: 'text', text: words });
 const day = (date: string | undefined): string => (date ? longDate(date) : BLANK);
-const isMoney = (amount: string | undefined): amount is string =>
-  Boolean(amount?.trim()) && toCents(amount ?? '0') > 0;
-const orAmount = (amount: string | undefined): string =>
-  isMoney(amount) ? wholeAmount(amount) : `$${BLANK}`;
-
 export const PETS: PaperForm = {
   title: t`Pet agreement`,
   about: t`Which pets may live there, what that costs, and who cleans up`,
@@ -50,12 +50,12 @@ export const PETS: PaperForm = {
     {
       id: 'petDeposit',
       label: t`More deposit`,
-      hint: t`They get it back like the rest of the deposit.`,
+      hint: t`They get it back like the rest of the deposit. 0 for none.`,
       type: 'amount',
-      usual: '',
+      usual: '0',
     },
-    { id: 'petFee', label: t`One-time fee`, hint: t`You keep it.`, type: 'amount', usual: '' },
-    { id: 'petRent', label: t`Pet rent a month`, type: 'amount', usual: '' },
+    { id: 'petFee', label: t`One-time fee`, hint: t`You keep it. 0 for none.`, type: 'amount', usual: '0' },
+    { id: 'petRent', label: t`Pet rent a month`, hint: t`0 for none`, type: 'amount', usual: '0' },
     askSpecial(facts),
   ],
   tips: [
@@ -70,18 +70,18 @@ export const PETS: PaperForm = {
     },
   ],
   write(answers) {
-    const { landlord, address, pets, petDeposit, petFee, petRent } = answers;
+    const { address, pets, petDeposit, petFee, petRent } = answers;
     const costs = [
-      isMoney(petDeposit) &&
-        `${wholeAmount(petDeposit)} more deposit. It is part of the lease’s deposit, and goes back by the same rules.`,
-      isMoney(petFee) && `A one-time fee of ${wholeAmount(petFee)}, which doesn’t go back.`,
-      isMoney(petRent) && `${wholeAmount(petRent)} more rent a month, due together with the rent.`,
+      !isNone(petDeposit) &&
+        `${amountOrBlank(petDeposit)} more deposit. It is part of the lease’s deposit, and goes back by the same rules.`,
+      !isNone(petFee) && `A one-time fee of ${amountOrBlank(petFee)}, which doesn’t go back.`,
+      !isNone(petRent) && `${amountOrBlank(petRent)} more rent a month, due together with the rent.`,
     ].filter((cost) => cost !== false);
     return {
       title: 'Pet agreement',
       blocks: [
         text(
-          `This agreement between ${orBlank(landlord)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) is part of the lease for ${orBlank(address)}.`,
+          `This agreement between ${landlordOf(answers)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) is part of the lease for ${orBlank(address)}.`,
         ),
         { kind: 'heading', text: '1. Which pets' },
         text('Only these pets may live in the home:'),
@@ -144,11 +144,12 @@ export const GUARANTY: PaperForm = {
     {
       id: 'most',
       label: t`The most they’d pay`,
-      hint: t`Leave it empty for no limit.`,
+      hint: t`0 for no limit`,
       type: 'amount',
-      usual: '',
+      usual: '0',
     },
   ],
+  problems: datesProblem,
   tips: [
     {
       text: t`It only covers the first term. When you renew, ask them to sign again.`,
@@ -157,8 +158,7 @@ export const GUARANTY: PaperForm = {
     { text: t`Give them a copy of the lease before they sign.` },
   ],
   write(answers) {
-    const { guarantor, guarantorAddress, guarantorContact, landlord, address, startsOn, endsOn, rent, most } =
-      answers;
+    const { guarantor, guarantorAddress, guarantorContact, address, startsOn, endsOn, rent, most } = answers;
     return {
       title: 'Lease guaranty',
       blocks: [
@@ -170,12 +170,12 @@ export const GUARANTY: PaperForm = {
             ['Phone and email', guarantorContact ?? ''],
             ['The home', address ?? ''],
             ['Tenants', namesIn(answers.tenants).join(', ')],
-            ['Landlord', landlord ?? ''],
-            ['The lease', `From ${day(startsOn)} to ${day(endsOn)}, for ${orAmount(rent)} a month`],
+            ['Landlord', landlordLine(answers)],
+            ['The lease', `From ${day(startsOn)} to ${day(endsOn)}, for ${amountOrBlank(rent)} a month`],
           ],
         },
         text(
-          `I want ${orBlank(landlord)} to rent this home to ${tenantsOf(answers)}. For that, I promise Landlord this:`,
+          `I want ${landlordOf(answers)} to rent this home to ${tenantsOf(answers)}. For that, I promise Landlord this:`,
         ),
         {
           kind: 'list',
@@ -183,17 +183,17 @@ export const GUARANTY: PaperForm = {
             'If a tenant doesn’t pay what the lease asks for, I pay it. That means rent, fees, damage, and what it costs to collect them as far as the lease allows.',
             'I pay within 10 days after Landlord asks me in writing. Landlord doesn’t have to take the tenants to court first.',
             'If more than one person signs as a guarantor, each of us owes all of it.',
-            isMoney(most)
-              ? `I never pay more than ${wholeAmount(most)} for everything together.`
-              : 'There is no other limit to what I may have to pay under the lease.',
+            isNone(most)
+              ? 'There is no limit to what I may have to pay under the lease.'
+              : `I never pay more than ${amountOrBlank(most)} for everything together.`,
           ],
         },
         { kind: 'heading', text: 'What I don’t promise' },
         {
           kind: 'list',
           items: [
-            'This covers the term above. It doesn’t cover a renewal or a higher rent, unless I sign for that, too.',
-            'What comes up before the tenants have moved out at the end of that term is still covered, even if Landlord asks for it later.',
+            'This covers the term above. It doesn’t cover a renewal, the months after the term if the lease just goes on, or a higher rent, unless I sign for that, too.',
+            'What is owed for that term is still covered when Landlord asks for it later. So is what it costs if a tenant refuses to leave when the term ends.',
           ],
         },
         text('I have read the lease and got a copy of it. Texas law applies.'),
@@ -201,7 +201,7 @@ export const GUARANTY: PaperForm = {
           kind: 'signatures',
           people: [
             ...signers(namesIn(guarantor), 'Guarantor').slice(0, Math.max(1, namesIn(guarantor).length)),
-            { name: landlord?.trim() ?? '', role: 'Landlord' },
+            ...landlordSigns(answers),
           ],
         },
       ],
@@ -245,6 +245,7 @@ export const CONDITION: PaperForm = {
       label: t`Days to give it back`,
       hint: t`So that they can find what you missed`,
       type: 'number',
+      most: 31,
       usual: '7',
     },
   ],
@@ -256,7 +257,7 @@ export const CONDITION: PaperForm = {
     },
   ],
   write(answers, facts) {
-    const { landlord, address, movedInOn, returnDays } = answers;
+    const { address, movedInOn, returnDays } = answers;
     const people = signedByBoth(answers);
     return {
       title: 'Move-in and move-out condition',
@@ -266,12 +267,12 @@ export const CONDITION: PaperForm = {
           rows: [
             ['The home', address ?? ''],
             ['Tenants', namesIn(answers.tenants).join(', ')],
-            ['Landlord', landlord ?? ''],
+            ['Landlord', landlordLine(answers)],
             ['Moved in on', movedInOn ? longDate(movedInOn) : ''],
           ],
         },
         text(
-          `Tenant walks through the home and writes down what is worn, stained, broken, or missing. If nothing is, write “fine”. Tenant gives this back to Landlord within ${plural(Math.max(1, Number(returnDays) || 7), 'day')} after moving in. This isn’t a list of repairs to make. Tenant asks for those the way the lease says.`,
+          `Tenant walks through the home and writes down what is worn, stained, broken, or missing. If nothing is, write “fine”. Tenant gives this back to Landlord within ${plural(Math.max(1, Number(returnDays) || 7), 'day')} after moving in. For a repair, Tenant also asks the way the lease says.`,
         ),
         { kind: 'table', head: ['Room', 'Moving in', 'Moving out'], rows: roomsOf(facts) },
         { kind: 'heading', text: 'Keys and alarms' },
@@ -301,6 +302,7 @@ export const RENEWAL: PaperForm = {
   questions(facts) {
     const { lease, today } = facts;
     const start = lease?.endsOn ? daysAfter(lease.endsOn, 1) : '';
+    const aMonthBefore = start === '' ? '' : daysAfter(start, -30);
     return [
       askLandlord(facts),
       askTenants(facts),
@@ -312,19 +314,20 @@ export const RENEWAL: PaperForm = {
         usual: lease?.startsOn ?? '',
       },
       { id: 'startsOn', label: t`New term starts`, type: 'date', usual: start },
+      { ...askTerm(facts), usual: 'until' },
       {
         id: 'endsOn',
         label: t`New term ends`,
-        hint: t`Leave it empty for month to month.`,
         type: 'date',
         usual: start === '' ? '' : aYearFrom(start),
       },
       { id: 'rent', label: t`New rent a month`, type: 'amount', usual: lease?.rent ?? '' },
-      { id: 'signBy', label: t`Sign by`, type: 'date', usual: start > today ? daysAfter(start, -30) : '' },
+      { id: 'signBy', label: t`Sign by`, type: 'date', usual: aMonthBefore > today ? aMonthBefore : '' },
       ...FLOOD_QUESTIONS.map((ask) => ask(facts)),
       askSpecial(facts),
     ];
   },
+  problems: datesProblem,
   tips: [
     {
       text: t`Give the tenants a complete copy within 3 business days after the last signature.`,
@@ -337,22 +340,22 @@ export const RENEWAL: PaperForm = {
     FLOOD_TIP,
   ],
   write(answers, { lease }) {
-    const { landlord, address, leaseFrom, startsOn, endsOn, rent, signBy } = answers;
+    const { address, leaseFrom, startsOn, endsOn, term, rent, signBy } = answers;
     const dueDay = lease ? ` It stays due on the ${ordinal(lease.dueDay)}.` : '';
     return {
       title: 'Lease renewal',
       blocks: [
         text(
-          `${orBlank(landlord)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) go on with the lease for ${orBlank(address)} that started on ${day(leaseFrom)}.`,
+          `${landlordOf(answers)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) go on with the lease for ${orBlank(address)} that started on ${day(leaseFrom)}.`,
         ),
         { kind: 'heading', text: '1. The new term' },
         text(
-          endsOn
-            ? `It starts on ${day(startsOn)} and ends on ${longDate(endsOn)}.`
+          term !== 'monthly'
+            ? `It starts on ${day(startsOn)} and ends on ${day(endsOn)}.`
             : `It starts on ${day(startsOn)} and goes on from month to month. Either side can end it with at least one month’s notice in writing.`,
         ),
         { kind: 'heading', text: '2. The rent' },
-        text(`From ${day(startsOn)}, the rent is ${orAmount(rent)} a month.${dueDay}`),
+        text(`From ${day(startsOn)}, the rent is ${amountOrBlank(rent)} a month.${dueDay}`),
         { kind: 'heading', text: '3. Everything else' },
         text(
           'Everything else in the lease stays the way it is, with the pages that belong to it. Landlord keeps holding the deposit under the same rules. Where this page and the lease say different things, this page counts.',

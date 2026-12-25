@@ -1,8 +1,7 @@
 import { longDate } from '../dates.ts';
-import { wholeAmount } from '../format.ts';
 import { toCents } from '../money.ts';
 import { t } from '../translate.ts';
-import { askWhoAndWhere, tenantsOf } from './common.ts';
+import { amountOrBlank, askWhoAndWhere, landlordLine, landlordSigns, tenantsOf } from './common.ts';
 import {
   type Answers,
   BLANK,
@@ -16,7 +15,6 @@ import {
 import { lastDayOfNotice } from './texas-days.ts';
 
 const FEWEST_DAYS = 3;
-const MOST_DAYS = 90;
 
 const askWhen = ({ today }: PaperFacts): Question[] => [
   {
@@ -58,8 +56,7 @@ const TIPS: Tip[] = [
   },
 ];
 
-const daysIn = ({ days }: Answers): number =>
-  Math.min(MOST_DAYS, Math.max(1, Math.floor(Number(days)) || FEWEST_DAYS));
+const daysIn = ({ days }: Answers): number => (days ? Math.max(1, Number(days)) : FEWEST_DAYS);
 
 const deadlineOf = (answers: Answers): string =>
   answers.receivedOn ? longDate(lastDayOfNotice(answers.receivedOn, daysIn(answers))) : BLANK;
@@ -70,22 +67,22 @@ function problems(answers: Answers): string[] {
 
 const text = (words: string): Block => ({ kind: 'text', text: words });
 
-const start = ({ landlord, address, contact, ...answers }: Answers): Block => ({
+const start = (answers: Answers): Block => ({
   kind: 'facts',
   rows: [
     ['To', answers.tenants?.trim() ? `${tenantsOf(answers)}, and everyone else who lives there` : ''],
-    ['The home', address ?? ''],
-    ['From', landlord ?? ''],
-    ['Phone or email', contact ?? ''],
+    ['The home', answers.address ?? ''],
+    ['From', landlordLine(answers)],
+    ['Phone or email', answers.contact ?? ''],
     ['Date', ''],
   ],
 });
 
-const end = ({ landlord }: Answers): Block[] => [
+const end = (answers: Answers): Block[] => [
   text(
     'This notice is given under Section 24.005 of the Texas Property Code. I keep every other right I have under the lease and the law.',
   ),
-  { kind: 'signatures', people: [{ name: landlord?.trim() ?? '', role: 'Landlord' }] },
+  { kind: 'signatures', people: landlordSigns(answers) },
   { kind: 'heading', text: 'How it was delivered' },
   {
     kind: 'boxes',
@@ -140,7 +137,7 @@ export const PAY_OR_VACATE: PaperForm = {
   problems,
   write(answers) {
     const { owed, since, payHow } = answers;
-    const amount = owed?.trim() ? wholeAmount(owed) : `$${BLANK}`;
+    const amount = amountOrBlank(owed);
     return {
       title: 'Notice to pay rent or vacate',
       blocks: [
