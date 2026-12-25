@@ -191,7 +191,7 @@ Owner, 2026-12-25: "it should be almost like a gallery to view photos", with a w
 - Photos are a wall of pictures wherever a home, a repair, or a lease has some. One tap opens a full-screen viewer to swipe through, with Rename and Delete below the photo.
 - `/api/files/:id/small` makes a small version once, keeps it beside the photo in storage (`small/<id>`), and deletes it with the photo. Cloudflare makes 5,000 a month for free, and reading receipts needs those, too.
 
-**Next** (owner, 2026-12-25: "yeah i like those", and "we should trim/optimize the files too? like photos?"), migration `0036_files.sql`:
+**Then** (owner, 2026-12-25: "yeah i like those", and "we should trim/optimize the files too? like photos?"), migration `0036_files.sql`:
 
 | Slice            | What                                                                                                                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -201,7 +201,7 @@ Owner, 2026-12-25: "it should be almost like a gallery to view photos", with a w
 | 4. Drag and drop | Photos, PDFs, or a whole folder onto a property or the Files page                                                                                                                     |
 
 - A deleted file moves to its own table, `trashed_files`, so that no list, count, or export has to remember to leave it out.
-- All four are built (2026-12-25), and not live yet. The same goes for a receipt that goes along with a new expense, which the owner looked for and didn't find. It waits on the device like the ones for the mailbox, so no signal or a closed page can't lose it.
+- All four are live on both sites since 2026-12-25. So is a receipt that goes along with a new expense, which the owner looked for and didn't find. It waits on the device like the ones for the mailbox, so no signal or a closed page can't lose it.
 - The day a photo was taken comes from the photo itself (Exif). It can be changed by anyone with the right program, so ypuf shows it next to the day it was added, never instead of it.
 
 ---
