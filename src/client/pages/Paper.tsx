@@ -3,10 +3,11 @@ import { useParams, useSearchParams } from 'react-router';
 import { placeWords, unitWords } from '../../shared/buildings.ts';
 import { localDate } from '../../shared/format.ts';
 import { firstNamesOf } from '../../shared/letters.ts';
-import { PAPERS, problemsWith, writePaper } from '../../shared/papers/index.ts';
+import { answersFor, PAPERS, problemsWith, writePaper } from '../../shared/papers/index.ts';
 import {
   type Answers,
   PAPER_IDS,
+  type Paper,
   type PaperFacts,
   type PaperId,
   type Question,
@@ -15,7 +16,8 @@ import {
 import type { Property } from '../../shared/records.ts';
 import { say, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
-import { useRead } from '../data.ts';
+import { ApiError } from '../api.ts';
+import { useAction, useRead } from '../data.ts';
 import { answersBefore, keepAnswers } from '../paper-answers.ts';
 import { nameOf } from '../properties.ts';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
@@ -44,6 +46,7 @@ export function PaperPage() {
   );
 }
 
+const MS_PER_MINUTE = 60_000;
 const PLACE_PARAMS = ['cluster', 'lease', 'property', 'unit'];
 
 function FillIn({ id, clusterId }: { id: PaperId; clusterId: string }) {
@@ -148,6 +151,7 @@ function Desk({ id, about, facts, start }: DeskProps) {
   const [typed, setTyped] = useState<Answers>(() => ({ ...start, ...answersBefore(key) }));
   const sheet = useRef<HTMLElement>(null);
   const { questions, tips } = PAPERS[id];
+  const paper = writePaper(id, facts, typed);
   const type = (questionId: string, answer: string) => {
     const next = { ...typed, [questionId]: answer };
     setTyped(next);
@@ -173,8 +177,9 @@ function Desk({ id, about, facts, start }: DeskProps) {
       </div>
       <div className="desk-paper">
         <div className="desk-actions no-print">
-          <button type="button" className="button" onClick={() => window.print()}>
-            {t`Print or save as PDF`}
+          <SavePdf paper={paper} name={fileNameOf(paper, answersFor(id, facts, typed).address)} />
+          <button type="button" className="button quiet" onClick={() => window.print()}>
+            {t`Print`}
           </button>
           <CopyPaper from={sheet} />
         </div>
@@ -185,8 +190,8 @@ function Desk({ id, about, facts, start }: DeskProps) {
             </p>
           ))}
         </div>
-        <p className="hint no-print">{t`A template, and not a substitute for the advice of an attorney. Have a lawyer read it before you use it.`}</p>
-        <PaperSheet ref={sheet} paper={writePaper(id, facts, typed)} />
+        <p className="desk-notice no-print">{t`A template, and not a substitute for the advice of an attorney. Have a lawyer read it before you use it.`}</p>
+        <PaperSheet ref={sheet} paper={paper} />
       </div>
     </div>
   );
@@ -244,6 +249,60 @@ function Ask({ question: { label, hint, type, options }, value, onType }: AskPro
         return <input {...shared} />;
       }}
     </Field>
+  );
+}
+
+/** Such as "Residential lease, 2210 Oakline Ave.pdf". */
+function fileNameOf({ title }: Paper, address: string | undefined): string {
+  const street = address?.split(',')[0]?.trim();
+  return `${[title, street]
+    .filter(Boolean)
+    .join(', ')
+    .replace(/[\\/:*?"<>|]/g, '-')}.pdf`;
+}
+
+async function readFont(path: string): Promise<ArrayBuffer> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+  return response.arrayBuffer();
+}
+
+function saveFile(file: File): void {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), MS_PER_MINUTE);
+}
+
+/** ypuf draws it, because a browser that prints to a PDF adds the date and the address of the page. */
+function SavePdf({ paper, name }: { paper: Paper; name: string }) {
+  const save = useAction(async () => {
+    const { LettersMissing, PAPER_FONT_PATHS, paperPdf } = await import('../../shared/papers/pdf.ts');
+    const [regular, bold, title] = await Promise.all([
+      readFont(PAPER_FONT_PATHS.regular),
+      readFont(PAPER_FONT_PATHS.bold),
+      readFont(PAPER_FONT_PATHS.title),
+    ]);
+    try {
+      const bytes = await paperPdf(paper, { regular, bold, title });
+      saveFile(new File([bytes as BlobPart], name, { type: 'application/pdf' }));
+    } catch (error) {
+      if (!(error instanceof LettersMissing)) throw error;
+      throw new ApiError(
+        'invalid_input',
+        t`The PDF can’t show these letters yet: ${error.letters}. Print it instead.`,
+      );
+    }
+  });
+  return (
+    <>
+      <button type="button" className="button" disabled={save.isBusy} onClick={() => save.run()}>
+        {save.isBusy ? t`One moment…` : t`Save as PDF`}
+      </button>
+      <Problem error={save.error} />
+    </>
   );
 }
 

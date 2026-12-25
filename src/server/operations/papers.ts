@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type Building, unitWords } from '../../shared/buildings.ts';
+import { EQUIPMENT_KINDS, type EquipmentKind } from '../../shared/equipment.ts';
 import { fromCents } from '../../shared/money.ts';
 import {
   NOT_A_LAWYER,
@@ -19,6 +20,16 @@ import { dayFor, findLease, type LeaseRow, senderOf, standing, tenantsOf } from 
 const MOST_ANSWERS = 60;
 const LONGEST_ANSWER = 4000;
 const STATE = 'TX';
+
+const APPLIANCES = [
+  'refrigerator',
+  'range',
+  'dishwasher',
+  'microwave',
+  'disposal',
+  'washer',
+  'dryer',
+] as const satisfies EquipmentKind[];
 
 const SMALL_BUILDINGS: Building[] = ['house', 'manufactured', 'duplex', 'triplex', 'fourplex'];
 
@@ -82,6 +93,22 @@ async function ownersOf({ db }: ClusterContext, propertyId: string): Promise<str
   return results.map(({ name }) => name);
 }
 
+/** What the house book has for exactly this rental, and that a tenant would call part of it. */
+async function appliancesIn(
+  { db }: ClusterContext,
+  propertyId: string,
+  unitId: string | null,
+): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT DISTINCT kind FROM equipment WHERE property_id = ? AND unit_id IS ?')
+    .bind(propertyId, unitId)
+    .all<{ kind: EquipmentKind }>();
+  const kinds = results.map(({ kind }) => kind);
+  return APPLIANCES.filter((kind) => kinds.includes(kind)).map((kind) =>
+    EQUIPMENT_KINDS[kind].label.toLowerCase(),
+  );
+}
+
 /** In the order somebody walked through them. */
 async function roomsOf({ db }: ClusterContext, leaseId: string): Promise<PaperFacts['rooms']> {
   const { results } = await db
@@ -138,6 +165,7 @@ async function factsAbout(ctx: ClusterContext, about: About, today: string): Pro
     bathrooms: null,
     tenants: [],
     lease: null,
+    appliances: [],
     rooms: [],
   };
   const lease = about.leaseId === undefined ? null : await findLease(ctx, about.leaseId);
@@ -150,7 +178,12 @@ async function factsAbout(ctx: ClusterContext, about: About, today: string): Pro
       'These papers are written for Texas. For a rental in another state, use your own.',
     );
   }
-  const [owners, rooms] = await Promise.all([ownersOf(ctx, propertyId), lease ? roomsOf(ctx, lease.id) : []]);
+  const unitId = lease ? lease.unitId : (about.unitId ?? null);
+  const [owners, appliances, rooms] = await Promise.all([
+    ownersOf(ctx, propertyId),
+    appliancesIn(ctx, propertyId, unitId),
+    lease ? roomsOf(ctx, lease.id) : [],
+  ]);
   return {
     ...blank,
     landlords: owners.length > 0 ? owners : [me],
@@ -171,6 +204,7 @@ async function factsAbout(ctx: ClusterContext, about: About, today: string): Pro
       deposit: fromCents(lease.depositCents),
       ...unpaidRent(lease, today),
     },
+    appliances,
     rooms,
   };
 }

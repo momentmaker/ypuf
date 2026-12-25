@@ -28,6 +28,8 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@better-auth/mcp": "^1.7.32",
+    "@cantoo/fontkit": "^2.0.12",
+    "@cantoo/pdf-lib": "^2.11.1",
     "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@fontsource/marcellus": "^5.3.1",
     "@modelcontextprotocol/server": "^2.6.0",

@@ -8,6 +8,7 @@ import {
   askSpecial,
   askTerm,
   askWhoAndWhere,
+  chosen,
   datesProblem,
   FLOOD_QUESTIONS,
   FLOOD_TIP,
@@ -15,6 +16,7 @@ import {
   isNone,
   landlordLine,
   landlordOf,
+  OPEN,
   signedByBoth,
   special,
   tenantsOf,
@@ -23,8 +25,9 @@ import {
   type Answers,
   BLANK,
   type Block,
+  isEmptyForm,
   namesIn,
-  orBlank,
+  orLongBlank,
   type PaperFacts,
   type PaperForm,
   type Question,
@@ -32,7 +35,6 @@ import {
 } from './paper.ts';
 
 const FEWEST_GRACE_DAYS = 2;
-const USUAL_FEE_PERCENT = 5;
 const LEAD_YEAR = 1978;
 const EPA_BOOKLET = 'https://www.epa.gov/lead/protect-your-family-lead-your-home-english';
 
@@ -44,11 +46,10 @@ const mostPercent = ({ building }: Answers): number => {
   return building === 'small' ? smallPercent : bigPercent;
 };
 
-const usualFee = (rent: string): string =>
-  fromCents(Math.round((toCents(rent) * USUAL_FEE_PERCENT) / 100 / 500) * 500);
-
 function questions(facts: PaperFacts): Question[] {
-  const { lease, landlordEmail, owners, unitCount } = facts;
+  const { lease, landlordEmail, owners, unitCount, appliances } = facts;
+  const isEmpty = isEmptyForm(facts);
+  const unlessEmpty = (usual: string) => (isEmpty ? '' : usual);
   return [
     ...askWhoAndWhere(facts),
     { id: 'startsOn', label: t`First day`, type: 'date', usual: lease?.startsOn ?? '' },
@@ -64,10 +65,11 @@ function questions(facts: PaperFacts): Question[] {
       label: t`After the last day`,
       type: 'choice',
       options: [
+        OPEN,
         { id: 'monthly', label: t`It goes on from month to month` },
         { id: 'over', label: t`It’s over, unless you both sign again` },
       ],
-      usual: 'monthly',
+      usual: unlessEmpty('monthly'),
     },
     { id: 'rent', label: t`Rent a month`, type: 'amount', usual: lease?.rent ?? '' },
     {
@@ -76,25 +78,22 @@ function questions(facts: PaperFacts): Question[] {
       type: 'number',
       least: 1,
       most: 31,
-      usual: lease ? String(lease.dueDay) : '1',
+      usual: lease ? String(lease.dueDay) : '',
     },
     {
       id: 'payHow',
       label: t`How they pay`,
-      hint: t`Ways that leave a record`,
+      hint: t`Such as check or bank transfer. It should leave a record.`,
       type: 'text',
-      usual: 'check, money order, or bank transfer',
+      usual: '',
     },
     {
       id: 'cash',
       label: t`Cash`,
       hint: t`Without a lease that says no, you’d have to take it.`,
       type: 'choice',
-      options: [
-        { id: 'no', label: t`You don’t take it` },
-        { id: 'yes', label: t`You take it, too` },
-      ],
-      usual: 'no',
+      options: [OPEN, { id: 'no', label: t`You don’t take it` }, { id: 'yes', label: t`You take it, too` }],
+      usual: unlessEmpty('no'),
     },
     { id: 'payTo', label: t`Where they pay`, type: 'text', usual: '' },
     {
@@ -103,21 +102,21 @@ function questions(facts: PaperFacts): Question[] {
       hint: t`At least 2 in Texas`,
       type: 'number',
       most: 31,
-      usual: String(Math.max(FEWEST_GRACE_DAYS, lease?.graceDays ?? FEWEST_GRACE_DAYS)),
+      usual: lease ? String(Math.max(FEWEST_GRACE_DAYS, lease.graceDays)) : '',
     },
     {
       id: 'lateFee',
       label: t`Late fee`,
       hint: t`Texas counts up to 12% of the rent as fair, or 10% in a building with 5 homes or more. 0 for none.`,
       type: 'amount',
-      usual: lease ? usualFee(lease.rent) : '',
+      usual: '',
     },
     {
       id: 'dailyFee',
       label: t`And for each day after that`,
       hint: t`0 for none`,
       type: 'amount',
-      usual: '0',
+      usual: unlessEmpty('0'),
     },
     {
       id: 'building',
@@ -142,14 +141,16 @@ function questions(facts: PaperFacts): Question[] {
     {
       id: 'comesWith',
       label: t`What comes with it`,
+      hint: t`Such as a refrigerator and a stove. It starts with what’s in the house book.`,
       type: 'text',
-      usual: 'refrigerator, stove, and dishwasher',
+      usual: appliances.join(', '),
     },
     {
       id: 'tenantPays',
       label: t`Tenants pay for`,
+      hint: t`Such as electricity, water, and internet`,
       type: 'text',
-      usual: 'electricity, gas, water, trash, and internet',
+      usual: '',
     },
     { id: 'landlordPays', label: t`You pay for`, type: 'text', usual: '' },
     {
@@ -157,48 +158,48 @@ function questions(facts: PaperFacts): Question[] {
       label: t`Who mows the yard`,
       type: 'choice',
       options: [
+        OPEN,
         { id: 'tenant', label: t`Tenants` },
         { id: 'landlord', label: t`You` },
         { id: 'none', label: t`There’s no yard` },
       ],
-      usual: unitCount > 1 ? 'landlord' : 'tenant',
+      usual: unlessEmpty(unitCount > 1 ? 'landlord' : 'tenant'),
     },
     {
       id: 'smoking',
       label: t`Smoking`,
       type: 'choice',
-      options: [
-        { id: 'never', label: t`Not anywhere` },
-        { id: 'outside', label: t`Outside only` },
-      ],
-      usual: 'never',
+      options: [OPEN, { id: 'never', label: t`Not anywhere` }, { id: 'outside', label: t`Outside only` }],
+      usual: unlessEmpty('never'),
     },
     {
       id: 'pets',
       label: t`Pets`,
       type: 'choice',
       options: [
+        OPEN,
         { id: 'none', label: t`None` },
         { id: 'agreement', label: t`Yes, with a pet agreement` },
       ],
-      usual: 'none',
+      usual: unlessEmpty('none'),
     },
     {
       id: 'parking',
       label: t`Parking rules`,
+      hint: t`Leave it empty when there are none. Then the lease doesn’t bring them up.`,
       type: 'text',
-      usual:
-        unitCount > 1 ? 'Park only in the spaces that come with the home, and don’t block anyone else.' : '',
+      usual: '',
     },
     {
       id: 'insurance',
       label: t`Renters insurance`,
       type: 'choice',
       options: [
+        OPEN,
         { id: 'required', label: t`They have to have it` },
         { id: 'suggested', label: t`You suggest it` },
       ],
-      usual: 'suggested',
+      usual: unlessEmpty('suggested'),
     },
     {
       id: 'owner',
@@ -227,11 +228,8 @@ function questions(facts: PaperFacts): Question[] {
       label: t`Notices by email`,
       hint: t`Only a yes in writing makes an emailed notice to vacate count.`,
       type: 'choice',
-      options: [
-        { id: 'yes', label: t`They count` },
-        { id: 'no', label: t`Paper only` },
-      ],
-      usual: 'yes',
+      options: [OPEN, { id: 'yes', label: t`They count` }, { id: 'no', label: t`Paper only` }],
+      usual: unlessEmpty('yes'),
     },
     ...FLOOD_QUESTIONS.map((ask) => ask(facts)),
     ...(mayHaveLead(facts) ? LEAD_QUESTIONS() : []),
@@ -318,22 +316,23 @@ function term({ startsOn, endsOn, term: length, after }: Answers): Block[] {
   }
   return [
     text(`The lease starts on ${start} and ends on ${endsOn ? longDate(endsOn) : BLANK}.`),
-    text(
-      after === 'over'
-        ? 'It ends that day without a notice from anyone. If Tenant wants to stay longer, both sides sign a new term first.'
-        : `After that day it goes on from month to month, and everything else in it stays the same. ${monthly} If either side wants it to end on the last day itself, they say so in writing at least one month ahead.`,
-    ),
+    chosen(after, {
+      monthly: `After that day it goes on from month to month, and everything else in it stays the same. ${monthly} If either side wants it to end on the last day itself, they say so in writing at least one month ahead.`,
+      over: 'It ends that day without a notice from anyone. If Tenant wants to stay longer, both sides sign a new term first.',
+    }),
     notReady,
   ];
 }
 
-function payingBy({ payHow, payTo, cash }: Answers): Block {
-  const how =
-    cash === 'yes'
-      ? `Tenant pays by ${orBlank(payHow)}, or in cash. Landlord gives a receipt for cash each time.`
-      : `Tenant pays by ${orBlank(payHow)}, so that there is always a record, and not in cash.`;
-  return text(`${how} Payments go to ${orBlank(payTo)}.`);
-}
+const payingBy = ({ payHow, payTo, cash }: Answers): Block[] => [
+  text(
+    `Tenant pays by ${orLongBlank(payHow)}, so that there is always a record. Payments go to ${orLongBlank(payTo)}.`,
+  ),
+  chosen(cash, {
+    no: 'Tenant doesn’t pay in cash.',
+    yes: 'Tenant may also pay in cash. Landlord gives a receipt for it each time.',
+  }),
+];
 
 function lateFees(answers: Answers): Block {
   const { graceDays, lateFee, dailyFee } = answers;
@@ -358,7 +357,7 @@ function rentParts(answers: Answers): { title: string; blocks: Block[] }[] {
         text(
           `Rent is ${amountOrBlank(rent)} a month. It is due on the ${dueDay ? ordinal(Number(dueDay)) : BLANK} of each month. If the first or last month isn’t a whole one, Tenant pays for the days in it.`,
         ),
-        payingBy(answers),
+        ...payingBy(answers),
       ],
     },
     {
@@ -387,16 +386,27 @@ function rentParts(answers: Answers): { title: string; blocks: Block[] }[] {
   ];
 }
 
-const LIVING_HERE = {
+const SMOKING = {
   never: 'Nobody smokes or vapes in the home or on the land around it.',
   outside: 'Nobody smokes or vapes inside. Outside is fine, away from doors and windows.',
 };
 
 const YARD = {
-  tenant: 'Mow and water the yard, and keep it the way the city and any owners’ association want it.',
-  landlord: 'Leave the mowing to Landlord, and keep the yard clear for it.',
-  none: false,
-} as const;
+  tenant:
+    'Tenant mows and waters the yard, and keeps it the way the city and any owners’ association want it.',
+  landlord: 'Landlord mows the yard. Tenant keeps it clear for that.',
+};
+
+const PETS = {
+  none: 'No pets, not even for a visit, until both sides have signed a pet agreement.',
+  agreement: 'Only the pets in the pet agreement may live in the home. That agreement is part of this lease.',
+};
+
+const INSURANCE = {
+  required:
+    'Tenant keeps renters insurance for as long as this lease lasts, and shows Landlord proof of it when asked.',
+  suggested: 'Tenant should have renters insurance.',
+};
 
 function livingParts(answers: Answers): { title: string; blocks: Block[] }[] {
   const { tenantPays, landlordPays, smoking, pets, yard, emergencyPhone, insurance } = answers;
@@ -405,7 +415,7 @@ function livingParts(answers: Answers): { title: string; blocks: Block[] }[] {
       title: 'Utilities',
       blocks: [
         text(
-          `Tenant sets up and pays for ${orBlank(tenantPays)}, and keeps them on for the whole lease.${landlordPays?.trim() ? ` Landlord pays for ${landlordPays.trim()}.` : ''}`,
+          `Tenant sets up and pays for ${orLongBlank(tenantPays)}, and keeps them on for the whole lease.${landlordPays?.trim() ? ` Landlord pays for ${landlordPays.trim()}.` : ''}`,
         ),
       ],
     },
@@ -416,19 +426,15 @@ function livingParts(answers: Answers): { title: string; blocks: Block[] }[] {
           'The home is for living in. Working from home is fine when it brings no customers and breaks no rule.',
           'Everyone there follows the law, and the rules of an owners’ association that Tenant has a copy of.',
           'Everyone lets the neighbors live in peace.',
-          LIVING_HERE[smoking as keyof typeof LIVING_HERE] ?? LIVING_HERE.never,
           'Tenant doesn’t rent out any part of the home, not even for a night, and doesn’t pass this lease on to someone else without Landlord’s written yes.',
         ),
+        chosen(smoking, SMOKING),
       ],
     },
     {
       title: 'Pets',
       blocks: [
-        text(
-          pets === 'agreement'
-            ? 'Only the pets in the pet agreement may live in the home. That agreement is part of this lease.'
-            : 'No pets, not even for a visit, until both sides have signed a pet agreement.',
-        ),
+        chosen(pets, PETS),
         text(
           'An animal that helps a person with a disability is not a pet. Tenant can ask for one at any time, and no pet deposit, fee, or rent applies to it.',
         ),
@@ -441,17 +447,17 @@ function livingParts(answers: Answers): { title: string; blocks: Block[] }[] {
           'Keep it clean, and take out the trash.',
           'Tell Landlord right away about a leak, mold, or anything that stops working. Waiting makes it worse.',
           'Change the air filters at least every 3 months.',
-          YARD[yard as keyof typeof YARD] ?? YARD.tenant,
           'Ask first, and get a written yes, before painting, drilling big holes, or changing anything that stays.',
           'Pay for damage that Tenant, the people who live there, or their guests cause, beyond normal wear and tear.',
         ),
+        ...(yard === 'none' ? [] : [chosen(yard, YARD)]),
       ],
     },
     {
       title: 'Repairs',
       blocks: [
         text(
-          `Tenant asks for repairs in writing, where the rent is paid or where this lease says notices go. In an emergency, Tenant calls ${orBlank(emergencyPhone)} at any hour.`,
+          `Tenant asks for repairs in writing, where the rent is paid or where this lease says notices go. In an emergency, Tenant calls ${orLongBlank(emergencyPhone)} at any hour.`,
         ),
         text(
           'Landlord makes a diligent effort to repair what materially affects the physical health or safety of an ordinary tenant, and to keep hot water at 120 °F or more, once Tenant has asked for it and was not behind on the rent when asking. That doesn’t cover what Tenant, someone who lives there, or a guest broke, unless it was normal wear and tear.',
@@ -494,15 +500,7 @@ function livingParts(answers: Answers): { title: string; blocks: Block[] }[] {
     ...(answers.parking?.trim() ? [{ title: 'PARKING RULES', blocks: [text(answers.parking.trim())] }] : []),
     {
       title: 'Insurance',
-      blocks: [
-        text(
-          `Landlord’s insurance doesn’t cover what Tenant owns. ${
-            insurance === 'required'
-              ? 'Tenant keeps renters insurance for as long as this lease lasts, and shows Landlord proof of it when asked.'
-              : 'Tenant should have renters insurance.'
-          }`,
-        ),
-      ],
+      blocks: [text('Landlord’s insurance doesn’t cover what Tenant owns.'), chosen(insurance, INSURANCE)],
     },
   ];
 }
@@ -564,11 +562,11 @@ function contacts(answers: Answers, facts: PaperFacts): Block[] {
     ]),
   ];
   return [
-    text(
-      emailCounts === 'no'
-        ? 'Notices are in writing, on paper. They are handed over, mailed, or left in plain sight inside the home.'
-        : 'Notices are in writing. Both sides agree that email counts, also for a notice to vacate or to pay rent or vacate, when it goes to the address below. Either side can give the other a new address in writing.',
-    ),
+    text('Notices are in writing. Either side can give the other a new address in writing.'),
+    chosen(emailCounts, {
+      yes: 'Both sides agree that email counts, also for a notice to vacate or to pay rent or vacate, when it goes to the address below.',
+      no: 'Only paper counts. It is handed over, mailed, or left in plain sight inside the home.',
+    }),
     {
       kind: 'facts',
       rows: [

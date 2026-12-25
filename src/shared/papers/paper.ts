@@ -69,6 +69,8 @@ export interface PaperFacts {
     unpaidRent: string;
     unpaidSince: string | null;
   } | null;
+  /** From the house book, in English. */
+  appliances: string[];
   /** What the move-in walk in ypuf says. */
   rooms: { room: string; in: string; out: string }[];
 }
@@ -108,9 +110,15 @@ export interface PaperForm {
   write: (answers: Answers, facts: PaperFacts) => Paper;
 }
 
+/** Printed to fill in by hand, so nothing is decided for them. */
+export const isEmptyForm = ({ address }: PaperFacts): boolean => address === '';
+
 export const BLANK = '______________';
 
 export const orBlank = (value: string | undefined): string => value?.trim() || BLANK;
+
+/** With room for a name or an address written by hand. */
+export const orLongBlank = (value: string | undefined): string => value?.trim() || BLANK.repeat(2);
 
 /** "Dana Ruiz, Lee Park and Kim" as three names. */
 export const namesIn = (typed: string | undefined): string[] =>

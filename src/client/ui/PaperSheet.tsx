@@ -1,5 +1,4 @@
 import type { Ref } from 'react';
-import { NOT_A_LAWYER } from '../../shared/papers/index.ts';
 import type { Block, Paper } from '../../shared/papers/paper.ts';
 import './paper-sheet.css';
 
@@ -11,7 +10,6 @@ export function PaperSheet({ paper, ref }: { paper: Paper; ref?: Ref<HTMLElement
       {paper.blocks.map((block, i) => (
         <Part key={i} block={block} />
       ))}
-      <p className="paper-end">{NOT_A_LAWYER}</p>
     </article>
   );
 }

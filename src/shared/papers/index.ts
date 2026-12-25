@@ -23,9 +23,12 @@ export const PAPERS: Record<PaperId, PaperForm> = {
 /** The laws behind them were read on this day. */
 export const PAPERS_CHECKED_ON = '2026-12-25';
 
-/** Texas lets anyone offer forms that clearly say this (Government Code 81.101(c)). It goes on every paper. */
+/**
+ * Texas lets anyone offer forms that clearly say this (Government Code 81.101(c)). The website says it wherever a paper is
+ * made. The owner of ypuf decided to leave it off the paper itself.
+ */
 export const NOT_A_LAWYER =
-  'Made from a ypuf template. It is not a substitute for the advice of an attorney.';
+  'These papers are templates. They are not a substitute for the advice of an attorney.';
 
 /** What someone agrees to before the first paper. A new version asks everyone again. */
 export const PAPER_TERMS_VERSION = '2026-12-25';

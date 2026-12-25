@@ -75,4 +75,8 @@ async function keepVersion(page) {
   }
 }
 
-const namesIn = (text) => [...text.matchAll(ASSET)].map(([, name]) => `/assets/${name}`);
+/** Drawing a PDF takes a lot of code, and can wait for a signal. */
+const CAN_WAIT = /^pdf-/;
+
+const namesIn = (text) =>
+  [...text.matchAll(ASSET)].filter(([, name]) => !CAN_WAIT.test(name)).map(([, name]) => `/assets/${name}`);

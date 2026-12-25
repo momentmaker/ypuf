@@ -138,20 +138,8 @@
   border-top: 1px dashed var(--paper-line);
 }
 
-.paper-sheet .paper-end {
-  margin-top: 36px;
-  color: #5c5c66;
-  font-size: 0.8125rem;
-}
-
 @page paper {
   margin: 0.8in 0.85in 0.9in;
-
-  @bottom-left {
-    content: "Not a substitute for the advice of an attorney.";
-    color: #5c5c66;
-    font-size: 8pt;
-  }
 
   @bottom-right {
     content: "Page " counter(page) " of " counter(pages);
@@ -193,11 +181,5 @@
   .paper-sheet :is(p, li),
   .paper-signatures {
     break-inside: avoid;
-  }
-
-  .paper-sheet .paper-end {
-    margin-top: 10px;
-    font-size: 8pt;
-    break-before: avoid;
   }
 }

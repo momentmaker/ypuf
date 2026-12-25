@@ -7,7 +7,7 @@ import {
   type Block,
   linesIn,
   namesIn,
-  orBlank,
+  orLongBlank,
   type PaperFacts,
   type Question,
   signers,
@@ -55,8 +55,7 @@ export const askWhoAndWhere = (facts: PaperFacts): Question[] => [
   askAddress(facts),
 ];
 
-export const tenantsOf = (answers: Answers): string =>
-  answers.tenants?.trim() ? listOf(namesIn(answers.tenants)) : orBlank('');
+export const tenantsOf = (answers: Answers): string => orLongBlank(listOf(namesIn(answers.tenants)));
 
 /** One on each line, because a company can have a comma or an "and" in its name. */
 const landlordsIn = (answers: Answers): string[] => linesIn(answers.landlord);
@@ -64,7 +63,7 @@ const landlordsIn = (answers: Answers): string[] => linesIn(answers.landlord);
 /** For a line of its own, which can stay empty. */
 export const landlordLine = (answers: Answers): string => listOf(landlordsIn(answers));
 
-export const landlordOf = (answers: Answers): string => orBlank(landlordLine(answers));
+export const landlordOf = (answers: Answers): string => orLongBlank(landlordLine(answers));
 
 export function landlordSigns(answers: Answers): { name: string; role: string }[] {
   const names = landlordsIn(answers);
@@ -75,6 +74,16 @@ export const signedByBoth = (answers: Answers): Block => ({
   kind: 'signatures',
   people: [...signers(namesIn(answers.tenants), 'Tenant'), ...landlordSigns(answers)],
 });
+
+/** For a choice that nobody made yet. The paper has a box to tick for each way. */
+export const OPEN = { id: '', label: t`Leave it open` };
+
+export const chosen = (answer: string | undefined, ways: Readonly<Record<string, string>>): Block => {
+  const way = ways[answer ?? ''];
+  return way === undefined
+    ? { kind: 'boxes', items: Object.values(ways).map((text) => ({ text, isTicked: false })) }
+    : { kind: 'text', text: way };
+};
 
 /** An empty amount is a line to write on. Only a 0 means that there is none. */
 export const isNone = (amount: string | undefined): boolean =>

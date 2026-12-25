@@ -42,6 +42,7 @@ export const APPLICATION: PaperForm = {
     {
       id: 'income',
       label: t`Income you ask for`,
+      hint: t`These four are only a start. Change them to what you really go by.`,
       type: 'long',
       usual: 'Income before taxes of at least 3 times the rent, for everyone applying together.',
     },

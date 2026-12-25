@@ -1585,13 +1585,29 @@ export const zh: Dictionary = {
     'They get it back like the rest of the deposit. 0 for none.': '跟其他押金一样会退。没有就填 0。',
     'You keep it. 0 for none.': '归你，不退。没有就填 0。',
     '0 for no limit': '没有上限就填 0',
-    'Ways that leave a record': '要能留下记录的方式',
     Cash: '现金',
     'Without a lease that says no, you’d have to take it.': '如果租约没写不收，你就必须收。',
     'You don’t take it': '不收',
     'You take it, too': '也收',
     'Say whether you take cash under “Cash”, and leave it out of how they pay.':
       '收不收现金请在“现金”里选，不要写在付款方式里。',
+    Print: '打印',
+    'The PDF can’t show these letters yet: {0}. Print it instead.': 'PDF 还显示不了这些字：{0}。请改用打印。',
+    'Save as PDF': '存成 PDF',
+    'These four are only a start. Change them to what you really go by.':
+      '这四条只是个开头，请改成你真正的标准。',
+    'Leave it open': '先不定',
+    'Such as check or bank transfer. It should leave a record.': '比如支票或银行转账，要能留下记录。',
+    'Such as a refrigerator and a stove. It starts with what’s in the house book.':
+      '比如冰箱和炉灶。会先填上房屋手册里有的。',
+    'Such as electricity, water, and internet': '比如电费、水费和网费',
+    'Leave it empty when there are none. Then the lease doesn’t bring them up.':
+      '没有规定就空着，租约里就不会提。',
+    'Flood notice': '洪水告知',
+    'It goes with the lease, so a renewal can leave it out.': '它跟着租约走，续租时可以不附。',
+    'They signed one before': '他们以前签过',
+    'Texas has asked for a flood notice since 2022. If their lease is older and they never signed one, add it here.':
+      '德州从 2022 年起要求洪水告知。如果租约更早，而他们从没签过，请在这里加上。',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',

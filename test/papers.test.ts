@@ -29,6 +29,7 @@ const FACTS: PaperFacts = {
     unpaidRent: '1850.00',
     unpaidSince: '2026-12-01',
   },
+  appliances: [],
   rooms: [],
 };
 const BLANK_FACTS: PaperFacts = {
@@ -37,6 +38,7 @@ const BLANK_FACTS: PaperFacts = {
   owners: [],
   landlordEmail: '',
   address: '',
+  isSmallBuilding: null,
   yearBuilt: null,
   bedrooms: null,
   bathrooms: null,
@@ -154,7 +156,8 @@ describe('the lease', () => {
   });
 
   it('says so when both sides pay for the same thing', () => {
-    expect(problemsWith('lease', FACTS, { landlordPays: 'Water and lawn care' })).toEqual([
+    const answers = { tenantPays: 'gas, water', landlordPays: 'Water and lawn care' };
+    expect(problemsWith('lease', FACTS, answers)).toEqual([
       'You and the tenants both pay for water. Take it out of one of the two.',
     ]);
   });
@@ -168,7 +171,7 @@ describe('the lease', () => {
   it('doesn’t take cash and refuse it at the same time', () => {
     const says = (cash: string) => {
       const words = wordsIn('lease', { cash });
-      return [/not in cash/.test(words), /gives a receipt for cash/.test(words)];
+      return [/doesn’t pay in cash/.test(words), /gives a receipt/.test(words)];
     };
     expect([says('no'), says('yes')]).toEqual([
       [true, false],
@@ -266,6 +269,15 @@ describe('a renewal', () => {
   });
 });
 
+describe('the flood notice of a renewal', () => {
+  it.each([
+    ['is left out, because they signed one with the lease', {}, false],
+    ['can be added', { flood: 'yes' }, true],
+  ])('%s', (_, answers, isThere) => {
+    expect(wordsIn('renewal', answers).includes('100-year floodplain')).toBe(isThere);
+  });
+});
+
 describe('every paper', () => {
   it.each(PAPER_IDS)('%s can be printed empty', (id) => {
     expect(JSON.stringify(writePaper(id, BLANK_FACTS, {}))).not.toMatch(/undefined|null|NaN|Invalid/);
@@ -323,6 +335,28 @@ describe('every paper', () => {
         { name: 'Ana Rivera', role: 'Landlord' },
       ],
     });
+  });
+
+  it.each(PAPER_IDS)('%s has nothing in an empty form that nobody said', (id) => {
+    const isCriteria = (question: string) =>
+      ['income', 'rentalHistory', 'credit', 'criminal'].includes(question);
+    const started = PAPERS[id]
+      .questions(BLANK_FACTS)
+      .filter(
+        ({ id: question, usual }) =>
+          usual !== '' && !['term', 'flood'].includes(question) && !isCriteria(question),
+      );
+    expect(started.map((question) => question.id)).toEqual([]);
+  });
+
+  it('has a box to tick for a choice that nobody made', () => {
+    const boxes = written('lease', { pets: '' }).flatMap((block) =>
+      block.kind === 'boxes' ? block.items : [],
+    );
+    expect(boxes.map(({ text, isTicked }) => [text.slice(0, 8), isTicked])).toEqual([
+      ['No pets,', false],
+      ['Only the', false],
+    ]);
   });
 
   it('never says that there is none when somebody only left it empty', () => {
@@ -431,6 +465,23 @@ describe('filling one in', () => {
     const { facts } = await call('write_paper', { clusterId, paper: 'pay_or_vacate', ...about });
     // #then
     expect(facts.lease.unpaidRent).toBe('0.00');
+  });
+
+  it('says what comes with it from the house book, and nothing when it’s empty', async () => {
+    // #given
+    const { call, clusterId, propertyId, agree } = await setUp();
+    await agree();
+    const comesWith = async () => {
+      const { questions } = await call('write_paper', { clusterId, paper: 'lease', propertyId });
+      return questions.find(({ id }: { id: string }) => id === 'comesWith').usual;
+    };
+    const before = await comesWith();
+    // #when
+    for (const kind of ['dishwasher', 'furnace', 'refrigerator']) {
+      await call('create_equipment', { propertyId, kind });
+    }
+    // #then
+    expect([before, await comesWith()]).toEqual(['', 'refrigerator, dishwasher']);
   });
 
   it('is about one unit when they pick one', async () => {

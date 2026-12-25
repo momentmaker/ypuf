@@ -1,11 +1,20 @@
 import { longDate } from '../dates.ts';
 import { toCents } from '../money.ts';
 import { t } from '../translate.ts';
-import { amountOrBlank, askWhoAndWhere, landlordLine, landlordSigns, tenantsOf } from './common.ts';
+import {
+  amountOrBlank,
+  askWhoAndWhere,
+  chosen,
+  landlordLine,
+  landlordSigns,
+  OPEN,
+  tenantsOf,
+} from './common.ts';
 import {
   type Answers,
   BLANK,
   type Block,
+  isEmptyForm,
   type PaperFacts,
   type PaperForm,
   type Question,
@@ -16,13 +25,13 @@ import { lastDayOfNotice } from './texas-days.ts';
 
 const FEWEST_DAYS = 3;
 
-const askWhen = ({ today }: PaperFacts): Question[] => [
+const askWhen = (facts: PaperFacts): Question[] => [
   {
     id: 'receivedOn',
     label: t`The day they get it`,
     hint: t`The days count from the day after. Mail takes longer than handing it over.`,
     type: 'date',
-    usual: today,
+    usual: isEmptyForm(facts) ? '' : facts.today,
   },
   {
     id: 'days',
@@ -30,7 +39,7 @@ const askWhen = ({ today }: PaperFacts): Question[] => [
     hint: t`At least 3, or what your lease says`,
     type: 'number',
     least: 1,
-    usual: String(FEWEST_DAYS),
+    usual: isEmptyForm(facts) ? '' : String(FEWEST_DAYS),
   },
   { id: 'contact', label: t`Your phone or email`, type: 'text', usual: '' },
 ];
@@ -170,10 +179,11 @@ export const VACATE: PaperForm = {
       label: t`Why`,
       type: 'choice',
       options: [
+        OPEN,
         { id: 'broken', label: t`They broke the lease` },
         { id: 'ended', label: t`The lease has ended, and they’re still there` },
       ],
-      usual: 'broken',
+      usual: '',
     },
     {
       id: 'what',
@@ -198,11 +208,10 @@ export const VACATE: PaperForm = {
       title: 'Notice to vacate',
       blocks: [
         start(answers),
-        text(
-          why === 'ended'
-            ? 'Your lease has ended, and you still live in the home.'
-            : 'You have broken the lease, and I end your right to live in the home because of it.',
-        ),
+        chosen(why, {
+          broken: 'You have broken the lease, and I end your right to live in the home because of it.',
+          ended: 'Your lease has ended, and you still live in the home.',
+        }),
         what?.trim()
           ? text(`This is what happened: ${what.trim()}`)
           : { kind: 'room', lines: why === 'ended' ? 1 : 4 },

@@ -9,8 +9,6 @@ import {
   askTerm,
   askWhoAndWhere,
   datesProblem,
-  FLOOD_QUESTIONS,
-  FLOOD_TIP,
   floodNotice,
   isNone,
   landlordLine,
@@ -23,9 +21,10 @@ import {
 import {
   BLANK,
   type Block,
+  isEmptyForm,
   linesIn,
   namesIn,
-  orBlank,
+  orLongBlank,
   type PaperFacts,
   type PaperForm,
   signers,
@@ -52,10 +51,10 @@ export const PETS: PaperForm = {
       label: t`More deposit`,
       hint: t`They get it back like the rest of the deposit. 0 for none.`,
       type: 'amount',
-      usual: '0',
+      usual: '',
     },
-    { id: 'petFee', label: t`One-time fee`, hint: t`You keep it. 0 for none.`, type: 'amount', usual: '0' },
-    { id: 'petRent', label: t`Pet rent a month`, hint: t`0 for none`, type: 'amount', usual: '0' },
+    { id: 'petFee', label: t`One-time fee`, hint: t`You keep it. 0 for none.`, type: 'amount', usual: '' },
+    { id: 'petRent', label: t`Pet rent a month`, hint: t`0 for none`, type: 'amount', usual: '' },
     askSpecial(facts),
   ],
   tips: [
@@ -81,7 +80,7 @@ export const PETS: PaperForm = {
       title: 'Pet agreement',
       blocks: [
         text(
-          `This agreement between ${landlordOf(answers)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) is part of the lease for ${orBlank(address)}.`,
+          `This agreement between ${landlordOf(answers)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) is part of the lease for ${orLongBlank(address)}.`,
         ),
         { kind: 'heading', text: '1. Which pets' },
         text('Only these pets may live in the home:'),
@@ -146,7 +145,7 @@ export const GUARANTY: PaperForm = {
       label: t`The most they’d pay`,
       hint: t`0 for no limit`,
       type: 'amount',
-      usual: '0',
+      usual: '',
     },
   ],
   problems: datesProblem,
@@ -247,7 +246,7 @@ export const CONDITION: PaperForm = {
       type: 'number',
       least: 1,
       most: 31,
-      usual: '7',
+      usual: isEmptyForm(facts) ? '' : '7',
     },
   ],
   tips: [
@@ -324,7 +323,17 @@ export const RENEWAL: PaperForm = {
       },
       { id: 'rent', label: t`New rent a month`, type: 'amount', usual: lease?.rent ?? '' },
       { id: 'signBy', label: t`Sign by`, type: 'date', usual: aMonthBefore > today ? aMonthBefore : '' },
-      ...FLOOD_QUESTIONS.map((ask) => ask(facts)),
+      {
+        id: 'flood',
+        label: t`Flood notice`,
+        hint: t`It goes with the lease, so a renewal can leave it out.`,
+        type: 'choice',
+        options: [
+          { id: 'no', label: t`They signed one before` },
+          { id: 'yes', label: t`Add it` },
+        ],
+        usual: 'no',
+      },
       askSpecial(facts),
     ];
   },
@@ -338,7 +347,10 @@ export const RENEWAL: PaperForm = {
       text: t`Someone who guaranteed the first lease isn’t bound by this one until they sign, too.`,
       ...texasLaw('92.021'),
     },
-    FLOOD_TIP,
+    {
+      text: t`Texas has asked for a flood notice since 2022. If their lease is older and they never signed one, add it here.`,
+      ...texasLaw('92.0135'),
+    },
   ],
   write(answers, { lease }) {
     const { address, leaseFrom, startsOn, endsOn, term, rent, signBy } = answers;
@@ -347,7 +359,7 @@ export const RENEWAL: PaperForm = {
       title: 'Lease renewal',
       blocks: [
         text(
-          `${landlordOf(answers)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) go on with the lease for ${orBlank(address)} that started on ${day(leaseFrom)}.`,
+          `${landlordOf(answers)} (“Landlord”) and ${tenantsOf(answers)} (“Tenant”) go on with the lease for ${orLongBlank(address)} that started on ${day(leaseFrom)}.`,
         ),
         { kind: 'heading', text: '1. The new term' },
         text(
@@ -364,7 +376,7 @@ export const RENEWAL: PaperForm = {
         ...withSpecial(answers, 4),
         ...(signBy ? [text(`This offer is good if everyone has signed by ${longDate(signBy)}.`)] : []),
         signedByBoth(answers),
-        ...floodNotice(answers),
+        ...(answers.flood === 'yes' ? floodNotice(answers) : []),
       ],
     };
   },
