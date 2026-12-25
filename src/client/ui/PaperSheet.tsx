@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { longDate } from '../../shared/dates.ts';
 import { localDate } from '../../shared/format.ts';
-import { LINE_TO_FILL, placeOf, WHOLE } from '../../shared/papers/blanks.ts';
+import { LINE_TO_FILL, placeInList, placeOf, WHOLE } from '../../shared/papers/blanks.ts';
 import type { Block, Paper } from '../../shared/papers/paper.ts';
 import type { SignedLine } from '../../shared/signing.ts';
 import { t } from '../../shared/translate.ts';
@@ -95,8 +95,8 @@ function Part({ block, tap, signers }: PartProps) {
     case 'list':
       return (
         <ul>
-          {block.items.map((item) => (
-            <li key={item}>{item}</li>
+          {block.items.map((item, i) => (
+            <li key={item}>{withLines(item, (index, line) => tap(placeInList(i, Number(index)), line))}</li>
           ))}
         </ul>
       );

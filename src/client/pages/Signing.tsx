@@ -111,7 +111,7 @@ interface SignerRowProps {
 }
 
 function SignerRow({ signer, signing, canSendAgain, demoLink, onLinks }: SignerRowProps) {
-  const { id: signerId, name, role, email, signedAt, typedName, declinedAt, reason } = signer;
+  const { id: signerId, name, role, email, signedAt, typedName, declinedAt, reason, isCopyDue } = signer;
   const hasOtherName =
     role === 'Tenant' && typedName !== null && typedName.toLowerCase() !== name.toLowerCase();
   const today = localDate(new Date());
@@ -129,6 +129,9 @@ function SignerRow({ signer, signing, canSendAgain, demoLink, onLinks }: SignerR
         <span className="name">{name}</span>
         <span className="soft">{role === 'Landlord' && email === null ? t`Signs here in ypuf` : email}</span>
         {hasOtherName && <span className="soft">{t`Typed the name “${typedName}”`}</span>}
+        {isCopyDue && (
+          <span className="soft">{t`The PDF hasn’t reached them by email yet. Texas gives you 3 business days, so send it yourself if this stays.`}</span>
+        )}
         {reason && <span className="soft">{t`“${reason}”`}</span>}
         {demoLink && signedAt === null && (
           <span className="soft">

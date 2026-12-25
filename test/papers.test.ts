@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LINE_TO_FILL, placeOf, questionsBehind } from '../src/shared/papers/blanks.ts';
+import { LINE_TO_FILL, placeInList, placeOf, questionsBehind } from '../src/shared/papers/blanks.ts';
 import { answersFor, answersForAll, PAPERS, problemsWith, writePaper } from '../src/shared/papers/index.ts';
 import { type Block, namesIn, PAPER_IDS, type PaperFacts, type PaperId } from '../src/shared/papers/paper.ts';
 import { isTexasHoliday, lastDayOfNotice } from '../src/shared/papers/texas-days.ts';
@@ -441,9 +441,11 @@ describe('where an answer goes on the paper', () => {
   const linesOf = (id: PaperId, typed = {}) => {
     const behind = questionsBehind(id, BLANK_FACTS, typed);
     return writePaper(id, BLANK_FACTS, typed).blocks.flatMap((block, i) =>
-      block.kind === 'text'
-        ? [...block.text.matchAll(LINE_TO_FILL)].map(({ index }) => behind.get(placeOf(i, index)))
-        : [],
+      (block.kind === 'text' ? [block.text] : block.kind === 'list' ? block.items : []).flatMap((text, at) =>
+        [...text.matchAll(LINE_TO_FILL)].map(({ index }) =>
+          behind.get(placeOf(i, block.kind === 'list' ? placeInList(at, index) : index)),
+        ),
+      ),
     );
   };
 
@@ -453,6 +455,18 @@ describe('where an answer goes on the paper', () => {
       false,
       expect.arrayContaining(['payHow', 'payTo', 'rent']),
     ]);
+  });
+
+  it('is known for every amount in a pet agreement', () => {
+    const lines = linesOf('pets');
+    expect([lines.includes(undefined), lines]).toEqual([
+      false,
+      expect.arrayContaining(['petDeposit', 'petFee', 'petRent']),
+    ]);
+  });
+
+  it('is known for a flood notice that nobody answered', () => {
+    expect(linesOf('lease')).toEqual(expect.arrayContaining(['floodplain', 'flooded']));
   });
 
   it('is known for a deadline, which needs two answers', () => {

@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import { daysAfter } from '../../shared/dates.ts';
+import { MS_PER_DAY } from '../../shared/dates.ts';
 import { listOf } from '../../shared/format.ts';
 import type { PageNeed } from '../../shared/home.ts';
 import { AMOUNT_PATTERN, fromCents, toCents } from '../../shared/money.ts';
 import { answersFor, writePaper } from '../../shared/papers/index.ts';
 import type { Answers } from '../../shared/papers/paper.ts';
 import {
+  hasNamesakes,
   openPlaces,
   SIGNABLE,
   SIGNING_LIFETIME_DAYS,
@@ -25,6 +26,7 @@ import {
   presentSigning,
   type RenewalTerms,
   requireDrawable,
+  requireRenewable,
   SELECT_SIGNER,
   SELECT_SIGNING,
   type SigningRow,
@@ -39,7 +41,19 @@ import { answers, factsAbout, requireAgreement } from './papers.ts';
 import { clusterOf } from './sql.ts';
 
 /** Enough for a whole building that renews at once. It keeps ypuf from being useful for spam. */
-const SIGNINGS_A_DAY = 20;
+/** Enough for twenty rentals. Together they keep ypuf from being useful for spam. */
+const SENDS_A_DAY = 20;
+const MOST_SIGNERS = 10;
+
+/** Papers that somebody sent since ?2, also again. ?1 is who. */
+const SENT_LATELY = `
+  (SELECT count(*) FROM activity_log
+   WHERE user_id = ?1 AND created_at > ?2 AND operation IN ('send_for_signing', 'send_signing_again'))`;
+
+const tooMany = () =>
+  new AppError('limit_reached', `ypuf sends up to ${SENDS_A_DAY} papers a day to be signed. Try tomorrow.`);
+
+const aDayBefore = (now: Date): string => new Date(now.getTime() - MS_PER_DAY).toISOString();
 
 const emails = z
   .record(z.string().max(200), z.union([z.email().max(200), z.literal('')]))
@@ -156,11 +170,20 @@ export const signingOperations = [
       if (paper !== 'pets' && !isRent(all)) {
         throw new AppError('invalid_input', 'The rent has to be more than zero.');
       }
+      if (hasNamesakes(content)) {
+        throw new AppError(
+          'invalid_input',
+          'Two people on the paper have the same name. Tell them apart, such as with “Jr.” or a middle name.',
+        );
+      }
       const people = signersOf(content).map((person) => ({
         ...person,
         id: crypto.randomUUID(),
         email: addresses[person.name] || null,
       }));
+      if (people.length > MOST_SIGNERS) {
+        throw new AppError('invalid_input', `Up to ${MOST_SIGNERS} people can sign a paper on a screen.`);
+      }
       if (people.some(({ role, email }) => role === 'Tenant' && email === null)) {
         throw new AppError(
           'invalid_input',
@@ -169,7 +192,6 @@ export const signingOperations = [
       }
       const signingId = crypto.randomUUID();
       const now = ctx.now.toISOString();
-      const aDayAgo = `${daysAfter(now.slice(0, 10), -1)}${now.slice(10)}`;
       const lasts = expiryFrom(ctx.now, SIGNING_LIFETIME_DAYS);
       const expiresAt = all.signBy && endOfDay(all.signBy) < lasts ? endOfDay(all.signBy) : lasts;
       if (expiresAt <= now) {
@@ -179,7 +201,11 @@ export const signingOperations = [
         { ...content, blocks: [...content.blocks, { kind: 'text', text: facts.address }] },
         [],
       );
+      if (paper === 'lease' && all.term !== 'monthly' && (all.endsOn ?? '') < (all.startsOn ?? '')) {
+        throw new AppError('invalid_input', 'The lease ends before it starts.');
+      }
       const terms = termsOf(paper, all);
+      if (terms !== null && leaseId !== undefined) await requireRenewable(ctx, leaseId, terms);
       const tenants = people.filter(({ role }) => role === 'Tenant');
       const links: { name: string; link: string }[] = [];
       return {
@@ -188,10 +214,12 @@ export const signingOperations = [
             .prepare(
               `INSERT INTO signings (id, cluster_id, property_id, lease_id, paper, title, paper_json, terms_json, status,
                                      created_by, created_at, expires_at)
-               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'out', ?9, ?10, ?11
-               WHERE (SELECT count(*) FROM signings WHERE created_by = ?9 AND created_at > ?12) < ${SIGNINGS_A_DAY}`,
+               SELECT ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'out', ?1, ?11, ?12
+               WHERE ${SENT_LATELY} < ${SENDS_A_DAY}`,
             )
             .bind(
+              ctx.actor.userId,
+              aDayBefore(ctx.now),
               signingId,
               ctx.clusterId,
               place,
@@ -200,10 +228,8 @@ export const signingOperations = [
               content.title,
               JSON.stringify(content),
               terms && JSON.stringify(terms),
-              ctx.actor.userId,
               now,
               expiresAt,
-              aDayAgo,
             ),
           ...people.map((person, position) =>
             ctx.db
@@ -214,16 +240,13 @@ export const signingOperations = [
               .bind(person.id, position, person.role, person.name, person.email, signingId),
           ),
         ],
-        refused: new AppError(
-          'limit_reached',
-          `ypuf sends up to ${SIGNINGS_A_DAY} papers a day to be signed. Try tomorrow.`,
-        ),
+        refused: tooMany(),
         summary: `Send the ${lower(content.title)} to ${listOf(tenants.map(({ name }) => name))} to sign`,
         targetId: signingId,
         async afterwards() {
-          const { signing } = await loadSigning(ctx.db, signingId);
+          const { signing, signers } = await loadSigning(ctx.db, signingId);
           try {
-            for (const tenant of tenants) {
+            for (const tenant of signers.filter(({ role }) => role === 'Tenant')) {
               links.push({ name: tenant.name, link: await sendLink(ctx, signing, tenant) });
             }
           } catch (error) {
@@ -327,24 +350,39 @@ export const signingOperations = [
       const to = email ?? signer?.email ?? null;
       if (!signer || to === null) throw notFound('line to sign');
       const links: { name: string; link: string }[] = [];
+      const lately = await ctx.db
+        .prepare(`SELECT ${SENT_LATELY} AS count`)
+        .bind(ctx.actor.userId, aDayBefore(ctx.now))
+        .first<number>('count');
       return {
         statements: [
           ctx.db
             .prepare(
-              `UPDATE signers SET email = ?1 WHERE id = ?2 AND signed_at IS NULL AND email IS NOT NULL
-                 AND EXISTS (SELECT 1 FROM signings WHERE id = signing_id AND status = 'out' AND expires_at > ?3)
+              `UPDATE signers SET email = email WHERE id = ?3 AND signed_at IS NULL AND email IS NOT NULL
+                 AND ${SENT_LATELY} < ${SENDS_A_DAY}
+                 AND EXISTS (SELECT 1 FROM signings WHERE id = signing_id AND status = 'out' AND expires_at > ?4)
                  AND (role = 'Tenant' OR NOT EXISTS (
                    SELECT 1 FROM signers other
                    WHERE other.signing_id = signers.signing_id AND other.role = 'Tenant' AND other.signed_at IS NULL))`,
             )
-            .bind(to, signerId, ctx.now.toISOString()),
+            .bind(ctx.actor.userId, aDayBefore(ctx.now), signerId, ctx.now.toISOString()),
         ],
-        refused: new AppError('conflict', 'They signed already, or it isn’t their turn.'),
+        refused:
+          (lately ?? 0) < SENDS_A_DAY
+            ? new AppError('conflict', 'They signed already, or it isn’t their turn.')
+            : tooMany(),
         summary: `Send the ${lower(signing.title)} to ${signer.name} again, at ${to}`,
         targetId: signingId,
         async afterwards() {
-          const link = await sendLink(ctx, signing, { ...signer, email: to });
-          links.push({ name: signer.name, link });
+          try {
+            links.push({ name: signer.name, link: await sendLink(ctx, signing, signer, to) });
+          } catch (error) {
+            console.error('A link to sign did not go out', error instanceof Error ? error.name : 'unknown');
+            throw new AppError(
+              'unavailable',
+              'The email didn’t go out. A link they already have still works.',
+            );
+          }
         },
         result: { id: signingId, ...(ctx.settings.isDemo && { links }) },
       };

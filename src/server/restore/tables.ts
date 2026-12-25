@@ -431,10 +431,17 @@ export const TABLES: Record<TableName, Table> = {
       landlords_told_at: maybeMoment,
       done_at: maybeMoment,
       file_id: maybeId,
+      is_copy_due: whole,
     }),
     partOf: { property_id: 'properties' },
     pointsTo: { lease_id: 'leases', file_id: 'files' },
     people: ['created_by'],
+    // Anyone can edit a backup, so ypuf never finishes a paper from one, or sends it to somebody.
+    fillIn: (row) => ({
+      ...row,
+      status: row.status === 'out' ? 'taken_back' : (row.status ?? null),
+      is_copy_due: 0,
+    }),
   },
   signers: {
     columns: z.strictObject({
@@ -454,10 +461,11 @@ export const TABLES: Record<TableName, Table> = {
       browser: maybeText,
       declined_at: maybeMoment,
       reason: maybeText,
+      is_copy_due: whole,
     }),
     partOf: { signing_id: 'signings' },
-    // Nobody's link comes back. The owner can send a new one.
-    fillIn: (row) => ({ ...row, token_hash: null }),
+    // Nobody's link comes back.
+    fillIn: (row) => ({ ...row, token_hash: null, is_copy_due: 0 }),
   },
   listings: {
     columns: z.strictObject({

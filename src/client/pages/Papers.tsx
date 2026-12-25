@@ -3,11 +3,13 @@ import { longDate } from '../../shared/dates.ts';
 import { PAPER_TERMS_VERSION, PAPERS, PAPERS_CHECKED_ON } from '../../shared/papers/index.ts';
 import { PAPER_IDS, type PaperForm, type PaperId } from '../../shared/papers/paper.ts';
 import { t } from '../../shared/translate.ts';
+import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { Problem } from '../ui/Field.tsx';
+import { OutToSign } from '../ui/OutToSign.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
@@ -59,12 +61,18 @@ export function BeforeTheFirst() {
 function Shelf({ agreedOn }: { agreedOn: string }) {
   const [params] = useSearchParams();
   const about = params.size > 0 ? `?${params}` : '';
+  const { clusters } = useAccount();
   const byWhen = Map.groupBy(PAPER_IDS, (id) => PAPERS[id].when);
   return (
     <>
       <p className="papers-reminder">
         {tx`Templates for Texas, and not a substitute for the advice of an attorney. You read what that means on ${longDate(agreedOn)}.`}
       </p>
+      <div className="papers-out">
+        {clusters.map(({ id }) => (
+          <OutToSign key={id} clusterId={id} />
+        ))}
+      </div>
       <div className="papers-shelf">
         {[...byWhen].map(([when, ids]) => (
           <Section key={when} title={WHEN[when]}>

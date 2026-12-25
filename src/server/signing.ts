@@ -21,7 +21,13 @@ import {
   type Strokes,
 } from '../shared/signing.ts';
 import { t, writeIn } from '../shared/translate.ts';
-import { type AccountContext, type EmailMessage, SIGNING_NAME, YPUF_NAME } from './context.ts';
+import {
+  type AccountContext,
+  type ClusterContext,
+  type EmailMessage,
+  SIGNING_NAME,
+  YPUF_NAME,
+} from './context.ts';
 import { emailButton, emailPage, escapeHtml } from './email.ts';
 import { AppError, notFound } from './errors.ts';
 import { hashToken, keepFile, type StoredFile } from './files.ts';
@@ -35,6 +41,9 @@ type Base = Omit<AccountContext, 'actor'>;
 
 /** How long a link still shows the paper after nobody can sign it anymore. */
 const SIGNED_SHOWN_DAYS = 30;
+/** How long ypuf keeps trying to email the signed PDF. */
+const COPY_DAYS = 3;
+const MS_PER_HOUR = MS_PER_DAY / 24;
 const LONGEST_BROWSER = 200;
 
 /** What a renewal changes in the records once everyone has signed. */
@@ -68,16 +77,19 @@ export interface SigningRow {
   paperJson: string;
   termsJson: string | null;
   status: SigningStatus;
-  createdBy: string | null;
   createdAt: string;
   expiresAt: string;
+  landlordsToldAt: string | null;
   doneAt: string | null;
   fileId: string | null;
+  isCopyDue: number;
   street: string;
   nickname: string | null;
   unit: string | null;
   state: string;
   zip: string;
+  /** Whoever sent it, or another manager once they are gone. */
+  senderId: string | null;
   senderName: string | null;
   senderEmail: string | null;
 }
@@ -96,19 +108,25 @@ interface SignerRow {
   browser: string | null;
   declinedAt: string | null;
   reason: string | null;
+  isCopyDue: number;
 }
 
 export const SELECT_SIGNING = `
   SELECT s.id, s.cluster_id AS clusterId, s.property_id AS propertyId, s.lease_id AS leaseId, s.paper, s.title,
-         s.paper_json AS paperJson, s.terms_json AS termsJson, s.status, s.created_by AS createdBy,
-         s.created_at AS createdAt, s.expires_at AS expiresAt, s.done_at AS doneAt, s.file_id AS fileId,
-         p.street, p.nickname, un.name AS unit, p.state, p.zip, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
+         s.paper_json AS paperJson, s.terms_json AS termsJson, s.status,
+         s.created_at AS createdAt, s.expires_at AS expiresAt, s.landlords_told_at AS landlordsToldAt,
+         s.done_at AS doneAt, s.file_id AS fileId, s.is_copy_due AS isCopyDue,
+         p.street, p.nickname, un.name AS unit, p.state, p.zip,
+         u.id AS senderId, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
   FROM signings s JOIN properties p ON p.id = s.property_id LEFT JOIN leases l ON l.id = s.lease_id
-    LEFT JOIN units un ON un.id = l.unit_id LEFT JOIN "user" u ON u.id = s.created_by`;
+    LEFT JOIN units un ON un.id = l.unit_id LEFT JOIN "user" u ON u.id = (
+      SELECT user_id FROM memberships WHERE cluster_id = s.cluster_id AND role IN ('manager', 'admin')
+      ORDER BY user_id = s.created_by DESC, role = 'admin' DESC, created_at LIMIT 1)`;
 
 export const SELECT_SIGNER = `
   SELECT id, signing_id AS signingId, role, name, email, token_hash AS tokenHash, signed_at AS signedAt,
-         typed_name AS typedName, strokes_json AS strokesJson, ip, browser, declined_at AS declinedAt, reason
+         typed_name AS typedName, strokes_json AS strokesJson, ip, browser, declined_at AS declinedAt, reason,
+         is_copy_due AS isCopyDue
   FROM signers`;
 
 export interface Loaded {
@@ -126,6 +144,7 @@ const present = ({
   strokesJson,
   declinedAt,
   reason,
+  isCopyDue,
 }: SignerRow): Signer => ({
   id,
   name,
@@ -136,6 +155,7 @@ const present = ({
   strokes: strokesJson === null ? null : (JSON.parse(strokesJson) as Strokes),
   declinedAt,
   reason,
+  isCopyDue: isCopyDue === 1,
 });
 
 const placeOf = ({ street, nickname, unit }: SigningRow): string =>
@@ -224,7 +244,7 @@ export async function readSignedPaper(
 }
 
 const fileNameOf = ({ title, street, doneAt }: Pick<SigningRow, 'title' | 'street' | 'doneAt'>): string =>
-  `${title}, ${street}${doneAt === null ? '' : `, signed ${doneAt.slice(0, 10)}`}.pdf`;
+  `${title}, ${street}${doneAt === null ? '' : `, signed ${dayOf(doneAt, HOME_TIME_ZONE)}`}.pdf`;
 
 /** Where a signature came from, as far as the internet tells. */
 export interface Origin {
@@ -244,9 +264,9 @@ export const originOf = (headers: Headers): Origin => ({
 const lower = (title: string): string => title.charAt(0).toLowerCase() + title.slice(1);
 
 /** What came in through a link counts as done by nobody's AI, in the account of whoever sent it. */
-function actingFor(base: Base, { createdBy }: SigningRow, name: string): AccountContext {
-  if (createdBy === null) throw noSuchLink();
-  return { ...base, actor: { userId: createdBy, agentName: name, canWrite: true } };
+function actingFor(base: Base, { senderId }: SigningRow, name: string): AccountContext {
+  if (senderId === null) throw noSuchLink();
+  return { ...base, actor: { userId: senderId, agentName: name, canWrite: true } };
 }
 
 /** Finds out before someone signs, because afterwards the PDF could never be made. */
@@ -340,52 +360,77 @@ export async function moveOn(base: Base, signingId: string): Promise<void> {
     .prepare('UPDATE signings SET landlords_told_at = ? WHERE id = ? AND landlords_told_at IS NULL')
     .bind(base.now.toISOString(), signingId)
     .run();
-  if (told.meta.changes === 0) return;
-  const waiting = loaded.signers.filter(({ role, signedAt }) => role === 'Landlord' && signedAt === null);
-  for (const landlord of waiting.filter(({ email }) => email !== null)) {
-    await quietly(() => sendLink(base, loaded.signing, landlord));
+  if (told.meta.changes === 0) {
+    const { landlordsToldAt } = loaded.signing;
+    // Only the hourly try gets here so late. Two tenants who sign at the same time don't send two links.
+    const isLate =
+      landlordsToldAt !== null && base.now.getTime() - Date.parse(landlordsToldAt) >= MS_PER_HOUR;
+    if (isLate) await askLandlords(base, loaded);
+    return;
   }
+  await askLandlords(base, loaded);
+  const waiting = loaded.signers.filter(({ role, signedAt }) => role === 'Landlord' && signedAt === null);
   if (waiting.some(({ email }) => email === null)) {
     await tellOwner(base, loaded.signing, (owner) => yourTurnEmail(base, owner, loaded));
   }
 }
 
+/** The ones who sign by link and don't have one yet. */
+async function askLandlords(base: Base, { signing, signers }: Loaded): Promise<void> {
+  for (const signer of signers) {
+    if (signer.role === 'Landlord' && signer.email !== null && signer.tokenHash === null) {
+      await quietly(() => sendLink(base, signing, signer));
+    }
+  }
+}
+
 /** A signature counts whether or not an email about it goes out. */
-async function quietly(send: () => Promise<unknown>): Promise<void> {
+async function quietly(send: () => Promise<unknown>): Promise<boolean> {
   try {
     await send();
+    return true;
   } catch (error) {
     console.error(
       'An email about a paper to sign did not go out',
       error instanceof Error ? error.name : 'unknown',
     );
+    return false;
   }
 }
 
 async function tellOwner(
   base: Base,
-  { createdBy, senderEmail }: SigningRow,
+  { senderId, senderEmail }: SigningRow,
   write: (owner: string) => EmailMessage,
 ): Promise<void> {
-  if (createdBy === null || senderEmail === null) return;
-  const message = inLanguage(await languageOfAccount(base.db, createdBy), () => write(senderEmail));
+  if (senderId === null || senderEmail === null) return;
+  const message = inLanguage(await languageOfAccount(base.db, senderId), () => write(senderEmail));
   await quietly(() => base.sendEmail(message));
 }
 
-/** Makes a new link, because only its hash is kept. The one before stops working. */
+/** Makes a new link, because only its hash is kept. The one before stops working, unless the email doesn't go out. */
 export async function sendLink(
   base: Base,
   signing: SigningRow,
-  signer: Pick<SignerRow, 'id' | 'name' | 'email'>,
+  { id, name, email, tokenHash }: SignerRow,
+  to = email,
 ): Promise<string> {
   const token = newToken();
+  const hash = await hashToken(token);
   const link = new URL(`/sign/${token}`, base.settings.appUrl).toString();
   await base.db
-    .prepare('UPDATE signers SET token_hash = ? WHERE id = ? AND signed_at IS NULL')
-    .bind(await hashToken(token), signer.id)
+    .prepare('UPDATE signers SET token_hash = ?, email = ? WHERE id = ? AND signed_at IS NULL')
+    .bind(hash, to, id)
     .run();
-  if (signer.email !== null)
-    await base.sendEmail(askEmail(signing, { ...signer, email: signer.email }, link));
+  try {
+    if (to !== null) await base.sendEmail(askEmail(signing, { name, email: to }, link));
+  } catch (error) {
+    await base.db
+      .prepare('UPDATE signers SET token_hash = ?, email = ? WHERE id = ? AND token_hash = ?')
+      .bind(tokenHash, email, id, hash)
+      .run();
+    throw error;
+  }
   return link;
 }
 
@@ -463,6 +508,20 @@ function declinedEmail(
         ...(reason === null ? [t`They didn’t say why.`] : [t`They wrote: “${reason}”`]),
       ],
       { url: pageOf(base, signing.id), label: t`Open it` },
+    ),
+  };
+}
+
+function notRenewedEmail({ settings }: Base, to: string, signing: SigningRow): EmailMessage {
+  const place = placeWords(placeOf(signing));
+  return {
+    to,
+    subject: t`The new term isn’t in your records yet`,
+    ...letter(
+      [
+        t`Everyone signed the renewal for ${place}, so it counts. But the lease in ypuf changed in the meantime, and the new term doesn’t fit it anymore. Open the lease and renew it there.`,
+      ],
+      { url: new URL(`/leases/${signing.leaseId}`, settings.appUrl).toString(), label: t`Open it` },
     ),
   };
 }
@@ -574,15 +633,19 @@ async function finish(base: Base, loaded: Loaded): Promise<void> {
         .prepare(
           `INSERT INTO files (id, cluster_id, account_id, property_id, lease_id, kind, name, content_type, size_bytes,
                               created_at)
-           SELECT ?1, cluster_id, created_by, property_id, lease_id, 'document', ?2, ?3, ?4, ?5 FROM signings
+           SELECT ?1, cluster_id, ?7, property_id, lease_id, 'document', ?2, ?3, ?4, ?5 FROM signings
            WHERE id = ?6 AND status = 'out'`,
         )
-        .bind(file.id, name, file.contentType, file.sizeBytes, doneAt, signing.id),
+        .bind(file.id, name, file.contentType, file.sizeBytes, doneAt, signing.id, ctx.actor.userId),
       base.db
         .prepare(
-          "UPDATE signings SET status = 'done', done_at = ?1, file_id = ?2 WHERE id = ?3 AND status = 'out'",
+          `UPDATE signings SET status = 'done', done_at = ?1, file_id = ?2, is_copy_due = 1
+           WHERE id = ?3 AND status = 'out'`,
         )
         .bind(doneAt, file.id, signing.id),
+      base.db
+        .prepare('UPDATE signers SET is_copy_due = 1 WHERE signing_id = ? AND email IS NOT NULL')
+        .bind(signing.id),
     ] as [D1PreparedStatement, ...D1PreparedStatement[]],
     refused: isAlreadyDone,
     summary: `Keep the signed ${lower(signing.title)}`,
@@ -597,47 +660,84 @@ async function finish(base: Base, loaded: Loaded): Promise<void> {
     if (error === isAlreadyDone) return;
     throw error;
   }
+  await sendCopies(base, signing.id);
+}
+
+/** The signed PDF, by email, to everyone who didn't get it yet. The Texas Property Code gives a landlord 3 days. */
+async function sendCopies(base: Base, signingId: string): Promise<void> {
+  const { signing, signers } = await loadSigning(base.db, signingId);
+  const file = signing.fileId === null ? null : await base.files.get(signing.fileId);
+  if (!file) return;
   const attachment = {
-    filename: name,
-    content: Buffer.from(bytes).toString('base64'),
-    type: file.contentType,
+    filename: fileNameOf(signing),
+    content: Buffer.from(await file.arrayBuffer()).toString('base64'),
+    type: 'application/pdf',
   };
-  const landlord = signing.senderEmail && {
-    name: signing.senderName ?? signing.senderEmail,
-    email: signing.senderEmail,
-  };
-  const everyone = [...signers.filter((signer) => signer.email !== null), ...(landlord ? [landlord] : [])];
-  const byEmail = new Map(everyone.map((person) => [person.email?.toLowerCase(), person]));
-  for (const { name: who, email } of byEmail.values()) {
-    if (email !== null)
-      await quietly(() => base.sendEmail(copyEmail(signing, { name: who, email }, attachment)));
+  const copyFor = (name: string, email: string) => copyEmail(signing, { name, email }, attachment);
+  const { senderEmail, senderName } = signing;
+  const isSenderAmongThem = signers.some(({ email }) => email?.toLowerCase() === senderEmail?.toLowerCase());
+  if (signing.isCopyDue && senderEmail !== null) {
+    const isSent =
+      isSenderAmongThem ||
+      (await quietly(() => base.sendEmail(copyFor(senderName ?? senderEmail, senderEmail))));
+    if (isSent)
+      await base.db.prepare('UPDATE signings SET is_copy_due = 0 WHERE id = ?').bind(signingId).run();
   }
+  for (const { id, name, email, isCopyDue } of signers) {
+    if (isCopyDue && email !== null && (await quietly(() => base.sendEmail(copyFor(name, email))))) {
+      await base.db.prepare('UPDATE signers SET is_copy_due = 0 WHERE id = ?').bind(id).run();
+    }
+  }
+}
+
+function renewOperation() {
+  const renew = leaseOperations.find(({ name }) => name === 'renew_lease');
+  if (!renew) throw new Error('There is no way to renew a lease');
+  return renew;
+}
+
+/** Goes through the renewal without doing it, so that nobody signs one that can't go into the records. */
+export async function requireRenewable(
+  ctx: ClusterContext,
+  leaseId: string,
+  terms: RenewalTerms,
+): Promise<void> {
+  await renewOperation().prepare(ctx, { leaseId, ...terms });
 }
 
 /** The signatures were the yes. When somebody renewed it by hand in the meantime, that stands. */
-async function renewLease(ctx: AccountContext, { leaseId, termsJson }: SigningRow): Promise<void> {
+async function renewLease(ctx: AccountContext, signing: SigningRow): Promise<void> {
+  const { leaseId, termsJson } = signing;
   if (leaseId === null || termsJson === null) return;
-  const renew = leaseOperations.find(({ name }) => name === 'renew_lease');
-  if (!renew) throw new Error('There is no way to renew a lease');
   try {
-    await runOperation(ctx, renew, { leaseId, ...Terms.parse(JSON.parse(termsJson)) });
+    await runOperation(ctx, renewOperation(), { leaseId, ...Terms.parse(JSON.parse(termsJson)) });
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
-    console.warn(`A signed renewal did not change the lease (${error.code})`);
+    if (error.code !== 'conflict')
+      await tellOwner(ctx, signing, (owner) => notRenewedEmail(ctx, owner, signing));
   }
 }
 
-/** For the ones where something went wrong after the last signature, such as drawing the PDF. */
+/** Every hour: what went wrong after a signature, such as drawing the PDF or sending an email. */
 export async function finishWhatIsSigned(base: Base): Promise<void> {
+  const anHourAgo = new Date(base.now.getTime() - MS_PER_HOUR).toISOString();
+  const daysAgo = new Date(base.now.getTime() - COPY_DAYS * MS_PER_DAY).toISOString();
   const { results } = await base.db
     .prepare(
-      `SELECT id FROM signings s WHERE status = 'out'
-         AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL) LIMIT 20`,
+      `SELECT id, status FROM signings s
+       WHERE (status = 'out' AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL))
+          OR (status = 'out' AND expires_at > ?1 AND landlords_told_at <= ?2 AND EXISTS (
+                SELECT 1 FROM signers WHERE signing_id = s.id AND role = 'Landlord' AND email IS NOT NULL
+                  AND token_hash IS NULL))
+          OR (status = 'done' AND done_at > ?3 AND (is_copy_due = 1 OR EXISTS (
+                SELECT 1 FROM signers WHERE signing_id = s.id AND is_copy_due = 1)))
+       ORDER BY random() LIMIT 20`,
     )
-    .all<{ id: string }>();
-  for (const { id } of results) {
+    .bind(base.now.toISOString(), anHourAgo, daysAgo)
+    .all<{ id: string; status: SigningStatus }>();
+  for (const { id, status } of results) {
     try {
-      await moveOn(base, id);
+      await (status === 'done' ? sendCopies(base, id) : moveOn(base, id));
     } catch (error) {
       console.error('A signed paper is still not finished', error instanceof Error ? error.name : 'unknown');
     }

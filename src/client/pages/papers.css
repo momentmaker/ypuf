@@ -29,6 +29,10 @@
   color: var(--soft);
 }
 
+.papers-out:not(:empty) {
+  margin-bottom: 56px;
+}
+
 .papers-shelf {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));

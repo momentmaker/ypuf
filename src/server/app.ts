@@ -390,7 +390,7 @@ export function createApp(dependencies: AppDependencies) {
     if (!isPage) return c.text('Not found', 404, { 'cache-control': 'no-store' });
     const page = await dependencies.readWebsite(c.env, c.req.raw.headers);
     const response = new Response(page.body, page);
-    if (pathname.startsWith('/unit/')) response.headers.set('x-robots-tag', 'noindex');
+    if (/^\/(unit|sign)\//.test(pathname)) response.headers.set('x-robots-tag', 'noindex');
     return response;
   });
 

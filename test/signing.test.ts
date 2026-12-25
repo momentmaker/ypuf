@@ -1,9 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import type { EmailMessage } from '../src/server/context.ts';
 import { AppError } from '../src/server/errors.ts';
 import { declineByLink, finishWhatIsSigned, readPaperToSign, signByLink } from '../src/server/signing.ts';
 import { isTurnOf, openPlaces, signersOf } from '../src/shared/signing.ts';
 import {
+  addMember,
   asAgent,
   asPerson,
   contextFor,
@@ -114,10 +116,16 @@ describe('who signs when', () => {
         { kind: 'boxes', items: [{ text: 'No pets', isTicked: false }] },
         { kind: 'room', lines: 2 },
         { kind: 'signatures', people: [{ name: '', role: 'Tenant' }] },
-        { kind: 'text', text: 'All is said.' },
+        {
+          kind: 'list',
+          items: ['$______________ more deposit.', 'A fee of $______________.', 'Picks up after the pet.'],
+        },
+        { kind: 'boxes', items: [{ text: 'These reports: ______________', isTicked: true }] },
+        { kind: 'text', text: 'The home (   ) is or (   ) is not in a floodplain.' },
+        { kind: 'text', text: 'All is said. The home ( X ) is or (   ) is not in a floodplain.' },
       ],
     });
-    expect(open).toBe(5);
+    expect(open).toBe(9);
   });
 });
 
@@ -148,6 +156,22 @@ describe('sending a paper to sign', () => {
     ['something is still empty', { answers: { startsOn: '2027-02-01', endsOn: '', rent: '1950' } }],
     ['a tenant has no email address', { emails: {} }],
     ['the rent is zero', { answers: { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '0' } }],
+    ['it ends before it starts', { answers: { startsOn: '2027-02-01', endsOn: '2027-01-15', rent: '1950' } }],
+    [
+      'it starts before the old one',
+      { answers: { startsOn: '2026-01-01', endsOn: '2027-01-15', rent: '1950' } },
+    ],
+    [
+      'two people have the same name',
+      {
+        answers: {
+          startsOn: '2027-02-01',
+          endsOn: '2028-01-31',
+          rent: '1950',
+          tenants: 'Dana Ruiz\ndana ruiz',
+        },
+      },
+    ],
   ])('refuses when %s', async (_, more) => {
     const { send } = await setUp();
     expect(await errorCode(send(more))).toBe('invalid_input');
@@ -250,6 +274,39 @@ describe('signing by link', () => {
     ]);
   });
 
+  it('still works when a new link couldn’t go out', async () => {
+    // #given
+    const { send, sam, base, linkOf, dana, detail } = await setUp();
+    const { id: signingId } = await send();
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    const sendEmail = async () => {
+      throw new Error('No email today');
+    };
+    // #when
+    const input = { signingId, signerId, email: 'else@example.com' };
+    const attempt = await errorCode(
+      asPerson(sam, { now: NOW, tools: { sendEmail } })('send_signing_again', input),
+    );
+    // #then
+    const { me } = await readPaperToSign(base, linkOf(dana));
+    expect([attempt, me.name, (await detail(signingId)).signers[0].email]).toEqual([
+      'unavailable',
+      'Dana Ruiz',
+      dana,
+    ]);
+  });
+
+  it('can’t be sent again and again to anyone', async () => {
+    const { send, call, detail } = await setUp();
+    const { id: signingId } = await send();
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    const again = (i: number) =>
+      errorCode(call('send_signing_again', { signingId, signerId, email: `someone-${i}@example.com` }));
+    const attempts: string[] = [];
+    for (let i = 0; i < 20; i += 1) attempts.push(await again(i));
+    expect([attempts[18], attempts[19]]).toEqual(['no error', 'limit_reached']);
+  });
+
   it('is over after 30 days', async () => {
     const { send, base, linkOf, dana } = await setUp();
     await send();
@@ -333,6 +390,37 @@ describe('the owner’s signature', () => {
     const { id } = await send();
     await sign(dana, 'Dana Ruiz');
     expect(await errorCode(signAsOwner(id))).toBe('conflict');
+  });
+
+  it('gets asked for again when the email to another landlord didn’t go out', async () => {
+    // #given
+    const kate = `kate-${crypto.randomUUID().slice(0, 8)}@example.com`;
+    let isDown = false;
+    const sendEmail = async (message: EmailMessage) => {
+      if (isDown) throw new Error('No email today');
+      sentEmails.push(message);
+    };
+    const { send, sign, dana, lee, base, mailTo } = await setUp({ tools: { sendEmail } });
+    await send({
+      answers: {
+        startsOn: '2027-02-01',
+        endsOn: '2028-01-31',
+        rent: '1950',
+        signBy: '',
+        landlord: 'Sam\nKate',
+      },
+      emails: { 'Dana Ruiz': dana, 'Lee Park': lee, Kate: kate },
+    });
+    await sign(dana, 'Dana Ruiz');
+    isDown = true;
+    await sign(lee, 'Lee Park');
+    // #when
+    isDown = false;
+    const later = { ...base, now: new Date(NOW.getTime() + DAY / 24) };
+    await finishWhatIsSigned(later);
+    await finishWhatIsSigned(later);
+    // #then
+    expect(mailTo(kate)).toHaveLength(1);
   });
 
   it('is never an AI’s', async () => {
@@ -467,6 +555,75 @@ describe('once everyone has signed', () => {
   it('can’t be taken back while the PDF isn’t ready, either', async () => {
     const { call, id } = await stuck();
     expect(await errorCode(call('take_back_signing', { signingId: id }))).toBe('conflict');
+  });
+
+  it('has the day in Texas in its name', async () => {
+    const { detail, id, call, clusterId } = await finished({ now: new Date('2026-12-24T02:00:00Z') });
+    const { fileId } = await detail(id);
+    const files = await call('list_files', { clusterId });
+    expect(files.find((file: { id: string }) => file.id === fileId).name).toContain('signed 2026-12-23');
+  });
+
+  it('sends a copy later to whoever didn’t get one, and only to them', async () => {
+    // #given
+    const down = new Set<string>();
+    const sendEmail = async (message: EmailMessage) => {
+      if (down.has(String(message.to)) && message.attachments) throw new Error('No email today');
+      sentEmails.push(message);
+    };
+    const { send, sign, signAsOwner, dana, lee, base, mailTo } = await setUp({ tools: { sendEmail } });
+    const { id } = await send();
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    down.add(lee);
+    await signAsOwner(id);
+    const copies = () => [dana, lee].map((to) => mailTo(to).filter(({ attachments }) => attachments).length);
+    const before = copies();
+    // #when
+    down.clear();
+    await finishWhatIsSigned(base);
+    await finishWhatIsSigned(base);
+    // #then
+    expect([before, copies()]).toEqual([
+      [1, 0],
+      [1, 1],
+    ]);
+  });
+
+  it('tells the owner when the new term didn’t fit into the records', async () => {
+    // #given
+    const { send, sign, signAsOwner, call, dana, lee, leaseId, sam, mailTo } = await setUp();
+    const { id } = await send();
+    await call('update_lease', { leaseId, startsOn: '2027-02-15', endsOn: '2027-12-31' });
+    // #when
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    await signAsOwner(id);
+    // #then
+    expect(mailTo(sam.email).map(({ subject }) => subject)).toContain(
+      'The new term isn’t in your records yet',
+    );
+  });
+
+  it('goes on with another manager when whoever sent it is gone', async () => {
+    // #given
+    const { send, sign, sam, clusterId, dana, lee, detail, mailTo } = await setUp();
+    const { id: signingId } = await send();
+    const ana = await createUser();
+    await addMember(clusterId, ana, 'manager');
+    await env.DB.prepare('DELETE FROM memberships WHERE cluster_id = ? AND user_id = ?')
+      .bind(clusterId, sam.id)
+      .run();
+    // #when
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    const { signers } = await asPerson(ana)('get_signing', { signingId });
+    await asPerson(ana)('sign_paper', { signingId, signerId: signers[2].id, ...signature('Ana') });
+    // #then
+    await expect(detail(signingId)).rejects.toThrow();
+    const { status } = await asPerson(ana)('get_signing', { signingId });
+    const attached = (to: string) => mailTo(to).some(({ attachments }) => attachments);
+    expect([status, attached(ana.email), mailTo(sam.email)]).toEqual(['done', true, []]);
   });
 
   it('can’t be taken back', async () => {

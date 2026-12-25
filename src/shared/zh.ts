@@ -3041,6 +3041,9 @@ export const zh: Dictionary = {
       '你从链接签文件时，我们会保存你的姓名、签名、时间、网络地址和浏览器类型，以便日后证明是你签的。这些都写在签好的 PDF 的最后一页，每个签字的人都会收到一份。只是打开链接，不会保存这些。如果你不同意签，你的房东能看到你写的原因。',
     'When people sign a paper here, it’s between them. We pass it along and keep the signed copy. We aren’t part of it, and we don’t check who someone is, other than that the link went to their email address.':
       '大家在这里签的文件，是他们之间的事。我们只负责传递，并保存签好的那一份。我们不是其中一方，也不核实签字人的身份，只知道链接发到了对方的邮箱。',
+    'Out to sign': '等待签字',
+    'The PDF hasn’t reached them by email yet. Texas gives you 3 business days, so send it yourself if this stays.':
+      'PDF 还没有发到对方邮箱。德州规定要在 3 个工作日内给，如果一直这样，请你自己发给对方。',
     'Typed the name “{0}”': '输入的姓名是“{0}”',
     'Said no {0}': '{0}表示不签',
     'Hasn’t signed yet': '还没签',
@@ -3096,6 +3099,9 @@ export const zh: Dictionary = {
     '{0} signed the paper for {1}. It’s final once you sign it, too.':
       '{0} 签好了 {1} 的文件。你也签了就正式生效。',
     'Sign it': '去签字',
+    'The new term isn’t in your records yet': '新租期还没有记进你的记录',
+    'Everyone signed the renewal for {0}, so it counts. But the lease in ypuf changed in the meantime, and the new term doesn’t fit it anymore. Open the lease and renew it there.':
+      '{0} 的续租文件大家都签好了，已经生效。但 ypuf 里的租约在这期间改过，新租期对不上了。请打开租约，在那里续租。',
     '{0} signature': '{0} 份签字',
     '{0} didn’t sign': '{0} 没有签',
     '{0} said no to the paper for {1}.': '{0} 不同意签 {1} 的文件。',
@@ -3109,6 +3115,11 @@ export const zh: Dictionary = {
       '文件里还有空着的地方。屏幕上没法手写补填，请先全部填好。',
     'The PDF can’t show these letters: {0}. Write the name in Latin letters.':
       'PDF 显示不了这些字：{0}。姓名请用拉丁字母（拼音）写。',
+    'Two people on the paper have the same name. Tell them apart, such as with “Jr.” or a middle name.':
+      '文件上有两个人同名。请区分开，比如加上 “Jr.” 或中间名。',
+    'Up to {0} people can sign a paper on a screen.': '一份文件最多可以有 {0} 个人在屏幕上签字。',
+    'The email didn’t go out. A link they already have still works.':
+      '邮件没有发出去。对方已有的链接仍然可用。',
     'The day to sign by is over already. Pick a later one.': '签字期限已经过了，请选一个更晚的日期。',
     'The rent has to be more than zero.': '房租必须大于零。',
     'Every tenant needs an email address, because the link goes there.':

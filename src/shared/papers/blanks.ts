@@ -20,10 +20,23 @@ function firstDifference(one: string, other: string): number {
   return at;
 }
 
-export const LINE_TO_FILL = /_{10,}/g;
+/** An empty line, or two boxes in a sentence with neither ticked. */
+export const LINE_TO_FILL = /_{10,}|\( {3}\) is or \( {3}\) is not/g;
 
 /** All of the boxes, or all of the empty lines. */
 export const WHOLE = 'whole';
+
+export const placeInList = (item: number, index: number): string => `${item}/${index}`;
+
+/** Where the empty line starts that an answer fills in. */
+function linesIn(before: string, after: string): number[] {
+  if (before === after) return [];
+  const at = firstDifference(before, after);
+  const line = [...before.matchAll(LINE_TO_FILL)].find(
+    ({ index, 0: { length } }) => index <= at && at < index + length,
+  );
+  return line ? [line.index] : [];
+}
 
 /** The places in a block that change with an answer. */
 function placesIn(before: Block, after: Block): (number | string)[] {
@@ -32,12 +45,12 @@ function placesIn(before: Block, after: Block): (number | string)[] {
   if (before.kind === 'facts' && after.kind === 'facts') {
     return before.rows.flatMap(([, value], i) => (after.rows[i]?.[1] === value ? [] : [i]));
   }
-  if (before.kind !== 'text' || after.kind !== 'text' || before.text === after.text) return [];
-  const at = firstDifference(before.text, after.text);
-  const line = [...before.text.matchAll(LINE_TO_FILL)].find(
-    ({ index, 0: { length } }) => index <= at && at < index + length,
-  );
-  return line ? [line.index] : [];
+  if (before.kind === 'list' && after.kind === 'list' && before.items.length === after.items.length) {
+    return before.items.flatMap((item, i) =>
+      linesIn(item, after.items[i] ?? '').map((index) => placeInList(i, index)),
+    );
+  }
+  return before.kind === 'text' && after.kind === 'text' ? linesIn(before.text, after.text) : [];
 }
 
 export const placeOf = (block: number, place: number | string): string => `${block} ${place}`;

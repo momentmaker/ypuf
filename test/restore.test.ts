@@ -93,7 +93,8 @@ async function recordsIn(clusterId: string): Promise<Record<string, Row[]>> {
 }
 
 /** What Claude made of a receipt isn't in a backup. A receipt that still waits is read again. */
-const withoutWhatStays = ({ read_json: _, token_hash: __, ...row }: Row): Row => row;
+const withoutWhatStays = ({ read_json: _, token_hash: __, ...row }: Row): Row =>
+  row.paper_json && row.status === 'out' ? { ...row, status: 'taken_back' } : row;
 
 const inOrder = (rows: Row[] = []) => rows.map((row) => JSON.stringify(row)).sort();
 
@@ -209,6 +210,13 @@ describe('a cluster that is gone', () => {
     expect(inOrder(after[table]?.map(withoutWhatStays))).toEqual(
       inOrder(before[table]?.map(withoutWhatStays)),
     );
+  });
+
+  it('stops papers that were still out, so that nobody signs through a file that was edited', () => {
+    expect([before.signings, after.signings].map((all) => all?.map(({ status }) => status))).toEqual([
+      ['out'],
+      ['taken_back'],
+    ]);
   });
 
   it('leaves the links to sign behind, because a backup is a file that anyone can edit', () => {

@@ -140,11 +140,13 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 
 - Pages at `/sign/:token` in the same app, not at a subdomain: tenants see a name they know, and nobody who hosts ypuf needs a second address. The link works for 30 days, only its hash is stored, and the same answer comes back for a wrong link and an old one, like the stickers.
 - Opening a link never counts for anything, because email programs open links by themselves. Only a tap does.
-- Two tables: `signings` (the paper, word for word, as it went out) and `signers` (who, when, and what they drew or typed). They come with the export, the restore, and demo data, like every table. A restored paper never gets its links back.
+- Two tables: `signings` (the paper, word for word, as it went out) and `signers` (who, when, and what they drew or typed). They come with the export, the restore, and demo data, like every table. A paper that was still out comes back from a backup as taken back, because anyone can edit that file.
 - The signed PDF gets a last page: who signed, when, from which address on the internet, and the fingerprint of the paper. Everyone has the same copy in their email. The privacy policy says what we keep.
 - Left out, because the copies that everyone has say more than our word: a history where each entry holds the hash of the one before, and a page that checks a file.
 - The link ends with the offer. When the renewal says "signed by January 13", nobody can sign it on January 14.
 - Nobody can write on a screen, so a paper only goes out when every place is filled in.
+- Every hour ypuf goes back to what went wrong after a signature: a PDF that couldn't be drawn, a co-owner who never got the link, a copy that didn't go out (for 3 days, because that's how long a landlord has to hand it over).
+- When whoever sent a paper leaves, another manager takes their place.
 - Built for the three papers that both sides sign: the renewal, the pet agreement, and the lease (`SIGNABLE`). The move-in checklist and the guaranty come with their own slices.
 - No certificate seal for now. One that ypuf signs by itself shows up as "unknown" in PDF readers, and that scares people more than it helps.
 - Nothing can be edited once it's sent. Changing it takes it back and starts over.

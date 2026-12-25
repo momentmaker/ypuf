@@ -34,6 +34,8 @@ export interface Signer {
   strokes: Strokes | null;
   declinedAt: string | null;
   reason: string | null;
+  /** Everyone signed, and the email with the PDF hasn't reached them yet. */
+  isCopyDue: boolean;
 }
 
 export interface Signing {
@@ -88,25 +90,40 @@ export const isTurnOf = (signer: Turn, all: readonly Turn[]): boolean =>
 export const hasEveryone = (signers: readonly Turn[]): boolean =>
   signers.every(({ signedAt }) => signedAt !== null);
 
-const isOpenBlock = (block: Block): boolean => {
+const linesIn = (text: string): number => [...text.matchAll(LINE_TO_FILL)].length;
+const sum = (counts: number[]): number => counts.reduce((all, count) => all + count, 0);
+
+const openIn = (block: Block): number => {
   switch (block.kind) {
     case 'text':
-      return block.text.search(LINE_TO_FILL) !== -1;
+      return linesIn(block.text);
+    case 'list':
+      return sum(block.items.map(linesIn));
     case 'facts':
-      return block.rows.some(([, value]) => value.trim() === '');
-    case 'boxes':
-      return block.items.every(({ isTicked }) => !isTicked);
+      return block.rows.filter(([, value]) => value.trim() === '').length;
+    case 'boxes': {
+      const ticked = block.items.filter(({ isTicked }) => isTicked);
+      return ticked.length === 0 ? 1 : sum(ticked.map(({ text }) => linesIn(text)));
+    }
     case 'room':
-      return true;
+      return 1;
     case 'signatures':
-      return block.people.some(({ name }) => name === '');
+      return block.people.filter(({ name }) => name === '').length;
     default:
-      return false;
+      return 0;
   }
 };
 
 /** How many places are still empty. Nobody can write on a screen, so there may be none. */
-export const openPlaces = ({ blocks }: Paper): number => blocks.filter(isOpenBlock).length;
+export const openPlaces = ({ blocks }: Paper): number => sum(blocks.map(openIn));
+
+/** Each signature is found by the name under its line, so two people can't have the same one. */
+export const hasNamesakes = ({ blocks }: Paper): boolean =>
+  blocks.some(
+    (block) =>
+      block.kind === 'signatures' &&
+      new Set(block.people.map(({ name }) => name.trim().toLowerCase())).size < block.people.length,
+  );
 
 /** Everyone with a line to sign, once, in the order of the paper. */
 export function signersOf({ blocks }: Paper): { name: string; role: SignerRole }[] {
