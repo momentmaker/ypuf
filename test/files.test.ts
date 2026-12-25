@@ -262,6 +262,23 @@ describe('listing', () => {
     expect([left, condition.photos, moved.length]).toEqual([[], [], 2]);
   });
 
+  it.each([
+    ['an expense', (expenseId: string) => ({ expenseId })],
+    ['no property', () => ({ propertyId: null })],
+  ])('leaves the lease behind when it goes to %s, so that nothing takes both along', async (_where, to) => {
+    // #given
+    const { call, property, expense, upload } = await setUp();
+    const lease = await call('create_lease', leaseInput(property.id));
+    const photo = await upload({ kind: 'photo', leaseId: lease.id, moment: 'out', room: 'Kitchen' });
+
+    // #when
+    await call('update_file', { fileId: photo.id, ...to(expense.id) });
+
+    // #then
+    const { condition } = await call('get_lease', { leaseId: lease.id });
+    expect(condition.photos).toEqual([]);
+  });
+
   it('stays with the lease when it also shows a repair in the same house', async () => {
     // #given
     const { sam, call, property, upload } = await setUp();

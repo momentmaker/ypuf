@@ -3193,8 +3193,9 @@ export const zh: Dictionary = {
     'Add its receipt': '添加收据',
     'Sending the receipt…': '正在上传收据…',
     'your mailbox': '你的信箱',
-    'The expense is in, but not its receipt. {0} Add it again in the Receipt column.':
-      '支出已添加，但收据没有传上来。{0*}请在“收据”一栏重新添加。',
+    'the expense you’re typing in': '你正在填写的支出',
+    'Taken out. Its receipt is in {0}.': '已撤销。收据在{0}里。',
+    '{0} still on this device. See why in {1}.': '{0}还在这台设备上。原因见{1}。',
     'Deleted files wait here for {0} days and take no room. When you need the room, the oldest go first.':
       '删除的文件会在这里保留 {0} 天，不占你的空间。空间不够用时，最早删除的会先清掉。',
     'Nothing was deleted.': '没有删除过文件。',

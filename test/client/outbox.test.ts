@@ -17,10 +17,10 @@ function setUp({ asking = [], sending = [] }: { asking?: ApiError[]; sending?: A
   const asked: string[] = [];
   const sent: string[] = [];
   const server: OutboxServer = {
-    async ask({ clusterId, name }) {
+    async ask({ clusterId, name, expenseId }) {
       const problem = asking.shift();
       if (problem) throw problem;
-      asked.push(`${name} for ${clusterId}`);
+      asked.push(`${name} for ${expenseId ?? clusterId}`);
       return `/link-${asked.length}`;
     },
     async send(url) {
@@ -79,6 +79,23 @@ describe('a receipt on its way', () => {
       expect((await outbox.waitingFor('sam')).map(({ problem }) => problem)).toEqual([null]);
     },
   );
+
+  it('goes to its expense, when it has one', async () => {
+    const { outbox, asked } = setUp();
+    await outbox.keep(sam, [photo()], { expenseId: 'paint' });
+    await outbox.sendAll('sam');
+    expect(asked).toEqual(['IMG_1.jpg for paint']);
+  });
+
+  it('goes to the mailbox when its expense is gone', async () => {
+    // #given
+    const { outbox, asked, waiting } = setUp({ asking: [new ApiError('not_found', 'No such expense')] });
+    await outbox.keep(sam, [photo()], { expenseId: 'paint' });
+    // #when
+    await outbox.sendAll('sam');
+    // #then
+    expect([asked, await waiting()]).toEqual([['IMG_1.jpg for rentals'], []]);
+  });
 
   it('is only for the person who took it', async () => {
     // #given

@@ -5,6 +5,8 @@ export interface WaitingReceipt {
   id: string;
   userId: string;
   clusterId: string;
+  /** The expense it belongs to. Without one, it goes to the mailbox. */
+  expenseId?: string | undefined;
   name: string;
   file: Blob;
   addedAt: string;
@@ -27,6 +29,7 @@ export interface OutboxServer {
 interface Keeping {
   /** Rather fails than keeps a receipt only until the page closes. */
   mustLast?: boolean;
+  expenseId?: string;
 }
 
 export interface Store {
@@ -86,12 +89,23 @@ export function createOutbox({ store, server, alone = (work) => work() }: Outbox
     }
   }
 
+  async function linkFor(receipt: WaitingReceipt): Promise<string> {
+    try {
+      return await server.ask(receipt);
+    } catch (error) {
+      const isGone = error instanceof ApiError && error.code === 'not_found';
+      if (!isGone || receipt.expenseId === undefined) throw error;
+      // Somebody took the expense out again. The receipt goes to the mailbox, so that it isn't lost.
+      return server.ask({ ...receipt, expenseId: undefined });
+    }
+  }
+
   async function sendOne(id: string): Promise<void> {
     const receipt = await store.get(id);
     if (!receipt) return;
     const { link: oldLink, file } = receipt;
     if (oldLink === null || !(await hasArrivedThrough(oldLink, file))) {
-      const link = await server.ask(receipt);
+      const link = await linkFor(receipt);
       const isStillHere = await store.change(id, (now) => ({ ...now, link }));
       if (!isStillHere) return;
       await server.send(link, file);
@@ -134,6 +148,7 @@ export function createOutbox({ store, server, alone = (work) => work() }: Outbox
           id: crypto.randomUUID(),
           userId,
           clusterId,
+          expenseId: how?.expenseId,
           name: file.name.slice(0, 200) || 'receipt',
           file,
           addedAt: new Date(start + i).toISOString(),

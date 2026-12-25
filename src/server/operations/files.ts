@@ -327,7 +327,8 @@ export const fileOperations = [
     async change(ctx, { fileId, ...fields }) {
       const before = await findFile(ctx, fileId);
       const links = await linksFor(ctx, fields);
-      const leavesLease = Boolean(links.property_id) && links.property_id !== before.propertyId;
+      const isElsewhere = links.property_id !== undefined && links.property_id !== before.propertyId;
+      const leavesLease = isElsewhere || Boolean(links.expense_id);
       const { set, values } = assignments(
         withoutUndefined({
           name: fields.name,

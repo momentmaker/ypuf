@@ -5,10 +5,9 @@ import { useAccount } from '../account.tsx';
 import { ApiError } from '../api.ts';
 import { refresh, useAction } from '../data.ts';
 import { outbox } from '../device-outbox.ts';
-import { aFewAtATime } from '../many.ts';
 import { type Me, meIn } from '../me.ts';
 import type { Owner } from '../outbox.ts';
-import { lighter } from '../photos.ts';
+import { keepAndSend, lightened } from '../take-receipts.ts';
 import { DropFiles } from './DropFiles.tsx';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
@@ -17,16 +16,19 @@ interface AddReceiptProps {
   className: string;
   /** Also takes what somebody drags onto the page. Only once on each page. */
   canDrop?: boolean;
+  /** Set while there is something on the page that a receipt belongs to. Then it doesn't go to the mailbox. */
+  instead?: { where: string; take: (files: File[]) => void } | undefined;
 }
 
 /** Takes a photo now and files it later. New receipts go to the mailbox. */
-export function AddReceipt({ className, canDrop = false }: AddReceiptProps) {
+export function AddReceipt({ className, canDrop = false, instead }: AddReceiptProps) {
   const navigate = useNavigate();
   return (
     <TakeReceipts
       me={meIn(useAccount())}
       className={className}
       canDrop={canDrop}
+      instead={instead}
       onTaken={() => navigate('/mailbox')}
     />
   );
@@ -38,12 +40,6 @@ interface TakeReceiptsProps extends AddReceiptProps {
   /** There is nobody to send them to right now. True while someone is taking one, so that nothing gets in the way. */
   whenNoSignal?: (isTaking: boolean) => void;
 }
-
-/** Never fails, because a photo that can't be made lighter stays as it is. */
-const lightened = async (picked: File[]): Promise<File[]> =>
-  (await aFewAtATime(picked, lighter)).flatMap((one, i) =>
-    one.status === 'fulfilled' ? [one.value] : (picked[i] ?? []),
-  );
 
 async function keepUntilLater(owner: Owner, files: File[]): Promise<void> {
   try {
@@ -57,18 +53,16 @@ async function keepUntilLater(owner: Owner, files: File[]): Promise<void> {
   }
 }
 
-/** Keeps each receipt on this device first, so that no signal or a closed app can't lose it. */
-export function TakeReceipts({ me, className, canDrop, onTaken, whenNoSignal }: TakeReceiptsProps) {
+export function TakeReceipts(props: TakeReceiptsProps) {
+  const { me, className, canDrop, instead, onTaken, whenNoSignal } = props;
   const { userId, clusters } = me;
   const dialog = useRef<HTMLDialogElement>(null);
   const [taken, setTaken] = useState<File[]>([]);
   const send = useAction(
     async (picked: File[], clusterId: string) => {
-      const files = await lightened(picked);
-      if (whenNoSignal) return keepUntilLater({ userId, clusterId }, files);
-      await outbox.keep({ userId, clusterId }, files);
-      // Once it's kept, taking it again would add it twice. The mailbox says what still waits.
-      await outbox.sendAll(userId).catch(console.error);
+      const owner = { userId, clusterId };
+      if (whenNoSignal) await keepUntilLater(owner, await lightened(picked));
+      else await keepAndSend(owner, picked);
     },
     whenNoSignal ? async () => {} : refresh,
   );
@@ -85,6 +79,10 @@ export function TakeReceipts({ me, className, canDrop, onTaken, whenNoSignal }: 
   }
 
   function pick(files: File[]) {
+    if (instead) {
+      instead.take(files);
+      return;
+    }
     setTaken(files);
     const [only] = clusters;
     if (clusters.length === 1 && only) void sendTo(only.id, files);
@@ -101,7 +99,7 @@ export function TakeReceipts({ me, className, canDrop, onTaken, whenNoSignal }: 
         onOpen={() => whenNoSignal?.(true)}
         onCancel={finish}
       >{t`Add receipt`}</FilePicker>
-      {canDrop && <DropFiles where={t`your mailbox`} isBusy={send.isBusy} onDrop={pick} />}
+      {canDrop && <DropFiles where={instead?.where ?? t`your mailbox`} isBusy={send.isBusy} onDrop={pick} />}
       <dialog ref={dialog} className="dialog" aria-label={t`Add receipt`} onClose={finish}>
         {send.error ? (
           <Problem error={send.error} />

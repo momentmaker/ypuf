@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CATEGORY_IDS, DEDUCTIBLE } from '../../shared/categories.ts';
 import { listOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
-import type { Cluster } from '../../shared/records.ts';
+import type { Cluster, ListedFile } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
@@ -13,11 +13,13 @@ import { NO_NAME } from '../links.ts';
 import { usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { TableOfReceipts } from '../street/scenes.tsx';
+import { keepAndSend } from '../take-receipts.ts';
 import { AddReceipt } from '../ui/AddReceipt.tsx';
 import { lineLabel } from '../ui/ExpenseInputs.tsx';
 import { type Added, ExpenseTable, NewExpenseRow } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { useWaitingReceipts } from '../ui/WaitingReceipts.tsx';
 
 const PAGE_SIZE = 100;
 /** The most the server sends at once. Also how far back vendors are remembered. */
@@ -82,9 +84,31 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     'list_expenses',
     canWrite ? { clusterId: cluster.id, limit: MOST_ROWS } : null,
   );
-  const undo = useAction(async (added: Added) => {
-    await op('delete_expense', { expenseId: added.id });
+  const { id: userId } = useAccount().user;
+  const [receipts, setReceipts] = useState<File[]>([]);
+  const [isStarted, setStarted] = useState(false);
+  const [isReceiptLeft, setReceiptLeft] = useState(false);
+  const latestReceipts = useRef(receipts);
+  latestReceipts.current = receipts;
+  const send = useAction((files: File[], expenseId: string) =>
+    keepAndSend({ userId, clusterId: cluster.id }, files, expenseId),
+  );
+  const stuck = useWaitingReceipts(userId).filter(({ expenseId }) => expenseId !== undefined);
+  const noteAdded = (added: Added) => {
+    // Some may have been picked while the expense was still on its way.
+    const { current: picked } = latestReceipts;
+    if (picked.length > 0) void send.run(picked, added.id);
+    setReceipts([]);
+    setReceiptLeft(false);
+    setLastAdded(added);
+  };
+  const undo = useAction(async ({ id: expenseId }: Added) => {
+    const files = await op<ListedFile[]>('list_files', { clusterId: cluster.id, expenseId });
+    // They would be deleted with the expense, and only the expense was wrong.
+    for (const { id: fileId } of files) await op('update_file', { fileId, expenseId: null });
+    await op('delete_expense', { expenseId });
     setLastAdded(null);
+    setReceiptLeft(files.length > 0);
   });
 
   const filterBy = (filters: Record<string, string>) =>
@@ -198,7 +222,10 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
         )}
       </div>
       <div className="status" role="status">
-        {!lastAdded && alsoOnly.length > 0 && (
+        {!lastAdded && isReceiptLeft && (
+          <span>{tx`Taken out. Its receipt is in ${<Link to="/mailbox">{t`your mailbox`}</Link>}.`}</span>
+        )}
+        {!lastAdded && !isReceiptLeft && alsoOnly.length > 0 && (
           <span className="soft">{tx`Only those ${listOf(alsoOnly)}.`}</span>
         )}
         {lastAdded && (
@@ -207,18 +234,36 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
             <button
               type="button"
               className="text-button"
-              disabled={undo.isBusy}
+              disabled={undo.isBusy || send.isBusy}
               onClick={() => undo.run(lastAdded)}
             >{t`Undo`}</button>
           </>
         )}
         <div className="elsewhere">
-          {canWrite && <AddReceipt className="text-button for-computers" canDrop />}
+          {canWrite && (
+            <AddReceipt
+              className="text-button for-computers"
+              canDrop
+              instead={
+                isStarted || receipts.length > 0
+                  ? {
+                      where: t`the expense you’re typing in`,
+                      take: (files) => setReceipts((all) => [...all, ...files]),
+                    }
+                  : undefined
+              }
+            />
+          )}
           <Link className="text-button" to={`/expenses/names?cluster=${cluster.id}`}>{t`Your names`}</Link>
           <Link className="text-button" to={`/tax-time?cluster=${cluster.id}`}>{t`Tax time`}</Link>
         </div>
       </div>
-      <Problem error={undo.error ?? error} />
+      {stuck.length > 0 && !send.isBusy && (
+        <p className="hint">
+          {tx`${plural(stuck.length, 'receipt')} still on this device. See why in ${<Link to="/mailbox">{t`your mailbox`}</Link>}.`}
+        </p>
+      )}
+      <Problem error={send.error ?? undo.error ?? error} />
       {error && !data && (
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
@@ -247,7 +292,9 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
                 past={everything?.expenses ?? []}
                 hasFocus={params.has('add')}
                 isOpen={isTyping}
-                onAdd={setLastAdded}
+                receipts={{ receipts, onChange: setReceipts, isSending: send.isBusy }}
+                onStart={setStarted}
+                onAdd={noteAdded}
               />
             )
           }

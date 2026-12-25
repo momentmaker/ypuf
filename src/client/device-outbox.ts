@@ -73,9 +73,9 @@ const MS_TO_SEND_ANYTHING = 60_000;
 export const outbox = createOutbox({
   store: orInMemory(onDevice()),
   server: {
-    async ask({ clusterId, name, file }) {
+    async ask({ clusterId, expenseId, name, file }) {
       const about = { name, size: file.size };
-      const where = { clusterId, kind: 'receipt' } as const;
+      const where = { clusterId, kind: 'receipt', ...(expenseId && { expenseId }) } as const;
       try {
         return (await askForUpload(about, where, AbortSignal.timeout(MS_TO_ASK))).uploadUrl;
       } catch (error) {

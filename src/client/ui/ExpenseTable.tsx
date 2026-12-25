@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactElement, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, taxLineWords } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
@@ -11,7 +11,7 @@ import { tx } from '../rich.tsx';
 import { Confirm } from './Confirm.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from './ExpenseInputs.tsx';
 import { Problem } from './Field.tsx';
-import { NewReceipts, useNewReceipts } from './NewReceipts.tsx';
+import { NewReceipts, type NewReceiptsProps } from './NewReceipts.tsx';
 import { Receipts } from './Receipts.tsx';
 import { type SplitDone, SplitPayment } from './SplitPayment.tsx';
 import { OfferWorkAdvice } from './WorkAdvice.tsx';
@@ -220,21 +220,25 @@ interface NewExpenseRowProps {
   hasFocus: boolean;
   /** Narrow screens hide this row until the person asks for it. */
   isOpen: boolean;
+  /** Those that go along with it. */
+  receipts: NewReceiptsProps;
+  /** Hears whether anything is typed in it. */
+  onStart: (isStarted: boolean) => void;
   onAdd: (added: Added) => void;
 }
 
 export function NewExpenseRow(props: NewExpenseRowProps) {
-  const { clusterId, start, properties, past, hasFocus, isOpen, onAdd } = props;
+  const { clusterId, start, properties, past, hasFocus, isOpen, receipts, onStart, onAdd } = props;
   const [draft, setDraft] = useState(start);
   const formId = useId();
   const vendor = useRef<HTMLInputElement>(null);
   const isFocused = useRef(false);
-  const [receipts, setReceipts] = useState<File[]>([]);
-  const send = useNewReceipts(clusterId);
+  const isStarted = [draft.vendor, draft.name, draft.description, draft.amount].some((typed) => typed !== '');
+  useEffect(() => {
+    onStart(isStarted);
+    return () => onStart(false);
+  }, [isStarted, onStart]);
   const startNext = (added: Added) => {
-    if (receipts.length > 0) void send.run(receipts, added.id);
-    else send.clearError();
-    setReceipts([]);
     setDraft(nextDraft({ ...draft, spentOn: added.spentOn }));
     // A dialog that closes gives the focus back to its button first.
     requestAnimationFrame(() => vendor.current?.focus());
@@ -279,7 +283,7 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
       </tr>
       <tr className={`entry-more new ${waiting}`}>
         <td colSpan={COLUMNS_BEFORE_NAME} className="entry-note">
-          <NewReceipts receipts={receipts} onChange={setReceipts} isSending={send.isBusy} />
+          <NewReceipts {...receipts} />
         </td>
         <td colSpan={COLUMN_COUNT - COLUMNS_BEFORE_NAME}>
           <div className="entry-tools">
@@ -293,7 +297,7 @@ export function NewExpenseRow(props: NewExpenseRowProps) {
               onDone={async (done) => startNext(done)}
             />
             <span className="entry-submit">{button}</span>
-            <Problem error={add.error ?? send.error} />
+            <Problem error={add.error} />
           </div>
         </td>
       </tr>
