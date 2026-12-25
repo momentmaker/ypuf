@@ -14,6 +14,7 @@ import {
 } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { linkAgain } from '../file-links.ts';
 import {
   FILE_TYPES,
   FileContent,
@@ -326,8 +327,7 @@ export const fileOperations = [
     async change(ctx, { fileId, ...fields }) {
       const before = await findFile(ctx, fileId);
       const links = await linksFor(ctx, fields);
-      const isElsewhere = links.property_id !== undefined && links.property_id !== before.propertyId;
-      const leavesLease = isElsewhere || Boolean(links.expense_id) || Boolean(links.repair_id);
+      const leavesLease = Boolean(links.property_id) && links.property_id !== before.propertyId;
       const { set, values } = assignments(
         withoutUndefined({
           name: fields.name,
@@ -451,28 +451,8 @@ export const fileOperations = [
                WHERE ${isOne} ON CONFLICT DO NOTHING`,
             )
             .bind(ctx.clusterId, ids),
-          ctx.db
-            .prepare(
-              `INSERT INTO listing_photos (listing_id, file_id, cluster_id, position)
-               SELECT l.id, t.id, t.cluster_id, value ->> '$.position'
-               FROM trashed_files t, json_each(t.listings_json) JOIN listings l ON l.id = value ->> '$.listing_id'
-               WHERE ${isOne} AND l.cluster_id = t.cluster_id ON CONFLICT DO NOTHING`,
-            )
-            .bind(ctx.clusterId, ids),
-          ctx.db
-            .prepare(
-              `UPDATE equipment SET photo_id = t.id FROM trashed_files t, json_each(t.equipment_json) thing
-               WHERE ${isOne} AND equipment.id = thing.value AND equipment.cluster_id = t.cluster_id
-                 AND equipment.photo_id IS NULL`,
-            )
-            .bind(ctx.clusterId, ids),
-          ctx.db
-            .prepare(
-              `UPDATE signings SET file_id = t.id FROM trashed_files t
-               WHERE ${isOne} AND signings.id = t.signing_id AND signings.cluster_id = t.cluster_id
-                 AND signings.file_id IS NULL`,
-            )
-            .bind(ctx.clusterId, ids),
+          ...linkAgain(ctx.db, 'trashed_files', ctx.clusterId, fileIds),
+          ...linkAgain(ctx.db, 'files_to_come', ctx.clusterId, fileIds),
           // A backup that is being put back may have been waiting for it.
           ctx.db
             .prepare(

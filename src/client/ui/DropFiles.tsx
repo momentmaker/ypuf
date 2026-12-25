@@ -68,12 +68,15 @@ export function DropFiles({ where, isBusy, onDrop }: DropFilesProps) {
     };
     window.addEventListener('dragstart', lift);
     window.addEventListener('dragend', land);
+    // The picture may be gone before anyone lets go of it, and then no dragend gets here.
+    window.addEventListener('pointermove', land);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('dragstart', lift);
       window.removeEventListener('dragend', land);
+      window.removeEventListener('pointermove', land);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };

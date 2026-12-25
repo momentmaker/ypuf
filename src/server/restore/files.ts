@@ -2,10 +2,12 @@ import { canRead, findBackup, unlock } from '../backup.ts';
 import { BucketProblem, type OpenBucket, openBucket } from '../bucket.ts';
 import type { AccountContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { linkAgain } from '../file-links.ts';
 import { isKept, MAX_FILE_BYTES, noRoomLeft, type StoredFile, typeOf } from '../files.ts';
 
 interface FileToCome {
   id: string;
+  clusterId: string;
   kind: string;
   name: string;
   path: string;
@@ -22,7 +24,7 @@ export const COMING_FROM = `
 async function findFile({ db, actor }: AccountContext, fileId: string): Promise<FileToCome> {
   const file = await db
     .prepare(
-      `SELECT c.id, c.kind, c.name, c.path, c.folder, c.size_bytes AS sizeBytes ${COMING_FROM} AND c.id = ?2`,
+      `SELECT c.id, c.cluster_id AS clusterId, c.kind, c.name, c.path, c.folder, c.size_bytes AS sizeBytes ${COMING_FROM} AND c.id = ?2`,
     )
     .bind(actor.userId, fileId)
     .first<FileToCome>();
@@ -36,13 +38,13 @@ export async function receiveFileToCome(
   fileId: string,
   bytes: Uint8Array,
 ): Promise<StoredFile> {
-  const { id, kind, name, sizeBytes } = await findFile(ctx, fileId);
+  const { id, clusterId, kind, name, sizeBytes } = await findFile(ctx, fileId);
   if (bytes.length !== sizeBytes) {
     throw new AppError('invalid_input', 'This isn’t the file that the backup had.');
   }
   const file: StoredFile = { id, name, contentType: typeOf(bytes, kind), sizeBytes };
   await ctx.files.put(id, bytes, { httpMetadata: { contentType: file.contentType } });
-  if (!(await addToBooks(ctx, file))) {
+  if (!(await addToBooks(ctx, clusterId, file))) {
     if (!(await isKept(ctx.db, id))) await ctx.files.delete(id);
     throw noRoomLeft();
   }
@@ -52,6 +54,7 @@ export async function receiveFileToCome(
 /** False when there is no room for it. A file that arrived twice is there, too. */
 async function addToBooks(
   { db, actor, settings }: AccountContext,
+  clusterId: string,
   { id, contentType, sizeBytes }: StoredFile,
 ): Promise<boolean> {
   const outcomes = await db.batch<{ id: string }>([
@@ -65,37 +68,7 @@ async function addToBooks(
            AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = ?2) + ?4 <= ?5`,
       )
       .bind(id, actor.userId, contentType, sizeBytes, settings.storageLimitBytes),
-    db
-      .prepare(
-        `INSERT INTO listing_photos (listing_id, file_id, cluster_id, position)
-         SELECT l.id, c.id, c.cluster_id, value ->> '$.position'
-         FROM files_to_come c, json_each(c.listings_json) JOIN listings l ON l.id = value ->> '$.listing_id'
-         WHERE c.id = ?1 AND l.cluster_id = c.cluster_id AND EXISTS (SELECT 1 FROM files WHERE id = ?1)`,
-      )
-      .bind(id),
-    db
-      .prepare(
-        `UPDATE equipment SET photo_id = ?1
-         WHERE photo_id IS NULL AND EXISTS (SELECT 1 FROM files WHERE id = ?1)
-           AND id IN (SELECT value FROM files_to_come c, json_each(c.equipment_json)
-                      WHERE c.id = ?1 AND c.cluster_id = equipment.cluster_id)`,
-      )
-      .bind(id),
-    db
-      .prepare(
-        `UPDATE signings SET file_id = ?1
-         WHERE file_id IS NULL AND EXISTS (SELECT 1 FROM files WHERE id = ?1)
-           AND id = (SELECT signing_id FROM files_to_come c WHERE c.id = ?1 AND c.cluster_id = signings.cluster_id)`,
-      )
-      .bind(id),
-    db
-      .prepare(
-        `UPDATE own_papers SET file_id = ?1
-         WHERE file_id IS NULL AND EXISTS (SELECT 1 FROM files WHERE id = ?1)
-           AND id = (SELECT own_paper_id FROM files_to_come c
-                     WHERE c.id = ?1 AND c.cluster_id = own_papers.cluster_id)`,
-      )
-      .bind(id),
+    ...linkAgain(db, 'files_to_come', clusterId, [id]),
     db
       .prepare('DELETE FROM files_to_come WHERE id = ?1 AND EXISTS (SELECT 1 FROM files WHERE id = ?1)')
       .bind(id),

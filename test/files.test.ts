@@ -262,6 +262,22 @@ describe('listing', () => {
     expect([left, condition.photos, moved.length]).toEqual([[], [], 2]);
   });
 
+  it('stays with the lease when it also shows a repair in the same house', async () => {
+    // #given
+    const { sam, call, property, upload } = await setUp();
+    const lease = await call('create_lease', leaseInput(property.id));
+    const repair = await call('create_repair', { propertyId: property.id, title: 'Loose tap' });
+    const photo = await upload({ kind: 'photo', leaseId: lease.id, moment: 'in', room: 'Kitchen' });
+
+    // #when
+    await call('update_file', { fileId: photo.id, repairId: repair.id });
+
+    // #then
+    const { condition } = await call('get_lease', { leaseId: lease.id });
+    const shown = await call('list_files', { clusterId: sam.clusterId, repairId: repair.id });
+    expect([condition.photos, shown]).toMatchObject([[{ id: photo.id }], [{ id: photo.id }]]);
+  });
+
   it('can list only the ones waiting to be filed', async () => {
     const { sam, call, property, expense, upload } = await setUp();
     await upload({ propertyId: property.id });

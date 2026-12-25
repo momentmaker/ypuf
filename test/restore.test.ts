@@ -580,6 +580,27 @@ describe('the files of a backup', () => {
       ]);
     });
 
+    it('are linked the way the backup says when somebody puts them back by hand', async () => {
+      // #given
+      const { sam, call, clusterId, property, upload } = await setUp();
+      const label = await upload('label.jpg');
+      await call('create_equipment', { propertyId: property.id, kind: 'refrigerator', photoId: label.id });
+      const backup = await backupOf(sam);
+      const other = await call('create_property', propertyInput(clusterId, { street: '200 Other St' }));
+      await call('update_file', { fileId: label.id, propertyId: other.id });
+      await call('delete_property', { propertyId: property.id });
+      await call('delete_file', { fileId: label.id });
+      await call('restore_backup', backup);
+      const photoIds = async () => (await recordsIn(clusterId)).equipment?.map(({ photo_id }) => photo_id);
+      const before = await photoIds();
+
+      // #when
+      await call('put_back_files', { clusterId, fileIds: [label.id] });
+
+      // #then
+      expect([before, await photoIds()]).toEqual([[null], [label.id]]);
+    });
+
     it('don’t take its bytes along when there is no room for them', async () => {
       // #given
       const { sam, photo, clusterId, call } = await deletedElsewhere();
