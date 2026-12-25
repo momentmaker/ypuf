@@ -85,7 +85,6 @@ function Street({ home, today }: { home: Home; today: string }) {
   const [done, setDone] = useState<Done[]>([]);
   const [ref, size] = useSize<HTMLUListElement>();
   const [words, { bottom: wordsBottom }] = useSize<HTMLElement>();
-  const mailbox = useRef<HTMLLIElement>(null);
 
   const ids = keepOrder(
     order,
@@ -132,7 +131,6 @@ function Street({ home, today }: { home: Home; today: string }) {
             lastDone={done.at(-1)}
             onUndo={undo.run}
             isUndoing={undo.isBusy}
-            onOpenMail={() => mailbox.current?.scrollIntoView({ inline: 'center', block: 'nearest' })}
           />
         )}
         <Problem error={undo.error} />
@@ -189,7 +187,7 @@ function Street({ home, today }: { home: Home; today: string }) {
             </div>
           </li>
         )}
-        <li className={`lot small ${isMailDone ? 'off' : ''}`} ref={mailbox}>
+        <li className={`lot small ${isMailDone ? 'off' : ''}`}>
           <MailboxOnLot />
           <div className="info">
             <MailWords mailbox={home.mailbox} />
@@ -282,7 +280,6 @@ interface GreetingProps {
   lastDone: Done | undefined;
   onUndo: (last: Done) => void;
   isUndoing: boolean;
-  onOpenMail: () => void;
 }
 
 /** Pipes can't wait, so this comes before the mail. */
@@ -299,7 +296,7 @@ function FreezeNews() {
   );
 }
 
-function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMail }: GreetingProps) {
+function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing }: GreetingProps) {
   const { homes, mailbox } = home;
   const needsNothing = homes.every(({ needs }) => needs.length === 0);
   const { sun } = useSky();
@@ -330,7 +327,7 @@ function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing, onOpenMa
       {!lastDone && <FreezeNews />}
       {!isAsleep && !isMailEmpty(mailbox) && (
         <p>
-          <button type="button" onClick={onOpenMail}>{t`There’s mail, too`}</button>
+          <Link to="/mailbox">{t`There’s mail, too`}</Link>
         </p>
       )}
     </>
@@ -409,7 +406,7 @@ function NextNeed({ home, today, onFinish }: NextNeedProps) {
   const { what, amount, when } = needWords(need, today);
   return (
     <>
-      <p className="what" title={what}>
+      <p className={`what ${amount ? '' : 'alone'}`} title={what}>
         {need.kind === 'rent' ? <Link to={needPath(need, home.id)}>{what}</Link> : what}
       </p>
       {amount && <strong>{amount}</strong>}

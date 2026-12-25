@@ -216,6 +216,13 @@
   overflow: hidden;
 }
 
+/* With no amount below them, the words themselves stand out. */
+.info .alone {
+  color: inherit;
+  font-weight: 600;
+  font-size: 1.125rem;
+}
+
 .info .what a {
   text-decoration-color: rgb(195 207 234 / 0.35);
   text-decoration-thickness: 1px;
