@@ -54,20 +54,26 @@ export function isSameAddress(one: Address, other: Address): boolean {
 
 const withoutUnit = (short: string) => short.replace(/ unit .*$/, '');
 
+/** Leaves the street's own name alone, such as 100 Round Rock Ave. */
+function withoutCity(short: string, city: string): string {
+  const before = short.slice(0, Math.max(0, short.lastIndexOf(` ${shorten(city)}`)));
+  return before.includes(' ') ? before : short;
+}
+
 /** The one home that an address on a piece of paper is for. Those often leave out the ZIP code or the unit. */
-export function homeAt<Home extends Address>(
+export function homeAt<Home extends Address & { city: string }>(
   written: { street: string; zip: string | null },
   homes: readonly Home[],
 ): Home | undefined {
+  const { zip } = written;
   const street = shorten(written.street);
-  const building = withoutUnit(street);
-  const isInZip = ({ zip }: Home) => written.zip === null || zip.slice(0, 5) === written.zip.slice(0, 5);
-  const possible = homes
-    .filter(isInZip)
-    .map((home) => ({ home, short: shorten(home.street) }))
-    .filter(({ short }) => withoutUnit(short) === building);
-  const same = possible.filter(({ short }) => short === street);
-  const unclear = possible.filter(({ short }) => short === building || street === building);
-  const [only, ...others] = same.length > 0 ? same : unclear;
+  const nearby = homes
+    .filter((home) => zip === null || home.zip.slice(0, 5) === zip.slice(0, 5))
+    .map((home) => ({ home, short: shorten(home.street), ways: [street, withoutCity(street, home.city)] }));
+  const same = nearby.filter(({ short, ways }) => ways.includes(short));
+  const withoutOneUnit = nearby.filter(({ short, ways }) =>
+    ways.some((way) => withoutUnit(way) === short || way === withoutUnit(short)),
+  );
+  const [only, ...others] = same.length > 0 ? same : withoutOneUnit;
   return others.length === 0 ? only?.home : undefined;
 }

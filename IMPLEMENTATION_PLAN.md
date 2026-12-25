@@ -82,11 +82,11 @@ Williamson, 2026 protests, from the district's open data on 2026-12-23. "Non-hom
 
 Owner (2026-12-24): "are our receipts auto-recognized when scanning like how ../pancakemaker does it?", then "sure let's do it", to try on their own computer before anything goes live.
 
-| Slice    | What                                                                                          | Migration                  | Status                      |
-| -------- | --------------------------------------------------------------------------------------------- | -------------------------- | --------------------------- |
-| Reading  | `read_receipt` sends one receipt to Claude Haiku 5.5 and keeps what it says with the file     | `0027_receipt_reading.sql` | Built. Not live             |
-| Form     | The mailbox fills in what nobody typed yet, marks what was hard to read, and picks the rental |                            | Built. Not live             |
-| Real key | Try it with real receipts. So far a stand-in answered for Claude                              |                            | Waiting for the owner's key |
+| Slice    | What                                                                                          | Migration                  | Status          |
+| -------- | --------------------------------------------------------------------------------------------- | -------------------------- | --------------- |
+| Reading  | `read_receipt` sends one receipt to Claude Haiku 5.5 and keeps what it says with the file     | `0027_receipt_reading.sql` | Built. Not live |
+| Form     | The mailbox fills in what nobody typed yet, marks what was hard to read, and picks the rental |                            | Built. Not live |
+| Real key | Claude read six made-up receipts and a PDF right on 2026-12-24. Next: the owner's real ones   |                            | Trying it out   |
 
 **How it works**
 

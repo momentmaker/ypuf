@@ -33,15 +33,19 @@ describe('isSameAddress', () => {
 });
 
 describe('finding the home that a receipt is for', () => {
-  const maple = at('1204 Maple Street', '78704');
-  const oakA = at('410 Oak Bend Dr Unit A');
-  const oakB = at('410 Oak Bend Dr Unit B');
-  const fourplex = at('88 N. Cedar Lane');
-  const homes = [maple, oakA, oakB, fourplex];
+  const maple = { ...at('1204 Maple Street', '78704'), city: 'Austin' };
+  const oakA = { ...at('410 Oak Bend Dr Unit A'), city: 'Round Rock' };
+  const oakB = { ...at('410 Oak Bend Dr Unit B'), city: 'Round Rock' };
+  const fourplex = { ...at('88 N. Cedar Lane'), city: 'Round Rock' };
+  const highway = { ...at('12 Old Austin Hwy', '78704'), city: 'Austin' };
+  const homes = [maple, oakA, oakB, fourplex, highway];
 
   it.each([
     ['the same address', { street: '1204 maple st', zip: '78704' }, maple],
     ['no ZIP code', { street: '1204 Maple St.', zip: null }, maple],
+    ['the city after it', { street: '1204 Maple St, Austin, TX', zip: null }, maple],
+    ['the city after a unit', { street: '410 Oak Bend Dr, Unit B, Round Rock', zip: null }, oakB],
+    ['a street named after the city', { street: '12 Old Austin Hwy', zip: null }, highway],
     ['one of two units', { street: '410 Oak Bend Drive #B', zip: '78664' }, oakB],
     ['a unit in a building that is one record', { street: '88 North Cedar Ln Apt 3', zip: null }, fourplex],
   ])('takes %s', (_, written, home) => {

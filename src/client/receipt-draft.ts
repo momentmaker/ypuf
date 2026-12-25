@@ -3,7 +3,7 @@ import { READ_FIELDS, type ReceiptRead } from '../shared/receipt-reading.ts';
 import type { Expense } from '../shared/records.ts';
 import { type Draft, paidTo } from './draft.ts';
 
-type Homes = { id: string; street: string; zip: string }[];
+type Homes = { id: string; street: string; city: string; zip: string }[];
 
 interface Known {
   /** Newest first. */

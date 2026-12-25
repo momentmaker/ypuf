@@ -66,7 +66,7 @@ Fields:
 - total: the final amount paid in US dollars, as plain digits with a dot, such as "1234.50". Include tax, a handwritten tip, and any card fee. Not the subtotal, the cash handed over, or the change. Start a refund with a minus. Null if it isn't in US dollars.
 - bought: what was bought or done, in a few words, such as "Paint and rollers" or "Unclogged the kitchen drain". Leave out the vendor's name.
 - category: the line it goes on, by its name in the list below. A fix that keeps something working is repairs. A new roof, appliance, or system is improvement. Null if none fits.
-- job_street: the street address where the work was done, where the things went, or of the customer, with its unit. Never the address of the business itself. Null if there is none.
+- job_street: the street address where the work was done, where the things went, or of the customer, with its unit but without the city, state, or ZIP code. Never the address of the business itself. Null if there is none.
 - job_zip: the ZIP code of job_street. Null if it isn't there.
 - unclear: every one of vendor, date, and total that you had to guess, or that is faded, cut off, handwritten, or contradictory.
 

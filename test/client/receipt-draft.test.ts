@@ -7,8 +7,8 @@ import type { Expense } from '../../src/shared/records.ts';
 const TODAY = '2026-12-23';
 const start = emptyDraft(TODAY, '');
 const homes = [
-  { id: 'maple', street: '1204 Maple Street', zip: '78704' },
-  { id: 'cedar', street: '88 Cedar Lane', zip: '78664' },
+  { id: 'maple', street: '1204 Maple Street', city: 'Austin', zip: '78704' },
+  { id: 'cedar', street: '88 Cedar Lane', city: 'Round Rock', zip: '78664' },
 ];
 
 const read = (fields: Partial<ReceiptRead> = {}): ReceiptRead => ({
