@@ -132,49 +132,41 @@
   border-bottom: 1px solid var(--paper-line);
 }
 
-/* Room to sign above each line. */
+/* Room to sign above each line, and the name below it, however long it is. */
 .paper-signatures {
+  --room: 46px;
+
   border-spacing: 0;
 }
 
 .paper-signatures td {
   position: relative;
-  padding: 46px 0 0;
+  padding: 0 20px 0 0;
+  vertical-align: top;
 }
 
 .paper-signatures td::before {
   content: "";
-  position: absolute;
-  inset: auto 20px 1.5em 0;
+  display: block;
+  height: var(--room);
   border-bottom: 1px solid var(--paper-ink);
 }
 
 .paper-signatures td + td {
   width: 30%;
+  padding-right: 0;
 }
 
-.paper-signatures td + td::before {
-  right: 0;
+.paper-drawn,
+.paper-typed,
+.paper-signed-on {
+  position: absolute;
+  left: 4px;
+  bottom: calc(100% - var(--room) + 3px);
 }
 
 .paper-drawn {
-  position: absolute;
-  left: 4px;
-  bottom: calc(1.5em + 2px);
-  width: min(170px, 60%);
-}
-
-.paper-typed {
-  position: absolute;
-  left: 4px;
-  bottom: calc(1.5em + 4px);
-  font: 400 1.375rem / 1 var(--display);
-}
-
-.paper-signed-on {
-  position: absolute;
-  left: 0;
-  bottom: calc(1.5em + 4px);
+  width: min(150px, 60%);
 }
 
 .paper-drawn path {
@@ -183,6 +175,15 @@
   stroke-width: 9;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.paper-typed {
+  font: 400 1.375rem / 1 var(--display);
+}
+
+.paper-signed-on {
+  left: 0;
+  line-height: 1.2;
 }
 
 .paper-page {

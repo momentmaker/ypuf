@@ -89,10 +89,12 @@ function Follow({ signing }: { signing: SigningDetail }) {
             ))}
           </ul>
         </Section>
+      </div>
+      <PaperSheet paper={signing.content} signers={signers} />
+      <div className="signing-act">
         {canWrite && isOut && mine && <MyTurn key={mine.id} signing={signing} signer={mine} />}
         {canWrite && (status === 'out' || status === 'declined') && <TakeBack signing={signing} />}
       </div>
-      <PaperSheet paper={signing.content} signers={signers} />
     </div>
   );
 }

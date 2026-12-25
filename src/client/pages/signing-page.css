@@ -1,12 +1,19 @@
 .signing-desk {
   display: grid;
+  grid-template-rows: auto 1fr;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 40px 56px;
   align-items: start;
 }
 
 .signing-desk .paper-sheet {
+  grid-row: 1 / 3;
+  grid-column: 2;
   margin-top: 0;
+}
+
+.signing-act {
+  grid-column: 1;
 }
 
 .signing-stands {
@@ -19,7 +26,7 @@
 }
 
 .signing-desk .section {
-  margin: 32px 0;
+  margin: 32px 0 0;
 }
 
 .send-again {
@@ -30,6 +37,11 @@
 
 @media (max-width: 1000px) {
   .signing-desk {
-    grid-template-columns: minmax(0, 1fr);
+    display: block;
+  }
+
+  .signing-desk .paper-sheet,
+  .signing-act {
+    margin-top: 32px;
   }
 }

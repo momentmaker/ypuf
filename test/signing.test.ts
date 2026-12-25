@@ -247,6 +247,14 @@ describe('signing by link', () => {
     expect((await readPaperToSign(base, linkOf(dana))).expiresAt).toBe('2026-12-14T05:59:59.999Z');
   });
 
+  it('says in the email until when, by the date in Texas', async () => {
+    const { send, mailTo, dana } = await setUp({ now: new Date('2026-12-01T18:00:00Z') });
+    await send({
+      answers: { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950', signBy: '2026-12-13' },
+    });
+    expect(mailTo(dana)[0]?.text).toContain('It works until December 13, 2026.');
+  });
+
   it('can’t go out with an offer that is over', async () => {
     const { send } = await setUp({ now: new Date('2026-12-14T18:00:00Z') });
     const answers = { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950', signBy: '2026-12-13' };

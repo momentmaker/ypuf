@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { longDate } from '../../shared/dates.ts';
 import { dayOf } from '../../shared/format.ts';
+import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import type { PaperToSign } from '../../shared/signing.ts';
 import { t } from '../../shared/translate.ts';
 import { ApiError, paperLink } from '../api.ts';
@@ -97,7 +98,7 @@ function Standing({ paper, token }: { paper: PaperToSign; token: string }) {
     return <p className="sign-standing">{t`You sign after the tenants. We’ll send you an email then.`}</p>;
   }
   return (
-    <p className="sign-standing">{t`Take your time. It works until ${longDate(dayOf(expiresAt))}, and nothing happens until you tap “Sign” below the paper.`}</p>
+    <p className="sign-standing">{t`Take your time. It works until ${longDate(dayOf(expiresAt, HOME_TIME_ZONE))}, and nothing happens until you tap “Sign” below the paper.`}</p>
   );
 }
 

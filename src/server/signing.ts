@@ -407,7 +407,7 @@ function askEmail(
       ],
       { url: link, label: 'Read it and sign' },
       [
-        `The link is only for you, so please don’t pass it on. It works until ${longDate(expiresAt.slice(0, 10))}.`,
+        `The link is only for you, so please don’t pass it on. It works until ${longDate(dayOf(expiresAt, HOME_TIME_ZONE))}.`,
         'If you’d rather sign on paper, or if something in it isn’t right, just reply to this email.',
       ],
     ),
