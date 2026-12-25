@@ -371,8 +371,24 @@ export interface FileRecord {
   contentType: string;
   sizeBytes: number;
   createdAt: string;
+  /** The day that a photo was taken, by the clock of its camera. Null when the photo doesn't say. */
+  takenOn: string | null;
   /** Who an emailed receipt says it is from. Anyone can write anything there. Null when it was not emailed. */
   emailedBy: string | null;
+}
+
+export const DAYS_DELETED_FILES_STAY = 30;
+
+/** It can still be put back. */
+export interface DeletedFile {
+  id: string;
+  name: string;
+  kind: FileKind;
+  contentType: string;
+  sizeBytes: number;
+  deletedAt: string;
+  /** Then it's gone for good, or earlier when its owner needs the room. */
+  goneAt: string;
 }
 
 /** Says which expense or property the file is for. Null when it is waiting to be filed. */

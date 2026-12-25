@@ -47,3 +47,44 @@ export async function photoOf(width: number, height: number): Promise<Uint8Array
     part('IEND', []),
   );
 }
+
+interface FromCamera {
+  /** Such as "2019:03:02 14:05:09". */
+  takenAt: string;
+  end?: 'big' | 'little';
+}
+
+/** Says when and where it was taken, and which way is up, as phones do. */
+export function photoFromCamera({ takenAt, end = 'little' }: FromCamera): Uint8Array<ArrayBuffer> {
+  const isLittle = end === 'little';
+  const tiff = new Uint8Array(140);
+  const view = new DataView(tiff.buffer);
+  tiff.set(text(isLittle ? 'II' : 'MM'));
+  view.setUint16(2, 42, isLittle);
+  view.setUint32(4, 8, isLittle);
+  const list = (at: number, entries: [tag: number, type: number, count: number, value: number][]) => {
+    view.setUint16(at, entries.length, isLittle);
+    for (const [i, [tag, type, count, value]] of entries.entries()) {
+      const entry = at + 2 + i * 12;
+      view.setUint16(entry, tag, isLittle);
+      view.setUint16(entry + 2, type, isLittle);
+      view.setUint32(entry + 4, count, isLittle);
+      view.setUint32(entry + 8, value, isLittle);
+    }
+  };
+  const lists = { exif: 50, gps: 80, takenAt: 100 };
+  list(8, [
+    [0x0112, 4, 1, 6],
+    [0x8769, 4, 1, lists.exif],
+    [0x8825, 4, 1, lists.gps],
+  ]);
+  list(lists.exif, [
+    [0x9000, 4, 1, 232],
+    [0x9003, 2, 20, lists.takenAt],
+  ]);
+  list(lists.gps, [[0x0001, 2, 2, 0x4e000000]]);
+  tiff.set(text(takenAt), lists.takenAt);
+  const body = join(text('Exif\0\0'), tiff);
+  const length = body.length + 2;
+  return join([0xff, 0xd8, 0xff, 0xe1, length >>> 8, length & 255], body, JPEG.subarray(2));
+}

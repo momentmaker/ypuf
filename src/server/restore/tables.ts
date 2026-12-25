@@ -387,6 +387,7 @@ export const TABLES: Record<TableName, Table> = {
       content_type: z.enum(Object.keys(FILE_TYPES)),
       size_bytes: whole.positive(),
       emailed_by: maybeText,
+      taken_on: maybeDay,
       created_at: moment,
     }),
     partOf: { property_id: 'properties', expense_id: 'expenses', repair_id: 'repairs' },

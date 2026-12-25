@@ -60,7 +60,7 @@ export const TABLES_IN_EXPORT = [
   'files_to_come',
 ];
 
-/** Secrets, short-lived links, and what ypuf keeps for its own chores. None of it is the person's own records. */
+/** Secrets, short-lived links, what somebody deleted, and what ypuf keeps for its own chores. None of it is the person's own records. */
 export const NOT_EXPORTED = [
   'session',
   'account',
@@ -77,6 +77,7 @@ export const NOT_EXPORTED = [
   'agent_keys',
   'upload_links',
   'deleted_files',
+  'trashed_files',
   'weather',
   'rent_lookups',
   'rent_requests',

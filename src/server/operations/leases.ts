@@ -462,7 +462,8 @@ export const leaseOperations = [
         ctx.db
           .prepare(
             `SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, kind, name,
-                    content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt, moment, room
+                    content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt, taken_on AS takenOn,
+                    moment, room
              FROM files WHERE lease_id = ? AND room IS NOT NULL ORDER BY created_at, rowid`,
           )
           .bind(row.id),

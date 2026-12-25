@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { MAX_FILE_BYTES, sweepDeletedFiles } from '../src/server/files.ts';
-import { HEIC, HTML, JPEG, MP4, PDF, PNG, SVG, WEBP } from './samples.ts';
+import { HEIC, HTML, JPEG, MP4, PDF, PNG, photoFromCamera, SVG, WEBP } from './samples.ts';
 import { asAgent, asPerson, createUser, errorCode, NOW, propertyInput, sendFile } from './support.ts';
 
 const HOUR = 60 * 60 * 1000;
@@ -77,6 +77,14 @@ describe('uploading', () => {
     const large = new Uint8Array(MAX_FILE_BYTES + 1);
     large.set(JPEG);
     expect(await errorCode(upload({}, large))).toBe('invalid_input');
+  });
+
+  it('knows the day that a photo was taken', async () => {
+    const { sam, call, upload } = await setUp();
+    await upload({ kind: 'photo' }, photoFromCamera({ takenAt: '2019:03:02 14:05:09' }));
+    await upload({ kind: 'photo' }, JPEG);
+    const files = await call('list_files', { clusterId: sam.clusterId });
+    expect(files.map(({ takenOn }: { takenOn: string | null }) => takenOn)).toEqual([null, '2019-03-02']);
   });
 
   it('works once per link', async () => {
@@ -236,13 +244,6 @@ describe('listing', () => {
 });
 
 describe('deleting', () => {
-  it('removes the bytes along with the file', async () => {
-    const { call, upload, stored } = await setUp();
-    const { id } = await upload();
-    await call('delete_file', { fileId: id });
-    expect(await stored(id)).toBe(false);
-  });
-
   it('removes every file under a deleted property, and says how many', async () => {
     const { sam, call, property, expense, upload, stored } = await setUp();
     const receipt = await upload({ expenseId: expense.id });

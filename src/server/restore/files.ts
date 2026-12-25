@@ -58,9 +58,9 @@ async function addToBooks(
     db
       .prepare(
         `INSERT INTO files (id, cluster_id, account_id, property_id, expense_id, repair_id, lease_id, moment, room, kind,
-                            name, emailed_by, created_at, content_type, size_bytes)
+                            name, emailed_by, created_at, taken_on, content_type, size_bytes)
          SELECT id, cluster_id, account_id, property_id, expense_id, repair_id, lease_id, moment, room, kind,
-                name, emailed_by, created_at, ?3, ?4
+                name, emailed_by, created_at, taken_on, ?3, ?4
          FROM files_to_come WHERE id = ?1 AND account_id = ?2
            AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = ?2) + ?4 <= ?5`,
       )
@@ -98,6 +98,10 @@ async function addToBooks(
       .bind(id),
     db
       .prepare('DELETE FROM files_to_come WHERE id = ?1 AND EXISTS (SELECT 1 FROM files WHERE id = ?1)')
+      .bind(id),
+    // Somebody deleted it, and then it came back from a backup.
+    db
+      .prepare('DELETE FROM trashed_files WHERE id = ?1 AND EXISTS (SELECT 1 FROM files WHERE id = ?1)')
       .bind(id),
     db.prepare('SELECT id FROM files WHERE id = ?').bind(id),
   ]);

@@ -5,7 +5,7 @@ import { type AppDependencies, baseContext, demoContext, type Env } from './base
 import { removeOldGuests } from './demo/guests.ts';
 import { refreshSample } from './demo/sample.ts';
 import { emailSender, senderName } from './email.ts';
-import { removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
+import { forgetOldDeletedFiles, removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
 import { sendWhatRulesAllow } from './house-messages.ts';
 import { receiveEmail } from './inbox.ts';
 import { forgetOldNotes } from './operations/ai-changes.ts';
@@ -61,7 +61,7 @@ export default {
     const now = new Date();
     const chores = await Promise.allSettled([
       ...demoChores(env, now),
-      sweepDeletedFiles(env.DB, env.FILES),
+      forgetOldDeletedFiles(env.DB, now).then(() => sweepDeletedFiles(env.DB, env.FILES)),
       removeExpiredUploadLinks(env.DB, now),
       forgetOldVisits(env.DB, now),
       forgetOldNotes(env.DB, now),

@@ -181,6 +181,9 @@ describe('files over the web', () => {
       await sam.fetch(`/api/files/${id}/small`);
       const before = await smallKept(id);
       await sam.op('delete_file', { fileId: id });
+      const { body: account } = await sam.op('get_account');
+      const clusterId = account.clusters[0].id;
+      await sam.op('delete_files_for_good', { clusterId, fileIds: [id] });
       expect([before, await smallKept(id)]).toEqual([true, false]);
     });
 

@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import type { CategoryId } from '../../shared/categories.ts';
+import { MS_PER_DAY } from '../../shared/dates.ts';
 import type { ReceiptRead } from '../../shared/receipt-reading.ts';
 import {
+  DAYS_DELETED_FILES_STAY,
+  type DeletedFile,
   FILE_KINDS,
   type FileRecord,
   type ListedFile,
@@ -16,6 +19,7 @@ import {
   FileContent,
   hashToken,
   MAX_FILE_BYTES,
+  makeRoom,
   type StoredFile,
   sweepDeletedFiles,
 } from '../files.ts';
@@ -33,7 +37,7 @@ const kind = z.enum(FILE_KINDS);
 const SELECT_FILE = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, repair_id AS repairId,
          kind, name, content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt,
-         emailed_by AS emailedBy
+         taken_on AS takenOn, emailed_by AS emailedBy
   FROM files`;
 
 type FileRow = FileRecord & StoredFile;
@@ -138,6 +142,25 @@ async function leaseFor(
   return lease;
 }
 
+/** What a deleted file needs to come back as it was. */
+const KEPT_COLUMNS = `id, cluster_id, account_id, property_id, expense_id, repair_id, lease_id, moment, room, kind, name,
+  content_type, size_bytes, created_at, emailed_by, read_json, taken_on`;
+
+const goneAt = (deletedAt: string): string =>
+  new Date(Date.parse(deletedAt) + DAYS_DELETED_FILES_STAY * MS_PER_DAY).toISOString();
+
+async function namesOfDeleted({ db, clusterId }: ClusterContext, fileIds: string[]): Promise<string[]> {
+  const { results } = await db
+    .prepare('SELECT name FROM trashed_files WHERE cluster_id = ? AND id IN (SELECT value FROM json_each(?))')
+    .bind(clusterId, JSON.stringify(fileIds))
+    .all<{ name: string }>();
+  if (results.length === 0) throw notFound('file');
+  return results.map(({ name }) => name);
+}
+
+const filesNamed = ([first = '', ...others]: string[]): string =>
+  others.length === 0 ? first : `${others.length + 1} files`;
+
 export const fileOperations = [
   clusterChange({
     name: 'create_upload',
@@ -223,7 +246,7 @@ export const fileOperations = [
         .prepare(
           `SELECT f.id, f.cluster_id AS clusterId, f.property_id AS propertyId, f.expense_id AS expenseId,
                   f.repair_id AS repairId, f.kind, f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes,
-                  f.created_at AS createdAt, f.emailed_by AS emailedBy,
+                  f.created_at AS createdAt, f.taken_on AS takenOn, f.emailed_by AS emailedBy,
                   COALESCE((SELECT sum(amount_cents) FROM expenses WHERE payment_id = e.payment_id), e.amount_cents) AS cents,
                   (SELECT count(*) FROM expenses WHERE payment_id = e.payment_id) AS parts,
                   e.category, e.vendor, p.street, p.city, f.read_json AS readJson
@@ -312,7 +335,7 @@ export const fileOperations = [
 
   clusterChange({
     name: 'delete_file',
-    description: 'Permanently delete a receipt, photo, or document.',
+    description: `Delete a receipt, photo, or document. A person can put it back for ${DAYS_DELETED_FILES_STAY} days.`,
     input: z.strictObject({ fileId: id }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'files', input.fileId),
@@ -322,8 +345,19 @@ export const fileOperations = [
       return {
         statements: [
           ctx.db
-            .prepare(`DELETE FROM files WHERE id = ? AND cluster_id = ? AND ${isOnShow('files')}`)
-            .bind(fileId, ctx.clusterId),
+            .prepare(
+              `INSERT OR REPLACE INTO trashed_files (${KEPT_COLUMNS}, listings_json, equipment_json, deleted_at)
+               SELECT ${KEPT_COLUMNS},
+                      (SELECT json_group_array(json_object('listing_id', listing_id, 'position', position))
+                       FROM listing_photos WHERE file_id = files.id),
+                      (SELECT json_group_array(id) FROM equipment WHERE photo_id = files.id), ?3
+               FROM files WHERE id = ?1 AND cluster_id = ?2 AND ${isOnShow('files')}`,
+            )
+            .bind(fileId, ctx.clusterId, ctx.now.toISOString()),
+          ctx.db
+            .prepare('DELETE FROM files WHERE id = ?1 AND EXISTS (SELECT 1 FROM trashed_files WHERE id = ?1)')
+            .bind(fileId),
+          makeRoom(ctx.db, fileId, ctx.settings.storageLimitBytes),
         ],
         refused: new AppError('conflict', 'One of your papers needs this PDF. Delete the paper instead.'),
         summary: `Delete ${before.kind} ${before.name}`,
@@ -331,6 +365,116 @@ export const fileOperations = [
         before,
         afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
         result: { deleted: true },
+      };
+    },
+  }),
+
+  clusterRead({
+    name: 'list_deleted_files',
+    description: 'Files that somebody deleted and that can still be put back, the last one first.',
+    input: z.strictObject({ clusterId: id }),
+    role: 'manager',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async read(ctx): Promise<DeletedFile[]> {
+      const { results } = await ctx.db
+        .prepare(
+          `SELECT id, name, kind, content_type AS contentType, size_bytes AS sizeBytes, deleted_at AS deletedAt
+           FROM trashed_files WHERE cluster_id = ? ORDER BY deleted_at DESC, rowid DESC LIMIT 500`,
+        )
+        .bind(ctx.clusterId)
+        .all<Omit<DeletedFile, 'goneAt'>>();
+      return results.map((file) => ({ ...file, goneAt: goneAt(file.deletedAt) }));
+    },
+  }),
+
+  clusterRead({
+    name: 'read_deleted_file',
+    description: 'Look at a file before putting it back.',
+    input: z.strictObject({ fileId: id }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'trashed_files', input.fileId),
+    access: 'person',
+    async read(ctx, { fileId }) {
+      const file = await ctx.db
+        .prepare(
+          `SELECT id, name, content_type AS contentType, size_bytes AS sizeBytes
+           FROM trashed_files WHERE id = ? AND cluster_id = ?`,
+        )
+        .bind(fileId, ctx.clusterId)
+        .first<StoredFile>();
+      const body = file && (await ctx.files.get(fileId));
+      if (!body) throw notFound('file');
+      return new FileContent(file, body);
+    },
+  }),
+
+  clusterChange({
+    name: 'put_back_files',
+    description: 'Put back files that somebody deleted, where they were.',
+    input: z.strictObject({ clusterId: id, fileIds: z.array(id).min(1).max(500) }),
+    role: 'manager',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async change(ctx, { fileIds }) {
+      const names = await namesOfDeleted(ctx, fileIds);
+      const ids = JSON.stringify(fileIds);
+      const isOne = `t.cluster_id = ?1 AND t.id IN (SELECT value FROM json_each(?2))`;
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `INSERT INTO files (${KEPT_COLUMNS}) SELECT ${KEPT_COLUMNS} FROM trashed_files t
+               WHERE ${isOne} ON CONFLICT DO NOTHING`,
+            )
+            .bind(ctx.clusterId, ids),
+          ctx.db
+            .prepare(
+              `INSERT INTO listing_photos (listing_id, file_id, cluster_id, position)
+               SELECT l.id, t.id, t.cluster_id, value ->> '$.position'
+               FROM trashed_files t, json_each(t.listings_json) JOIN listings l ON l.id = value ->> '$.listing_id'
+               WHERE ${isOne} AND l.cluster_id = t.cluster_id ON CONFLICT DO NOTHING`,
+            )
+            .bind(ctx.clusterId, ids),
+          ctx.db
+            .prepare(
+              `UPDATE equipment SET photo_id = t.id FROM trashed_files t, json_each(t.equipment_json) thing
+               WHERE ${isOne} AND equipment.id = thing.value AND equipment.cluster_id = t.cluster_id
+                 AND equipment.photo_id IS NULL`,
+            )
+            .bind(ctx.clusterId, ids),
+          ctx.db.prepare(`DELETE FROM trashed_files AS t WHERE ${isOne}`).bind(ctx.clusterId, ids),
+        ],
+        refused: notFound('file'),
+        summary: `Put back ${filesNamed(names)}`,
+        targetId: ctx.clusterId,
+        result: { putBack: names.length },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'delete_files_for_good',
+    description: 'Delete files that were deleted before, so that nobody can put them back.',
+    input: z.strictObject({ clusterId: id, fileIds: z.array(id).min(1).max(500) }),
+    role: 'manager',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async change(ctx, { fileIds }) {
+      const names = await namesOfDeleted(ctx, fileIds);
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              'DELETE FROM trashed_files WHERE cluster_id = ? AND id IN (SELECT value FROM json_each(?))',
+            )
+            .bind(ctx.clusterId, JSON.stringify(fileIds)),
+        ],
+        refused: notFound('file'),
+        summary: `Delete ${filesNamed(names)} for good`,
+        targetId: ctx.clusterId,
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        result: { deleted: names.length },
       };
     },
   }),

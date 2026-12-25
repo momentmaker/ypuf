@@ -104,13 +104,14 @@ export function accountChange<Input extends z.ZodObject>(
 
 export function clusterRead<Input extends z.ZodObject>(
   definition: ClusterDefinition<Input> & {
+    access?: 'person';
     read: (ctx: ClusterContext, input: z.infer<Input>) => Promise<unknown>;
   },
 ): ClusterOperation {
-  const { read, findCluster, ...rest } = definition;
+  const { read, findCluster, access = 'read', ...rest } = definition;
   return {
     ...rest,
-    access: 'read',
+    access,
     scope: 'cluster',
     findCluster: (db, input) => findCluster(db, input as z.infer<Input>),
     prepare: async (ctx, input) => ({ result: await read(ctx, input as z.infer<Input>) }),

@@ -1,5 +1,6 @@
 import PostalMime, { type Attachment, type Email } from 'postal-mime';
 import { MS_PER_DAY } from '../shared/dates.ts';
+import { takenOn } from '../shared/photo-date.ts';
 import { type AccountContext, type Actor, EMAIL_NAME } from './context.ts';
 import { AppError } from './errors.ts';
 import { detectType, keepFile, MAX_FILE_BYTES, type StoredFile, storageUsed } from './files.ts';
@@ -134,8 +135,9 @@ async function keepReceipt(
   };
   const insert = base.db
     .prepare(
-      `INSERT INTO files (id, cluster_id, account_id, kind, name, content_type, size_bytes, created_at, emailed_by)
-       SELECT ?1, i.cluster_id, i.account_id, 'receipt', ?2, ?3, ?4, ?5, ?6 ${LIVE_INBOX}
+      `INSERT INTO files (id, cluster_id, account_id, kind, name, content_type, size_bytes, created_at, emailed_by,
+                          taken_on)
+       SELECT ?1, i.cluster_id, i.account_id, 'receipt', ?2, ?3, ?4, ?5, ?6, ?9 ${LIVE_INBOX}
        WHERE i.token = ?7
          AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = i.account_id) + ?4 <= ?8`,
     )
@@ -148,6 +150,7 @@ async function keepReceipt(
       sender,
       inbox.token,
       storageLimitBytes,
+      takenOn(bytes, base.now),
     );
   const change: Change<null> = {
     statements: [insert],

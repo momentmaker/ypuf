@@ -1,4 +1,6 @@
 import { MS_PER_DAY } from '../shared/dates.ts';
+import { takenOn } from '../shared/photo-date.ts';
+import { DAYS_DELETED_FILES_STAY } from '../shared/records.ts';
 import type { AccountContext } from './context.ts';
 import { AppError } from './errors.ts';
 import type { Change } from './operation.ts';
@@ -137,12 +139,22 @@ export async function receiveUpload(
         .prepare(
           `INSERT INTO files
              (id, cluster_id, account_id, property_id, expense_id, repair_id, lease_id, moment, room, kind, name,
-              content_type, size_bytes, created_at)
+              content_type, size_bytes, created_at, taken_on)
            SELECT ?, l.cluster_id, l.user_id, l.property_id, l.expense_id, l.repair_id, l.lease_id, l.moment, l.room,
-                  l.kind, l.name, ?, ?, ? ${LIVE_LINK}
+                  l.kind, l.name, ?, ?, ?, ? ${LIVE_LINK}
              AND (SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = l.user_id) + ? <= ?`,
         )
-        .bind(file.id, contentType, bytes.length, now, tokenHash, now, bytes.length, storageLimitBytes),
+        .bind(
+          file.id,
+          contentType,
+          bytes.length,
+          now,
+          takenOn(bytes, base.now),
+          tokenHash,
+          now,
+          bytes.length,
+          storageLimitBytes,
+        ),
       base.db
         .prepare(
           'UPDATE upload_links SET used_at = ? WHERE token_hash = ? AND EXISTS (SELECT 1 FROM files WHERE id = ?)',
@@ -222,6 +234,26 @@ export async function sweepDeletedFiles(db: D1Database, files: R2Bucket): Promis
       .run();
   }
 }
+
+/** After this, nobody can put them back. */
+export async function forgetOldDeletedFiles(db: D1Database, now: Date): Promise<void> {
+  const before = new Date(now.getTime() - DAYS_DELETED_FILES_STAY * MS_PER_DAY).toISOString();
+  await db.prepare('DELETE FROM trashed_files WHERE deleted_at <= ?').bind(before).run();
+}
+
+/** Deleted files take no room from their owner. When there is too little for both, the oldest ones go. */
+export const makeRoom = (db: D1Database, fileId: string, limitBytes: number): D1PreparedStatement =>
+  db
+    .prepare(
+      `DELETE FROM trashed_files WHERE id IN (
+         WITH owner AS (SELECT account_id AS id FROM trashed_files WHERE id = ?1)
+         SELECT id FROM (
+           SELECT id, sum(size_bytes) OVER (ORDER BY deleted_at DESC, id) AS bytes
+           FROM trashed_files WHERE account_id = (SELECT id FROM owner))
+         WHERE bytes > ?2 - (
+           SELECT COALESCE(sum(size_bytes), 0) FROM files WHERE account_id = (SELECT id FROM owner)))`,
+    )
+    .bind(fileId, limitBytes);
 
 /** A phone can be without a signal for a while before it asks again. */
 const DAYS_USED_LINKS_STAY = 30;

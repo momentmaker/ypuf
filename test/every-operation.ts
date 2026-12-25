@@ -24,6 +24,7 @@ export interface Fixture {
   expenseId: string;
   fileId: string;
   photoId: string;
+  deletedFileId: string;
   equipmentId: string;
   invitationId: string;
   approvalId: string;
@@ -352,6 +353,16 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   read_receipt: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
   update_file: { role: 'manager', input: (f) => ({ fileId: f.fileId, propertyId: f.propertyId }) },
   delete_file: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
+  list_deleted_files: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
+  read_deleted_file: { role: 'manager', input: (f) => ({ fileId: f.deletedFileId }) },
+  put_back_files: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, fileIds: [f.deletedFileId] }),
+  },
+  delete_files_for_good: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, fileIds: [f.deletedFileId] }),
+  },
   list_approvals: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_approval: { role: 'viewer', input: (f) => ({ approvalId: f.approvalId }) },
   decide_approval: { role: 'manager', input: (f) => ({ approvalId: f.approvalId, approve: false }) },
@@ -444,6 +455,9 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     name: 'label.jpg',
   });
   const photo = await sendFile(photoLink.uploadUrl, JPEG);
+  const oldLink = await call('create_upload', { clusterId, kind: 'photo', name: 'blurry.jpg' });
+  const deletedFile = await sendFile(oldLink.uploadUrl, JPEG);
+  await call('delete_file', { fileId: deletedFile.id });
   const heater = await call('create_equipment', {
     propertyId: property.id,
     kind: 'water_heater',
@@ -495,6 +509,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     expenseId: expense.id,
     fileId: file.id,
     photoId: photo.id,
+    deletedFileId: deletedFile.id,
     equipmentId: heater.id,
     invitationId: invitation.id,
     approvalId: parked.approvalId,
