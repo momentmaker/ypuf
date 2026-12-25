@@ -173,7 +173,7 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 
 **Decided (2026-12-25):** ypuf writes the renewal page, and the link goes by email only. The renewal is one of the papers above, so signing starts from there.
 
-**Slice 1 is built (2026-12-25)** and works on this computer, with two tenants on a phone and the owner last. Still to try: a real email with the PDF attached, which only goes out on ypuf.com.
+**Slice 1 is live on both sites (2026-12-25).** A whole renewal was signed on demo.ypuf.com right after, with two tenants on a phone and the owner last. Still to try: a real email with the PDF attached, which only goes out on ypuf.com.
 
 ---
 
