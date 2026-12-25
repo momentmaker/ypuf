@@ -176,10 +176,10 @@ async function billsComeIn({ clusterId, day, landlord }: Stage, { properties }: 
     category: 'mortgage_interest',
     vendor: 'Pecan Valley Bank',
     dueOn: nextFifth(day(0)),
-    amount: '1574.55',
+    amount: '1074.55',
     everyMonths: 1,
     paysItself: true,
-    loan: { rate: '4.375', balance: '270610.00' },
+    loan: { rate: '4.375', balance: '181030.00' },
   });
   await act('create_bill', {
     clusterId,

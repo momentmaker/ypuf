@@ -42,17 +42,17 @@ const LOANS: {
   {
     home: 'oakline',
     day: 5,
-    payment: 1574_55,
-    interest: 1012_40,
-    shrinksBy: 2_15,
+    payment: 1074_55,
+    interest: 677_40,
+    shrinksBy: 1_45,
     bank: 'Pecan Valley Bank',
   },
   {
     home: 'fourth',
     day: 5,
-    payment: 3419_25,
-    interest: 2284_75,
-    shrinksBy: 4_80,
+    payment: 2419_25,
+    interest: 1484_75,
+    shrinksBy: 3_95,
     bank: 'Pecan Valley Bank',
   },
 ];
@@ -67,7 +67,7 @@ const MONTHLY: Monthly[] = [
     // Nobody split this loan yet. The year-end check notices.
     home: 'cedar',
     day: 8,
-    cents: 1512_60,
+    cents: 1112_60,
     category: 'mortgage_interest',
     name: 'Mortgage',
     vendor: 'Hill Country Credit Union',

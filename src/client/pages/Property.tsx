@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
-import { dayName, listOf, localDate } from '../../shared/format.ts';
+import { dayName, listOf, localDate, wholeAmount } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
-import { dollars } from '../../shared/money.ts';
+import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import { needWords } from '../../shared/need-words.ts';
 import type { PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
@@ -145,7 +145,25 @@ function Year({ property }: { property: PropertyWithOwners }) {
       {summary && <WaySwitch />}
       {summary && <YearLines summary={summary} year={year} property={property} />}
       {data && !summary && <p className="nothing">{tx`Nothing spent in ${year}.`}</p>}
+      <Kept property={property} year={year} />
     </Section>
+  );
+}
+
+/** What was left of the rent, with a way to see how it adds up. */
+function Kept({ property, year }: { property: PropertyWithOwners; year: number }) {
+  const { clusterId, id } = property;
+  const { data } = useRead('get_earnings', { clusterId, year, today: localDate(new Date()) });
+  const one = data?.properties.find(({ propertyId }) => propertyId === id);
+  if (!one || toCents(one.rent) === 0) return null;
+  const how = <Link to={`/earnings?cluster=${clusterId}&year=${year}#${id}`}>{t`See how`}</Link>;
+  const amount = wholeAmount(fromCents(Math.abs(Math.round(toCents(one.perMonth) / 100) * 100)));
+  return (
+    <p className="after">
+      {toCents(one.perMonth) < 0
+        ? tx`After everything, it was ${amount} a month short. ${how}`
+        : tx`It kept ${amount} a month, after everything. ${how}`}
+    </p>
   );
 }
 

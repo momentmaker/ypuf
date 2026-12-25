@@ -18,6 +18,7 @@ import { CheckPage } from './pages/Check.tsx';
 import { ClusterPage } from './pages/ClusterPage.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
 import { DraftsPage } from './pages/Drafts.tsx';
+import { EarningsPage } from './pages/Earnings.tsx';
 import { EditLeasePage } from './pages/EditLease.tsx';
 import { EditPropertyPage } from './pages/EditProperty.tsx';
 import { ExpenseNamesPage } from './pages/ExpenseNames.tsx';
@@ -97,6 +98,7 @@ export function App() {
               <Route path="search" element={<SearchPage />} />
               <Route path="expenses" element={<ExpensesPage />} />
               <Route path="bills" element={<BillsPage />} />
+              <Route path="earnings" element={<EarningsPage />} />
               <Route path="listings" element={<ListingsPage />} />
               <Route path="listings/:listingId" element={<ListingPage />} />
               <Route path="expenses/names" element={<ExpenseNamesPage />} />

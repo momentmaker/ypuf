@@ -10,6 +10,7 @@ import { clusterOperations } from './clusters.ts';
 import { compareBillsOperation } from './compare-bills.ts';
 import { conditionOperations } from './condition.ts';
 import { draftOperations } from './drafts.ts';
+import { earningsOperation } from './earnings.ts';
 import { expenseNameOperations } from './expense-names.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
@@ -59,6 +60,7 @@ const all: Operation[] = [
   ...taxTimeOperations,
   ...billOperations,
   compareBillsOperation,
+  earningsOperation,
   ...taxOperations,
   ...repairOperations,
   ...vendorOperations,

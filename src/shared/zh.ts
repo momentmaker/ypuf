@@ -1199,6 +1199,36 @@ export const zh: Dictionary = {
       '这里没有信号。你还是可以拍收据，之后会自己上传。',
     'ypuf isn’t answering. Your signal may be weak.': 'ypuf 没有回应。可能是信号太弱。',
     '{0} on this device. They go up once there’s a signal.': '这台设备上有 {0}。有信号了会自己上传。',
+    'What each one makes': '每套赚多少',
+    'What’s left of the rent at each rental, after every cost and the loan':
+      '每套房子的租金，扣掉所有开销和贷款后还剩多少',
+    'No money in {0} yet. Once there’s rent or an expense, this page says what’s left of it.':
+      '{0} 年还没有进出账。有了租金或开销，这里会告诉你还剩多少。',
+    'In {0}, your rentals cost you {1} a month more than they brought in.':
+      '{0} 年，你的房子每个月倒贴 {1}。',
+    'In {0}, your rentals kept {1} a month, after everything.':
+      '{0} 年，扣掉所有开销，你的房子每个月净剩 {1}。',
+    'That’s the money that really came in and went out. Your {0} is a different number.':
+      '这是实际进出的钱。你的{0}是另一个数字。',
+    'taxable income': '应税收入',
+    'The total also counts {0} that you spent for all of them.': '总数里还扣掉了所有房子共用的 {0}。',
+    '{0} a month short': '每个月倒贴 {0}',
+    '{0} a month, after everything': '扣掉所有开销，每个月净剩 {0}',
+    insurance: '保险',
+    'Without what you bought to last, it’s {0} a month.': '不算那些能用很多年的大件，每个月是 {0}。',
+    'Without “{0}”, it’s {1} a month.': '不算“{0}”，每个月是 {1}。',
+    'Your loan shrank by {0}. That’s yours, too.': '贷款本金少了 {0}，这也是你的。',
+    'It was empty for {0}, which is about {1} in rent.': '空置了 {0}，大约少收 {1} 租金。',
+    'Not in here yet: {0}.': '这里还没有：{0}。',
+    'Counted over {0}.': '按 {0} 计算。',
+    'Everyday costs': '日常开销',
+    'Loan payments': '贷款还款',
+    'Bought to last': '能用很多年的大件',
+    Left: '剩下',
+    '{0} month': '{0} 个月',
+    'See how': '看看怎么算的',
+    'After everything, it was {0} a month short. {1}': '扣掉所有开销，每个月倒贴 {0}。{1}',
+    'It kept {0} a month, after everything. {1}': '扣掉所有开销，每个月净剩 {0}。{1}',
     'Only on this device so far': '还只在这台设备上',
     'This device couldn’t keep it. Take the photo with your camera app, and add it once there’s a signal.':
       '这台设备没能存下它。请用相机拍下来，有信号了再加进来。',
