@@ -13,7 +13,8 @@ import { clusterOf } from './sql.ts';
 const monthOf = (now: Date): string => now.toISOString().slice(0, 7);
 
 interface Answer {
-  isOn: number;
+  /** Null when they only had a lease read, and said nothing about their receipts. */
+  isOn: number | null;
   month: string;
   used: number;
 }
@@ -44,7 +45,22 @@ async function takeOne(ctx: AccountContext): Promise<void> {
   );
 }
 
-async function giveBack({ db, actor, now }: AccountContext): Promise<void> {
+const USED_UP = 'ypuf has read all it can for you this month. It goes on next month.';
+
+/** Whoever asks for one lease to be read has said yes to that one, whatever they said about their receipts. */
+export async function takeOneForLease({ db, actor, now, settings }: AccountContext): Promise<void> {
+  const taken = await db
+    .prepare(
+      `INSERT INTO receipt_reading (user_id, is_on, month, used) SELECT ?1, NULL, ?2, 1 WHERE ?3 > 0
+       ON CONFLICT (user_id) DO UPDATE SET used = CASE month WHEN ?2 THEN used + 1 ELSE 1 END, month = ?2
+       WHERE ?3 > CASE month WHEN ?2 THEN used ELSE 0 END`,
+    )
+    .bind(actor.userId, monthOf(now), settings.receiptReadsPerMonth)
+    .run();
+  if (taken.meta.changes === 0) throw new AppError('limit_reached', USED_UP);
+}
+
+export async function giveBack({ db, actor, now }: AccountContext): Promise<void> {
   await db
     .prepare('UPDATE receipt_reading SET used = used - 1 WHERE user_id = ? AND month = ? AND used > 0')
     .bind(actor.userId, monthOf(now))
@@ -136,7 +152,7 @@ export const receiptReadingOperations = [
       const used = answer?.month === monthOf(ctx.now) ? answer.used : 0;
       return {
         reading: {
-          isOn: answer && answer.isOn === 1,
+          isOn: answer?.isOn == null ? null : answer.isOn === 1,
           left: limit === UNLIMITED ? null : Math.max(0, limit - used),
           perMonth: limit === UNLIMITED ? null : limit,
         },

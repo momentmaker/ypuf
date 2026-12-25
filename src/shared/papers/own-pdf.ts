@@ -70,6 +70,25 @@ export async function checkPdf(bytes: Uint8Array): Promise<PdfCheck> {
   return { pages, isLocked: await isLocked(bytes) };
 }
 
+export interface ReadablePdf {
+  bytes: Uint8Array;
+  pages: number;
+  /** How many at the end were left out. */
+  leftOut: number;
+}
+
+/** For a program that reads it: without a lock, and only as many pages as it looks at. */
+export async function readablePdf(bytes: Uint8Array, mostPages: number): Promise<ReadablePdf> {
+  const pdf = await open(bytes);
+  const pages = pdf.getPageCount();
+  const leftOut = Math.max(0, pages - mostPages);
+  if (leftOut === 0 && !(await isLocked(bytes))) return { bytes, pages, leftOut };
+  const copy = await PDFDocument.create({ updateMetadata: false });
+  const kept = await copy.copyPages(pdf, pdf.getPageIndices().slice(0, mostPages));
+  for (const page of kept) copy.addPage(page);
+  return { bytes: await copy.save({ updateFieldAppearances: false }), pages, leftOut };
+}
+
 /** A box on the page as it shows, which can be turned or cut off, in the page's own points. */
 interface Spot {
   width: number;

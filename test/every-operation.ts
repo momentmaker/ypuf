@@ -351,6 +351,7 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   list_ai_changes: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   undo_changes: { role: 'manager', input: (f) => ({ clusterId: f.clusterId, changeIds: [f.aiChangeId] }) },
   read_receipt: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
+  read_lease: { role: 'manager', input: (f) => ({ fileIds: [f.fileId] }) },
   update_file: { role: 'manager', input: (f) => ({ fileId: f.fileId, propertyId: f.propertyId }) },
   delete_file: { role: 'manager', input: (f) => ({ fileId: f.fileId }) },
   list_deleted_files: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },

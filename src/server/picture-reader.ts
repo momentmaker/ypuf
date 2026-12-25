@@ -19,8 +19,8 @@ const MOST_PDF_TOKENS = 60_000;
 /** Someone is watching the form, so it gives up long before the library would. */
 const GIVE_UP_AFTER_MS = 45_000;
 
-export const claudeWith = (apiKey: string): Anthropic =>
-  new Anthropic({ apiKey, maxRetries: 1, timeout: GIVE_UP_AFTER_MS });
+export const claudeWith = (apiKey: string, giveUpAfterMs = GIVE_UP_AFTER_MS): Anthropic =>
+  new Anthropic({ apiKey, maxRetries: 1, timeout: giveUpAfterMs });
 
 /** A photo or a PDF. */
 export interface Picture {
@@ -61,6 +61,8 @@ interface Question<Shape extends z.ZodType> {
   instructions: string;
   request: string;
   shape: Shape;
+  /** The longest PDF, or set of photos, that it looks at. */
+  mostTokens?: number;
 }
 
 type Reading<Answer> =
@@ -70,20 +72,24 @@ type Reading<Answer> =
 export async function readPicture<Shape extends z.ZodType>(
   claude: Anthropic,
   images: ImagesBinding,
-  picture: Picture,
-  { instructions, request, shape }: Question<Shape>,
+  /** One, or the pages of one paper. */
+  pictures: Picture | readonly Picture[],
+  { instructions, request, shape, mostTokens = MOST_PDF_TOKENS }: Question<Shape>,
 ): Promise<Reading<z.infer<Shape>>> {
-  const isPdf = picture.contentType === 'application/pdf';
-  if (isPdf && picture.bytes.byteLength > MAX_PDF_BYTES) return { problem: 'too_long' };
+  const all = Array.isArray(pictures) ? (pictures as readonly Picture[]) : [pictures as Picture];
+  const isPdf = (picture: Picture) => picture.contentType === 'application/pdf';
+  if (all.some((one) => isPdf(one) && one.bytes.byteLength > MAX_PDF_BYTES)) return { problem: 'too_long' };
   try {
-    const file = await fileBlock(images, picture);
+    const files: Anthropic.ContentBlockParam[] = [];
+    // One after the other, because a Worker has little memory.
+    for (const picture of all) files.push(await fileBlock(images, picture));
     const messages: Anthropic.MessageParam[] = [
-      { role: 'user', content: [file, { type: 'text', text: request }] },
+      { role: 'user', content: [...files, { type: 'text', text: request }] },
     ];
-    if (isPdf) {
+    if (all.length > 1 || all.some(isPdf)) {
       const question = { model: MODEL, system: instructions, messages };
       const { input_tokens: tokens } = await claude.messages.countTokens(question);
-      if (tokens > MOST_PDF_TOKENS) return { problem: 'too_long' };
+      if (tokens > mostTokens) return { problem: 'too_long' };
     }
     const { stop_reason: ending, parsed_output: answer } = await claude.messages.parse({
       model: MODEL,

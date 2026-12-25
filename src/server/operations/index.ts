@@ -18,6 +18,7 @@ import { fileOperations } from './files.ts';
 import { homeOperation } from './home.ts';
 import { houseRuleOperations } from './house-rules.ts';
 import { inboxOperations } from './inboxes.ts';
+import { leaseReadingOperations } from './lease-reading.ts';
 import { leaseOperations } from './leases.ts';
 import { listingOperations } from './listings.ts';
 import { memberOperations } from './members.ts';
@@ -83,6 +84,7 @@ const all: Operation[] = [
   ...conditionOperations,
   ...fileOperations,
   ...receiptReadingOperations,
+  ...leaseReadingOperations,
   ...inboxOperations,
   ...listingOperations,
   ...draftOperations,

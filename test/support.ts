@@ -7,6 +7,7 @@ import { receiveUpload, type StoredFile } from '../src/server/files.ts';
 import { readSettings } from '../src/server/settings.ts';
 import { createVault } from '../src/server/vault.ts';
 import type { LabelRead } from '../src/shared/equipment.ts';
+import type { LeaseRead } from '../src/shared/lease-reading.ts';
 import type { ReceiptRead } from '../src/shared/receipt-reading.ts';
 
 export const NOW = new Date('2026-12-23T18:00:00.000Z');
@@ -33,6 +34,25 @@ export const HEATER_READ: LabelRead = {
   serial: 'A1409',
   madeOn: '2014-09',
   unsure: ['madeOn'],
+};
+
+/** What Claude would say about a lease that somebody signed on paper. */
+export const PAPER_LEASE_READ: LeaseRead = {
+  problem: null,
+  tenants: [{ name: 'Marcus Bell', email: 'marcus@example.com', phone: '512-555-0123' }],
+  startsOn: '2026-02-01',
+  endsOn: '2027-01-31',
+  rent: '1825.00',
+  dueDay: 1,
+  graceDays: 4,
+  deposit: '2095.00',
+  petDeposit: '300.00',
+  street: '100 Test Creek Dr',
+  zip: '78664',
+  notes: ['One dog is allowed.'],
+  pages: { rent: 7 },
+  leftOut: 0,
+  unsure: [],
 };
 
 export interface TestUser {
@@ -96,11 +116,13 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
     },
     readReceipt: async () => PAINT_READ,
     readLabel: async () => HEATER_READ,
+    readLease: async () => PAPER_LEASE_READ,
     askRents: async () => ({ comparables: [] }),
     drawPaper: async (paper, signatures) =>
       new TextEncoder().encode(`%PDF-1.7 ${JSON.stringify([paper, signatures])}`),
     ownPdf: {
       check: async () => ({ pages: 2, isLocked: false }),
+      forReading: async (bytes) => ({ bytes, pages: 2, leftOut: 0 }),
       fill: async (_, boxes) => new TextEncoder().encode(`%PDF-1.7 ${JSON.stringify(boxes)}`),
       sign: async (bytes, marks, end, signatures) =>
         new TextEncoder().encode(

@@ -19,12 +19,16 @@ export interface AppDependencies {
   askWeather: AccountContext['askWeather'];
 }
 
-type Readers = Pick<AccountContext, 'readReceipt' | 'readLabel'>;
+type Readers = Pick<AccountContext, 'readReceipt' | 'readLabel' | 'readLease'>;
+
+/** A lease has many pages. */
+const GIVE_UP_ON_LEASE_AFTER_MS = 90_000;
 
 /** Loads Claude's library on the way, because it's half as big as everything else here and few requests need it. */
 function readersWith(claudeKey: string | undefined, images: ImagesBinding): Readers {
-  if (!claudeKey) return { readReceipt: null, readLabel: null };
-  const claude = async () => (await import('./picture-reader.ts')).claudeWith(claudeKey);
+  if (!claudeKey) return { readReceipt: null, readLabel: null, readLease: null };
+  const claude = async (giveUpAfterMs?: number) =>
+    (await import('./picture-reader.ts')).claudeWith(claudeKey, giveUpAfterMs);
   return {
     async readReceipt(receipt) {
       const { readReceipt } = await import('./receipt-reader.ts');
@@ -33,6 +37,10 @@ function readersWith(claudeKey: string | undefined, images: ImagesBinding): Read
     async readLabel(label) {
       const { readLabel } = await import('./label-reader.ts');
       return readLabel(await claude(), images, label);
+    },
+    async readLease(lease) {
+      const { readLease } = await import('./lease-reader.ts');
+      return readLease(await claude(GIVE_UP_ON_LEASE_AFTER_MS), images, lease);
     },
   };
 }
@@ -75,6 +83,7 @@ function pdfToolsWith(env: Env): Pick<AccountContext, 'drawPaper' | 'ownPdf'> {
       orSay(async () => (await loadPdf()).paperPdf(paper, await readFonts(), signatures)),
     ownPdf: {
       check: (bytes) => orSay(async () => (await loadOwnPdf()).checkPdf(bytes)),
+      forReading: (bytes, mostPages) => orSay(async () => (await loadOwnPdf()).readablePdf(bytes, mostPages)),
       fill: (bytes, boxes) =>
         orSay(async () => (await loadOwnPdf()).fillPdf(bytes, boxes, await readFonts())),
       sign: (bytes, marks, end, signatures) =>

@@ -71,6 +71,7 @@ interface Attachment {
   propertyId?: string | null | undefined;
   expenseId?: string | null | undefined;
   repairId?: string | null | undefined;
+  leaseId?: string | undefined;
 }
 
 /** Null when the file is not attached there. Undefined when that stays as it is. */
@@ -78,6 +79,7 @@ interface Links {
   property_id: string | null | undefined;
   expense_id: string | null | undefined;
   repair_id: string | null | undefined;
+  lease_id?: string;
 }
 
 export function fileIfAny(ctx: ClusterContext, fileId: string): Promise<FileRow | null> {
@@ -93,13 +95,29 @@ async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
   return row;
 }
 
+async function findLease(ctx: ClusterContext, leaseId: string): Promise<{ id: string; propertyId: string }> {
+  const lease = await ctx.db
+    .prepare('SELECT id, property_id AS propertyId FROM leases WHERE id = ? AND cluster_id = ?')
+    .bind(leaseId, ctx.clusterId)
+    .first<{ id: string; propertyId: string }>();
+  if (!lease) throw notFound('lease');
+  return lease;
+}
+
 /** A file is in one place: at an expense, at a property, or at a repair, which is at its property. */
 async function linksFor(
   ctx: ClusterContext,
-  { propertyId, expenseId, repairId }: Attachment,
+  { propertyId, expenseId, repairId, leaseId }: Attachment,
 ): Promise<Links> {
-  if ([propertyId, expenseId, repairId].filter(Boolean).length > 1) {
-    throw new AppError('invalid_input', 'Attach a file to one expense, one property, or one repair.');
+  if ([propertyId, expenseId, repairId, leaseId].filter(Boolean).length > 1) {
+    throw new AppError(
+      'invalid_input',
+      'Attach a file to one expense, one property, one repair, or one lease.',
+    );
+  }
+  if (leaseId) {
+    const lease = await findLease(ctx, leaseId);
+    return { property_id: lease.propertyId, expense_id: null, repair_id: null, lease_id: leaseId };
   }
   if (repairId) {
     const repair = await repairIfAny(ctx, repairId);
@@ -137,12 +155,7 @@ async function leaseFor(
   if (expenseId || repairId) {
     throw new AppError('invalid_input', 'Attach a file to one lease, one expense, or one repair.');
   }
-  const lease = await ctx.db
-    .prepare('SELECT id, property_id AS propertyId FROM leases WHERE id = ? AND cluster_id = ?')
-    .bind(leaseId, ctx.clusterId)
-    .first<{ id: string; propertyId: string }>();
-  if (!lease) throw notFound('lease');
-  return lease;
+  return findLease(ctx, leaseId);
 }
 
 /** What a deleted file needs to come back as it was. */
@@ -312,7 +325,7 @@ export const fileOperations = [
   clusterChange({
     name: 'update_file',
     description:
-      'Rename a file, change its kind, or attach it to an expense, property, or repair. Send only the fields to change.',
+      'Rename a file, change its kind, or attach it to an expense, property, repair, or lease. Send only the fields to change.',
     input: z.strictObject({
       fileId: id,
       name: line(200).optional(),
@@ -320,6 +333,7 @@ export const fileOperations = [
       propertyId: id.nullable().optional(),
       expenseId: id.nullable().optional(),
       repairId: id.nullable().optional(),
+      leaseId: id.optional().describe('For the signed lease, and other papers of it'),
     }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'files', input.fileId),
@@ -327,8 +341,9 @@ export const fileOperations = [
     async change(ctx, { fileId, ...fields }) {
       const before = await findFile(ctx, fileId);
       const links = await linksFor(ctx, fields);
+      const joinsLease = links.lease_id !== undefined;
       const isElsewhere = links.property_id !== undefined && links.property_id !== before.propertyId;
-      const leavesLease = isElsewhere || Boolean(links.expense_id);
+      const leavesLease = !joinsLease && (isElsewhere || Boolean(links.expense_id));
       const { set, values } = assignments(
         withoutUndefined({
           name: fields.name,

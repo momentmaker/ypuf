@@ -1,12 +1,14 @@
 import type { LabelRead } from '../shared/equipment.ts';
+import type { LeaseRead } from '../shared/lease-reading.ts';
 import type { FilledBox, Mark } from '../shared/own-papers.ts';
-import type { PdfCheck } from '../shared/papers/own-pdf.ts';
+import type { PdfCheck, ReadablePdf } from '../shared/papers/own-pdf.ts';
 import type { Paper } from '../shared/papers/paper.ts';
 import type { SignedAs } from '../shared/papers/pdf.ts';
 import type { ReceiptRead } from '../shared/receipt-reading.ts';
 import type { Role } from '../shared/roles.ts';
 import type { SendToBucket } from './bucket.ts';
 import type { Label } from './label-reader.ts';
+import type { SignedLease } from './lease-reader.ts';
 import type { Receipt } from './receipt-reader.ts';
 import type { RentQuestion } from './rentcast.ts';
 import type { Settings } from './settings.ts';
@@ -64,6 +66,7 @@ export interface AccountContext {
   readReceipt: ((receipt: Receipt) => Promise<ReceiptRead>) | null;
   /** The same for the label of a water heater, a fridge, and so on. */
   readLabel: ((label: Label) => Promise<LabelRead>) | null;
+  readLease: ((lease: SignedLease) => Promise<LeaseRead>) | null;
   /** Asks RentCast what similar homes ask. Null when this install has no key for it. */
   askRents: ((question: RentQuestion) => Promise<unknown>) | null;
   /** Draws a paper as a PDF, with the signatures on its lines. */
@@ -76,6 +79,7 @@ export interface AccountContext {
 
 export interface OwnPdfTools {
   check: (bytes: Uint8Array) => Promise<PdfCheck>;
+  forReading: (bytes: Uint8Array, mostPages: number) => Promise<ReadablePdf>;
   fill: (bytes: Uint8Array, boxes: FilledBox[]) => Promise<Uint8Array>;
   /** `end` goes on pages of its own behind it. */
   sign: (bytes: Uint8Array, marks: Mark[], end: Paper, signatures: SignedAs[]) => Promise<Uint8Array>;

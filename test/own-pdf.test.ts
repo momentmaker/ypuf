@@ -1,7 +1,7 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { FilledBox, Mark } from '../src/shared/own-papers.ts';
-import { checkPdf, fillPdf, PdfProblem, signPdf } from '../src/shared/papers/own-pdf.ts';
+import { checkPdf, fillPdf, PdfProblem, readablePdf, signPdf } from '../src/shared/papers/own-pdf.ts';
 import { LettersMissing } from '../src/shared/papers/pdf.ts';
 import { drawnIn, FONTS, linesIn, ownLease, writingsIn } from './own-pdfs.ts';
 
@@ -42,6 +42,23 @@ describe('a PDF of the owner’s own', () => {
     ['isn’t one at all', async () => new TextEncoder().encode('%PDF-1.7 and nothing else')],
   ])('is refused when it %s', async (_, make) => {
     await expect(checkPdf(await make())).rejects.toThrow(PdfProblem);
+  });
+});
+
+describe('getting one ready to be read', () => {
+  it('leaves it as it is when nothing is in the way', async () => {
+    const lease = await ownLease();
+    expect(await readablePdf(lease, 30)).toEqual({ bytes: lease, pages: 2, leftOut: 0 });
+  });
+
+  it('takes the lock off, because Claude can’t open it otherwise', async () => {
+    const { bytes, leftOut } = await readablePdf(await ownLease({ password: '' }), 30);
+    expect([await checkPdf(bytes), leftOut]).toEqual([{ pages: 2, isLocked: false }, 0]);
+  });
+
+  it('only takes the first pages of a long one', async () => {
+    const { bytes, pages, leftOut } = await readablePdf(await ownLease({ pages: 42 }), 30);
+    expect([(await checkPdf(bytes)).pages, pages, leftOut]).toEqual([30, 42, 12]);
   });
 });
 
