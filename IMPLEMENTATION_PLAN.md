@@ -112,13 +112,13 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 3. The owner signs last, so nothing is final until they do.
 4. ypuf makes the signed PDF, emails everyone a copy, files it with the lease, and starts the new term with `renew_lease`. Nobody types anything twice.
 
-| Slice                | What                                                                                                   | Migration          |
-| -------------------- | ------------------------------------------------------------------------------------------------------ | ------------------ |
-| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                              | `0034_signing.sql` |
-| 2. Your own papers   | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once      |                    |
-| 3. The move-in walk  | Both sign the photos and notes of each room, on the way in and on the way out                          |                    |
-| 4. Lead paint        | EPA's booklet goes along with the lease, and the signed page stays for 3 years                         |                    |
-| 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI      |                    |
+| Slice                | What                                                                                               | Migration          |
+| -------------------- | -------------------------------------------------------------------------------------------------- | ------------------ |
+| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql` |
+| 2. Your own papers   | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once |                    |
+| 3. The move-in walk  | Both sign the photos and notes of each room, on the way in and on the way out                      |                    |
+| 4. Lead paint        | EPA's booklet goes along with the lease, and the signed page stays for 3 years                     |                    |
+| 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI  |                    |
 
 **How it's built**
 
