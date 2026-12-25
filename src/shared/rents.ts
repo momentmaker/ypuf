@@ -11,7 +11,7 @@ export interface SimilarHome {
   squareFeet: number | null;
   miles: number | null;
   listedOn: string | null;
-  /** How long it was up, or has been. */
+  /** How long it was up, or has been. Null when nobody knows, or it says nothing. */
   days: number | null;
   /** Nobody asks for it anymore, most often because it's rented. */
   isGone: boolean;
@@ -127,11 +127,14 @@ export function speedOf(homes: SimilarHome[]): { fast: string; slow: string } | 
   return toCents(speed.fast) < toCents(speed.slow) ? speed : null;
 }
 
-/** How long a home was up, or has been. */
+const LONGEST_SEARCH_DAYS = 365;
+
+/** How long a home was up, or has been. Null past a year: such an ad stays up whether or not a home is empty. */
 export function daysUp(
   home: { listedOn: string | null; goneOn: string | null },
   today: string,
 ): number | null {
   if (home.listedOn === null) return null;
-  return Math.max(0, daysBetween(home.listedOn, home.goneOn ?? today));
+  const days = Math.max(0, daysBetween(home.listedOn, home.goneOn ?? today));
+  return days > LONGEST_SEARCH_DAYS ? null : days;
 }

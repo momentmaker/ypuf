@@ -304,6 +304,15 @@ describe('RentCast’s answer', () => {
     expect(readComparables({ comparables: [open] }, 'x', TODAY)).toMatchObject([{ days: 60, isGone: false }]);
   });
 
+  it.each([
+    ['2025-12-23T00:00:00.000Z', 365],
+    ['2025-12-22T00:00:00.000Z', null],
+    ['2024-06-26T00:00:00.000Z', null],
+  ])('doesn’t count the days of an ad that never comes down, from %s', (listedDate, days) => {
+    const open = comparable({ status: 'Active', removedDate: null, listedDate });
+    expect(readComparables({ comparables: [open] }, 'x', TODAY)).toMatchObject([{ rent: '1627.00', days }]);
+  });
+
   it('knows what they call each kind of home', () => {
     expect([
       rentCastType('duplex', 'multi_family'),
