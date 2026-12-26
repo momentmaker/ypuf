@@ -124,7 +124,7 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
    - What was handed over ("2 keys and 1 garage remote") stays on the lease after the list is gone, and goes along with a renewal, for the day it comes back.
    - What the tenant added stands under their name, and whoever signs after them sees it.
    - Not now: a guarantor who signs on a screen, photos that a tenant adds, and a signed walk on the way out.
-4. **Apply from the yard sign.** Built 2026-12-25, `0039_applying.sql`. Not live yet.
+4. **Apply from the yard sign.** Live on both sites since 2026-12-25, `0039_applying.sql`.
    - **One sign for each property, for good** (`yard_signs`). The plan was one for each unit, but the sign stands in the yard, so it shows every unit that's for rent there. The code has 7 letters and numbers, short enough to type. It isn't a secret.
    - **It follows the ad**, and not whether someone lives there (`take_applications`, `is_open` on a listing). When no ad is up, it says that the home isn't for rent now, never why, and the same for a code that never was. One ad for each place at a time.
    - **When it's ready** is a guess, shown as "Around February 25" (`is_guess`): two weeks after the lease ends, until the owner types another day.
