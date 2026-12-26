@@ -70,6 +70,7 @@ import { WelcomePage } from './pages/Welcome.tsx';
 import { YardSignPage } from './pages/YardSign.tsx';
 import { YearPage } from './pages/Year.tsx';
 import { tx } from './rich.tsx';
+import { SampleRoutes } from './sample/Viewer.tsx';
 import { SiteProvider, useSite } from './site.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
 import { SkyProvider } from './street/SkyProvider.tsx';
@@ -86,6 +87,7 @@ export function App() {
         <SkyProvider>
           <StartAtTop />
           <Routes>
+            <Route path="sample/*" element={<SampleRoutes />} />
             <Route path="welcome" element={<WelcomePage />} />
             <Route path="sign-in" element={<SignInPage />} />
             <Route path="check" element={<CheckPage />} />

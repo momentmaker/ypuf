@@ -101,6 +101,33 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 ---
 
+## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
+
+The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
+
+Status: a clickable sample at `/sample` on the branch `calm-sample`, to look at before the real pages change. The sample goes away once they do.
+
+| Part              | What changes                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| 1. Calm home      | One question at a time, with the answer ready. What can wait comes back when it's time            |
+| 2. What ypuf does | After three times the same way, it offers to take over. One page has everything it does by itself |
+| 3. Answer first   | Each page starts with one sentence. The rest is folded, and each fold says its answer             |
+| 4. Short menu     | Home, Rentals, and Money. Every old address still works                                           |
+| 5. One box        | Type it, drop it, or take a photo. It says what it understood before it does anything             |
+
+**How each works**
+
+- **When it's time** is a rule for each kind of thing, in one place with tests (`src/shared/when.ts`): rent once it's late, and again 3 days after a reminder. A bill 7 days before it's due, property tax 14. A deposit 14 days before, a lease that ends 90. A repair that a tenant reports, a signature, an application, and a question from an AI at once. A missing receipt only before tax time.
+- **Nothing gets lost.** "Six more can wait" opens the whole list, each with the day it comes back. A house whose question can wait is dark.
+- **Tomorrow** puts one off until the next morning, for that person only. Something that the law sets a day for can't be put off past that day.
+- **Send the text** still opens the owner's own texting app with the words in it, because ypuf has no phone. By email it goes out right there.
+- **What it did** comes from the log, since the owner's last visit. Each line can be undone where that's possible.
+- **Habits are rules, not AI:** the same store filed the same way three times, a late tenant reminded with the usual words three times, a bill marked as paid on its day three times. The house rules and the automatic messages move to the same page, with the same limits as before. It never signs, deletes, spends, or writes to a court or a county by itself.
+- **The box** knows names, rentals, amounts, and a few dozen words. What it doesn't understand becomes a search. A photo goes to receipt reading if the owner turned that on, and a bank's file to the bank page.
+- **Many rentals:** the one with the question stands in front, and the rest sleep on the hill, as today.
+
+---
+
 ## After signing: five ideas the owner likes
 
 Owner (2026-12-25): "ooo i like them all". In this order, after signing.
