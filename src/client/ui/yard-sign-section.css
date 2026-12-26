@@ -1,0 +1,18 @@
+.yard-sign-on {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+  align-items: flex-start;
+}
+
+.yard-sign-on > div {
+  flex: 1 1 320px;
+}
+
+/* White around it at any hour, because a camera needs that. */
+.yard-sign-code {
+  flex: 0 0 176px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}

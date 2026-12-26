@@ -3475,13 +3475,9 @@ export const zh: Dictionary = {
     'Number {0} in line': '排在第 {0} 位',
     Applications: '租房申请',
     'Only a guess, so say “around”': '只是估计，请写“大约”',
-    'Whoever scans the sign sees this ad and can apply. You get an email, and the applications show up at the top of this page. The code stays the same for good, so print it once.':
-      '扫描招牌的人会看到这条广告，并且可以申请。你会收到邮件，申请会显示在这一页的最上面。二维码永远不变，打印一次就够了。',
     'Print the sign': '打印招牌',
     'Change how you choose': '修改挑选条件',
     'Stop taking applications': '停止接受申请',
-    'Put up one sign with a code. People scan it, see this ad, and apply on their phone. You read it all here, and nobody has to type a Social Security number.':
-      '立一块带二维码的招牌。别人扫一下就能看到这条广告，并在手机上申请。你在这里看所有申请，谁都不用输入社会安全号码。',
     'Take applications': '开始接受申请',
     'Everyone reads this before they apply, and it’s the same for all of them. The first who meets it gets the home. Texas wants you to have it in writing.':
       '每个人申请前都会读到这些，对所有人都一样。第一个符合条件的人得到房子。德州要求你把它写下来。',
@@ -3505,6 +3501,14 @@ export const zh: Dictionary = {
     'Who applied': '申请人是谁',
     'The law took it as a no after 7 days.': '过了 7 天，法律上已视为拒绝。',
     'Say how to reach you.': '写上怎么联系你。',
+    'The code for your sign. Open it to print.': '你招牌上的二维码。打开就能打印。',
+    'This is your code. Whoever scans it sees this ad and can apply. You get an email, and the applications show up at the top of this page. It stays the same for good, so print it once.':
+      '这是你的二维码。扫描它的人会看到这条广告，并且可以申请。你会收到邮件，申请会显示在这一页的最上面。它永远不变，打印一次就够了。',
+    'Put up one sign with a QR code. People scan it, see this ad, and apply on their phone. You read it all here, and nobody has to type a Social Security number.':
+      '立一块带二维码的招牌。别人扫一下就能看到这条广告，并在手机上申请。你在这里看所有申请，谁都不用输入社会安全号码。',
+    'Fix this in the ad first and save it. Then you get your code here:':
+      '请先在广告里改好这些并保存，然后就能在这里拿到二维码：',
+    'Get the QR code': '获取二维码',
   },
   fromServer: {
     'One of your papers needs this PDF. Delete the paper instead.':

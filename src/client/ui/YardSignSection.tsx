@@ -10,7 +10,9 @@ import { useAction, useRead } from '../data.ts';
 import { BeforeTheFirst } from '../pages/Papers.tsx';
 import { typedPrice } from '../rent.ts';
 import { Field, Problem } from './Field.tsx';
+import { QrCode } from './QrCode.tsx';
 import { Section } from './Section.tsx';
+import './yard-sign-section.css';
 
 /** The questions on the application paper that say how the owner chooses. */
 const RULES = ['fee', 'income', 'rentalHistory', 'credit', 'criminal'];
@@ -30,40 +32,50 @@ export function YardSignSection({ listing }: { listing: ListingDetail }) {
   if (isOpen && signUrl) {
     return (
       <Section title={t`The sign in the yard`} id="sign">
-        <p>{t`Whoever scans the sign sees this ad and can apply. You get an email, and the applications show up at the top of this page. The code stays the same for good, so print it once.`}</p>
-        <div className="form-actions after">
-          <Link to={`/listings/${listingId}/sign`} className="button quiet">
-            {t`Print the sign`}
+        <div className="yard-sign-on">
+          <Link to={`/listings/${listingId}/sign`} className="yard-sign-code">
+            <QrCode text={signUrl} label={t`The code for your sign. Open it to print.`} />
           </Link>
-          <a className="text-button" href={signUrl} target="_blank" rel="noreferrer">
-            {t`See what they see`}
-          </a>
-          <button type="button" className="text-button" onClick={() => setChoosing(true)}>
-            {t`Change how you choose`}
-          </button>
-          <button type="button" className="text-button" disabled={stop.isBusy} onClick={() => stop.run()}>
-            {t`Stop taking applications`}
-          </button>
+          <div>
+            <p>{t`This is your code. Whoever scans it sees this ad and can apply. You get an email, and the applications show up at the top of this page. It stays the same for good, so print it once.`}</p>
+            <div className="form-actions after">
+              <Link to={`/listings/${listingId}/sign`} className="button">
+                {t`Print the sign`}
+              </Link>
+              <a className="text-button" href={signUrl} target="_blank" rel="noreferrer">
+                {t`See what they see`}
+              </a>
+              <button type="button" className="text-button" onClick={() => setChoosing(true)}>
+                {t`Change how you choose`}
+              </button>
+              <button type="button" className="text-button" disabled={stop.isBusy} onClick={() => stop.run()}>
+                {t`Stop taking applications`}
+              </button>
+            </div>
+            <Problem error={stop.error} />
+          </div>
         </div>
-        <Problem error={stop.error} />
       </Section>
     );
   }
   return (
     <Section title={t`The sign in the yard`} id="sign">
-      <p>{t`Put up one sign with a code. People scan it, see this ad, and apply on their phone. You read it all here, and nobody has to type a Social Security number.`}</p>
+      <p>{t`Put up one sign with a QR code. People scan it, see this ad, and apply on their phone. You read it all here, and nobody has to type a Social Security number.`}</p>
       {gaps.length > 0 ? (
-        <ul className="gaps after">
-          {gaps.map(({ field, text }) => (
-            <li key={text}>
-              <a href={`#listing-${field}`}>{say(text)}</a>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="after">{t`Fix this in the ad first and save it. Then you get your code here:`}</p>
+          <ul className="gaps after">
+            {gaps.map(({ field, text }) => (
+              <li key={text}>
+                <a href={`#listing-${field}`}>{say(text)}</a>
+              </li>
+            ))}
+          </ul>
+        </>
       ) : (
         <p className="after">
-          <button type="button" className="button quiet" onClick={() => setChoosing(true)}>
-            {t`Take applications`}
+          <button type="button" className="button" onClick={() => setChoosing(true)}>
+            {signUrl === null ? t`Get the QR code` : t`Take applications`}
           </button>
         </p>
       )}
