@@ -254,14 +254,15 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
   const [rows, { limit, used }] = await Promise.all([loadRows(ctx, today), propertyUsage(ctx)]);
   const isAt = (propertyId: string) => (row: { propertyId: string | null }) => row.propertyId === propertyId;
 
+  const asked = <Kind extends Need>(need: Kind): Kind & Pick<Asked, 'waitsUntil'> => ({
+    ...need,
+    waitsUntil: waitsUntil(need, today, rows.putOff.get(needKey(need)) ?? null),
+  });
+
   const homes = rows.properties.map(({ houseJson, ...property }): HomeProperty => {
     const here = isAt(property.id);
     const needs = rows.needs.filter(here).map(({ propertyId: _, ...need }): Need => need);
     const requests = rows.requests.filter(here).map(toRequest);
-    const asked = (need: Need): Asked => ({
-      ...need,
-      waitsUntil: waitsUntil(need, today, rows.putOff.get(needKey(need)) ?? null),
-    });
     return {
       ...property,
       house: houseJson === null ? null : JSON.parse(houseJson),
@@ -280,7 +281,7 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
       drafts: rows.drafts,
       unfiledReceipts: rows.unfiledReceipts,
       requests: rows.requests.filter((row) => !drawn.has(row.propertyId ?? '')).map(toRequest),
-      bills: rows.sharedBills.map(({ propertyId: _, ...need }) => need),
+      bills: rows.sharedBills.map(({ propertyId: _, ...need }) => asked(need)),
       invitations: rows.invitations,
       backupProblem: rows.backup ? backupProblem(rows.backup, ctx.now) : null,
       waitsUntil: mailWaits > today ? mailWaits : null,

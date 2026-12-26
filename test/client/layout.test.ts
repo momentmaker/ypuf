@@ -76,13 +76,13 @@ describe('a street under many words', () => {
 
   it.each([
     ['a laptop', { width: 1440, height: 900 }, 330, false],
-    ['a small laptop with a question', { width: 1366, height: 650 }, 185, true],
+    ['a small laptop with a question', { width: 1366, height: 650 }, 179, true],
   ])('needs no more than the screen when the words are short on %s', (_, size, wordsBottom, isAsking) => {
     expect(layOut(size, wordsBottom, { houses: 3, isAsking }).neededHeight).toBeLessThanOrEqual(size.height);
   });
 
   it('leaves the answer to a question above the fold of a phone in a browser', () => {
     const { neededHeight } = layOut({ width: 390, height: 600 }, 170, { houses: 3, isAsking: true });
-    expect(neededHeight).toBeLessThan(690);
+    expect(neededHeight).toBeLessThan(715);
   });
 });

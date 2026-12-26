@@ -192,7 +192,7 @@ describe('the mailbox', () => {
       drafts: [drafts],
       unfiledReceipts: 3,
       requests: [request],
-      bills: [bill()],
+      bills: [{ ...bill(), waitsUntil: null }],
       invitations: [invitation],
       backupProblem: 'That key is wrong.',
       waitsUntil: null,

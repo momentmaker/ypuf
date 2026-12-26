@@ -25,14 +25,29 @@
   outline: none;
 }
 
+/* The answer stays where it is, however long somebody's words are. */
+.ask h2,
+.ask-words > p:not(.problem) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* What went wrong takes the place of what it's about, so there is room for both lines. */
+.ask-words:has(.problem) > p:not(.problem) {
+  display: none;
+}
+
 .ask-words > p:not(.problem) {
   margin-top: 6px;
-  max-width: 58ch;
+  max-width: 72ch;
   color: var(--soft);
   line-height: 1.45;
 }
 
 .ask .problem {
+  margin-top: 6px;
   color: #ffb3a4;
 }
 
@@ -133,7 +148,8 @@
   .ask {
     --names: 76px;
     bottom: 114px;
-    display: block;
+    display: flex;
+    flex-direction: column;
     height: calc(var(--info) - 114px + 64px - var(--names));
   }
 
@@ -141,7 +157,12 @@
     font-size: 1.625rem;
   }
 
+  .ask-words {
+    display: contents;
+  }
+
   .ask-draft {
+    order: 1;
     margin-top: 8px;
     padding-top: 0;
   }
@@ -157,10 +178,9 @@
   }
 
   .ask-do {
-    position: absolute;
-    inset: auto 0 0;
+    order: 2;
     gap: 0 24px;
-    margin: 0;
+    margin: auto 0 0;
   }
 
   .ask-do .do {
@@ -193,5 +213,20 @@
 
   .ask-draft {
     display: none;
+  }
+}
+
+/* A short laptop has room for two short lines above the answer. */
+@media (max-height: 719px) and (min-width: 761px) {
+  .ask h2 {
+    font-size: 1.625rem;
+  }
+
+  .ask-words > p:not(.problem) {
+    -webkit-line-clamp: 1;
+  }
+
+  .ask-do {
+    margin-top: 10px;
   }
 }

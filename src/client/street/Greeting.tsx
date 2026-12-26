@@ -19,12 +19,23 @@ interface GreetingProps {
   handled: Home['handled'];
   today: string;
   lastDone: Finished | undefined;
+  /** The last thing that can be taken back. A text can't, so it can be an earlier one. */
+  canUndo: Finished | undefined;
   isUndoing: boolean;
   onUndo: () => void;
   onSeeHandled: () => void;
 }
 
-export function Greeting({ left, handled, today, lastDone, isUndoing, onUndo, onSeeHandled }: GreetingProps) {
+export function Greeting({
+  left,
+  handled,
+  today,
+  lastDone,
+  canUndo,
+  isUndoing,
+  onUndo,
+  onSeeHandled,
+}: GreetingProps) {
   const { sun } = useSky();
   const isAsleep = left === 0;
   const resting = isDaylight(sun.height) && !lastDone ? t`napping` : t`asleep`;
@@ -35,19 +46,17 @@ export function Greeting({ left, handled, today, lastDone, isUndoing, onUndo, on
       {lastDone ? (
         <p>
           {lastDone.words}.{' '}
-          {lastDone.undo && (
-            <UndoButton
-              key={lastDone.words}
-              isBusy={isUndoing}
-              takesFocus={isAsleep}
-              onUndo={onUndo}
-            >{t`Undo`}</UndoButton>
+          {canUndo && (
+            <UndoButton key={canUndo.words} isBusy={isUndoing} takesFocus={isAsleep} onUndo={onUndo}>
+              {canUndo === lastDone ? t`Undo` : t`Undo “${canUndo.words}”`}
+            </UndoButton>
           )}
         </p>
       ) : (
         <>
           <FreezeNews />
-          {isAsleep && (
+          {handled.length > 0 && <HandledLine total={handled.length} onSee={onSeeHandled} />}
+          {isAsleep && (isYearEnd(today) || handled.length === 0) && (
             <p>
               {isYearEnd(today) ? (
                 <Link to="/year">{t`See your year`}</Link>
@@ -56,7 +65,6 @@ export function Greeting({ left, handled, today, lastDone, isUndoing, onUndo, on
               )}
             </p>
           )}
-          {!isAsleep && handled.length > 0 && <HandledLine total={handled.length} onSee={onSeeHandled} />}
         </>
       )}
     </>

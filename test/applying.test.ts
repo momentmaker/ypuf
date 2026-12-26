@@ -291,6 +291,18 @@ describe('an ad that changes while it’s on the sign', () => {
     return { ...place, unitA, unitB, adFor };
   }
 
+  it('says on the home screen which unit somebody wants', async () => {
+    // #given
+    const { call, unitA, adFor } = await setUpDuplex();
+    const { id, code } = await adFor(unitA);
+    const seen = { address: '100 Test Creek Dr, Unit A, Round Rock, TX 78664' };
+    await apply(code, id, 'Dana Ruiz', { seen });
+    // #when
+    const home = await call('get_home', { today: '2026-12-23' });
+    // #then
+    expect(home.homes[0].needs).toMatchObject([{ kind: 'application', unit: 'A' }]);
+  });
+
   it('doesn’t turn into one for the whole place when its unit is deleted', async () => {
     const { call, unitB, adFor } = await setUpDuplex();
     const { code } = await adFor(unitB);

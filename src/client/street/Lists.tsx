@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { asDone, dayName, dayOf, timeOfDay } from '../../shared/format.ts';
-import type { Home } from '../../shared/home.ts';
+import type { AskedBill, Home } from '../../shared/home.ts';
 import { mailLines, needPath, needWords } from '../../shared/need-words.ts';
 import type { AskedAt } from '../../shared/questions.ts';
 import { t } from '../../shared/translate.ts';
@@ -13,12 +13,16 @@ interface ListProps {
   onClose: () => void;
 }
 
+interface WaitingListProps extends ListProps {
+  waiting: AskedAt[];
+  /** Bills that cover all properties. */
+  bills: AskedBill[];
+  /** Only when the owner put it off. */
+  mailbox: Home['mailbox'] | null;
+}
+
 /** What ypuf holds back, and the day it brings each one up. */
-export function WaitingList({
-  waiting,
-  mailbox,
-  ...list
-}: ListProps & { waiting: AskedAt[]; mailbox: Home['mailbox'] | null }) {
+export function WaitingList({ waiting, bills, mailbox, ...list }: WaitingListProps) {
   // Never more than a year away, so the year says nothing.
   const comesUp = (day: string | null) => day && t`Comes up ${dayName(day, day)}`;
   return (
@@ -35,6 +39,20 @@ export function WaitingList({
                 <span className="soft">{[nameOf(home), when].filter(Boolean).join(', ')}</span>
               </span>
               <span className="soft">{comesUp(need.waitsUntil)}</span>
+            </li>
+          );
+        })}
+        {bills.map((bill) => {
+          const { what, when } = needWords(bill, list.today);
+          return (
+            <li className="row" key={bill.id}>
+              <span className="grow">
+                <Link className="name" to="/mailbox">
+                  {what}
+                </Link>
+                <span className="soft">{[t`All properties`, when].join(', ')}</span>
+              </span>
+              <span className="soft">{comesUp(bill.waitsUntil)}</span>
             </li>
           );
         })}

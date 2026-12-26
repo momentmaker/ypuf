@@ -43,9 +43,9 @@ interface Below {
 }
 
 const BELOW: Record<'shortPhone' | 'phone' | 'short' | 'roomy', Below> = {
-  shortPhone: { quiet: 264, asking: 288 },
-  phone: { quiet: 264, asking: 402 },
-  short: { quiet: 244, asking: 306 },
+  shortPhone: { quiet: 264, asking: 316 },
+  phone: { quiet: 264, asking: 424 },
+  short: { quiet: 244, asking: 312 },
   roomy: { quiet: 268, asking: 360 },
 };
 

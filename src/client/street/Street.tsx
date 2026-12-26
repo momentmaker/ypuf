@@ -14,7 +14,14 @@ import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { mailLines } from '../../shared/need-words.ts';
 import { outsideWords } from '../../shared/outside.ts';
-import { isAsking, type Question, questionKey, questionsOf, waitingIn } from '../../shared/questions.ts';
+import {
+  isAsking,
+  mailForNow,
+  type Question,
+  questionKey,
+  questionsOf,
+  waitingIn,
+} from '../../shared/questions.ts';
 import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
@@ -144,7 +151,8 @@ function Street({ home, today }: { home: Home; today: string }) {
   const hasHomes = homes.length > 0;
   const inLine = (one: Question) => later.indexOf(questionKey(one));
   const questions = questionsOf(homes).toSorted((a, b) => inLine(a) - inLine(b));
-  const hasMail = hasHomes && !isMailEmpty(mailbox) && mailbox.waitsUntil === null;
+  const mail = mailForNow(mailbox);
+  const hasMail = hasHomes && !isMailEmpty(mail) && mailbox.waitsUntil === null;
   const [next] = questions;
   const isMailNext = hasMail && next !== undefined && inLine(next) >= 0;
   const asked = questions.find((one) => questionKey(one) === current) ?? (isMailNext ? undefined : next);
@@ -156,15 +164,17 @@ function Street({ home, today }: { home: Home; today: string }) {
   useNightfall(isAsleep && done.length > 0);
 
   const waiting = waitingIn(homes);
-  const waitingMail = hasHomes && !isMailEmpty(mailbox) && !hasMail ? mailbox : null;
-  const canWait = waiting.length + Number(waitingMail !== null);
+  const waitingBills = mailbox.bills.filter((bill) => bill.waitsUntil !== null);
+  const waitingMail = hasHomes && !isMailEmpty(mail) && !hasMail ? mail : null;
+  const canWait = waiting.length + waitingBills.length + Number(waitingMail !== null);
   const lastDone = done.at(-1);
+  const canUndo = done.findLast((one) => one.undo !== null);
   const undo = useAction(async (last: Done) => {
     await last.undo?.();
     setDone((before) => before.filter((one) => one !== last));
   });
   const undoLast = async () => {
-    if (lastDone && (await undo.run(lastDone))) setCurrent(lastDone.question);
+    if (canUndo && (await undo.run(canUndo))) setCurrent(canUndo.question);
   };
   const finish = (question: string, about: string[]) => (finished: Finished) => {
     setActed(true);
@@ -193,9 +203,8 @@ function Street({ home, today }: { home: Home; today: string }) {
 
   const askedHomes = new Set(asked?.map((one) => one.home.id));
   const askedPlace = asked?.[0].home.id ?? (hasMail ? MAIL : front[0]?.id);
-  const [arrivedAt, setArrivedAt] = useState(cameFrom?.home);
-  if (arrivedAt !== undefined && done.length > 0) setArrivedAt(undefined);
-  useInTheMiddle(ref, arrivedAt ?? askedPlace, size.width);
+  // Until something is answered here, the house that somebody just came back from.
+  useInTheMiddle(ref, (hasActed ? undefined : cameFrom?.home) ?? askedPlace, size.width);
 
   const mood = isAsleep ? 'asleep' : left > 0 ? 'asking' : '';
   return (
@@ -207,6 +216,7 @@ function Street({ home, today }: { home: Home; today: string }) {
             handled={handled}
             today={today}
             lastDone={lastDone}
+            canUndo={canUndo}
             isUndoing={undo.isBusy}
             onUndo={undoLast}
             onSeeHandled={() => setList('handled')}
@@ -250,7 +260,7 @@ function Street({ home, today }: { home: Home; today: string }) {
         )}
         <li
           data-place={MAIL}
-          className={`lot small ${isMailEmpty(mailbox) || waitingMail ? 'off' : ''} ${hasMail && !asked ? 'is-asked' : ''}`}
+          className={`lot small ${(hasHomes ? hasMail : !isMailEmpty(mailbox)) ? '' : 'off'} ${hasMail && !asked ? 'is-asked' : ''}`}
         >
           <MailboxOnLot />
           <div className="info">
@@ -270,7 +280,7 @@ function Street({ home, today }: { home: Home; today: string }) {
       )}
       {!asked && hasMail && (
         <AskAboutMail
-          mailbox={mailbox}
+          mailbox={mail}
           today={today}
           takesFocus={hasActed}
           onLater={null}
@@ -289,6 +299,7 @@ function Street({ home, today }: { home: Home; today: string }) {
       )}
       <WaitingList
         waiting={waiting}
+        bills={waitingBills}
         mailbox={waitingMail}
         today={today}
         isOpen={list === 'waiting'}

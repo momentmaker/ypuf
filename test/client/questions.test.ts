@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { HomeProperty, Need, PageNeed } from '../../src/shared/home.ts';
-import { questionKey, questionsOf, waitingIn } from '../../src/shared/questions.ts';
+import type { Home, HomeProperty, Need, PageNeed } from '../../src/shared/home.ts';
+import { mailForNow, questionKey, questionsOf, waitingIn } from '../../src/shared/questions.ts';
 
 type Told = Need & { waitsUntil: string | null };
 
@@ -67,6 +67,11 @@ describe('what ypuf asks', () => {
     expect(shapeOf(homes)).toEqual([['oak application', 'oak application'], ['elm application']]);
   });
 
+  it('keeps people apart who want different units of one building', () => {
+    const [a, c] = ['A', 'C'].map((unit) => page('application', { unit }));
+    expect(shapeOf([home('oak', [a, c] as Told[])])).toEqual([['oak application'], ['oak application']]);
+  });
+
   it.each(['rent', 'repair', 'signing', 'hearing'] as const)(
     'never puts two of these together: %s',
     (kind) => {
@@ -100,5 +105,15 @@ describe('what ypuf asks', () => {
       [['oak repair']],
       ['2026-12-30', '2027-01-17'],
     ]);
+  });
+});
+
+describe('the mail', () => {
+  it('leaves out bills that can wait', () => {
+    // #given
+    const bills = [tax('400.00'), tax('900.00', { waitsUntil: '2027-01-13' })];
+    const mailbox = { bills, unfiledReceipts: 2 } as Home['mailbox'];
+    // #then
+    expect(mailForNow(mailbox)).toEqual({ bills: [bills[0]], unfiledReceipts: 2 });
   });
 });

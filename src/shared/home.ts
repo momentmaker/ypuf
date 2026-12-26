@@ -83,6 +83,8 @@ export type Need = BillNeed | ReceiptNeed | RequestNeed | PageNeed;
 /** `waitsUntil` is the day that ypuf brings it up. Null when it needs the owner now. */
 export type Asked = Need & { waitsUntil: string | null };
 
+export type AskedBill = Extract<Asked, { kind: 'bill' }>;
+
 /** What puts one thing off. The mailbox is "mailbox". */
 export const needKey = ({ kind, id }: Pick<Need, 'kind' | 'id'>): string => `${kind}:${id}`;
 export const MAILBOX_KEY = 'mailbox';
@@ -148,11 +150,11 @@ export interface Home {
     unfiledReceipts: number;
     requests: RequestNeed[];
     /** Due soon, and for every property. */
-    bills: BillNeed[];
+    bills: AskedBill[];
     invitations: Invitation[];
     /** Why the automatic backup keeps failing. Null when it doesn't. */
     backupProblem: string | null;
-    /** The owner looks at it another day. Null when it can come up now. */
+    /** The owner looks at it another day. Null when it can come up now. Its bills have days of their own. */
     waitsUntil: string | null;
   };
   /** What happened by itself since yesterday, the newest first. */

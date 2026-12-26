@@ -37,6 +37,22 @@ export async function forEachOf<Item>(
   throw failure.reason;
 }
 
+/** Takes back many things. When something fails, the next try goes on with what is left. */
+export function takeBackEach<Item>(
+  items: readonly Item[],
+  takeBack: (item: Item) => Promise<unknown>,
+): () => Promise<void> {
+  let left = items;
+  const unlessGone = (item: Item) =>
+    takeBack(item).catch((error: unknown) => {
+      if (!(error instanceof ApiError && error.code === 'not_found')) throw error;
+    });
+  return () =>
+    forEachOf(left, unlessGone, (done) => {
+      left = left.filter((item) => !done.includes(item));
+    });
+}
+
 /**
  * One that fails doesn't stop the others. `keep` gets what was made of the ones that arrived. Afterwards it says how
  * many didn't, and why.

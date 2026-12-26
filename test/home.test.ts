@@ -315,6 +315,22 @@ describe('what can wait', () => {
     expect([before, (await homeOf(call)).mailbox.waitsUntil]).toEqual([null, '2026-12-24']);
   });
 
+  it('is a day of its own for a bill that covers every property', async () => {
+    // #given
+    const { sam, call } = await streetWith('1 Shared St');
+    await call('create_bill', {
+      clusterId: sam.clusterId,
+      title: 'Umbrella insurance',
+      category: 'insurance',
+      amount: '400.00',
+      dueOn: '2027-01-20',
+    });
+    // #when
+    const { mailbox } = await homeOf(call);
+    // #then
+    expect([mailbox.waitsUntil, mailbox.bills]).toMatchObject([null, [{ waitsUntil: '2027-01-13' }]]);
+  });
+
   it.each([
     ['2026-12-01', 'invalid_input'],
     ['2027-03-01', 'invalid_input'],

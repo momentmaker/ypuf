@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../src/client/api.ts';
-import { aFewAtATime, forEachOf, sendAll } from '../../src/client/many.ts';
+import { aFewAtATime, forEachOf, sendAll, takeBackEach } from '../../src/client/many.ts';
 
 const later = () => new Promise((resolve) => setTimeout(resolve, 1));
 
@@ -45,6 +45,32 @@ describe('doing the same with many', () => {
 
     // #then
     expect([told, outcome]).toEqual([[[1, 3]], refused]);
+  });
+});
+
+describe('taking back many', () => {
+  it('goes on with what is left when it failed the first time', async () => {
+    // #given
+    const asked: string[] = [];
+    let isOffline = true;
+    const takeBack = takeBackEach(['a', 'b', 'c'], async (one) => {
+      asked.push(one);
+      if (one === 'b' && isOffline) throw new ApiError('internal', 'No signal.');
+    });
+    await takeBack().catch(() => {});
+    asked.length = 0;
+    // #when
+    isOffline = false;
+    await takeBack();
+    // #then
+    expect(asked).toEqual(['b']);
+  });
+
+  it('is done with one that is gone already', async () => {
+    const takeBack = takeBackEach(['a'], async () => {
+      throw new ApiError('not_found', 'No such expense.');
+    });
+    expect(await takeBack()).toBeUndefined();
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Asked, HomeProperty } from './home.ts';
+import type { Asked, Home, HomeProperty } from './home.ts';
 import { toCents } from './money.ts';
 
 export interface AskedAt {
@@ -37,7 +37,7 @@ function alikeKey({ need, home }: AskedAt): string {
     case 'request':
       return `request ${need.agent}`;
     case 'application':
-      return `application ${home.id}`;
+      return `application ${home.id} ${need.unit ?? ''}`;
     case 'deadline':
       return need.about === 'lease_end' ? 'lease_end' : `${need.kind} ${need.id}`;
     default:
@@ -71,6 +71,12 @@ export const waitingIn = (homes: readonly HomeProperty[]): AskedAt[] =>
   everythingIn(homes)
     .filter(({ need }) => need.waitsUntil !== null)
     .toSorted((a, b) => (a.need.waitsUntil ?? '').localeCompare(b.need.waitsUntil ?? ''));
+
+/** The mailbox without the bills that can wait. */
+export const mailForNow = (mailbox: Home['mailbox']): Home['mailbox'] => ({
+  ...mailbox,
+  bills: mailbox.bills.filter((bill) => bill.waitsUntil === null),
+});
 
 /** Whether a house has its light on. */
 export const isAsking = ({ needs }: Pick<HomeProperty, 'needs'>): boolean =>

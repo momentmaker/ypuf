@@ -4,9 +4,9 @@ import { questionWords } from '../../src/shared/question-words.ts';
 import type { AskedAt, Question } from '../../src/shared/questions.ts';
 
 const TODAY = '2026-12-26';
-const at = (nickname: string, need: Asked): AskedAt => ({
+const at = (nickname: string, need: Asked, role: HomeProperty['role'] = 'admin'): AskedAt => ({
   need,
-  home: { id: nickname, nickname, street: nickname } as HomeProperty,
+  home: { id: nickname, nickname, street: nickname, role } as HomeProperty,
 });
 const page = (kind: PageNeed['kind'], more: Partial<PageNeed> = {}): Asked => ({
   kind,
@@ -150,6 +150,14 @@ describe('how ypuf asks', () => {
       'Two people want Oak.',
       'Answer the first by January 2.',
     ],
+    [
+      [
+        at('Oak', page('application', { title: 'Nora Whitfield applied', due: '2027-01-02', unit: 'C' })),
+        at('Oak', page('application', { title: 'Ben Cole applied', due: '2027-01-04', unit: 'C' })),
+      ],
+      'Two people want Oak, Unit C.',
+      'Answer the first by January 2.',
+    ],
     [[at('Oak', request('Delete the bill HOA'))], 'Claude asks for your yes.', 'Delete the bill HOA. Oak.'],
     [
       [at('Oak', request('Delete the bill HOA')), at('Elm', request('Send “Rent”'))],
@@ -182,5 +190,11 @@ describe('how ypuf asks', () => {
       (one) => questionWords([at('Oak', page('rent', { ...late, reminder: one }))], TODAY).draft,
     );
     expect([ready, none]).toEqual([{ to: 'Priya', words: 'Hi Priya' }, null]);
+  });
+
+  it('has no text for somebody who may only look', () => {
+    const rent = page('rent', { ...late, reminder: reminder(PRIYA) });
+    const { about, draft } = questionWords([at('Oak', rent, 'viewer')], TODAY);
+    expect([about, draft]).toEqual(['$745.00 for Oak, Unit B.', null]);
   });
 });

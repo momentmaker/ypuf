@@ -112,6 +112,30 @@ describe('putting something off', () => {
     ]).toEqual(['2026-12-28', null]);
   });
 
+  it('never lets a question from an AI run out unanswered', () => {
+    // #given
+    const request = (due: string): Need => ({
+      kind: 'request',
+      id: 'q1',
+      title: 'Delete an expense',
+      amount: null,
+      due,
+      agent: 'Claude',
+    });
+    const [tonight, tomorrowMorning, inDays] = [
+      '2026-12-27T01:00:00Z',
+      '2026-12-27T14:00:00Z',
+      '2026-12-30T01:00:00Z',
+    ].map(request) as [Need, Need, Need];
+    // #then
+    expect([tonight, tomorrowMorning, inDays].map((need) => putOffTo(need, TODAY))).toEqual([
+      null,
+      null,
+      '2026-12-27',
+    ]);
+    expect(waitsUntil(inDays, TODAY, '2027-01-20')).toBe('2026-12-29');
+  });
+
   it('lets a bill wait past its day, because that is up to the owner', () => {
     expect(waitsUntil(bill({ due: TODAY }), TODAY, '2026-12-29')).toBe('2026-12-29');
   });

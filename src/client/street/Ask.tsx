@@ -7,10 +7,11 @@ import { needPath, needWords } from '../../shared/need-words.ts';
 import { mailWords, questionWords } from '../../shared/question-words.ts';
 import type { AskedAt, Question } from '../../shared/questions.ts';
 import { roleAllows } from '../../shared/roles.ts';
-import { t } from '../../shared/translate.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { putOffTo } from '../../shared/when.ts';
-import { op } from '../api.ts';
-import { useAction } from '../data.ts';
+import { type ApiError, op } from '../api.ts';
+import { type Action, useAction } from '../data.ts';
+import { forEachOf, takeBackEach } from '../many.ts';
 import { nameOf } from '../properties.ts';
 import { Problem } from '../ui/Field.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
@@ -34,6 +35,7 @@ interface FrameProps extends AskProps {
   keys: string[];
   /** Null when it can only wait until later today. */
   until: string | null;
+  error?: ApiError | null;
   children: ReactNode;
 }
 
@@ -48,6 +50,7 @@ function Frame({
   takesFocus,
   onLater,
   onFinish,
+  error = null,
   children,
 }: FrameProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -68,7 +71,8 @@ function Frame({
         <h2 ref={heading} tabIndex={-1}>
           {title}
         </h2>
-        <p>{about}</p>
+        <p title={about}>{about}</p>
+        <Problem error={putOff.error ?? error} />
         <div className="ask-do">
           {children}
           {until && (
@@ -85,7 +89,6 @@ function Frame({
             <button type="button" className="text-button" onClick={onLater}>{t`Later today`}</button>
           )}
         </div>
-        <Problem error={putOff.error} />
       </div>
       {draft && (
         <figure className="ask-draft">
@@ -98,22 +101,37 @@ function Frame({
   );
 }
 
-export function Ask({
-  question,
-  ...props
-}: AskProps & Pick<FrameProps, 'takesFocus' | 'onLater'> & { question: Question }) {
+type LineProps = Pick<FrameProps, 'takesFocus' | 'onLater'>;
+
+export function Ask({ question, ...props }: AskProps & LineProps & { question: Question }) {
   const { today, onFinish } = props;
   const words = questionWords(question, today);
   const [first] = question;
+  // Here and not in the list, because the reason it failed has to stay when only one bill is left.
+  const payAll = useAction(async () => {
+    const expenses = new Map<string, string>();
+    const pay = async ({ need }: AskedAt) => {
+      const { expenseId } = await op<{ expenseId: string }>('pay_bill', { billId: need.id, paidOn: today });
+      expenses.set(need.id, expenseId);
+    };
+    await forEachOf(question, pay, (paid) => {
+      if (paid.length === 0) return;
+      onFinish({
+        words: t`${plural(paid.length, 'bill')} paid`,
+        undo: takeBackEach([...expenses.values()], (expenseId) => op('delete_expense', { expenseId })),
+      });
+    });
+  });
   return (
     <Frame
       {...props}
       {...words}
       keys={question.map(({ need }) => needKey(need))}
       until={putOffTo(first.need, today)}
+      error={payAll.error}
     >
       {question.length > 1 ? (
-        <Several question={question} title={words.title} today={today} onFinish={onFinish} />
+        <Several question={question} title={words.title} payAll={payAll} today={today} onFinish={onFinish} />
       ) : (
         <One one={first} today={today} onFinish={onFinish} />
       )}
@@ -137,31 +155,19 @@ function One({ one: { need, home }, today, onFinish }: AskProps & { one: AskedAt
   );
 }
 
+interface SeveralProps extends AskProps {
+  question: Question;
+  title: string;
+  payAll: Action<[]>;
+}
+
 /** Bills with their amounts get one answer. Everything else opens as a list, to go through one by one. */
-function Several({ question, title, today, onFinish }: AskProps & { question: Question; title: string }) {
+function Several({ question, title, payAll, today, onFinish }: SeveralProps) {
   const [isOpen, setOpen] = useState(false);
   const canPay = question.every(
     ({ need, home }) => need.kind === 'bill' && need.amount !== null && roleAllows(home.role, 'manager'),
   );
   const isOneHome = new Set(question.map(({ home }) => home.id)).size === 1;
-  const payAll = useAction(async () => {
-    const paid: string[] = [];
-    try {
-      for (const { need } of question) {
-        const { expenseId } = await op<{ expenseId: string }>('pay_bill', { billId: need.id, paidOn: today });
-        paid.push(expenseId);
-      }
-    } finally {
-      if (paid.length > 0) {
-        onFinish({
-          words: t`${paid.length} bills paid`,
-          undo: async () => {
-            for (const expenseId of paid) await op('delete_expense', { expenseId });
-          },
-        });
-      }
-    }
-  });
   return (
     <>
       {canPay && (
@@ -172,7 +178,6 @@ function Several({ question, title, today, onFinish }: AskProps & { question: Qu
       <button type="button" className={canPay ? 'text-button' : 'do'} onClick={() => setOpen(true)}>
         {canPay ? t`One by one` : t`Go through them`}
       </button>
-      <Problem error={payAll.error} />
       <Sheet title={title.replace(/[.。]$/, '')} isOpen={isOpen} onClose={() => setOpen(false)}>
         <ul className="rows ask-list">
           {question.map(({ need, home }) => {
@@ -204,10 +209,7 @@ function Several({ question, title, today, onFinish }: AskProps & { question: Qu
 }
 
 /** What is in the mailbox, after everything at the houses. */
-export function AskAboutMail({
-  mailbox,
-  ...props
-}: AskProps & Pick<FrameProps, 'takesFocus' | 'onLater'> & { mailbox: Home['mailbox'] }) {
+export function AskAboutMail({ mailbox, ...props }: AskProps & LineProps & { mailbox: Home['mailbox'] }) {
   return (
     <Frame {...props} {...mailWords(mailbox)} keys={[MAILBOX_KEY]} until={daysAfter(props.today, 1)}>
       <Link className="do" to="/mailbox">{t`Open the mailbox`}</Link>

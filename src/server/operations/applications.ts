@@ -160,7 +160,12 @@ export function propertyOfApplication(ctx: ClusterContext, applicationId: string
     .first<string>('property_id');
 }
 
-type NeedRow = Pick<PageNeed, 'id'> & { propertyId: string; names: string; finishedAt: string };
+type NeedRow = Pick<PageNeed, 'id'> & {
+  propertyId: string;
+  unit: string | null;
+  names: string;
+  finishedAt: string;
+};
 
 /** From when somebody who still waits has a place in line. */
 const stillInLine = (now: Date): string => new Date(now.getTime() - DAYS_IN_LINE * MS_PER_DAY).toISOString();
@@ -174,17 +179,17 @@ export const applicationNeeds: NeedSource = {
   statement: (ctx) =>
     ctx.db
       .prepare(
-        `SELECT a.id, l.property_id AS propertyId, a.finished_at AS finishedAt,
+        `SELECT a.id, l.property_id AS propertyId, u.name AS unit, a.finished_at AS finishedAt,
                 (SELECT json_group_array(name) FROM (
                    SELECT name FROM applicants WHERE application_id = a.id ORDER BY position)) AS names
-         FROM applications a JOIN listings l ON l.id = a.listing_id
+         FROM applications a JOIN listings l ON l.id = a.listing_id LEFT JOIN units u ON u.id = l.unit_id
          JOIN memberships m ON m.cluster_id = a.cluster_id AND m.user_id = ?1 AND m.role IN ('manager', 'admin')
          WHERE a.status = 'waiting' AND a.finished_at IS NOT NULL AND a.round = l.round
            AND a.finished_at > ?2`,
       )
       .bind(ctx.actor.userId, stillInLine(ctx.now)),
   read: (rows) =>
-    (rows as NeedRow[]).map(({ id: applicationId, propertyId, names, finishedAt }) => ({
+    (rows as NeedRow[]).map(({ id: applicationId, propertyId, unit, names, finishedAt }) => ({
       kind: 'application',
       id: applicationId,
       recordId: applicationId,
@@ -193,6 +198,7 @@ export const applicationNeeds: NeedSource = {
       amount: null,
       due: answerBy(finishedAt),
       since: null,
+      unit,
     })),
 };
 

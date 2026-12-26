@@ -4,6 +4,7 @@ import type { Asked, Home, HomeProperty } from './home.ts';
 import { dollars, fromCents, toCents } from './money.ts';
 import { mailLines } from './need-words.ts';
 import type { AskedAt, Question } from './questions.ts';
+import { roleAllows } from './roles.ts';
 import { isEnglish, known, plural, say, t } from './translate.ts';
 
 export interface QuestionWords {
@@ -37,7 +38,7 @@ function rentWords(one: AskedAt, need: PageAsked, today: string): QuestionWords 
   const who = whoIn(need);
   const days = plural(daysSince(need.due ?? today, today), 'day');
   const { phones = [], body = '', lastSentAt = null } = need.reminder ?? {};
-  const [first] = phones;
+  const [first] = roleAllows(one.home.role, 'manager') ? phones : [];
   const owed = t`${dollars(need.amount ?? '0')} for ${placeOf(one)}.`;
   const reminded = lastSentAt === null ? null : t`You reminded them ${dayName(dayOf(lastSentAt), today)}.`;
   const ready = first && (reminded === null ? t`A text is ready.` : t`Another text is ready.`);
@@ -103,7 +104,7 @@ function pageWords(one: AskedAt, need: PageAsked, today: string): Omit<QuestionW
     case 'application':
       return {
         title: sentence(say(need.title)),
-        about: by === null ? t`For ${name}.` : t`For ${name}. Answer ${by}.`,
+        about: by === null ? t`For ${placeOf(one)}.` : t`For ${placeOf(one)}. Answer ${by}.`,
       };
     case 'message':
       return { title: t`A message is ready to send.`, about: t`“${need.title}”, for ${name}.` };
@@ -161,7 +162,7 @@ const centsIn = (question: Question): number =>
 
 function severalThings(question: Question, today: string): Omit<QuestionWords, 'draft'> {
   const [one, second] = question;
-  const { need, home } = one;
+  const { need } = one;
   const many = capitalize(count(question.length));
   const total = fromCents(centsIn(question));
   switch (need.kind) {
@@ -184,7 +185,7 @@ function severalThings(question: Question, today: string): Omit<QuestionWords, '
       };
     case 'application':
       return {
-        title: t`${many} people want ${named(home)}.`,
+        title: t`${many} people want ${placeOf(one)}.`,
         about: need.due === null ? '' : t`Answer the first ${deadline(need.due, today)}.`,
       };
     case 'request':

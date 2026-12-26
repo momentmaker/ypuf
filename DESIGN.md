@@ -294,9 +294,10 @@ A page that isn't about one property can have something of its own on the horizo
 `Ask` stands on the ground below the houses: one sentence that says it all ("Priya is 12 days late."), one line with what somebody needs to know to answer, the words that would go out, and the answer as the one gold button. "Tomorrow" puts it off. The house it's about has its name in white, the others are paler, and a phone brings it to the middle.
 
 - **What is asked, and in which order,** is in `shared/questions.ts`. The same bill at several homes, missing receipts, or people who want the same home are one question. What has to do with one person or one visit stays alone. The wording is in `shared/question-words.ts`.
-- **When** is a rule for each kind of thing, in `shared/when.ts`. "Seven more can wait" opens the rest, each with its day. A house whose question can wait is dark. What the law sets a day for can't be put off past that day, only until later today.
+- **When** is a rule for each kind of thing, in `shared/when.ts`. "Seven more can wait" opens the rest, each with its day. A house whose question can wait is dark. What the law sets a day for can't be put off past that day, only until later today. The same goes for a question from an AI, which runs out after a week.
 - **One lit window for each question** stands at the bottom, and they go dark one by one. After the last, night falls in three seconds, whatever the hour (`useNightfall`).
 - What was just done, with its Undo, takes the line under the headline. Without one, that line says what got done by itself since yesterday.
+- When a few of many go wrong, the ones that went through stay done and can be undone, the question goes on with the rest, and the reason stands where the second line was.
 - **The way in:** a house on the street and the one on its own page are the same (`Gliding`), so it moves there and back. With reduced motion, and with the browser's own back button, it just changes.
 - `Sheet` is for a look at a list without leaving the street: over the page on a computer, from the bottom on a phone. Nothing gets typed in it.
 

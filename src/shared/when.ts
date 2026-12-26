@@ -47,8 +47,14 @@ function dayToAsk(need: Need, today: string): string {
   }
 }
 
-/** The day that the law sets for it. Null when it's up to the owner. */
-function lawDay(need: Need): string | null {
+/** A question from an AI runs out at a moment. This leaves the owner at least half a day for it. */
+const HALF_A_DAY_MS = 12 * 3_600_000;
+
+/** It can't wait past this day, because the law sets it, or because it's gone after. Null when it's up to the owner. */
+function lastDay(need: Need): string | null {
+  if (need.kind === 'request') {
+    return dayOf(new Date(Date.parse(need.due) - HALF_A_DAY_MS).toISOString(), HOME_TIME_ZONE);
+  }
   const isLaw =
     need.kind === 'application' ||
     need.kind === 'protest' ||
@@ -59,7 +65,7 @@ function lawDay(need: Need): string | null {
 
 /** The day that ypuf brings it up, by its own rules and by what the owner said. Null when that is now. */
 export function waitsUntil(need: Need, today: string, putOffUntil: string | null): string | null {
-  const last = lawDay(need);
+  const last = lastDay(need);
   const said = putOffUntil !== null && last !== null && putOffUntil > last ? last : putOffUntil;
   const day = [dayToAsk(need, today), said ?? today].toSorted().at(-1) ?? today;
   return day > today ? day : null;
@@ -68,9 +74,9 @@ export function waitsUntil(need: Need, today: string, putOffUntil: string | null
 const SOON_DAYS = 14;
 const LATER_DAYS = 7;
 
-/** Tomorrow, or in a week when there is plenty of time. Null once the day is here that the law sets. */
+/** Tomorrow, or in a week when there is plenty of time. Null once its last day is here. */
 export function putOffTo(need: Need, today: string): string | null {
-  const last = lawDay(need);
+  const last = lastDay(need);
   if (last !== null && last <= today) return null;
   const { due } = need;
   const hasTime = due !== null && due.slice(0, 10) > daysAfter(today, SOON_DAYS);
