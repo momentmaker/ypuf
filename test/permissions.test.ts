@@ -76,6 +76,7 @@ const PERSON_ONLY = [
   'set_store_habit',
   'sign_paper',
   'take_back_answer',
+  'take_back_bill',
   'undo_changes',
 ];
 

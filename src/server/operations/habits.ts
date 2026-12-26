@@ -16,6 +16,7 @@ import { type Change, clusterChange, clusterRead } from '../operation.ts';
 import { id } from './fields.ts';
 import { writeRule } from './house-rules.ts';
 import type { AtProperty } from './needs.ts';
+import { clusterOf } from './sql.ts';
 
 /** What the log calls a receipt that ypuf filed by itself. */
 export const FILE_RECEIPT = 'file_receipt';
@@ -48,7 +49,9 @@ interface OfferSource {
 const onItsDay = (bill: string) =>
   `${bill}.pays_itself = 0 AND ${bill}.amount_cents = next.amount_cents AND EXISTS (
      SELECT 1 FROM expenses e WHERE e.id = ${bill}.expense_id
-       AND abs(julianday(e.spent_on) - julianday(${bill}.due_on)) <= ${NEAR_DAYS})`;
+       AND abs(julianday(e.spent_on) - julianday(${bill}.due_on)) <= ${NEAR_DAYS}
+       AND ${bill}.amount_cents = COALESCE(
+         (SELECT sum(amount_cents) FROM expenses WHERE payment_id = e.payment_id), e.amount_cents))`;
 
 const PAID = Array.from({ length: TIMES_THE_SAME }, (_, i) => `paid${i + 1}`);
 
@@ -57,7 +60,7 @@ type BillRow = Pick<OfferAt, 'id' | 'clusterId' | 'propertyId' | 'title'> & {
   everyMonths: EveryMonths;
 };
 
-/** The same bill, paid on its day time after time. */
+/** The same bill, paid on its day time after time. Not while the next one is due, because a yes would call it paid. */
 const billOffers: OfferSource = {
   statement: (ctx, today) =>
     ctx.db
@@ -66,7 +69,7 @@ const billOffers: OfferSource = {
                 next.amount_cents AS cents, next.every_months AS everyMonths
          FROM bills next ${PAID.map((bill, i) => `JOIN bills ${bill} ON ${bill}.id = ${PAID[i - 1] ?? 'next'}.previous_id`).join(' ')}
          WHERE next.cluster_id IN ${MANAGED} AND next.property_id IS NOT NULL AND next.expense_id IS NULL
-           AND next.pays_itself = 0 AND next.every_months IS NOT NULL
+           AND next.pays_itself = 0 AND next.every_months IS NOT NULL AND next.due_on > ?2
            AND ${PAID.map(onItsDay).join(' AND ')}
            AND ${isOpen('next.cluster_id', ABOUT.bill('next'))}
          ORDER BY next.due_on, next.id`,
@@ -213,16 +216,32 @@ function remember(
     .bind(habitId, clusterId, offerId, Number(isOn), ctx.now.toISOString());
 }
 
-/** What a yes turns on. A store needs nothing more than being remembered. */
-function takeOver(ctx: AccountContext, { clusterId, id: offerId, offer }: OfferAt): D1PreparedStatement[] {
+/** What a yes turns on. A store needs nothing more than being remembered. Only when this answer was the first. */
+function takeOver(
+  ctx: AccountContext,
+  { clusterId, id: offerId, offer }: OfferAt,
+  habitId: string,
+): D1PreparedStatement[] {
   if (offer.kind === 'bill') {
     return [
       ctx.db
-        .prepare('UPDATE bills SET pays_itself = 1, updated_at = ? WHERE id = ? AND cluster_id = ?')
-        .bind(ctx.now.toISOString(), offerId, clusterId),
+        .prepare(
+          `UPDATE bills SET pays_itself = 1, updated_at = ?1
+           WHERE id = ?2 AND cluster_id = ?3 AND EXISTS (SELECT 1 FROM habits WHERE id = ?4)`,
+        )
+        .bind(ctx.now.toISOString(), offerId, clusterId, habitId),
     ];
   }
-  return offer.kind === 'reminders' ? [writeRule(ctx, clusterId, { reminder_days: offer.days })] : [];
+  return offer.kind === 'reminders'
+    ? [
+        writeRule(
+          ctx,
+          clusterId,
+          { reminder_days: offer.days },
+          { when: 'EXISTS (SELECT 1 FROM habits WHERE id = ?)', values: [habitId] },
+        ),
+      ]
+    : [];
 }
 
 function summaryOf({ title, offer }: OfferAt): string {
@@ -255,7 +274,10 @@ export const habitOperations = [
       const offer = await findOffer(ctx, clusterId, offerId);
       const habitId = crypto.randomUUID();
       return {
-        statements: [remember(ctx, offer, { habitId, isOn: isYes }), ...(isYes ? takeOver(ctx, offer) : [])],
+        statements: [
+          remember(ctx, offer, { habitId, isOn: isYes }),
+          ...(isYes ? takeOver(ctx, offer, habitId) : []),
+        ],
         refused: new AppError('conflict', 'This offer is over. Look again.'),
         summary: isYes ? summaryOf(offer) : null,
         targetId: habitId,
@@ -290,12 +312,25 @@ export const habitOperations = [
                 ctx.db
                   .prepare(
                     `UPDATE bills AS b SET pays_itself = 0, updated_at = ?1
-                     WHERE cluster_id = ?2 AND expense_id IS NULL AND ${ABOUT.bill('b')} = ?3`,
+                     WHERE cluster_id = ?2 AND expense_id IS NULL AND ${ABOUT.bill('b')} = ?3
+                       AND NOT EXISTS (SELECT 1 FROM habits WHERE cluster_id = ?2 AND about = ?3)`,
                   )
                   .bind(ctx.now.toISOString(), clusterId, about),
               ]
             : []),
-          ...(wasOn && about === 'reminders' ? [writeRule(ctx, clusterId, { reminder_days: null })] : []),
+          ...(wasOn && about === 'reminders'
+            ? [
+                writeRule(
+                  ctx,
+                  clusterId,
+                  { reminder_days: null },
+                  {
+                    when: 'NOT EXISTS (SELECT 1 FROM habits WHERE cluster_id = ? AND about = ?)',
+                    values: [clusterId, about],
+                  },
+                ),
+              ]
+            : []),
         ],
         refused: notFound('answer'),
         summary: wasOn ? 'Take back what ypuf was to do by itself' : null,
@@ -379,6 +414,48 @@ export const habitOperations = [
         summary: `Turn ${isOn ? 'on' : 'off'} filing receipts from ${store}`,
         targetId: habitId,
         result: { isOn },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'take_back_bill',
+    description:
+      'Take back the payment of a bill that wrote itself down, such as when the bank sent it back. From then on, the bill and the ones after it wait for the owner. Its receipts go back to the mailbox.',
+    input: z.strictObject({ billId: id }),
+    role: 'manager',
+    findCluster: (db, input) => clusterOf(db, 'bills', input.billId),
+    access: 'person',
+    async change(ctx, { billId }) {
+      const title = await ctx.db
+        .prepare('SELECT title FROM bills WHERE id = ? AND expense_id IS NOT NULL')
+        .bind(billId)
+        .first<string>('title');
+      if (title === null) throw new AppError('conflict', 'This bill isn’t paid any more.');
+      const payment = `SELECT e.id FROM expenses e JOIN expenses paid ON paid.id = (SELECT expense_id FROM bills WHERE id = ?1)
+                       WHERE e.cluster_id = ?2 AND (e.id = paid.id OR e.payment_id = paid.payment_id)`;
+      return {
+        statements: [
+          ctx.db
+            .prepare(
+              `UPDATE bills SET pays_itself = 0, updated_at = ?3
+               WHERE cluster_id = ?2 AND (id = ?1 OR (previous_id = ?1 AND expense_id IS NULL))
+                 AND EXISTS (SELECT 1 FROM bills WHERE id = ?1 AND expense_id IS NOT NULL)`,
+            )
+            .bind(billId, ctx.clusterId, ctx.now.toISOString()),
+          ctx.db
+            .prepare(
+              `UPDATE files SET expense_id = NULL WHERE cluster_id = ?2 AND expense_id IN (${payment})`,
+            )
+            .bind(billId, ctx.clusterId),
+          ctx.db
+            .prepare(`DELETE FROM expenses WHERE cluster_id = ?2 AND id IN (${payment})`)
+            .bind(billId, ctx.clusterId),
+        ],
+        refused: new AppError('conflict', 'This bill isn’t paid any more.'),
+        summary: `Take back the payment of ${title}`,
+        targetId: billId,
+        result: { billId },
       };
     },
   }),

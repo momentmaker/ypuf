@@ -174,6 +174,16 @@ export const expenseNameOperations = [
                   )
                   .bind(usual, ctx.now.toISOString(), nameId, before.category, moving),
               ]),
+          ...(usual === undefined
+            ? []
+            : [
+                ctx.db
+                  .prepare(
+                    `UPDATE habits SET category = ?1 WHERE name_id = ?2 AND category = ?3
+                       AND EXISTS (SELECT 1 FROM expense_names WHERE id = ?2 AND category = ?1)`,
+                  )
+                  .bind(usual, nameId, before.category),
+              ]),
         ],
         refused: nameTaken(name ?? before.name),
         summary: `Change the name “${before.name}”${changes.length > 0 ? `: ${changes.join(', ')}` : ''}`,
@@ -211,6 +221,7 @@ export const expenseNameOperations = [
             .prepare('UPDATE expense_names SET category = category WHERE id = ? AND cluster_id = ?')
             .bind(nameId, ctx.clusterId),
           ctx.db.prepare('UPDATE expenses SET name_id = ? WHERE name_id = ?').bind(next?.id ?? null, nameId),
+          ctx.db.prepare('UPDATE habits SET name_id = ? WHERE name_id = ?').bind(next?.id ?? null, nameId),
           ctx.db.prepare('DELETE FROM expense_names WHERE id = ?').bind(nameId),
         ],
         refused: notFound('name'),

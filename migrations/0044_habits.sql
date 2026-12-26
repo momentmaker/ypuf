@@ -20,6 +20,13 @@ CREATE TABLE habits (
 CREATE INDEX habits_property ON habits (property_id);
 CREATE INDEX habits_name ON habits (name_id);
 
+-- Receipts that ypuf has looked at to file them by itself. It does that once, so one that somebody took back stays in
+-- the mailbox, and one that doesn't fit keeps no other waiting.
+CREATE TABLE seen_receipts (
+  file_id TEXT PRIMARY KEY REFERENCES files (id) ON DELETE CASCADE,
+  seen_at TEXT NOT NULL
+);
+
 -- One reminder for whoever hasn't signed a paper. ypuf did this before there was a switch, so it starts out on.
 ALTER TABLE house_rules ADD COLUMN reminds_signers INTEGER NOT NULL DEFAULT 1 CHECK (reminds_signers IN (0, 1));
 

@@ -18,7 +18,15 @@ export function AiRules({ rules, isAdmin }: { rules: HouseRules; isAdmin: boolea
   return (
     <>
       <Problem error={error} />
-      {vendors && <RulesForm key={rules.updatedAt} rules={rules} vendors={vendors} isAdmin={isAdmin} />}
+      {vendors && (
+        // A switch on the same page changes the rules, too. What is typed here has to stay then.
+        <RulesForm
+          key={JSON.stringify([rules.repairs, rules.notes])}
+          rules={rules}
+          vendors={vendors}
+          isAdmin={isAdmin}
+        />
+      )}
       <Lately clusterId={clusterId} />
     </>
   );

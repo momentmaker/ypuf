@@ -204,7 +204,8 @@ async function loadRows(ctx: AccountContext, today: string) {
       `SELECT id, summary, agent_name AS agent, created_at AS at,
               (SELECT e.id FROM expenses e JOIN memberships m ON m.cluster_id = e.cluster_id AND m.user_id = ?1
                WHERE m.role IN ('manager', 'admin') AND e.id = CASE operation WHEN '${FILE_RECEIPT}' THEN target_id
-                 WHEN 'pay_bill' THEN (SELECT expense_id FROM bills WHERE id = target_id) END) AS expenseId
+                 WHEN 'pay_bill' THEN (SELECT expense_id FROM bills WHERE id = target_id) END) AS expenseId,
+              CASE operation WHEN 'pay_bill' THEN target_id END AS billId
          FROM activity_log
          WHERE cluster_id IN (${MINE}) AND agent_name IS NOT NULL AND created_at >= ?2
            AND agent_name NOT IN (SELECT value FROM json_each(?3))

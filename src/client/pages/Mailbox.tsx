@@ -8,7 +8,7 @@ import type { ReceiptReading } from '../../shared/receipt-reading.ts';
 import type { Cluster, Expense, ListedFile } from '../../shared/records.ts';
 import { plural, say, t } from '../../shared/translate.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
-import { op } from '../api.ts';
+import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, emptyDraft, findTwin, nextDraft, toFields } from '../draft.ts';
 import { useHomes, usePropertyNames } from '../properties.ts';
@@ -254,11 +254,26 @@ function FileReceipt(props: FileReceiptProps) {
   /** Kept so that trying again after a lost connection does not add the expense twice. */
   const created = useRef<string | null>(null);
   const attachTo = (expenseId: string) => op('update_file', { fileId: file.id, expenseId });
+  /** Somebody else, or ypuf by itself, can have filed it while this form was open. */
+  const requireWaiting = async () => {
+    const { clusterId, id: fileId } = file;
+    const waiting = await op<ListedFile[]>('list_files', {
+      clusterId,
+      kind: 'receipt',
+      isUnfiled: true,
+      limit: MOST_ROWS,
+    });
+    if (waiting.some(({ id }) => id === fileId)) return;
+    throw new ApiError('conflict', t`This one is filed already. Reload the page to see what’s left.`);
+  };
 
   const save = useAction(async () => {
     const fields = toFields(draft);
     if (created.current) await op('update_expense', { expenseId: created.current, ...fields });
-    else created.current = (await op('create_expense', { clusterId: file.clusterId, ...fields })).id;
+    else {
+      await requireWaiting();
+      created.current = (await op('create_expense', { clusterId: file.clusterId, ...fields })).id;
+    }
     await attachTo(created.current);
     onFiled(nextDraft(draft));
   });
@@ -320,6 +335,7 @@ function FileReceipt(props: FileReceiptProps) {
               properties={properties}
               past={past}
               draft={draft}
+              onStart={requireWaiting}
               onDone={async ({ id, spentOn }) => {
                 created.current = id;
                 await attachTo(id);

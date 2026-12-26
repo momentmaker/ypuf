@@ -32,6 +32,7 @@ export interface Fixture {
   billId: string;
   /** Its last three were paid on their day, so ypuf offers to write it down. */
   offeredBillId: string;
+  paidBillId: string;
   /** A store whose receipts file themselves. */
   habitId: string;
   draftId: string;
@@ -107,6 +108,7 @@ export const CLUSTER_RULES: Record<string, Rule> = {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, offerId: f.offeredBillId, isYes: true }),
   },
+  take_back_bill: { role: 'manager', input: (f) => ({ billId: f.paidBillId }) },
   take_back_answer: {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, habitId: f.habitId }),
@@ -461,13 +463,18 @@ const petAgreement = (leaseId: string) => ({
   emails: { 'Dana Ruiz': 'dana@example.com' },
 });
 
-async function payOnItsDay(call: ReturnType<typeof asPerson>, propertyId: string): Promise<string> {
+async function payOnItsDay(
+  call: ReturnType<typeof asPerson>,
+  propertyId: string,
+): Promise<{ paidBillId: string; offeredBillId: string }> {
   const monthly = { propertyId, title: 'Yard service', category: 'cleaning_maintenance', amount: '90.00' };
+  let paidBillId = '';
   let { id: billId } = await call('create_bill', { ...monthly, dueOn: '2026-10-08', everyMonths: 1 });
   for (const paidOn of ['2026-10-08', '2026-11-08', '2026-12-08']) {
+    paidBillId = billId;
     billId = (await call('pay_bill', { billId, paidOn })).nextBillId;
   }
-  return billId;
+  return { paidBillId, offeredBillId: billId };
 }
 
 /** Answered a while ago, because ypuf offers nothing on the day of an answer. */
@@ -509,7 +516,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   });
   const [name] = await call('list_expense_names', { clusterId });
   const invitation = await call('invite_member', { clusterId, email: 'pending@example.com', role: 'viewer' });
-  const offeredBillId = await payOnItsDay(call, property.id);
+  const { paidBillId, offeredBillId } = await payOnItsDay(call, property.id);
   const habitId = await fileFrom(clusterId, property.id);
   const bill = await call('create_bill', {
     propertyId: property.id,
@@ -621,6 +628,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     invitationId: invitation.id,
     approvalId: parked.approvalId,
     offeredBillId,
+    paidBillId,
     habitId,
     billId: bill.id,
     draftId: drafts.expenses[0].id,

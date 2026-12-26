@@ -66,3 +66,12 @@
 .switches + .rule-lead {
   margin-top: 26px;
 }
+
+.open-offer {
+  max-width: 720px;
+  margin-bottom: 40px;
+}
+
+.house-rules .open-offer h2 {
+  margin: 0 0 6px;
+}

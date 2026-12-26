@@ -2484,6 +2484,9 @@ export const zh: Dictionary = {
     '{0} on {1}': '{0}在 {1}',
     '{0} leases end soon.': '有 {0} 份租约快到期。',
     'What ypuf does': 'ypuf 会自动做什么',
+    'Taken back. From now on, it’s on your list': '已撤销。以后会放进你的清单',
+    'This one is filed already. Reload the page to see what’s left.':
+      '这张已经归档了。刷新页面看看还剩哪些。',
     'It does these without asking. Turn off what you’d rather do yourself.':
       '这些事它不用问你就会做。想自己来的，关掉就行。',
     'For your tenants': '给租客',
@@ -3754,6 +3757,8 @@ export const zh: Dictionary = {
     'Turn off filing receipts from {0}': '关掉：自动归档 {0} 的收据',
     'Turn on “{0}”': '打开“{0*}”',
     'Take back what ypuf was to do by itself': '收回交给 ypuf 的事',
+    'Take back the payment of {0}': '撤销{0*}的付款',
+    'This bill isn’t paid any more.': '这笔账单已经不是已付状态了。',
     'Change what ypuf writes to tenants': '更改 ypuf 给租客写什么',
     'File receipt from {0}, {1}, {2}': '归档收据：{0}，{1}，{2*}',
     'Pick a day within the next month.': '请选一个月之内的日子。',

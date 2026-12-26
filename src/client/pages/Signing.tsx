@@ -201,7 +201,7 @@ function SignerRow({ signer, signing, isOut, canWrite, demoLink, onLinks }: Sign
             <a href={demoLink} target="_blank" rel="noreferrer">{t`Open the link as ${name}`}</a>
           </span>
         )}
-        {isOut && <Reminder signer={signer} expiresAt={signing.expiresAt} />}
+        {isOut && <Reminder signer={signer} signing={signing} />}
         {isOut && canWrite && email !== null && isTurnOf(signer, signing.signers) && (
           <SendAgain
             key={email}
@@ -219,15 +219,16 @@ function SignerRow({ signer, signing, isOut, canWrite, demoLink, onLinks }: Sign
 }
 
 /** When ypuf reminded them, or when it will. */
-function Reminder({ signer, expiresAt }: { signer: Signer; expiresAt: string }) {
+function Reminder({ signer, signing: { clusterId, expiresAt } }: { signer: Signer; signing: SigningDetail }) {
   const { signedAt, askedAt, remindedAt } = signer;
+  const { data: rules } = useRead('get_house_rules', { clusterId });
   const today = localDate(new Date());
   if (signedAt !== null || askedAt === null) return null;
   if (remindedAt !== null) {
     return <span className="soft">{t`ypuf reminded them ${dayName(dayOf(remindedAt), today)}`}</span>;
   }
   const day = daysAfter(dayOf(askedAt), REMIND_AFTER_DAYS);
-  if (day < today || day > dayOf(expiresAt)) return null;
+  if (!rules?.remindsSigners || day < today || day > dayOf(expiresAt)) return null;
   return <span className="soft">{t`ypuf reminds them ${dayName(day, today)}`}</span>;
 }
 

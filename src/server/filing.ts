@@ -1,5 +1,5 @@
 import { CATEGORIES, type CategoryId } from '../shared/categories.ts';
-import { daysAfter, MS_PER_DAY } from '../shared/dates.ts';
+import { daysAfter, MS_PER_DAY, MS_PER_HOUR } from '../shared/dates.ts';
 import { fitsHabit } from '../shared/habits.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { ReceiptRead } from '../shared/receipt-reading.ts';
@@ -14,10 +14,14 @@ import { applyChange } from './run.ts';
 type Base = Omit<AccountContext, 'actor'>;
 
 const MOST_PER_RUN = 20;
-/** Older ones have been looked at by now, and stay in the mailbox for a reason. */
-const NEW_FOR_DAYS = 2;
+/** After that, one that couldn't be read is up to the owner. */
+const DAYS_TO_TRY = 2;
+/** Until then, somebody may be typing it in. */
+const HOURS_TO_LEAVE_ALONE = 1;
 /** The same amount at the same store this close together is likely the same thing, typed in already. */
 const TWIN_DAYS = 7;
+/** A bill comes before it's due, and its receipt may come long after. */
+const BILL_DAYS = 45;
 
 interface NewReceipt {
   fileId: string;
@@ -46,11 +50,15 @@ export async function fileReceipts(base: Base): Promise<void> {
        FROM files f JOIN memberships m ON m.cluster_id = f.cluster_id AND m.user_id = f.account_id
        JOIN receipt_reading r ON r.user_id = f.account_id AND r.is_on = 1
        WHERE f.kind = 'receipt' AND f.expense_id IS NULL AND f.property_id IS NULL AND f.repair_id IS NULL
-         AND f.created_at > ?1 AND m.role IN ('manager', 'admin')
+         AND f.created_at > ?1 AND f.created_at <= ?2 AND m.role IN ('manager', 'admin')
+         AND NOT EXISTS (SELECT 1 FROM seen_receipts WHERE file_id = f.id)
          AND EXISTS (SELECT 1 FROM habits h WHERE h.cluster_id = f.cluster_id AND h.store IS NOT NULL AND h.is_on = 1)
-       ORDER BY f.created_at LIMIT ${MOST_PER_RUN}`,
+       ORDER BY random() LIMIT ${MOST_PER_RUN}`,
     )
-    .bind(new Date(base.now.getTime() - NEW_FOR_DAYS * MS_PER_DAY).toISOString())
+    .bind(
+      new Date(base.now.getTime() - DAYS_TO_TRY * MS_PER_DAY).toISOString(),
+      new Date(base.now.getTime() - HOURS_TO_LEAVE_ALONE * MS_PER_HOUR).toISOString(),
+    )
     .all<NewReceipt>();
   const failures: unknown[] = [];
   for (const receipt of results) {
@@ -69,6 +77,10 @@ async function fileOne(base: Base, receipt: NewReceipt): Promise<void> {
   const actor = { userId, agentName: YPUF_NAME, canWrite: true };
   const ctx: ClusterContext = { ...base, actor, clusterId, role: 'manager' };
   const read = await readInBackground(ctx, fileId);
+  await base.db
+    .prepare('INSERT INTO seen_receipts (file_id, seen_at) VALUES (?, ?) ON CONFLICT DO NOTHING')
+    .bind(fileId, base.now.toISOString())
+    .run();
   const habit = await habitFor(ctx, read);
   if (!habit) return;
   const before = {
@@ -76,7 +88,7 @@ async function fileOne(base: Base, receipt: NewReceipt): Promise<void> {
     largest: fromCents(habit.largestCents),
     homes: JSON.parse(habit.homesJson),
   };
-  if (!fitsHabit(read, before) || (await hasTwin(ctx, read))) return;
+  if (!fitsHabit(read, before) || (await mayBeInTheBooks(ctx, read, habit))) return;
   await applyChange(ctx, FILE_RECEIPT, filing(ctx, receipt, read, habit), clusterId);
 }
 
@@ -94,20 +106,30 @@ const habitFor = ({ db, clusterId }: ClusterContext, { vendor }: ReceiptRead): P
     .bind(clusterId, vendor ?? '')
     .first<Habit>();
 
-/** Something like it is in the books. That one may be waiting for this very receipt. */
-async function hasTwin(
+/** Something like it was typed in and may wait for this very receipt. Or it's for a bill that is still open. */
+async function mayBeInTheBooks(
   { db, clusterId }: ClusterContext,
   { amount, spentOn }: ReceiptRead,
+  { store }: Habit,
 ): Promise<boolean> {
+  const cents = toCents(amount ?? '0');
+  const day = spentOn ?? '';
   const twin = await db
     .prepare(
-      `SELECT 1 FROM expenses WHERE cluster_id = ? AND amount_cents = ? AND spent_on BETWEEN ? AND ? LIMIT 1`,
+      `SELECT 1 FROM expenses WHERE cluster_id = ?1 AND amount_cents = ?2 AND spent_on BETWEEN ?3 AND ?4
+       UNION ALL
+       SELECT 1 FROM bills WHERE cluster_id = ?1 AND expense_id IS NULL AND due_on BETWEEN ?5 AND ?6
+         AND (amount_cents = ?2 OR lower(trim(COALESCE(vendor, title))) = lower(?7))
+       LIMIT 1`,
     )
     .bind(
       clusterId,
-      toCents(amount ?? '0'),
-      daysAfter(spentOn ?? '', -TWIN_DAYS),
-      daysAfter(spentOn ?? '', TWIN_DAYS),
+      cents,
+      daysAfter(day, -TWIN_DAYS),
+      daysAfter(day, TWIN_DAYS),
+      daysAfter(day, -BILL_DAYS),
+      daysAfter(day, BILL_DAYS),
+      store,
     )
     .first();
   return twin !== null;

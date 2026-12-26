@@ -142,7 +142,7 @@ export function App() {
               <Route path="approvals/:approvalId" element={<ApprovalPage />} />
               <Route path="connect" element={<ConnectPage />} />
               <Route path="by-itself" element={<ByItselfPage />} />
-              <Route path="rules" element={<Navigate to="/by-itself" replace />} />
+              <Route path="rules" element={<OldRules />} />
               <Route path="ai-changes" element={<AiChangesPage />} />
               <Route path="freeze" element={<FreezePage />} />
               <Route path="settings" element={<SettingsPage />} />
@@ -159,6 +159,12 @@ export function App() {
       </SiteProvider>
     </BrowserRouter>
   );
+}
+
+/** Where the house rules used to be. Which rentals they are for stays in the address. */
+function OldRules() {
+  const { search } = useLocation();
+  return <Navigate to={`/by-itself${search}`} replace />;
 }
 
 function StartAtTop() {

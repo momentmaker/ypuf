@@ -40,6 +40,8 @@ interface SplitPaymentProps {
   draft: Draft;
   /** Set when the payment is in the books already. */
   expense?: Expense;
+  /** Before a new payment goes in the books. Throws when it shouldn't. */
+  onStart?: () => Promise<void>;
   onDone: (done: SplitDone) => Promise<unknown> | undefined;
 }
 
@@ -82,7 +84,7 @@ interface SplitFormProps extends SplitPaymentProps {
 }
 
 function SplitForm(props: SplitFormProps) {
-  const { clusterId, properties, draft: typed, expense, start, onDone, onClose } = props;
+  const { clusterId, properties, draft: typed, expense, start, onStart, onDone, onClose } = props;
   const { data: names = [] } = useRead('list_expense_names', { clusterId });
   const [payment, setPayment] = useState(() => ({
     ...typed,
@@ -119,6 +121,7 @@ function SplitForm(props: SplitFormProps) {
       }
       ({ id } = await op('split_expense', { expenseId: expense.id, ...sent }));
     } else {
+      await onStart?.();
       ({ id } = await op('create_payment', {
         clusterId,
         propertyId: toPropertyId(propertyId),

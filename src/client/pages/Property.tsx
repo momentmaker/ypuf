@@ -75,7 +75,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
   const { id, clusterId } = property;
   const today = localDate(new Date());
   const { canWrite } = useRole(clusterId);
-  const looseEnds = needs.filter(({ kind }) => kind !== 'bill' && kind !== 'repair' && kind !== 'offer');
+  const looseEnds = needs.filter(({ kind }) => kind !== 'bill' && kind !== 'repair');
   useScrollToHash();
   return (
     <>

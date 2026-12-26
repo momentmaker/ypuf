@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { env } from 'cloudflare:workers';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { payDueBills } from '../src/server/autopay.ts';
 import { fileReceipts } from '../src/server/filing.ts';
 import type { HomeProperty, OfferNeed } from '../src/shared/home.ts';
 import type { ReceiptRead } from '../src/shared/receipt-reading.ts';
@@ -20,7 +22,14 @@ import {
 type Caller = ReturnType<typeof asPerson>;
 
 const TODAY = '2026-12-23';
+const NOW = new Date('2026-12-23T18:00:00Z');
+const HOUR = 3_600_000;
 const on = (day: string) => new Date(`${day}T18:00:00Z`);
+
+/** The hourly run looks at everybody's receipts. */
+beforeEach(async () => {
+  await env.DB.prepare('DELETE FROM habits').run();
+});
 
 async function setUp() {
   const sam = await createUser('Sam Rivera');
@@ -91,6 +100,41 @@ describe('a bill that gets paid on its day, time after time', () => {
     expect(await offersIn(call)).toEqual([]);
   });
 
+  it('isn’t offered when something else was paid than the bill said', async () => {
+    // #given
+    const { call, clusterId, propertyId } = await setUp();
+    await payDues(call, propertyId);
+    const { expenses } = await call('list_expenses', { clusterId, year: 2026 });
+    // #when
+    await call('update_expense', { expenseId: expenses[0].id, amount: '312.00' });
+    // #then
+    expect(await offersIn(call)).toEqual([]);
+  });
+
+  it('isn’t offered while the next one is late, because a yes would call that one paid', async () => {
+    const { call, propertyId } = await setUp();
+    await payDues(call, propertyId);
+    expect([await offersIn(call, '2027-01-04'), await offersIn(call, '2027-01-05')]).toMatchObject([
+      [{}],
+      [],
+    ]);
+  });
+
+  it('stays off when somebody else said no in the same moment', async () => {
+    // #given
+    const { sam, call, clusterId, propertyId } = await setUp();
+    const offerId = (await payDues(call, propertyId)) ?? '';
+    const answers = [false, true].map((isYes) =>
+      errorCode(asPerson(sam)('answer_offer', { clusterId, offerId, isYes })),
+    );
+    // #when
+    const outcomes = await Promise.all(answers);
+    // #then
+    const bill = (await call('list_bills', { clusterId })).find(({ id }: { id: string }) => id === offerId);
+    const saidYes = outcomes[1] === 'no error';
+    expect([outcomes.toSorted(), bill.paysItself]).toEqual([['conflict', 'no error'], saidYes]);
+  });
+
   it('writes itself down after a yes, and not after taking that back', async () => {
     // #given
     const { call, clusterId, propertyId } = await setUp();
@@ -104,6 +148,30 @@ describe('a bill that gets paid on its day, time after time', () => {
     // #then
     expect([after, await paysItself()]).toEqual([true, false]);
     expect(await offersIn(call)).toHaveLength(1);
+  });
+
+  it('stays on the list once a payment was taken back, now and next month', async () => {
+    // #given
+    const { call, clusterId, propertyId } = await setUp();
+    const monthly = { propertyId, title: 'HOA dues', category: 'other', amount: '285.00', everyMonths: 1 };
+    const { id: billId } = await call('create_bill', { ...monthly, dueOn: '2026-12-20', paysItself: true });
+    const runAt = (day: string) => {
+      const { actor: _, ...base } = contextFor({ userId: '', agentName: null, canWrite: false }, on(day));
+      return payDueBills(base);
+    };
+    await runAt(TODAY);
+    const spent = async () => (await call('list_expenses', { clusterId })).expenses.length;
+    const before = await spent();
+    // #when
+    await call('take_back_bill', { billId });
+    await runAt('2027-01-25');
+    // #then
+    const bills: { paysItself: boolean }[] = await call('list_bills', { clusterId });
+    expect([before, await spent(), bills.map(({ paysItself }) => paysItself)]).toEqual([
+      1,
+      0,
+      [false, false],
+    ]);
   });
 
   it('is never offered again after a no, not even for the next one in line', async () => {
@@ -202,12 +270,18 @@ describe('receipts from the same store', () => {
       });
       await call('update_file', { fileId: await addReceipt(sam), expenseId });
     }
-    const run = (read: Partial<ReceiptRead> = {}) => {
-      const { actor: _, ...base } = contextFor({ userId: '', agentName: null, canWrite: false });
-      return fileReceipts({ ...base, readReceipt: async () => ({ ...PAINT_READ, ...read }) });
+    const reads: string[] = [];
+    const run = (read: Partial<ReceiptRead> = {}, hoursLater = 2) => {
+      const now = new Date(NOW.getTime() + hoursLater * HOUR);
+      const { actor: _, ...base } = contextFor({ userId: '', agentName: null, canWrite: false }, now);
+      const readReceipt = async () => {
+        reads.push('one');
+        return { ...PAINT_READ, ...read };
+      };
+      return fileReceipts({ ...base, readReceipt });
     };
     const inMailbox = async () => (await call('get_home', { today: TODAY })).mailbox.unfiledReceipts;
-    return { ...place, run, inMailbox };
+    return { ...place, run, reads, inMailbox };
   }
 
   async function sayYes(place: Awaited<ReturnType<typeof fileThree>>) {
@@ -276,6 +350,89 @@ describe('receipts from the same store', () => {
     await addReceipt(place.sam);
     await place.run(read);
     expect(await place.inMailbox()).toBe(1);
+  });
+
+  it('stay in the mailbox once somebody took one back there', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, call, run, inMailbox } = place;
+    await sayYes(place);
+    await addReceipt(sam);
+    await run();
+    const [{ expenseId }] = (await call('get_home', { today: TODAY })).handled;
+    // #when
+    await call('delete_expense', { expenseId, keepsReceipts: true });
+    await run({}, 3);
+    // #then
+    expect(await inMailbox()).toBe(1);
+  });
+
+  it('are left alone for an hour, because the owner may be typing', async () => {
+    const place = await fileThree();
+    await sayYes(place);
+    await addReceipt(place.sam);
+    await place.run({}, 0.5);
+    expect(await place.inMailbox()).toBe(1);
+  });
+
+  it('are looked at once, so that ones that stay don’t keep others waiting', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, run, reads } = place;
+    await sayYes(place);
+    for (let i = 0; i < 22; i += 1) await addReceipt(sam);
+    const elsewhere = { vendor: 'Lone Star Lumber' };
+    // #when
+    await run(elsewhere, 2);
+    await run(elsewhere, 3);
+    await run(elsewhere, 4);
+    // #then
+    expect(reads).toHaveLength(22);
+  });
+
+  it.each([
+    ['from the same store', { vendor: 'hill country paint', amount: '300.00' }],
+    ['over the same amount', { vendor: 'Someone else', amount: '86.42' }],
+  ])('stay in the mailbox while a bill %s is open, which may be the same thing', async (_, bill) => {
+    // #given
+    const place = await fileThree();
+    const { sam, call, propertyId, run, inMailbox } = place;
+    await sayYes(place);
+    await call('create_bill', {
+      propertyId,
+      title: 'Paint',
+      category: 'repairs',
+      dueOn: '2027-01-08',
+      ...bill,
+    });
+    await addReceipt(sam);
+    // #when
+    await run();
+    // #then
+    expect(await inMailbox()).toBe(1);
+  });
+
+  it('follow the owner’s own names when those move or go together', async () => {
+    // #given
+    const place = await fileThree();
+    const { call, clusterId } = place;
+    await sayYes(place);
+    const store = async () => (await call('get_habits', { clusterId })).stores[0];
+    const [paint] = await call('list_expense_names', { clusterId });
+    const { id: walls } = await call('create_expense_name', {
+      clusterId,
+      name: 'Walls',
+      category: 'supplies',
+    });
+    // #when
+    await call('update_expense_name', { nameId: paint.id, category: 'cleaning_maintenance' });
+    const moved = await store();
+    await call('delete_expense_name', { nameId: paint.id, moveToNameId: walls });
+    // #then
+    expect([moved, await store()]).toMatchObject([
+      { name: 'Paint', category: 'cleaning_maintenance' },
+      { name: 'Walls' },
+    ]);
   });
 
   it('stay in the mailbox without a yes, and once it’s turned off', async () => {

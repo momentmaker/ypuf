@@ -155,7 +155,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
               </button>
             </div>
             {approval.couldBeRule && (
-              <p className="soft">{tx`Tired of this question? ${<Link to={`/rules?cluster=${approval.clusterId}`}>{t`Make it a house rule`}</Link>}, and your AI can go ahead next time.`}</p>
+              <p className="soft">{tx`Tired of this question? ${<Link to={`/by-itself?cluster=${approval.clusterId}`}>{t`Make it a house rule`}</Link>}, and your AI can go ahead next time.`}</p>
             )}
           </>
         ) : (

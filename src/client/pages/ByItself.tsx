@@ -2,18 +2,23 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, dayOf, listOf, localDate } from '../../shared/format.ts';
+import type { Asked } from '../../shared/home.ts';
 import { type HouseRules, MOST_REMINDERS, REMINDER_GAP_DAYS } from '../../shared/house-rules.ts';
+import { questionWords } from '../../shared/question-words.ts';
+import type { AskedAt } from '../../shared/questions.ts';
 import type { Habits, StoreHabit } from '../../shared/records.ts';
 import { known, plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { usePropertyNames } from '../properties.ts';
+import { useHomes, usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { AiRules } from '../ui/AiRules.tsx';
+import { AnswerOffer } from '../ui/AnswerOffer.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Problem } from '../ui/Field.tsx';
+import type { Finished } from '../ui/NeedAction.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SwitchRow } from '../ui/Switch.tsx';
 import '../ui/switch.css';
@@ -40,6 +45,7 @@ function ByItself({ clusterId }: { clusterId: string }) {
   const { data: habits, error: habitsError } = useRead('get_habits', { clusterId });
   return (
     <div className="settings house-rules">
+      <OpenOffer />
       <ClusterSelect value={clusterId} />
       <Problem error={error ?? habitsError} />
       {rules && habits && (
@@ -58,6 +64,33 @@ function ByItself({ clusterId }: { clusterId: string }) {
     </div>
   );
 }
+
+/** What it offers right now. Links to an offer lead here, whichever rentals it's about. */
+function OpenOffer() {
+  const { homes } = useHomes();
+  const [done, setDone] = useState<Finished | null>(null);
+  const [open] = homes?.flatMap((home) => home.needs.map((need) => ({ need, home }))).filter(isOffer) ?? [];
+  if (done)
+    return (
+      <p className="soft" role="status">
+        {done.words}.
+      </p>
+    );
+  if (!open) return null;
+  const { title, about } = questionWords([open], localDate(new Date()));
+  return (
+    <section className="open-offer">
+      <h2>{title}</h2>
+      <p>{about}</p>
+      <p className="form-actions">
+        <AnswerOffer need={open.need} clusterId={open.home.clusterId} onFinish={setDone} />
+      </p>
+    </section>
+  );
+}
+
+const isOffer = (one: AskedAt): one is AskedAt & { need: Extract<Asked, { kind: 'offer' }> } =>
+  one.need.kind === 'offer';
 
 /** Such as "Last on Dec 23". */
 function lastWords(at: string | null | undefined, never: string): string {

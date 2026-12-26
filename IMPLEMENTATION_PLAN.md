@@ -136,10 +136,10 @@ One page, `/by-itself`, says everything that ypuf does without asking, each with
 - **Switches for the person**: the Monday email, reading receipts, and the weekly backup.
 - **Always on**, in one sentence without switches: the next bill on the list, each year's property tax with a guess, and a signed lease in the records.
 - **Offers** are questions on the street (`kind: 'offer'`), after three times the same way within a year. A no is remembered, and it never asks again. Only people can answer, not an AI.
-  - _A bill_ that comes again and again: its last three were paid within 2 days of their due date, with the same amount. A yes sets `pays_itself`. It says that ypuf writes it down and never moves money.
+  - _A bill_ that comes again and again: its last three were paid within 2 days of their due date, all with the amount on the bill, and the next one isn't due yet. A yes sets `pays_itself`. It says that ypuf writes it down and never moves money.
   - _Late tenants_: the owner sent the usual reminder three times. A yes turns on the emails, after as many days as the owner usually waited (the middle one of the three). Only when a tenant has an email address.
   - _A store_: its last three receipts have the same tax line, name, and property. Only when receipt reading is on. Never for improvements, because those count for years.
-- **Filing a receipt by itself** (hourly): only when Claude read the store, day, and amount without a doubt, the kind of cost and the address fit, the amount is at most twice the largest so far, and nothing like it is in the books. Everything else stays in the mailbox. Each one is in the log and can be undone.
+- **Filing a receipt by itself** (hourly): only when Claude read the store, day, and amount without a doubt, the kind of cost and the address fit, the amount is at most twice the largest so far, and nothing like it is in the books. No bill from that store or over that amount is open, either. Everything else stays in the mailbox. ypuf looks at each receipt once, an hour after it came (`seen_receipts`), so one that somebody took back stays there. Each one is in the log and can be undone. Taking back a bill that wrote itself down also puts the bill back on the owner's list.
 
 ---
 

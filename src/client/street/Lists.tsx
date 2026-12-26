@@ -91,10 +91,11 @@ export function HandledList({ handled, ...list }: ListProps & { handled: Home['h
 }
 
 function HandledRow({ one, today }: { one: Handled; today: string }) {
-  const { summary, agent, at, expenseId } = one;
+  const { summary, agent, at, expenseId, billId } = one;
   const [isUndone, setUndone] = useState(false);
   const undo = useAction(async () => {
-    await op('delete_expense', { expenseId, keepsReceipts: true });
+    if (billId) await op('take_back_bill', { billId });
+    else await op('delete_expense', { expenseId, keepsReceipts: true });
     setUndone(true);
   });
   return (
@@ -106,7 +107,9 @@ function HandledRow({ one, today }: { one: Handled; today: string }) {
         </span>
         <Problem error={undo.error} />
       </span>
-      {isUndone && <span className="soft">{t`Taken back`}</span>}
+      {isUndone && (
+        <span className="soft">{billId ? t`Taken back. From now on, it’s on your list` : t`Taken back`}</span>
+      )}
       {expenseId && !isUndone && (
         <button type="button" className="text-button" disabled={undo.isBusy} onClick={() => undo.run()}>
           {t`Undo`}

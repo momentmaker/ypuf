@@ -82,8 +82,21 @@ type RuleColumns = Partial<
   Record<'reminder_days' | 'tells_of_visits' | 'warns_of_freeze' | 'reminds_signers', number | null>
 >;
 
+interface Condition {
+  /** In SQL, from code and never from input. */
+  when: string;
+  values: string[];
+}
+
+const ALWAYS: Condition = { when: 'true', values: [] };
+
 /** Changes some of the rules, and leaves the others as they are. */
-export function writeRule(ctx: AccountContext, clusterId: string, rules: RuleColumns): D1PreparedStatement {
+export function writeRule(
+  ctx: AccountContext,
+  clusterId: string,
+  rules: RuleColumns,
+  { when, values }: Condition = ALWAYS,
+): D1PreparedStatement {
   const now = ctx.now.toISOString();
   const row = insertValues({
     cluster_id: clusterId,
@@ -97,10 +110,10 @@ export function writeRule(ctx: AccountContext, clusterId: string, rules: RuleCol
   );
   return ctx.db
     .prepare(
-      `INSERT INTO house_rules (${row.columns}) VALUES (${row.placeholders})
+      `INSERT INTO house_rules (${row.columns}) SELECT ${row.placeholders} WHERE ${when}
        ON CONFLICT (cluster_id) DO UPDATE SET ${changed.join(', ')}`,
     )
-    .bind(...row.values);
+    .bind(...row.values, ...values);
 }
 
 const flag = (isOn: boolean | undefined): number | undefined =>

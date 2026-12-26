@@ -109,6 +109,8 @@ export interface Handled {
   at: string;
   /** What it put in the books, for somebody who may take that out again. */
   expenseId: string | null;
+  /** The bill that wrote itself down. */
+  billId: string | null;
 }
 
 export interface YearSoFar {
