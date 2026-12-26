@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Home, HomeProperty, Need, PageNeed } from '../../src/shared/home.ts';
-import { litFirst, mailForNow, questionKey, questionsOf, waitingIn } from '../../src/shared/questions.ts';
+import {
+  litFirst,
+  mailForNow,
+  questionKey,
+  questionsOf,
+  waitingIn,
+  withoutOffers,
+} from '../../src/shared/questions.ts';
 
 type Told = Need & { waitsUntil: string | null };
 
@@ -48,6 +55,13 @@ describe('a long list of homes', () => {
       'a',
       'b',
     ]);
+  });
+});
+
+describe('a home on a page other than the street', () => {
+  it('has no offers', () => {
+    const offer = { kind: 'offer', id: 'o', waitsUntil: null } as unknown as Told;
+    expect(withoutOffers(home('a', [offer, tax('900.00')])).needs.map(({ kind }) => kind)).toEqual(['bill']);
   });
 });
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
-import { isAsking, litFirst } from '../../shared/questions.ts';
+import { isAsking, litFirst, withoutOffers } from '../../shared/questions.ts';
 import type { Cluster, Lease, Property } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { coldest, freezeNight } from '../../shared/weather.ts';
@@ -32,10 +32,11 @@ const FIRST = 6;
 
 export function RentalsPage() {
   const [params] = useSearchParams();
-  const { homes, error } = useHomes();
+  const { homes: all, error } = useHomes();
+  const homes = all?.map(withoutOffers);
   const { clusters } = useAccount();
   // This address had each rental's year before.
-  if (params.has('year')) return <Navigate to={`/spending?${params}`} replace />;
+  if (params.has('year') || params.has('by')) return <Navigate to={`/spending?${params}`} replace />;
   const hasNone = homes?.length === 0;
   return (
     <Page title={t`Rentals`}>

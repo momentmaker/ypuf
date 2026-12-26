@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
 import type { Equipment } from '../../shared/equipment.ts';
 import { dayName, listOf, localDate, wholeAmount } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import { needWords } from '../../shared/need-words.ts';
-import { isAsking } from '../../shared/questions.ts';
+import { isAsking, withoutOffers } from '../../shared/questions.ts';
 import type { ListedFile, PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
 import type { PropertyTaxes } from '../../shared/taxes.ts';
 import { plural, t } from '../../shared/translate.ts';
@@ -55,10 +55,8 @@ export function PropertyPage() {
   const { propertyId = '' } = useParams();
   const { data: property, error, reload } = useRead('get_property', { propertyId });
   const { homes } = useHomes();
-  const { state: cameFrom } = useLocation() as { state: { from?: string } | null };
   const found = homes?.find(({ id }) => id === propertyId);
-  // The street makes offers, where a wrong answer can be taken back.
-  const home = found && { ...found, needs: found.needs.filter(({ kind }) => kind !== 'offer') };
+  const home = found && withoutOffers(found);
   const place = property ?? home;
   if (!property && error) return <Failed error={error} onRetry={reload} />;
   if (!place) return <Page title={t`Property`}>{null}</Page>;
@@ -67,11 +65,7 @@ export function PropertyPage() {
     <Page
       title={nameOf(place)}
       subtitle={`${nickname ? `${street}, ` : ''}${city}, ${state} ${zip}`}
-      back={
-        cameFrom?.from === 'street'
-          ? { to: '/', label: t`Home`, state: { home: propertyId } }
-          : { to: '/properties', label: t`Rentals`, state: { home: propertyId } }
-      }
+      back={{ to: '/properties', label: t`Rentals`, state: { home: propertyId } }}
       house={houseOf(place)}
       homeId={propertyId}
       isAwake={home !== undefined && isAsking(home)}

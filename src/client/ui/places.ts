@@ -4,7 +4,7 @@ import type { IconName } from './icon-paths.ts';
 export interface WayBack {
   to: string;
   label: string;
-  state?: unknown;
+  state?: object | undefined;
 }
 
 interface MenuPlace {

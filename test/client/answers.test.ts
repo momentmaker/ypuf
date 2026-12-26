@@ -258,10 +258,11 @@ describe('the sentence at the top of the money', () => {
     expect(moneySentence(leases, '2027-01-02')).toBe(words);
   });
 
-  it('counts two people with one name at two rentals', () => {
-    const marias = ['p1', 'p2'].map((propertyId) =>
-      month('745.00', '0.00', 'Maria Garcia', { ...LATE, propertyId }),
-    );
+  it.each([
+    ['one name', 'Maria Garcia', 'Maria Garcia'],
+    ['one first name', 'Maria Garcia', 'Maria Lopez'],
+  ])('counts two people with %s at two rentals', (_, ...names) => {
+    const marias = names.map((name, i) => month('745.00', '0.00', name, { ...LATE, propertyId: `p${i}` }));
     expect(moneySentence(marias, TODAY)).toMatch(/ 2 tenants are late\.$/);
   });
 
@@ -512,10 +513,9 @@ describe('what a closed part of the page says', () => {
   it('about what was spent', () => {
     const one = { deductibleTotal: '1000.40', improvementTotal: '500.00', principalTotal: '0.00' };
     const summary = (properties: object[]) => ({ year: 2026, properties }) as YearSummary;
-    expect([spentAnswer(summary([one, one]), 2026), spentAnswer(summary([]), 2026)]).toEqual([
-      '$3,001 in 2026',
-      'Nothing in 2026 yet',
-    ]);
+    const refund = { ...one, deductibleTotal: '-120.00', improvementTotal: '0.00' };
+    const answers = [[one, one], [], [refund]].map((each) => spentAnswer(summary(each), 2026));
+    expect(answers).toEqual(['$3,001 in 2026', 'Nothing in 2026 yet', '$120 back in 2026']);
   });
 
   const taxed = (verdict: string | null, protest?: string) =>

@@ -54,7 +54,7 @@ export function PacketsPage() {
   const worth = data?.properties.filter(isWorthProtesting) ?? [];
   const isOpen = worth.some(({ season }) => season?.isOpen);
   return (
-    <Page title={t`Every packet`} back={{ to: '/taxes', label: t`Property tax` }}>
+    <Page title={t`Every packet`} back={{ to: `/taxes?${params}`, label: t`Property tax` }}>
       <Problem error={error} />
       {data && worth.length === 0 && <p className="nothing">{t`Nothing here is worth protesting.`}</p>}
       {worth.length > 0 && <PacketNote isPractice={!isOpen} taxYear={worth[0]?.season?.taxYear ?? 0} />}

@@ -49,7 +49,10 @@ export function SpendingPage() {
   );
 }
 
-const backToSpending = (year: number) => backTo(`/spending?year=${year}`, t`Spent on each`);
+function useBackToTable() {
+  const [params] = useSearchParams();
+  return backTo(`/spending?${params}`, t`Spent on each`);
+}
 
 interface Column {
   id: string;
@@ -91,6 +94,7 @@ function ClusterYear({ cluster, homes, year, hasTitle }: ClusterYearProps) {
 /** Laid out like Schedule E: a column for each property, and a row for each line or each name. */
 function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: number; clusterId: string }) {
   const { isYours, add } = useWay();
+  const here = useBackToTable();
   const { rows, totals } = add(columns.map(({ summary }) => summary));
   const hasTotal = columns.length > 1;
 
@@ -117,12 +121,7 @@ function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: numb
             {columns.map(({ id, home }) => (
               <td key={id} className={home && !isAsking(home) ? 'off' : ''}>
                 {home && (
-                  <Link
-                    to={`/properties/${id}`}
-                    state={backToSpending(year)}
-                    tabIndex={-1}
-                    aria-hidden="true"
-                  >
+                  <Link to={`/properties/${id}`} state={here} tabIndex={-1} aria-hidden="true">
                     <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />
                   </Link>
                 )}
@@ -135,7 +134,7 @@ function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: numb
             {columns.map(({ id, name, home }) => (
               <th key={id} scope="col" className="number">
                 {home ? (
-                  <Link to={`/properties/${id}`} state={backToSpending(year)}>
+                  <Link to={`/properties/${id}`} state={here}>
                     {name}
                   </Link>
                 ) : (
@@ -173,6 +172,7 @@ function Amount({ amount, to }: { amount: string | null | undefined; to: string 
 
 /** On a phone each property shows one number. The lines are a tap away. */
 function Totals({ columns, year, clusterId }: { columns: Column[]; year: number; clusterId: string }) {
+  const here = useBackToTable();
   return (
     <ul className="house-list">
       {columns.map(({ id, name, home, summary }) => {
@@ -186,7 +186,7 @@ function Totals({ columns, year, clusterId }: { columns: Column[]; year: number;
         return (
           <li key={id} className={home && !isAsking(home) ? 'off' : ''}>
             {home ? (
-              <Link to={`/properties/${id}?year=${year}`} state={backToSpending(year)}>
+              <Link to={`/properties/${id}?year=${year}`} state={here}>
                 <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />
                 {words}
               </Link>

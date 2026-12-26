@@ -54,7 +54,7 @@ export function TaxCasePage() {
     <Page
       title={nameOf(taxes)}
       subtitle={`${taxes.nickname ? `${taxes.street}, ` : ''}${taxes.city}, ${taxes.state} ${taxes.zip}`}
-      back={{ to: '/taxes', label: t`Property tax` }}
+      back={{ to: `/taxes?cluster=${taxes.clusterId}`, label: t`Property tax` }}
       {...(home && { house: houseOf(home) })}
       isAwake={needsFiling(taxes)}
     >

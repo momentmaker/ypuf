@@ -25,7 +25,7 @@ import {
 import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
-import { expensesPath } from '../links.ts';
+import { backTo, expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -236,7 +236,7 @@ function Street({ home, today }: { home: Home; today: string }) {
             className={`lot ${isAsking(one) ? '' : 'off'} ${askedHomes.has(one.id) ? 'is-asked' : ''}`}
             style={{ zIndex: front.length + 1 - i }}
           >
-            <Link to={`/properties/${one.id}`} state={FROM_STREET} tabIndex={-1} aria-hidden="true">
+            <Link to={`/properties/${one.id}`} state={fromStreet(one.id)} tabIndex={-1} aria-hidden="true">
               <Gliding id={one.id}>
                 <HouseOnLot
                   house={houseOf(one)}
@@ -321,8 +321,8 @@ function Street({ home, today }: { home: Home; today: string }) {
   );
 }
 
-/** So the way back from a house goes to the street. */
-const FROM_STREET = { from: 'street' };
+/** So the way back from a house goes to the street, and to that house. */
+const fromStreet = (id: string) => backTo('/', t`Home`, { home: id });
 
 function canWaitWords(total: number, isMore: boolean): string {
   if (total === 1) return isMore ? t`One more can wait` : t`One thing can wait`;
@@ -350,7 +350,7 @@ function HouseWords({ home }: { home: HomeProperty }) {
   return (
     <>
       <h2 className={label.length > LONG_NAME ? 'long' : ''}>
-        <Link to={`/properties/${home.id}`} state={FROM_STREET}>
+        <Link to={`/properties/${home.id}`} state={fromStreet(home.id)}>
           {label}
         </Link>
       </h2>

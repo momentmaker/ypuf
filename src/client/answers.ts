@@ -74,7 +74,7 @@ const isMany = (leases: Lease[]): boolean => peopleIn(leases).length > 1;
 /** More names than this, and nobody reads them. */
 const MOST_NAMES = 3;
 const namesOrCount = (late: Lease[]): string => {
-  const names = peopleIn(late).map(({ name }) => name);
+  const names = peopleIn(late).map((one) => firstNamesOf([one]));
   const canName = names.length <= MOST_NAMES && new Set(names).size === names.length;
   return canName ? everybodyIn(late) : plural(names.length, 'tenant');
 };
@@ -349,7 +349,9 @@ export function spentAnswer({ properties }: YearSummary, year: number): string {
       sum + toCents(one.deductibleTotal) + toCents(one.improvementTotal) + toCents(one.principalTotal),
     0,
   );
-  return cents === 0 ? t`Nothing in ${year} yet` : t`${roundly(fromCents(cents))} in ${year}`;
+  if (cents === 0) return t`Nothing in ${year} yet`;
+  const amount = roundly(fromCents(cents));
+  return cents < 0 ? t`${amount} back in ${year}` : t`${amount} in ${year}`;
 }
 
 export const bankAnswer = (open: number): string =>

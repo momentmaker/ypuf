@@ -31,7 +31,9 @@ export function placeName(redirect: string | null): string | null {
 }
 
 /** For a link's state: the page it leads to goes back here, and not to where it usually does. */
-export const backTo = (to: string, label: string): { back: WayBack } => ({ back: { to, label } });
+export const backTo = (to: string, label: string, state?: object): { back: WayBack } => ({
+  back: { to, label, state },
+});
 
 export const backToRent = (clusterId: string): { back: WayBack } =>
   backTo(`/rent?${new URLSearchParams({ cluster: clusterId })}`, t`Rent`);

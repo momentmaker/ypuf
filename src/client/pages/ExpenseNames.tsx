@@ -16,14 +16,13 @@ import { CategorySelect, lineLabel } from '../ui/ExpenseInputs.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Page } from '../ui/Shell.tsx';
 
-const BACK = { to: '/expenses', label: t`Expenses` };
 const TITLE = t`Your names`;
 
 export function ExpenseNamesPage() {
   const cluster = useChosenCluster();
   if (cluster) return <ExpenseNames key={cluster.id} clusterId={cluster.id} />;
   return (
-    <Page title={TITLE} back={BACK}>
+    <Page title={TITLE} back={{ to: '/expenses', label: t`Expenses` }}>
       <p>{t`Nothing is shared with you yet.`}</p>
     </Page>
   );
@@ -35,7 +34,7 @@ function ExpenseNames({ clusterId }: { clusterId: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const close = () => setOpen(null);
   return (
-    <Page title={TITLE} back={BACK}>
+    <Page title={TITLE} back={{ to: `/expenses?cluster=${clusterId}`, label: t`Expenses` }}>
       <div className="toolbar">
         <ClusterSelect value={clusterId} />
         {canWrite && open !== 'new' && (

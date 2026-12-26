@@ -2618,6 +2618,7 @@ export const zh: Dictionary = {
     'No rent in {0} yet': '{0} 年还没有房租',
     '{0} a month short, after everything': '扣掉所有开支，每月差 {0}',
     '{0} in {1}': '{1} 年 {0}',
+    '{0} back in {1}': '{1} 年退回 {0}',
     '{0} worth protesting': '{0} 处值得申诉',
     'Nothing worth protesting': '没有值得申诉的',
     'Is the county charging too much?': '县里是不是收多了？',

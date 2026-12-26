@@ -79,6 +79,7 @@ import { StreetPage } from './street/Street.tsx';
 import { useSunsetForStrangers } from './street/useEvening.ts';
 import { TakeReceipts } from './ui/AddReceipt.tsx';
 import { SendWaitingReceipts, useWaitingReceipts } from './ui/WaitingReceipts.tsx';
+import { arriveAt } from './ui/ways-back.ts';
 import { WeatherWatch } from './WeatherWatch.tsx';
 
 export function App() {
@@ -86,7 +87,7 @@ export function App() {
     <BrowserRouter>
       <SiteProvider>
         <SkyProvider>
-          <StartAtTop />
+          <Arrivals />
           <Routes>
             <Route path="welcome" element={<WelcomePage />} />
             <Route path="sign-in" element={<SignInPage />} />
@@ -171,11 +172,13 @@ function OldRules() {
   return <Navigate to={`/by-itself${search}`} replace />;
 }
 
-function StartAtTop() {
-  const { pathname } = useLocation();
+/** A page starts at its top, and remembers where somebody opened it from. */
+function Arrivals() {
+  const { pathname, state } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+  useEffect(() => arriveAt(pathname, state), [pathname, state]);
   return null;
 }
 

@@ -82,6 +82,12 @@ export const mailForNow = (mailbox: Home['mailbox']): Home['mailbox'] => ({
 export const isAsking = ({ needs }: Pick<HomeProperty, 'needs'>): boolean =>
   needs.some((need) => need.waitsUntil === null);
 
+/** Only the street makes offers, where a wrong answer can be taken back. */
+export const withoutOffers = (home: HomeProperty): HomeProperty => ({
+  ...home,
+  needs: home.needs.filter(({ kind }) => kind !== 'offer'),
+});
+
 /** Homes with their light on come first. Otherwise in the order they were in. */
 export const litFirst = <Home extends Pick<HomeProperty, 'needs'>>(homes: Home[]): Home[] =>
   homes.toSorted((a, b) => Number(isAsking(b)) - Number(isAsking(a)));
