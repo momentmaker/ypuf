@@ -3023,8 +3023,9 @@ export const zh: Dictionary = {
     'Do you see something differently?': '你有不同的看法吗？',
     'Say what, and in which room. If not, leave it empty.': '写下是什么，在哪个房间。没有就留空。',
     'Where should your deposit go?': '你的押金寄到哪里？',
-    'Your new address. If you don’t have one yet, leave it empty and send it later.':
-      '你的新地址。如果还没有，可以留空，以后再告诉房东。',
+    'Your new address. Only your landlord sees it. If you don’t have one yet, leave it empty.':
+      '你的新地址，只有房东能看到。如果还没有，可以留空。',
+    'New address: {0}': '新地址：{0}',
     'They look at the move-in photos and notes, add what you missed, and sign. If something is broken when they leave, nobody has to argue about how it was.':
       '他们看一遍入住时的照片和记录，补上你漏掉的，然后签字。以后退房时有东西坏了，谁都不用争当初是什么样。',
     'Add a photo or a note of at least one room first.': '请先给至少一个房间加照片或记录。',
@@ -3756,8 +3757,8 @@ export const zh: Dictionary = {
     'move-out condition': '退房状况',
     'the keys': '钥匙',
     'This lease renews another one, so nobody is moving in.': '这份租约是续租，没有人要搬进来。',
-    'Up to {0} photos fit on one paper. Delete the ones that show the same thing.':
-      '一份文件最多放 {0} 张照片。请删掉拍重复的。',
+    'Up to {0} photos from one day fit on one paper. Delete the ones that show the same thing.':
+      '一份文件最多放同一天的 {0} 张照片。请删掉拍重复的。',
     'A photo of “{0}” can’t be opened right now. Try again later. If that doesn’t help, take it again.':
       '“{0*}”有一张照片现在打不开。过一会儿再试。还是不行的话，请重新拍一张。',
     '“{0}” isn’t on this lease. Use the full name from the lease.': '这份租约上没有“{0}”。请用租约上的全名。',

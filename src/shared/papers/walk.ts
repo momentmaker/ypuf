@@ -80,9 +80,19 @@ export function moveInPaper(walk: Walk): Paper {
 const NOT_ABOUT_MONEY =
   'Everyone who signs agrees with that, together with what Tenant adds. It doesn’t say who pays for anything.';
 
+interface MoveOut extends Walk {
+  movedOutOn: string;
+  /** What the tenants wrote when they signed for the first day. */
+  added: { name: string; note: string }[];
+}
+
 /** What each room looked like on the last day, next to the first one. Only rooms with something from the last day. */
-export function moveOutPaper(walk: Walk & { movedOutOn: string }): Paper {
+export function moveOutPaper(walk: MoveOut): Paper {
   const rooms = walk.rooms.filter(({ out }) => !isEmpty(out));
+  const added = walk.added.flatMap(({ name, note }): Block[] => [
+    { kind: 'heading', text: `Added by ${name} at move-in` },
+    { kind: 'text', text: note },
+  ]);
   const dates: [string, string][] = [
     ['The home', walk.address],
     ['Moved in', inEnglish(walk.startsOn)],
@@ -95,6 +105,7 @@ export function moveOutPaper(walk: Walk & { movedOutOn: string }): Paper {
       blocks: [
         { kind: 'facts', rows: [...dates, ...photoRow(day)] },
         { kind: 'text', text: `This is what the home looked like when Tenant moved out. ${NOT_ABOUT_MONEY}` },
+        ...added,
         ...blocks,
         signaturesOf(walk),
       ],
@@ -108,6 +119,7 @@ export function moveOutPaper(walk: Walk & { movedOutOn: string }): Paper {
         kind: 'text',
         text: `This is what the home looked like when Tenant moved in, and when Tenant moved out. ${NOT_ABOUT_MONEY}`,
       },
+      ...added,
       ...rooms.flatMap((room): Block[] => [{ kind: 'heading', text: room.room }, beforeAndAfter(room)]),
       signaturesOf(walk),
     ],
@@ -121,3 +133,14 @@ const photosOf = (block: Block): PaperPhoto[] => {
 
 export const photosIn = ({ blocks }: Paper): string[] =>
   blocks.flatMap((block) => photosOf(block).map(({ id }) => id));
+
+/** How many are from the first day or from the last one, whichever has more. */
+export const mostOnOneDay = ({ blocks }: Paper): number =>
+  Math.max(
+    ...[0, 1].map((day) =>
+      blocks.reduce((sum, block) => {
+        if (block.kind === 'sides') return sum + (block.sides[day]?.photos.length ?? 0);
+        return block.kind === 'photos' ? sum + block.photos.length : sum;
+      }, 0),
+    ),
+  );

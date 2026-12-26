@@ -2,7 +2,8 @@ import { FileContent, isKept, printOf, smallOf } from './files.ts';
 
 /** For a page full of photos, and for a PDF, which can only hold a JPEG or a PNG. */
 const SMALL = { side: 640, format: 'image/webp', quality: 80 } as const;
-const PRINT = { side: 1000, format: 'image/jpeg', quality: 72 } as const;
+/** Two of these go side by side on a page, so that is still about 245 dots an inch. */
+const PRINT = { side: 800, format: 'image/jpeg', quality: 72 } as const;
 
 type SmallPhotoEnv = Pick<Env, 'FILES' | 'IMAGES' | 'DB'>;
 

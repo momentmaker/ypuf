@@ -120,7 +120,7 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
    - **One paper instead of one link for several.** Saying yes to pets in the lease puts the pet agreement into it, like the flood notice and the lead page. One email, one thing to read, one signature on every line, one PDF. The pet agreement stays a paper of its own for a pet that comes later.
    - **A "Moving in" list on the lease**, for the owner only: lease signed, lead booklet handed over (homes from before 1978, or when nobody knows), deposit, first rent, locks, smoke alarms, walk-through, keys. It leaves out what this tenant doesn't need, and ticks off what ypuf knows. Everything can be ticked by hand, too, because some of it happens on paper (`check_move_in`). It shows from the day the lease is typed in until 30 days after it starts, and never for a renewal or a tenant who lived there before ypuf.
    - **The walk-through, signed.** The notes and photos of each room go out as one page (`send_walk_through`). The tenant looks, writes down what's missing if anything is, and signs. Then the owner, with one signature for all landlords. Everyone gets the PDF with the photos in it.
-   - **Photos on a paper** are the same files as on the lease page. Each is made smaller once for the PDF (`print/<id>`, 1,000 pixels). Up to 80 fit. A photo that can't be opened stops the paper from going out. One that the owner deletes in the meantime stays stored until the paper is over, so the signed PDF has all of them.
+   - **Photos on a paper** are the same files as on the lease page. Each is made smaller once for the PDF (`print/<id>`, 800 pixels). Up to 80 fit. A photo that can't be opened stops the paper from going out. One that the owner deletes in the meantime stays stored until the paper is over, so the signed PDF has all of them.
    - What was handed over ("2 keys and 1 garage remote") stays on the lease after the list is gone, and goes along with a renewal, for the day it comes back.
    - What the tenant added stands under their name, and whoever signs after them sees it.
    - Not now: a guarantor who signs on a screen, and photos that a tenant adds.
@@ -190,12 +190,14 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
 - The page speaks the tenant's language. The paper itself stays in English, so that there is only one version.
 
-**The walk-through on the way out** (slice 3, the other half). Built 2026-12-26, not live yet. No migration.
+**The walk-through on the way out** (slice 3, the other half). Built 2026-12-26, not live yet. `0042_new_address.sql`.
 
 - `send_walk_through` with `moment: out`, once the move-out is on the lease. The paper (`moveOutPaper`, kept as `walk_out`) has the rooms with something from the last day, each next to the first day. When nobody looked at the rooms on the first day, it only has the last one.
 - **It says nothing about who pays**, in the paper and in the email, so signing it isn't a trap. What a tenant sees differently stands under their name, and the landlord signs after that.
-- **Where the deposit goes.** Property Code 92.107: nobody has to send a deposit back before the tenant gives a new address in writing. So the signing page asks for it, when there is a deposit and nobody knows the address yet. It goes on the paper under their name, and on the lease unless the owner typed one in the meantime.
-- **After a renewal**, the photos and notes from the first day stay on the first lease, and every later one shows them (`TENANCY_OF`). Before this, the newest lease said that there were none. A change to such a note goes to the lease that it's on.
+- **Where the deposit goes.** Property Code 92.107: nobody has to send a deposit back before the tenant gives a new address in writing. So the signing page asks for it, when there is a deposit and nobody knows the address yet. It goes on the lease, unless the owner typed one in the meantime, and stands next to their name on the owner's page about that paper. It never goes on the paper itself, because the other tenants get that, and people who lived together don't always want each other to know.
+- **After a renewal**, the photos and notes from the first day stay on the first lease, and every later one shows them (`TENANCY_OF`). Before this, the newest lease said that there were none. A note can only be changed on its own lease.
+- What the tenants wrote when they signed on the way in stands on this paper, too. Without it, they would sign the opposite of what they said on the first day.
+- Up to 80 photos from each day. A photo in a PDF is 800 pixels wide now instead of 1,000, so that both days fit into an email.
 - The proof folder has it by itself for a deposit case. The rooms on both days come from one place now (`src/server/operations/rooms.ts`).
 
 **Reminders and the booklet** (slices 4 and 5). Live on both sites since 2026-12-26.

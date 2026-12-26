@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { moveInPaper, moveOutPaper, photosIn } from '../../shared/papers/walk.ts';
+import { mostOnOneDay, moveInPaper, moveOutPaper } from '../../shared/papers/walk.ts';
 import { MOMENTS } from '../../shared/records.ts';
 import { SIGNING_LIFETIME_DAYS, signersOf } from '../../shared/signing.ts';
 import type { ClusterContext } from '../context.ts';
@@ -14,7 +14,7 @@ import { sendOut, withEmails } from './sending.ts';
 import { emails, requireSigning } from './signing.ts';
 import { clusterOf } from './sql.ts';
 
-/** Enough for a big house. More would make a PDF that some email programs refuse. */
+/** From one day. Enough for a big house, and both days together still fit into an email. */
 const MOST_PHOTOS = 80;
 
 const input = z.strictObject({
@@ -52,9 +52,19 @@ export async function writeWalk(
   }
   // What the rooms looked like on the first day can be on the lease that this one renews.
   const tenancy = await tenancyOf(ctx, leaseId);
-  const [notes, photos] = await ctx.db.batch(
-    roomStatements(ctx.db, JSON.stringify(tenancy.map((one) => one.id))),
-  );
+  const leaseIds = JSON.stringify(tenancy.map((one) => one.id));
+  const [notes, photos, added] = await ctx.db.batch([
+    ...roomStatements(ctx.db, leaseIds),
+    // Also when the landlord never signed it, because the tenant said so on the first day.
+    ctx.db
+      .prepare(
+        `SELECT signer.name, signer.note FROM signers signer JOIN signings s ON s.id = signer.signing_id
+         WHERE s.lease_id IN (SELECT value FROM json_each(?)) AND s.paper = 'walk' AND s.status IN ('out', 'done')
+           AND signer.signed_at IS NOT NULL AND signer.note IS NOT NULL
+         ORDER BY s.created_at, signer.position`,
+      )
+      .bind(leaseIds),
+  ]);
   const rooms = roomsOf(notes?.results, photos?.results);
   if (!rooms.some((room) => room[moment].note !== null || room[moment].photos.length > 0)) {
     throw new AppError('invalid_input', 'Add a photo or a note of at least one room first.');
@@ -69,7 +79,13 @@ export async function writeWalk(
   };
   const { movedOutOn } = lease;
   const content =
-    moment === 'out' && movedOutOn !== null ? moveOutPaper({ ...walk, movedOutOn }) : moveInPaper(walk);
+    moment === 'out' && movedOutOn !== null
+      ? moveOutPaper({
+          ...walk,
+          movedOutOn,
+          added: (added?.results ?? []) as unknown as { name: string; note: string }[],
+        })
+      : moveInPaper(walk);
   const addresses = Object.fromEntries(
     tenants.map(({ name, email }) => {
       const other = Object.entries(typed).find(([typedName]) => sameName(typedName, name))?.[1];
@@ -90,10 +106,10 @@ export const walkThroughOperations = [
     access: 'approval',
     async change(ctx, asked) {
       const { lease, moment, content, emails: addresses } = await writeWalk(ctx, asked);
-      if (photosIn(content).length > MOST_PHOTOS) {
+      if (mostOnOneDay(content) > MOST_PHOTOS) {
         throw new AppError(
           'invalid_input',
-          `Up to ${MOST_PHOTOS} photos fit on one paper. Delete the ones that show the same thing.`,
+          `Up to ${MOST_PHOTOS} photos from one day fit on one paper. Delete the ones that show the same thing.`,
         );
       }
       const signers = withEmails(signersOf(content), addresses);

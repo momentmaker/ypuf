@@ -134,6 +134,7 @@ interface SignerRow {
   askedAt: string | null;
   remindedAt: string | null;
   reminderHash: string | null;
+  newAddress: string | null;
 }
 
 export const SELECT_SIGNING = `
@@ -153,7 +154,8 @@ export const SELECT_SIGNING = `
 export const SELECT_SIGNER = `
   SELECT id, signing_id AS signingId, role, name, email, token_hash AS tokenHash, signed_at AS signedAt,
          typed_name AS typedName, strokes_json AS strokesJson, ip, browser, declined_at AS declinedAt, reason, note,
-         is_copy_due AS isCopyDue, asked_at AS askedAt, reminded_at AS remindedAt, reminder_hash AS reminderHash
+         is_copy_due AS isCopyDue, asked_at AS askedAt, reminded_at AS remindedAt, reminder_hash AS reminderHash,
+         new_address AS newAddress
   FROM signers`;
 
 export interface Loaded {
@@ -174,6 +176,7 @@ const present = ({
   isCopyDue,
   askedAt,
   remindedAt,
+  newAddress,
 }: SignerRow): Signer => ({
   id,
   name,
@@ -187,6 +190,7 @@ const present = ({
   isCopyDue: isCopyDue === 1,
   askedAt,
   remindedAt,
+  newAddress,
 });
 
 const placeOf = ({ street, nickname, unit }: SigningRow): string =>
@@ -361,14 +365,14 @@ const tooLate = () =>
 export function signStatement(
   { db, now }: Pick<Base, 'db' | 'now'>,
   signerId: string,
-  { name, strokes: drawn, consentVersion, note }: Signature,
+  { name, strokes: drawn, consentVersion, note, newAddress }: Signature,
   { ip, browser }: Origin,
 ): D1PreparedStatement {
   const at = now.toISOString();
   return db
     .prepare(
       `UPDATE signers SET signed_at = ?1, typed_name = ?2, strokes_json = ?3, consent_version = ?4, ip = ?5, browser = ?6,
-              note = ?8
+              note = ?8, new_address = ?9
        WHERE id = ?7 AND signed_at IS NULL AND declined_at IS NULL
          AND EXISTS (SELECT 1 FROM signings s WHERE s.id = signing_id AND s.status = 'out' AND s.expires_at > ?1)
          AND (role = 'Tenant' OR NOT EXISTS (
@@ -384,6 +388,7 @@ export function signStatement(
       browser,
       signerId,
       note || null,
+      newAddress ?? null,
     );
 }
 
@@ -417,16 +422,13 @@ export async function signByLink(
   if ((note && walk === null) || (newAddress && walk !== 'out')) {
     throw new AppError('invalid_input', 'Nothing can be added to this paper. Say no to it, and why.');
   }
-  const added = [note, newAddress && `New address, for the deposit: ${newAddress}`]
-    .filter(Boolean)
-    .join('\n');
   if (bookletOf(signing, me) !== null && !parsed.data.hasOpenedBooklet) {
     throw new AppError('invalid_input', 'Open the booklet about lead first. It’s right above your name.');
   }
-  await requireDrawable(base, `${name} ${added}`);
+  await requireDrawable(base, `${name} ${note ?? ''}`);
   const change = {
     statements: [
-      signStatement(base, me.id, { ...parsed.data, note: added }, origin),
+      signStatement(base, me.id, parsed.data, origin),
       ...(newAddress ? [addressStatement(base, signing, me.id, newAddress)] : []),
     ] as [D1PreparedStatement, ...D1PreparedStatement[]],
     refused: tooLate(),

@@ -508,6 +508,7 @@ export const TABLES: Record<TableName, Table> = {
       asked_at: maybeMoment,
       reminded_at: maybeMoment,
       reminder_hash: maybeText,
+      new_address: maybeText,
     }),
     partOf: { signing_id: 'signings' },
     // Nobody's link comes back.

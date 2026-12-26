@@ -10,6 +10,7 @@ import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
+import { notesAbout } from '../rooms.ts';
 import { signingWords } from '../signing.ts';
 import { DeleteFile } from '../ui/DeleteFile.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -145,17 +146,14 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
   const { id: leaseId, clusterId, condition } = lease;
   const today = localDate(new Date());
   const isHere = (one: { room: string; moment: Moment }) => one.room === room && one.moment === moment;
-  const kept = condition.notes.filter(isHere);
-  // Before they renewed, the notes went to the earlier lease, and a change belongs there, too.
-  const mine = kept.find((one) => one.leaseId === leaseId) ?? kept[0];
-  const saved = mine?.note ?? '';
+  const { own: saved, earlier } = notesAbout({ notes: condition.notes, leaseId, room, moment });
   const photos = condition.photos.filter(isHere);
   const [note, setNote] = useState(saved);
   const [openId, setOpenId] = useState<string | null>(null);
   const add = useUploads(() => ({ clusterId, leaseId, moment, room, kind: 'photo' }));
   const save = useAction(() =>
     op('note_condition', {
-      leaseId: mine?.leaseId ?? leaseId,
+      leaseId,
       moment,
       room,
       note: note.trim() === '' ? null : note,
@@ -190,6 +188,9 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
           onClose={() => setOpenId(null)}
         />
       )}
+      {earlier.map((words) => (
+        <p key={words}>{words}</p>
+      ))}
       {canWrite ? (
         <>
           <textarea

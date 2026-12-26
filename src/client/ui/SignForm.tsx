@@ -84,7 +84,7 @@ export function SignForm(props: SignFormProps) {
       {asksAddress && (
         <Field
           label={t`Where should your deposit go?`}
-          hint={t`Your new address. If you don’t have one yet, leave it empty and send it later.`}
+          hint={t`Your new address. Only your landlord sees it. If you don’t have one yet, leave it empty.`}
         >
           {(ids) => (
             <input

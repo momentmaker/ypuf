@@ -60,6 +60,8 @@ export interface Signer {
   /** When their link last went out. Null when they have none. */
   askedAt: string | null;
   remindedAt: string | null;
+  /** Where this tenant wants the deposit. Only for the landlord, and never for the other tenants. */
+  newAddress: string | null;
 }
 
 export interface Signing {
