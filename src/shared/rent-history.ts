@@ -92,6 +92,16 @@ export function rentHistory(leases: readonly LeaseBooks[], today: string): RentH
   };
 }
 
+/** Whether rent was open on the morning of that day, before anything that they paid on it. */
+export function owedRentOn(leases: readonly LeaseBooks[], day: string): boolean {
+  const due = leases.reduce((sum, { terms }) => sum + rentDays(terms, day).length * terms.rentCents, 0);
+  const paid = leases
+    .flatMap(({ entries }) => entries.filter(isMoneyIn))
+    .filter(({ on }) => on < day)
+    .reduce((sum, { cents }) => sum + cents, 0);
+  return due > paid;
+}
+
 /** Rule 510.6(a)(11) wants to know whether they were late before the month in which they got the notice. */
 export const lateBefore = ({ late }: Pick<RentHistory, 'late'>, givenOn: string): LateRent[] =>
   late.filter(({ dueOn }) => dueOn < `${givenOn.slice(0, 7)}-01`);

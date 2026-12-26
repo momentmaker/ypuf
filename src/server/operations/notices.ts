@@ -84,7 +84,10 @@ async function requireFiles(ctx: ClusterContext, leaseId: string, fileIds: strin
 }
 
 /** What nobody may guess afterwards, because a judge compares it with the paper itself. */
-const HAS_TO_SAY: Record<WrittenNotice, string[]> = { pay_or_vacate: ['owed', 'days'], vacate: ['days'] };
+const HAS_TO_SAY: Record<WrittenNotice, string[]> = {
+  pay_or_vacate: ['owed', 'since', 'payHow', 'receivedOn', 'days', 'contact'],
+  vacate: ['why', 'what', 'receivedOn', 'days', 'contact'],
+};
 
 interface Written {
   paper: Paper;
@@ -108,7 +111,7 @@ async function written(
   if (missing.length > 0) {
     throw new AppError(
       'invalid_input',
-      `Send what the paper says, also when ypuf filled it in by itself. Missing: ${missing.join(', ')}.`,
+      `Send what the paper says, also when ypuf filled it in by itself, and nothing for what it leaves open. Missing: ${missing.join(', ')}.`,
     );
   }
   const facts = await factsAbout(ctx, kind, { leaseId }, givenOn);

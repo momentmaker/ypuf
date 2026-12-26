@@ -1,5 +1,6 @@
-import { isSettled, type Notice } from '../../shared/notices.ts';
+import type { Notice } from '../../shared/notices.ts';
 import type { Paper } from '../../shared/papers/paper.ts';
+import { type LeaseBooks, owedRentOn, rentHistory } from '../../shared/rent-history.ts';
 
 export type NoticeRow = Omit<Notice, 'paper' | 'files' | 'isOver'> & {
   paperJson: string | null;
@@ -22,18 +23,28 @@ export const SELECT_NOTICE = `
          ${WAS_RENEWED} AS wasRenewed
   FROM notices n`;
 
-/** Whether it still counts, given the oldest rent that is open over all of their leases. */
-export const isNoticeOver = (
-  notice: Pick<NoticeRow, 'kind' | 'givenOn' | 'wasRenewed'>,
-  unpaidSince: string | null,
-): boolean => notice.wasRenewed === 1 || isSettled(notice, unpaidSince);
+/**
+ * Whether it still counts on that day, by the books of all leases with these tenants. One to pay rent is over once they
+ * paid what was open then, also when more is open by now. ypuf can't tell when it was about something else, such as a
+ * part of a month that the owner added as a charge.
+ */
+export function isNoticeOver(
+  { kind, givenOn, wasRenewed }: Pick<NoticeRow, 'kind' | 'givenOn' | 'wasRenewed'>,
+  books: readonly LeaseBooks[],
+  day: string,
+): boolean {
+  if (wasRenewed === 1) return true;
+  if (kind !== 'pay_or_vacate' || !owedRentOn(books, givenOn)) return false;
+  const { unpaidSince } = rentHistory(books, day);
+  return unpaidSince === null || unpaidSince > givenOn;
+}
 
-export function presentNotice(row: NoticeRow, unpaidSince: string | null): Notice {
+export function presentNotice(row: NoticeRow, books: readonly LeaseBooks[], day: string): Notice {
   const { paperJson, filesJson, openDays: _openDays, wasRenewed: _wasRenewed, ...rest } = row;
   return {
     ...rest,
     paper: paperJson === null ? null : (JSON.parse(paperJson) as Paper),
     files: JSON.parse(filesJson) as Notice['files'],
-    isOver: isNoticeOver(row, unpaidSince),
+    isOver: isNoticeOver(row, books, day),
   };
 }

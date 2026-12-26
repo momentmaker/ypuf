@@ -108,7 +108,7 @@ export const leaseNow = ({
 export const isInTexas = ({ state }: Pick<Proof, 'state'>): boolean => state === 'TX';
 
 export function proofGaps(proof: Proof, about: ProofCase): ProofGap[] {
-  const { files, notices, history, rooms, deposit, movedOutOn, today, hasOwners } = proof;
+  const { files, notices, history, charges, rooms, deposit, movedOutOn, today, hasOwners } = proof;
   const inTexas = isInTexas(proof);
   const notice = noticeFor(proof, about);
   const gaps: [boolean, ProofGap['part'], string][] = [
@@ -169,7 +169,12 @@ export function proofGaps(proof: Proof, about: ProofCase): ProofGap[] {
   }
   if (about === 'rent') {
     gaps.push(
-      [history.unpaidCents === 0, 'rent', t`No rent is open in your books.`],
+      [history.unpaidCents === 0 && charges.length === 0, 'rent', t`No rent is open in your books.`],
+      [
+        history.unpaidCents === 0 && charges.length > 0,
+        'rent',
+        t`No rent is open in your books. A charge doesn’t count as rent here, not even one for a part of a month.`,
+      ],
       [
         inTexas && history.unpaidCents > MOST_RENT_CENTS,
         'rent',

@@ -36,13 +36,17 @@ async function setUp(lease: Record<string, unknown> = {}) {
   return { sam, call, clusterId, propertyId, leaseId: leaseId as string, pay, add, give, proofOf, gapsOf };
 }
 
+/** Everything on the paper, with nothing for what it leaves open. */
+const TO_PAY = { owed: '1850.00', since: '', payHow: '', receivedOn: '', days: '3', contact: '' };
+const TO_LEAVE = { why: '', what: '', receivedOn: '', days: '3', contact: '' };
+
 describe('a notice that they got', () => {
   it('keeps every word, and says when their time is over', async () => {
     // #given
     const { call, leaseId, give } = await setUp();
     // #when
     const { leaveBy } = await give({
-      answers: { owed: '1850.00', receivedOn: '2026-12-15', days: '3', payHow: 'check' },
+      answers: { ...TO_PAY, receivedOn: '2026-12-15', payHow: 'check' },
       givenAt: '16:30',
       details: 'To Dana at the door',
       givenBy: 'Sam',
@@ -104,7 +108,7 @@ describe('a notice that they got', () => {
     // #given
     const { call, leaseId, give, pay } = await setUp();
     await pay('2026-10-01', '3700.00');
-    await give({ answers: { owed: '1850.00', receivedOn: '2026-12-15', days: '3' } });
+    await give({ answers: { ...TO_PAY, receivedOn: '2026-12-15' } });
     const kinds = async () =>
       (await call('get_lease', { leaseId, today: TODAY })).deadlines.map(
         ({ kind }: { kind: string }) => kind,
@@ -119,7 +123,7 @@ describe('a notice that they got', () => {
   it('that they paid doesn’t come back with the next month’s rent', async () => {
     // #given
     const { call, leaseId, give, pay } = await setUp({ countFrom: '2026-12-01', graceDays: 3 });
-    await give({ givenOn: '2026-12-05', answers: { owed: '1850.00', days: '3' } });
+    await give({ givenOn: '2026-12-05', answers: TO_PAY });
     await pay('2026-12-07');
     // #when
     const { deadlines } = await call('get_lease', { leaseId, today: '2027-01-02' });
@@ -132,7 +136,7 @@ describe('a notice that they got', () => {
     const lease = { endsOn: '2026-12-31' };
     const next = { startsOn: '2027-01-01', endsOn: '2027-12-31' };
     const [after, before] = [await setUp(lease), await setUp(lease)];
-    const notice = { kind: 'vacate', answers: { days: '3' } };
+    const notice = { kind: 'vacate', answers: TO_LEAVE };
     const showsNotice = async ({ call, leaseId }: typeof after) =>
       JSON.stringify((await call('get_lease', { leaseId, today: TODAY })).deadlines).includes('"notice"');
     // #when
@@ -154,16 +158,63 @@ describe('a notice that they got', () => {
     const { give } = await setUp();
     const { leaveBy } = await give({
       givenOn: '2026-12-01',
-      answers: { owed: '1850.00', receivedOn: '', days: '30' },
+      answers: { ...TO_PAY, days: '30' },
     });
     expect(leaveBy).toBe('2026-12-31');
   });
 
-  it('needs the amount and the days that are on the paper, and never guesses them', async () => {
+  it('needs everything that is on the paper, and never guesses it', async () => {
     const { give } = await setUp();
-    expect(await errorMessage(give({ answers: { receivedOn: '2026-12-15' } }))).toMatch(
-      /Missing: owed, days/,
-    );
+    const { owed: _owed, receivedOn: _receivedOn, ...others } = TO_PAY;
+    expect(await errorMessage(give({ answers: others }))).toMatch(/Missing: owed, receivedOn/);
+  });
+
+  it('stops waiting once they left, also when that is noted on the renewal', async () => {
+    // #given
+    const { sam, call, leaseId } = await setUp({ endsOn: '2026-12-31' });
+    const { id: newer } = await call('renew_lease', {
+      leaseId,
+      startsOn: '2027-01-01',
+      endsOn: '2027-12-31',
+    });
+    const later = asPerson(sam, { now: new Date(NOW.getTime() + 60_000) });
+    const given = { kind: 'vacate', givenOn: '2026-12-15', how: 'hand', answers: TO_LEAVE };
+    await later('record_notice', { leaseId, ...given });
+    // #when
+    await later('end_lease', { leaseId: newer, movedOutOn: '2026-12-20' });
+    // #then
+    const { deadlines } = await call('get_lease', { leaseId, today: TODAY });
+    expect(deadlines.map(({ kind }: { kind: string }) => kind)).not.toContain('notice');
+  });
+
+  it('still counts when it’s about a part of a month that was added as a charge', async () => {
+    // #given
+    const { call, leaseId, give } = await setUp({ countFrom: '2027-01-01' });
+    await call('add_charge', {
+      leaseId,
+      kind: 'charge',
+      on: '2026-12-15',
+      amount: '900.00',
+      note: 'Half of December',
+    });
+    // #when
+    await give({ givenOn: '2026-12-20', answers: { ...TO_PAY, owed: '900.00' } });
+    // #then
+    const { deadlines, notices } = await call('get_lease', { leaseId, today: TODAY });
+    expect([notices[0].isOver, deadlines.map(({ kind }: { kind: string }) => kind)]).toEqual([
+      false,
+      ['notice'],
+    ]);
+  });
+
+  it('is over when they pay on the very day that they got it', async () => {
+    // #given
+    const { call, leaseId, give, pay } = await setUp({ countFrom: '2026-12-01' });
+    await give({ givenOn: '2026-12-05', answers: TO_PAY });
+    // #when
+    await pay('2026-12-05');
+    // #then
+    expect((await call('get_lease', { leaseId, today: TODAY })).notices[0].isOver).toBe(true);
   });
 
   it('keeps a photo that is in the trash while somebody fixes the time', async () => {
@@ -198,8 +249,8 @@ describe('a notice that they got', () => {
   it('still shows an earlier one when they only did what the last one asked for', async () => {
     // #given
     const { call, leaseId, give, pay } = await setUp({ countFrom: '2026-12-01' });
-    await give({ kind: 'vacate', givenOn: '2026-12-14', answers: { days: '10' } });
-    await give({ givenOn: '2026-12-15', answers: { owed: '1850.00', days: '3' } });
+    await give({ kind: 'vacate', givenOn: '2026-12-14', answers: { ...TO_LEAVE, days: '10' } });
+    await give({ givenOn: '2026-12-15', answers: TO_PAY });
     // #when
     await pay('2026-12-16');
     // #then
@@ -216,8 +267,7 @@ describe('a notice that they got', () => {
       endsOn: '2027-11-30',
     });
     // #when
-    const answers = { owed: '1850.00', days: '3' };
-    const given = { kind: 'pay_or_vacate', givenOn: '2026-12-21', how: 'hand', answers };
+    const given = { kind: 'pay_or_vacate', givenOn: '2026-12-21', how: 'hand', answers: TO_PAY };
     await call('record_payment', { leaseId: newer, paidOn: '2026-12-01', amount: '1850.00' });
     await call('record_notice', { leaseId: newer, ...given });
     // #then
@@ -231,9 +281,8 @@ describe('a notice that they got', () => {
   it('counts anew when the owner fixes the day, if the paper left it open', async () => {
     // #given
     const { call, leaseId, give } = await setUp();
-    const answers = { owed: '1850.00', days: '3' };
     const lastDay = async (receivedOn: string) => {
-      const { id: noticeId } = await give({ givenOn: '2026-12-01', answers: { ...answers, receivedOn } });
+      const { id: noticeId } = await give({ givenOn: '2026-12-01', answers: { ...TO_PAY, receivedOn } });
       await call('update_notice', { noticeId, givenOn: '2026-12-08' });
       const { notices } = await call('get_lease', { leaseId, today: TODAY });
       return notices.find(({ id }: { id: string }) => id === noticeId).leaveBy;
@@ -246,7 +295,7 @@ describe('a notice that they got', () => {
     // #given
     const { call, leaseId, give } = await setUp();
     const { id: theirs } = await give({ kind: 'other', title: 'Leter', leaveBy: '2026-12-02' });
-    const { id: ours } = await give({ answers: { owed: '1850.00', days: '3' } });
+    const { id: ours } = await give({ answers: TO_PAY });
     // #when
     await call('update_notice', { noticeId: theirs, title: 'Letter', leaveBy: '2026-12-20' });
     const refused = await errorCode(call('update_notice', { noticeId: ours, leaveBy: '2026-12-31' }));
@@ -261,7 +310,7 @@ describe('a notice that they got', () => {
 
   it('isn’t kept with a blank where ypuf couldn’t read the answer', async () => {
     const { give } = await setUp();
-    const attempt = give({ answers: { owed: '1850 dollars', days: '3' } });
+    const attempt = give({ answers: { ...TO_PAY, owed: '1850 dollars' } });
     expect(await errorMessage(attempt)).toMatch(/can’t read “1850 dollars”/);
   });
 
@@ -382,6 +431,21 @@ describe('the records for a judge', () => {
     ]);
   });
 
+  it('have every note about a room, also one from a renewal', async () => {
+    // #given
+    const { call, leaseId, proofOf } = await setUp({ endsOn: '2026-11-30' });
+    const { id: newer } = await call('renew_lease', {
+      leaseId,
+      startsOn: '2026-12-01',
+      endsOn: '2027-11-30',
+    });
+    const kitchen = { moment: 'in', room: 'Kitchen' };
+    await call('note_condition', { ...kitchen, leaseId, note: 'Clean' });
+    await call('note_condition', { ...kitchen, leaseId: newer, note: 'New counters' });
+    // #then
+    expect((await proofOf('deposit')).proof.rooms[0]?.in.note).toBe('Clean\nNew counters');
+  });
+
   it('don’t have repairs from before they moved in', async () => {
     const { call, propertyId, proofOf } = await setUp({ startsOn: '2026-12-25', countFrom: '2026-12-25' });
     await call('create_repair', { propertyId, title: 'Old leak' });
@@ -402,7 +466,7 @@ describe('what is missing', () => {
     await call('set_property_owners', { propertyId, owners: [{ ownerId, percent: 100 }] });
     await add('document', 'Lease.pdf');
     const fileIds = [await add('photo', 'At the door.jpg')];
-    await give({ answers: { owed: '5550.00', receivedOn: '2026-12-15', days: '3' }, fileIds });
+    await give({ answers: { ...TO_PAY, owed: '5550.00', receivedOn: '2026-12-15' }, fileIds });
     // #then
     expect(await gapsOf()).toBe('');
   });
@@ -469,8 +533,8 @@ describe('what is missing', () => {
     const { sam, call, leaseId, proofOf } = await setUp({ endsOn: '2026-11-30' });
     const { id: newer } = await call('renew_lease', {
       leaseId,
-      startsOn: '2027-01-01',
-      endsOn: '2027-12-31',
+      startsOn: '2026-12-01',
+      endsOn: '2027-11-30',
     });
     const later = asPerson(sam, { now: new Date(NOW.getTime() + 60_000) });
     await later('record_notice', { leaseId, kind: 'vacate', givenOn: '2026-12-15', how: 'hand' });
@@ -485,6 +549,12 @@ describe('what is missing', () => {
     const { give, gapsOf } = await setUp();
     await give({ kind: 'other', title: 'From my lawyer' });
     expect(await gapsOf()).toMatch(/doesn’t know how many days/);
+  });
+
+  it('says that a charge isn’t rent when that is all they owe', async () => {
+    const { call, leaseId, gapsOf } = await setUp({ countFrom: '2027-01-01' });
+    await call('add_charge', { leaseId, kind: 'charge', on: '2026-12-15', amount: '900.00', note: 'Half' });
+    expect(await gapsOf()).toMatch(/A charge doesn’t count as rent here/);
   });
 
   it('says whose name goes on it when nobody is on record as the owner', async () => {

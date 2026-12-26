@@ -74,7 +74,12 @@ const photoOf = ({ id: photoId, takenOn, createdAt }: PhotoRow): PaperPhoto => (
 
 function roomsOf(notes: ConditionNote[], photos: PhotoRow[]): ProofRoom[] {
   const at = (room: string, moment: Moment) => ({
-    note: notes.find((one) => one.room === room && one.moment === moment)?.note ?? null,
+    // A renewal can have its own note about the same room.
+    note:
+      notes
+        .filter((one) => one.room === room && one.moment === moment)
+        .map(({ note }) => note)
+        .join('\n') || null,
     photos: photos.filter((one) => one.room === room && one.moment === moment).map(photoOf),
   });
   return [...new Set([...notes, ...photos].map(({ room }) => room))].map((room) => ({
@@ -135,13 +140,11 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
       .bind(lease.propertyId, lease.unitId, first.startsOn, lease.movedOutOn),
   ]);
   const booked = (entries?.results ?? []) as EntryRow[];
-  const history = rentHistory(
-    tenancy.map((one) => ({
-      terms: termsOf(one),
-      entries: booked.filter((entry) => entry.leaseId === one.id),
-    })),
-    today,
-  );
+  const books = tenancy.map((one) => ({
+    terms: termsOf(one),
+    entries: booked.filter((entry) => entry.leaseId === one.id),
+  }));
+  const history = rentHistory(books, today);
   return {
     leaseId: lease.id,
     clusterId: ctx.clusterId,
@@ -164,9 +167,7 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
     charges: booked.flatMap(({ kind, on, cents, note }) =>
       kind === 'late_fee' || kind === 'charge' ? [{ on, what: kind, amount: fromCents(cents), note }] : [],
     ),
-    notices: ((notices?.results ?? []) as NoticeRow[]).map((notice) =>
-      presentNotice(notice, history.unpaidSince),
-    ),
+    notices: ((notices?.results ?? []) as NoticeRow[]).map((notice) => presentNotice(notice, books, today)),
     messages: ((messages?.results ?? []) as MessageRow[]).map(presentMessage),
     rooms: roomsOf((notes?.results ?? []) as ConditionNote[], (photos?.results ?? []) as PhotoRow[]),
     deposit:

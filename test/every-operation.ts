@@ -409,7 +409,7 @@ export const CLUSTER_RULES: Record<string, Rule> = {
       kind: 'vacate',
       givenOn: '2026-12-20',
       how: 'hand',
-      answers: { days: '3' },
+      answers: { why: 'ended', what: '', receivedOn: '2026-12-20', days: '3', contact: '' },
     }),
   },
   update_notice: { role: 'manager', input: (f) => ({ noticeId: f.noticeId, details: 'To Dana' }) },

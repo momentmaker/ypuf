@@ -176,7 +176,12 @@ function usualFiles({ files }: Proof, about: ProofCase): string[] {
 
 function Folder({ proof, about, onMaking }: PartProps & { onMaking: (isMaking: boolean) => void }) {
   const [parts, setParts] = useState<ReadonlySet<ProofPart>>(() => new Set(USUAL_PARTS[about]));
-  const [fileIds, setFileIds] = useState<ReadonlySet<string>>(() => new Set(usualFiles(proof, about)));
+  // Only what the owner changed, because a file that they just added can show up a moment later.
+  const [changed, setChanged] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const usual = usualFiles(proof, about);
+  const fileIds = new Set(
+    proof.files.map(({ id }) => id).filter((id) => changed.get(id) ?? usual.includes(id)),
+  );
   const [step, setStep] = useState(0);
   const [made, setMade] = useState<Omit<MadeProof, 'bytes'> | null>(null);
   const isOpen = useRef(false);
@@ -206,8 +211,8 @@ function Folder({ proof, about, onMaking }: PartProps & { onMaking: (isMaking: b
     },
     async () => {},
   );
-  const toggled = <Item,>(all: ReadonlySet<Item>, one: Item): ReadonlySet<Item> =>
-    all.has(one) ? new Set([...all].filter((other) => other !== one)) : new Set([...all, one]);
+  const togglePart = (part: ProofPart) =>
+    setParts(parts.has(part) ? new Set([...parts].filter((one) => one !== part)) : new Set([...parts, part]));
   const pick = (
     key: string,
     isPicked: boolean,
@@ -235,13 +240,18 @@ function Folder({ proof, about, onMaking }: PartProps & { onMaking: (isMaking: b
     <Section title={t`What goes in`}>
       <ul className="rows">
         {proof.files.map(({ id, name }) =>
-          pick(id, fileIds.has(id), () => setFileIds(toggled(fileIds, id)), name, null),
+          pick(
+            id,
+            fileIds.has(id),
+            () => setChanged(new Map([...changed, [id, !fileIds.has(id)]])),
+            name,
+            null,
+          ),
         )}
         {PROOF_PARTS.filter((part) => part !== 'lease').map((part) => {
           const words = inPart(part, proof);
           return (
-            words !== null &&
-            pick(part, parts.has(part), () => setParts(toggled(parts, part)), PART_TITLES[part], words)
+            words !== null && pick(part, parts.has(part), () => togglePart(part), PART_TITLES[part], words)
           );
         })}
       </ul>

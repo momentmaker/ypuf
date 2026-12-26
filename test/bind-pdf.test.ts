@@ -1,4 +1,4 @@
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import {
   bindPdf,
@@ -8,6 +8,7 @@ import {
   picturesPdf,
   readyToBind,
 } from '../src/shared/papers/bind.ts';
+import { PdfProblem } from '../src/shared/papers/own-pdf.ts';
 import type { Paper } from '../src/shared/papers/paper.ts';
 import { paperPdf } from '../src/shared/papers/pdf.ts';
 import { drawnIn, FONTS, ownLease, writingsIn } from './own-pdfs.ts';
@@ -121,6 +122,14 @@ describe('a PDF that goes into another', () => {
     expect(pdf.getForm().getFields()).toEqual([]);
     expect(await writingsIn(ready)).toBeGreaterThan(await writingsIn(await ownLease()));
     expect(await drawnIn(bytes)).toContain('Do');
+  });
+});
+
+describe('a PDF with a page that doesn’t say how big it is', () => {
+  it('is refused before it can stop all the others', async () => {
+    const pdf = await PDFDocument.load(await ownLease());
+    pdf.getPage(0).node.delete(PDFName.of('MediaBox'));
+    await expect(readyToBind(await pdf.save(), FONTS)).rejects.toThrow(PdfProblem);
   });
 });
 

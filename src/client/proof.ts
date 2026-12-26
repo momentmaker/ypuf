@@ -62,6 +62,8 @@ async function pagesAsPictures(bytes: Uint8Array): Promise<Uint8Array | null> {
     // One after the other, because a phone has little memory.
     for (const page of pdf.pages) pages.push(await bytesOf(await page.toJpeg(PAGE.longest, PAGE.mostBytes)));
     return await picturesPdf(pages);
+  } catch {
+    return null;
   } finally {
     pdf.close();
   }

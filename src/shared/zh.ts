@@ -3627,6 +3627,8 @@ export const zh: Dictionary = {
       '上一份通知已经作废，因为之后他们付清了，或者你续了租约。这次需要一份新的通知。',
     'ypuf doesn’t know how many days the notice gives them. Look at the paper before you file.':
       'ypuf 不知道通知给了他们几天。起诉之前请看一下那份通知。',
+    'No rent is open in your books. A charge doesn’t count as rent here, not even one for a part of a month.':
+      '你的账本上没有欠租。另加的费用在这里不算房租，不足一个月的房租也不算。',
   },
   fromServer: {
     'One of your papers needs this PDF. Delete the paper instead.':
@@ -4607,8 +4609,8 @@ export const zh: Dictionary = {
       '没有他们搬走那天的照片。扣押金的理由要由你来证明。',
     'Notice to pay rent or vacate': '付租或搬离通知',
     'Notice to vacate': '搬离通知',
-    'Send what the paper says, also when ypuf filled it in by itself. Missing: {0}.':
-      '请按通知上写的内容填写，包括 ypuf 自动填好的部分。缺少：{0}。',
+    'Send what the paper says, also when ypuf filled it in by itself, and nothing for what it leaves open. Missing: {0}.':
+      '请按通知上写的内容填写，包括 ypuf 自动填好的部分；通知上留空的就填空白。缺少：{0}。',
     'Nobody is on record as the owner, so the PDF says that {0} is the landlord. If that’s wrong, add the owner first.':
       '没有登记业主，所以 PDF 上的房东写的是 {0}。如果不对，请先添加业主。',
     'The last notice is over, because they paid or you renewed the lease after it. This calls for a new one.':
@@ -4618,5 +4620,8 @@ export const zh: Dictionary = {
     'What ypuf wrote stays the way they got it.': 'ypuf 写的内容会保持他们收到时的样子。',
     'ypuf can’t read “{0}” under {1}, so it isn’t on the paper.':
       'ypuf 看不懂“{1*}”里填的“{0}”，所以没有写到文件上。',
+    'No rent is open in your books. A charge doesn’t count as rent here, not even one for a part of a month.':
+      '你的账本上没有欠租。另加的费用在这里不算房租，不足一个月的房租也不算。',
+    'A page of this PDF doesn’t say how big it is.': '这份 PDF 有一页没有写明大小。',
   },
 };

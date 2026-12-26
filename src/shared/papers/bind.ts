@@ -2,7 +2,7 @@ import fontkit from '@cantoo/fontkit';
 import { PDFDocument, type PDFFont, type PDFPage, rgb } from '@cantoo/pdf-lib';
 import { PAGE_PARTS } from '../own-papers.ts';
 import type { PaperFonts } from './font-paths.ts';
-import { flatten, open, shownPart, spotOn } from './own-pdf.ts';
+import { flatten, open, PdfProblem, shownPart, spotOn } from './own-pdf.ts';
 import type { Paper, PdfPaper } from './paper.ts';
 import { embedFonts, type Fonts, LettersMissing, missingLetters, paperPdf } from './pdf.ts';
 
@@ -69,9 +69,19 @@ export async function drawPaper(
   }
 }
 
+function hasSize(page: PDFPage): boolean {
+  try {
+    const { width, height } = shownPart(page);
+    return width > 0 && height > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** An uploaded PDF, made ready to go into another one. Throws a PdfProblem when it can't. */
 export async function readyToBind(bytes: Uint8Array, files: PaperFonts): Promise<Uint8Array> {
   const pdf = await open(bytes);
+  if (!pdf.getPages().every(hasSize)) throw new PdfProblem('A page of this PDF doesn’t say how big it is.');
   pdf.registerFontkit(fontkit);
   flatten(pdf, await embedFonts(pdf, files));
   return pdf.save();

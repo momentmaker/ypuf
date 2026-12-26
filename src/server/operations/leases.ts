@@ -24,7 +24,7 @@ import {
   type Standing,
   standingOf,
 } from '../../shared/rent.ts';
-import { rentHistory } from '../../shared/rent-history.ts';
+import type { LeaseBooks } from '../../shared/rent-history.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import {
   type Deadline,
@@ -250,25 +250,25 @@ export function termsOf(row: TermsRow): RentTerms {
 export const standing = (row: LeaseRow, day: string): Standing =>
   standingOf(termsOf(row), JSON.parse(row.entriesJson) as LedgerEntry[], day);
 
-/** The oldest rent that is open over all leases with these tenants. Only known for one with a notice. */
-function unpaidSinceIn({ tenancyJson }: LeaseRow, day: string): string | null {
-  const leases = JSON.parse(tenancyJson ?? '[]') as (TermsRow & { entries: LedgerEntry[] })[];
-  const books = leases.map(({ entries, ...terms }) => ({
-    terms: termsOf(terms),
-    entries: entries.map((entry) => ({ ...entry, note: null })),
-  }));
-  return rentHistory(books, day).unpaidSince;
-}
+/** The books of all leases with these tenants. Only there for a lease with a notice. */
+const tenancyBooks = ({ tenancyJson }: LeaseRow): LeaseBooks[] =>
+  (JSON.parse(tenancyJson ?? '[]') as (TermsRow & { entries: LedgerEntry[] })[]).map(
+    ({ entries, ...terms }) => ({
+      terms: termsOf(terms),
+      entries: entries.map((entry) => ({ ...entry, note: null })),
+    }),
+  );
 
-/** The newest one that still counts and says when their time is over. */
+/** The newest one that still counts and says when their time is over. None once they left. */
 function noticeOf(row: LeaseRow, day: string): { leaveBy: string } | null {
+  if (row.renewalLeftOn !== null) return null;
   const notices = JSON.parse(row.noticesJson) as Pick<
     NoticeRow,
     'kind' | 'givenOn' | 'leaveBy' | 'wasRenewed'
   >[];
-  const unpaidSince = unpaidSinceIn(row, day);
+  const books = tenancyBooks(row);
   const { leaveBy = null } =
-    notices.find((notice) => notice.leaveBy !== null && !isNoticeOver(notice, unpaidSince)) ?? {};
+    notices.find((notice) => notice.leaveBy !== null && !isNoticeOver(notice, books, day)) ?? {};
   return leaveBy === null ? null : { leaveBy };
 }
 
@@ -607,7 +607,7 @@ export const leaseOperations = [
         })),
         entries: booked.map(({ cents, ...entry }): RentEntry => ({ ...entry, amount: fromCents(cents) })),
         notices: ((notices?.results ?? []) as NoticeRow[]).map((notice) =>
-          presentNotice(notice, unpaidSinceIn(row, day)),
+          presentNotice(notice, tenancyBooks(row), day),
         ),
         messages: ((messages?.results ?? []) as MessageRow[]).map(presentMessage),
         condition: {
