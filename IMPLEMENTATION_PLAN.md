@@ -105,7 +105,7 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
 
-Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Part 2 is live on both sites since the same day. Next is part 3.
+Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Parts 2 and 3 are live on both sites since the same day. Next is part 4.
 
 | Part              | What changes                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
@@ -124,7 +124,7 @@ Status: the owner liked the clickable sample (it stays on the branch `calm-sampl
 - **What it did** comes from the log, since yesterday. What went in the books by itself can be taken back there.
 - **No notifications**, because this is a website (owner, 2026-12-26).
 - **Habits are rules, not AI:** the same store filed the same way three times, a late tenant reminded with the usual words three times, a bill marked as paid on its day three times. The house rules and the automatic messages move to the same page, with the same limits as before. It never signs, deletes, spends, or writes to a court or a county by itself.
-- **Answer first** (built on the branch `answer-first`): a rental and a lease start with one sentence, then what needs the owner, then folds that say their answers (`src/client/answers.ts`, `Fold`). A rental went from 12 sections to 7 folds. The pages that are lists, such as rent, repairs, and bills, get their sentence with part 4, because that puts them together.
+- **Answer first** (live since 2026-12-26): a rental and a lease start with one sentence, then what needs the owner, then folds that say their answers (`src/client/answers.ts`, `Fold`). A rental went from 12 sections to 7 folds. The pages that are lists, such as rent, repairs, and bills, get their sentence with part 4, because that puts them together.
 - **The box** knows names, rentals, amounts, and a few dozen words. What it doesn't understand becomes a search. A photo goes to receipt reading if the owner turned that on, and a bank's file to the bank page.
 - **Many rentals:** the one with the question stands in front, and the rest sleep on the hill, as today.
 
@@ -141,6 +141,16 @@ One page, `/by-itself`, says everything that ypuf does without asking, each with
   - _Late tenants_: the owner sent the usual reminder three times. A yes turns on the emails, after as many days as the owner usually waited (the middle one of the three). Only when a tenant has an email address.
   - _A store_: its last three receipts have the same tax line, name, and property. Only when receipt reading is on. Never for improvements or loan principal, because those count for years or not at all, and not for a store with a bill that comes again, because each receipt may be for that one.
 - **Filing a receipt by itself** (hourly): only when Claude read the store, day, and amount without a doubt, the kind of cost and the address fit, the amount is at most twice the largest so far, and nothing like it is in the books. No bill from that store or over that amount is open, either. Everything else stays in the mailbox. ypuf looks at each receipt once, an hour after it came (`seen_receipts`), so one that somebody took back stays there, whichever way they did that (the trigger `files_taken_back`). Each one is in the log and can be undone. Taking back a bill that wrote itself down also puts the bill back on the owner's list.
+
+### Part 4: a short menu (in progress on the branch `short-menu`)
+
+The menu has Home, Rentals, and Money. Search, adding an expense, and "More" stay as they are until part 5 puts them into one box.
+
+- **Rentals** (`/properties`) starts with one sentence ("All 6 homes are rented." or "Marcus and Priya are late, and 1 of 6 homes is empty."). Then each house as it stands on the street, with its own sentence from `rentalSentence`. A lit window means it needs the owner. Below are rows that lead on and say their answers: Repairs, For rent, Papers, Photos and files, and Hard freezes in winter.
+- **Money** (`/money`) starts with one sentence about this month ("$8,220 of $10,415 is in for December."). Then rows that lead on: Rent, Bills, Expenses, What each one makes, Spent on each (the table that was on `/properties`, now `/spending`), Property tax, Tax time, and From your bank.
+- **Every old address still works.** `/properties?year=2025` goes to `/spending?year=2025`. Each page under Rentals or Money has a way back to it, and the menu shows which of the two somebody is in.
+- **The answers** are functions with tests in `src/client/answers.ts`, like in part 3. A row whose answer isn't there yet still leads on.
+- "More" keeps what belongs to neither: the week, the year, what ypuf does, what an AI did, and settings.
 
 ---
 
