@@ -21,6 +21,7 @@ const lease = (overrides: Partial<LeaseDates> = {}): LeaseDates => ({
   movedOutOn: null,
   depositCents: 185_000,
   depositSettledOn: null,
+  notice: null,
   enteredOn: '2026-01-01',
   ...overrides,
 });

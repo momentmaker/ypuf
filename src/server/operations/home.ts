@@ -139,6 +139,7 @@ async function loadRows(ctx: AccountContext, today: string) {
                 f.property_id,
                 (SELECT property_id FROM leases WHERE id = COALESCE(
                   a.input_json ->> 'leaseId',
+                  (SELECT lease_id FROM notices WHERE id = a.input_json ->> 'noticeId'),
                   (SELECT lease_id FROM rent_entries WHERE id = a.input_json ->> 'entryId'),
                   (SELECT lease_id FROM messages WHERE id = a.input_json ->> 'messageId')
                 ))

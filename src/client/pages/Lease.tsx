@@ -23,6 +23,7 @@ import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import { MovingIn } from '../ui/MovingIn.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
+import { Notices } from '../ui/Notices.tsx';
 import { OutToSign } from '../ui/OutToSign.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
 import { RemindAboutLease } from '../ui/RemindByText.tsx';
@@ -77,6 +78,7 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
       </div>
       <Messages lease={lease} today={today} canWrite={canWrite} />
       <Rooms lease={lease} canWrite={canWrite} />
+      <Notices lease={lease} today={today} canWrite={canWrite} />
       <OutToSign clusterId={lease.clusterId} leaseId={lease.id} />
       <Papers lease={lease} canWrite={canWrite} />
     </Page>
@@ -325,6 +327,7 @@ function Papers({ lease, canWrite }: PartProps) {
         <p className="problem">{t`The lease is in, but its paper isn’t complete. ${lost} Add what’s missing here.`}</p>
       )}
       <FileSection
+        id="papers"
         title={t`Papers`}
         clusterId={clusterId}
         files={data}

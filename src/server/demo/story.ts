@@ -4,13 +4,20 @@ import {
   APPLICANT_CONSENT_VERSION,
   type Application,
 } from '../../shared/applying.ts';
-import { monthsAfter } from '../../shared/dates.ts';
+import { daysAfter, daysBetween, monthsAfter } from '../../shared/dates.ts';
 import { listingAddress } from '../../shared/listings.ts';
 import { type FactId, type Goes, PAGE_PARTS, type Place } from '../../shared/own-papers.ts';
 import { PAPER_TERMS_VERSION } from '../../shared/papers/index.ts';
 import type { ExpenseList, Listing } from '../../shared/records.ts';
 import { newToken } from '../sticker.ts';
-import { buyHomes, type Homes, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
+import {
+  buyHomes,
+  type Homes,
+  type Leases,
+  marcusWasLate,
+  moveTenantsIn,
+  TOM_LEFT_DAYS_AGO,
+} from './homes.ts';
 import { PAINT } from './paint-receipt.ts';
 import { GRACE } from './signature.ts';
 import type { Stage } from './stage.ts';
@@ -37,6 +44,7 @@ export async function tellStory(stage: Stage): Promise<void> {
     advertise(stage, homes).then((listingId) => peopleApply(stage, listingId)),
     bringInOldRecords(stage),
     askForRent(stage, leases),
+    giveNotice(stage, leases),
     sendPetPaper(stage, leases),
     keepHouseRules(stage),
     seeWhatOthersAsk(stage, leases),
@@ -566,6 +574,33 @@ async function seeWhatOthersAsk({ day, haveAsked }: Stage, { dana }: Leases): Pr
 }
 
 /** The AI wrote to a late tenant. It waits for the visitor's yes. */
+/** Half a year ago. He paid before the three days were over. */
+async function giveNotice({ day, landlord, addPicture }: Stage, { marcus }: Leases): Promise<void> {
+  const due = marcusWasLate(day);
+  const receivedOn = daysAfter(due, 9);
+  const daysAgo = daysBetween(receivedOn, day(0));
+  const place = { leaseId: marcus };
+  const photo = await addPicture('notice-table.jpg', 'photo', 'The notice on his table', place, daysAgo);
+  await landlord(daysAgo)('record_notice', {
+    leaseId: marcus,
+    kind: 'pay_or_vacate',
+    answers: {
+      owed: '1450.00',
+      since: due,
+      payHow: 'bank transfer or check',
+      receivedOn,
+      days: '3',
+      contact: '(512) 555-0100',
+    },
+    givenOn: receivedOn,
+    givenAt: '17:40',
+    how: 'inside',
+    details: 'On the kitchen table, after knocking twice',
+    givenBy: 'Sam Rivera',
+    fileIds: [photo],
+  });
+}
+
 async function askForRent({ agent }: Stage, { marcus }: Leases): Promise<void> {
   const { id: messageId } = await agent(0.1)('draft_usual_message', {
     leaseId: marcus,

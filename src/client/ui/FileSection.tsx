@@ -13,6 +13,7 @@ import { Section } from './Section.tsx';
 import './file-section.css';
 
 interface FileSectionProps {
+  id?: string;
   title: string;
   clusterId: string;
   /** Undefined while they load. */
@@ -28,11 +29,12 @@ interface FileSectionProps {
 
 /** The photos and papers of one thing: to look at, to add to, and to clear out. */
 export function FileSection(props: FileSectionProps) {
-  const { title, clusterId, files, error, canWrite, addWords, about, children } = props;
+  const { id, title, clusterId, files, error, canWrite, addWords, about, children } = props;
   const add = useUploads(about);
   const picking = usePicking(files ?? []);
   return (
     <Section
+      {...(id && { id })}
       title={title}
       action={
         canWrite && (

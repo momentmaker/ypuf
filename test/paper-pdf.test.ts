@@ -1,8 +1,8 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
-import type { Paper } from '../src/shared/papers/paper.ts';
+import type { Paper, Side } from '../src/shared/papers/paper.ts';
 import { LettersMissing, PhotoMissing, paperPdf } from '../src/shared/papers/pdf.ts';
-import { boxesIn, FONTS as fonts, linesIn } from './own-pdfs.ts';
+import { boxesIn, drawnIn, FONTS as fonts, linesIn, writingsIn } from './own-pdfs.ts';
 import { JPEG, photoOf } from './samples.ts';
 
 const paper = (...blocks: Paper['blocks']): Paper => ({ title: 'Lease renewal', blocks });
@@ -45,6 +45,21 @@ describe('a paper as a PDF', () => {
     expect(await pagesOf(paper(table))).toBe(3);
   });
 
+  it('says again on each page what the columns of a long table are', async () => {
+    // #given
+    const table = (count: number) => ({
+      kind: 'table' as const,
+      head: ['Date', 'Due'],
+      rows: Array.from({ length: count }, () => ['', '']),
+    });
+    const words = async (count: number) =>
+      writingsIn(await paperPdf(paper(table(count)), fonts, [], { isNumbered: false }));
+    // #when
+    const [onePage, threePages] = [await words(5), await words(60)];
+    // #then
+    expect(threePages - onePage).toBe(2 * 2);
+  });
+
   it('draws a signature the way somebody drew it', async () => {
     const lines = paper({ kind: 'signatures', people: [{ name: 'Dana Ruiz', role: 'Tenant' }] });
     const dana = { name: 'Dana Ruiz', role: 'Tenant', typedName: 'Dana Ruiz', signedOn: 'December 25, 2026' };
@@ -52,6 +67,30 @@ describe('a paper as a PDF', () => {
     const drawn = await linesIn(await paperPdf(lines, fonts, [{ ...dana, strokes }]));
     const typed = await linesIn(await paperPdf(lines, fonts, [{ ...dana, strokes: null }]));
     expect(drawn - typed).toBe(3);
+  });
+
+  it('puts what is on two sides at the same height, also when one side has less', async () => {
+    // #given
+    const photo = await photoOf(40, 30);
+    const side = (title: string, ids: string[]) => ({
+      title,
+      text: '',
+      photos: ids.map((id) => ({ id, words: '' })),
+    });
+    const both = {
+      kind: 'sides' as const,
+      sides: [side('In', ['a']), side('Out', ['b', 'c'])] as [Side, Side],
+    };
+    // #when
+    const file = await paperPdf({ title: 'Rooms', blocks: [both] }, fonts, [], {
+      photos: new Map(['a', 'b', 'c'].map((id) => [id, photo])),
+    });
+    // #then
+    const moves = [
+      ...(await drawnIn(file)).matchAll(/1 0 0 1 ([\d.]+) ([\d.]+) cm\n1 0 0 1 0 0 cm\n[\d.]+ 0 0 [\d.]+/g),
+    ];
+    const [a, b, c] = moves.map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
+    expect([a?.y === b?.y, c?.x === b?.x, (a?.x ?? 0) < (b?.x ?? 0)]).toEqual([true, true, true]);
   });
 
   it('puts two photos beside each other, and says so when one is gone', async () => {

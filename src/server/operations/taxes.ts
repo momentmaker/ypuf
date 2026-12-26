@@ -205,7 +205,7 @@ export const taxOperations = [
   accountRead({
     name: 'look_up_address',
     description:
-      "See what the county's records say about an address before adding it with create_property: the kind of building, its size, and the year it was built. Only for counties this ypuf has records of. An empty list means there is nothing to go by, or that several homes share the address.",
+      "See what the county's records say about an address. Do this before adding it with create_property: it knows the kind of building, its size, and the year it was built. Only for counties this ypuf has records of. An empty list means there is nothing to go by, or that several homes share the address.",
     input: z.strictObject({ street: line(200), zip: z.string().regex(/^\d{5}(-\d{4})?$/) }),
     async read(ctx, address): Promise<PublicHome[]> {
       if (!ctx.counties) return [];

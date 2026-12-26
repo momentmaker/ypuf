@@ -193,6 +193,16 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/files/:id/small', (c) => sendSmall(c, 'read_file', c.req.param('id')));
 
+  /** For a PDF, which can only hold some kinds of pictures. */
+  app.get('/api/files/:id/print', async (c) => {
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    return sendPaperPhoto(c, ctx.settings.isDemo, async () => {
+      const content = await execute(ctx, 'read_file', { fileId: c.req.param('id') });
+      if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
+      return content;
+    });
+  });
+
   /** To see what it is before putting it back. */
   app.get('/api/deleted-files/:id', (c) => sendSmall(c, 'read_deleted_file', c.req.param('id')));
 

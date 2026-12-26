@@ -35,7 +35,8 @@ export type Block =
   | { kind: 'boxes'; items: Box[] }
   /** An empty value is a line to write on. */
   | { kind: 'facts'; rows: [label: string, value: string][] }
-  | { kind: 'table'; head: string[]; rows: string[][] }
+  /** `shares` say how much of the width each column gets in a PDF. */
+  | { kind: 'table'; head: string[]; rows: string[][]; shares?: number[] }
   /** Empty lines to write on. */
   | { kind: 'room'; lines: number }
   | { kind: 'photos'; room: string; photos: PaperPhoto[] }
@@ -46,6 +47,24 @@ export type Block =
 export interface Paper {
   title: string;
   blocks: Block[];
+}
+
+/** Two columns, to compare them. Only in a PDF. */
+export interface Sides {
+  kind: 'sides';
+  sides: [Side, Side];
+}
+
+export interface Side {
+  title: string;
+  text: string;
+  photos: PaperPhoto[];
+}
+
+/** One that ypuf only draws as a PDF, and never shows on the screen. */
+export interface PdfPaper {
+  title: string;
+  blocks: (Block | Sides)[];
 }
 
 export type Answers = Readonly<Record<string, string>>;

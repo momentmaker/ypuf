@@ -14,6 +14,7 @@ import { fileIfAny } from './files.ts';
 import { dayFor, findLease, propertyOfLease, tenantsOf, withoutPhone } from './leases.ts';
 import { propertyOfListing } from './listings.ts';
 import { messageIfAny } from './messages.ts';
+import { propertyOfNotice } from './notices.ts';
 import { type SendOwnInput, writeOwn } from './own-papers.ts';
 import { factsAbout } from './papers.ts';
 import { repairIfAny } from './repairs.ts';
@@ -46,6 +47,7 @@ interface Named {
   entryId?: string;
   messageId?: string;
   applicationId?: string;
+  noticeId?: string;
 }
 
 /** Records that are already gone come back as null. */
@@ -66,6 +68,7 @@ async function recordsIn(ctx: ClusterContext, named: Named) {
     (named.stickerId ? await stickerPlace(ctx, named.stickerId) : null) ??
     listed ??
     (named.applicationId ? await propertyOfApplication(ctx, named.applicationId) : null) ??
+    (named.noticeId ? await propertyOfNotice(ctx, named.noticeId) : null) ??
     (await propertyOfLease(ctx, { ...named, leaseId: named.leaseId ?? message?.leaseId }));
   return { clusterId: ctx.clusterId, propertyId, expense, bill, file, message, repair };
 }

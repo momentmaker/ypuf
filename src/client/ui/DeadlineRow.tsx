@@ -12,6 +12,7 @@ const TITLES: Record<Deadline['kind'], (lease: Lease) => string> = {
   deposit: ({ deposit }) => t`Return the ${dollars(deposit)} deposit, or say what you keep`,
   rekey: () => t`Change the locks`,
   lease_end: () => t`The lease ends`,
+  notice: () => t`The notice runs out`,
 };
 
 interface DeadlineRowProps {
@@ -36,6 +37,7 @@ export function DeadlineRow({ deadline: { kind, due, law }, lease, today, isName
               {(law || kind === 'lease_end') && '. '}
             </>
           )}
+          {kind === 'notice' && <Link to={`/leases/${lease.id}/proof`}>{t`Make the proof folder`}</Link>}{' '}
           {kind === 'lease_end' && (
             <Link to={`/leases/${lease.id}/rent`}>{t`What should the new rent be?`}</Link>
           )}

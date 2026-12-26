@@ -111,7 +111,7 @@ export const rentOperations = [
   clusterChange({
     name: 'add_charge',
     description:
-      "Add something the tenant owes besides the rent, such as a late fee or a partial first month, or a credit that lowers what they owe. get_lease says what the law allows for a late fee. The tenant isn't told.",
+      "Add a charge besides the rent, or a credit. A charge is something such as a late fee or a partial first month, and a credit lowers what they owe. get_lease says what the law allows for a late fee. The tenant isn't told.",
     input: z.strictObject({
       leaseId: id,
       kind: z.enum(['late_fee', 'charge', 'credit']),

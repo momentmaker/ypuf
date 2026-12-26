@@ -19,6 +19,7 @@ import type { OwnPaper, OwnPaperDetail } from '../shared/own-papers.ts';
 import type { PreparedPacket } from '../shared/packet.ts';
 import type { PaperShelf, WrittenPaper } from '../shared/papers/shelf.ts';
 import type { PlaybookListing } from '../shared/playbook.ts';
+import type { Proof, ProofGap } from '../shared/proof.ts';
 import type { ReceiptReading } from '../shared/receipt-reading.ts';
 import type {
   Account,
@@ -96,6 +97,7 @@ export interface Reads {
   list_ai_changes: AiChange[];
   list_leases: Lease[];
   get_lease: LeaseDetail;
+  get_proof: { proof: Proof; gaps: ProofGap[]; page: string };
   compare_rent: RentAdvice;
   list_papers: PaperShelf;
   list_own_papers: OwnPaper[];

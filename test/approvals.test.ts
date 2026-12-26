@@ -42,6 +42,7 @@ describe('approvals', () => {
       'delete_lease',
       'delete_listing',
       'delete_message',
+      'delete_notice',
       'delete_own_paper',
       'delete_owner',
       'delete_property',

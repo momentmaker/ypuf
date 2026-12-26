@@ -13,6 +13,8 @@ export interface StateRules {
   checkedOn: string;
   deposit: Law & { days: number; penalty: string };
   rekey: Law & { days: number };
+  /** Before an eviction case. */
+  notice: Law;
   /** Testing them on the day the tenants move in. */
   alarms: Law;
   lateFee: Law & {
@@ -40,10 +42,17 @@ export const STATE_RULES: Partial<Record<string, StateRules>> = {
       penalty: t`After that, the law presumes bad faith: $100, three times what was kept wrongly, and their lawyer.`,
     },
     rekey: { ...texasPropertyCode('92.156'), days: 7 },
+    notice: {
+      cite: t`Texas Property Code ${'24.005'}`,
+      url: 'https://statutes.capitol.texas.gov/Docs/PR/htm/PR.24.htm#24.005',
+    },
     alarms: texasPropertyCode('92.258'),
     lateFee: { ...texasPropertyCode('92.019'), fullDays: 2, smallPercent: 12, bigPercent: 10 },
   },
 };
+
+/** How long after it ran out a notice still waits for the owner to do something. */
+const DAYS_NOTICE_SHOWS = 30;
 
 /** Long enough to think about the rent, and to find someone else. */
 export const LEASE_END_NOTICE_DAYS = 90;
@@ -60,12 +69,14 @@ export interface LeaseDates {
   movedOutOn: string | null;
   depositCents: number;
   depositSettledOn: string | null;
+  /** The last notice that they got, while it still counts. */
+  notice: { leaveBy: string } | null;
   /** The day the lease was typed into ypuf. */
   enteredOn: string;
 }
 
 export interface Deadline {
-  kind: 'deposit' | 'rekey' | 'lease_end';
+  kind: 'deposit' | 'rekey' | 'lease_end' | 'notice';
   due: string;
   /** Null when it isn't the law that sets the date. */
   law: Law | null;
@@ -90,6 +101,13 @@ export function deadlinesOf(lease: LeaseDates, today: string): Deadline[] {
   const isEnding = lease.endsOn !== null && lease.endsOn <= daysAfter(today, LEASE_END_NOTICE_DAYS);
   if (lease.endsOn !== null && isEnding && !lease.isRenewed && lease.movedOutOn === null) {
     deadlines.push({ kind: 'lease_end', due: lease.endsOn, law: null });
+  }
+  if (rules && lease.notice && lease.movedOutOn === null) {
+    const { leaveBy } = lease.notice;
+    if (daysAfter(leaveBy, DAYS_NOTICE_SHOWS) >= today) {
+      const { cite, url } = rules.notice;
+      deadlines.push({ kind: 'notice', due: leaveBy, law: { cite, url } });
+    }
   }
   return deadlines.sort((a, b) => a.due.localeCompare(b.due));
 }

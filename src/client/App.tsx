@@ -45,6 +45,7 @@ import { PacketPage, PacketsPage } from './pages/Packet.tsx';
 import { PaperPage } from './pages/Paper.tsx';
 import { PapersPage } from './pages/Papers.tsx';
 import { PrivacyPage } from './pages/Privacy.tsx';
+import { ProofPage } from './pages/Proof.tsx';
 import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
 import { ReminderPage } from './pages/Reminder.tsx';
@@ -110,6 +111,7 @@ export function App() {
               <Route path="leases/:leaseId/edit" element={<EditLeasePage />} />
               <Route path="leases/:leaseId/rent" element={<NewRentPage />} />
               <Route path="leases/:leaseId/rooms" element={<RoomsPage />} />
+              <Route path="leases/:leaseId/proof" element={<ProofPage />} />
               <Route path="properties/:propertyId/stickers" element={<StickersPage />} />
               <Route path="repairs" element={<RepairsPage />} />
               <Route path="repairs/:repairId" element={<RepairPage />} />

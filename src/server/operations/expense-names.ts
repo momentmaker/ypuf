@@ -80,7 +80,7 @@ export const expenseNameOperations = [
   clusterRead({
     name: 'list_expense_names',
     description:
-      'List the owner\'s own names for expenses, such as "Pool guy", with the tax line each one usually goes on. Use these names when you record an expense, so the owner sees their own words.',
+      'List the owner\'s own names for expenses. Each one, such as "Pool guy", comes with the tax line it usually goes on. Use these names when you record an expense, so the owner sees their own words.',
     input: z.strictObject({ clusterId: id }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,

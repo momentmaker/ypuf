@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
+import { isWrittenNotice, type WrittenNotice } from '../../shared/notices.ts';
 import { questionsBehind } from '../../shared/papers/blanks.ts';
 import {
   answersFor,
@@ -30,6 +31,7 @@ import { AboutSelect } from '../ui/AboutSelect.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
+import { NoticeForm } from '../ui/NoticeForm.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
 import { SavePdf } from '../ui/SavePdf.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -198,6 +200,14 @@ function Desk({ id, about, clusterId, facts, start }: DeskProps) {
             }}
           />
         )}
+        {canWrite && isWrittenNotice(id) && params.has('lease') && (
+          <TheyGotIt
+            kind={id}
+            clusterId={clusterId}
+            leaseId={params.get('lease') ?? ''}
+            answers={answersFor(id, facts, typed)}
+          />
+        )}
         <div role="status" className="no-print">
           {problemsWith(id, facts, typed).map((problem) => (
             <p key={problem} className="problem">
@@ -208,6 +218,43 @@ function Desk({ id, about, clusterId, facts, start }: DeskProps) {
         <p className="desk-notice no-print">{t`A template, and not a substitute for the advice of an attorney. Have a lawyer read it before you use it.`}</p>
         <PaperSheet ref={sheet} paper={paper} behind={questionsBehind(id, facts, typed)} onAsk={goTo} />
       </div>
+    </div>
+  );
+}
+
+interface TheyGotItProps {
+  kind: WrittenNotice;
+  clusterId: string;
+  leaseId: string;
+  answers: Answers;
+}
+
+/** Once the paper has changed hands, ypuf keeps it word for word with how they got it. */
+function TheyGotIt({ kind, clusterId, leaseId, answers }: TheyGotItProps) {
+  const [isOpen, setOpen] = useState(false);
+  const { user } = useAccount();
+  const navigate = useNavigate();
+  if (!isOpen) {
+    return (
+      <div className="no-print desk-given">
+        <button type="button" className="button quiet" onClick={() => setOpen(true)}>
+          {t`They got it`}
+        </button>
+        <p className="hint">{t`Once they have it, note the day and how. A court asks for both.`}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="no-print">
+      <NoticeForm
+        clusterId={clusterId}
+        leaseId={leaseId}
+        what={{ kind, answers }}
+        givenOn={answers.receivedOn || localDate(new Date())}
+        givenBy={user.name}
+        onDone={() => navigate(`/leases/${leaseId}#notices`)}
+        onClose={() => setOpen(false)}
+      />
     </div>
   );
 }

@@ -1,0 +1,268 @@
+import { describe, expect, it } from 'vitest';
+import { PAPER_TERMS_VERSION } from '../src/shared/papers/index.ts';
+import type { Proof, ProofGap } from '../src/shared/proof.ts';
+import { JPEG, PDF } from './samples.ts';
+import {
+  asAgent,
+  asPerson,
+  createUser,
+  errorCode,
+  errorMessage,
+  leaseInput,
+  propertyInput,
+  sendFile,
+} from './support.ts';
+
+const TODAY = '2026-12-23';
+
+async function setUp(lease: Record<string, unknown> = {}) {
+  const sam = await createUser();
+  const call = asPerson(sam);
+  const { clusterId } = sam;
+  const { id: propertyId } = await call('create_property', propertyInput(clusterId));
+  const { id: leaseId } = await call('create_lease', leaseInput(propertyId, lease));
+  await call('agree_to_papers', { version: PAPER_TERMS_VERSION });
+  const pay = (paidOn: string, amount = '1850.00') => call('record_payment', { leaseId, paidOn, amount });
+  const add = async (kind: string, name: string, more = {}, bytes = kind === 'photo' ? JPEG : PDF) => {
+    const { uploadUrl } = await call('create_upload', { clusterId, leaseId, kind, name, ...more });
+    return (await sendFile(uploadUrl, bytes)).id;
+  };
+  const give = (fields: Record<string, unknown> = {}) =>
+    call('record_notice', { leaseId, kind: 'pay_or_vacate', givenOn: '2026-12-15', how: 'hand', ...fields });
+  const proofOf = (about = 'rent', id = leaseId): Promise<{ proof: Proof; gaps: ProofGap[] }> =>
+    call('get_proof', { leaseId: id, about, today: TODAY });
+  const gapsOf = async (about?: string) => (await proofOf(about)).gaps.map(({ text }) => text).join('\n');
+  return { sam, call, clusterId, propertyId, leaseId: leaseId as string, pay, add, give, proofOf, gapsOf };
+}
+
+describe('a notice that they got', () => {
+  it('keeps every word, and says when their time is over', async () => {
+    // #given
+    const { call, leaseId, give } = await setUp();
+    // #when
+    const { leaveBy } = await give({
+      answers: { owed: '1850.00', receivedOn: '2026-12-15', days: '3', payHow: 'check' },
+      givenAt: '16:30',
+      details: 'To Dana at the door',
+      givenBy: 'Sam',
+    });
+    // #then
+    expect(leaveBy).toBe('2026-12-18');
+    const [notice] = (await call('get_lease', { leaseId, today: TODAY })).notices;
+    expect(notice).toMatchObject({
+      title: 'Notice to pay rent or vacate',
+      givenOn: '2026-12-15',
+      givenAt: '16:30',
+      how: 'hand',
+      details: 'To Dana at the door',
+      files: [],
+    });
+    expect(JSON.stringify(notice.paper)).toContain(
+      'Pay the $1,850. Then you can stay. You can pay by check.',
+    );
+  });
+
+  it('can be one that the owner’s lawyer wrote', async () => {
+    const { call, leaseId, give } = await setUp();
+    await give({ kind: 'other', title: 'Notice from my lawyer', leaveBy: '2026-12-20' });
+    const [notice] = (await call('get_lease', { leaseId, today: TODAY })).notices;
+    expect(notice).toMatchObject({ title: 'Notice from my lawyer', paper: null, leaveBy: '2026-12-20' });
+  });
+
+  it('comes with its photos, and only with ones from this lease', async () => {
+    // #given
+    const { call, leaseId, add, give } = await setUp();
+    const other = await setUp();
+    const photo = await add('photo', 'At the door.jpg');
+    // #when
+    await give({ fileIds: [photo] });
+    // #then
+    const [notice] = (await call('get_lease', { leaseId, today: TODAY })).notices;
+    expect(notice.files).toMatchObject([{ id: photo, name: 'At the door.jpg' }]);
+    expect(await errorCode(give({ fileIds: [await other.add('photo', 'x.jpg')] }))).toBe('invalid_input');
+  });
+
+  it('gets its photo back when somebody deleted it by mistake', async () => {
+    // #given
+    const { call, clusterId, leaseId, add, give } = await setUp();
+    const photo = await add('photo', 'At the door.jpg');
+    await give({ fileIds: [photo] });
+    const filesNow = async () =>
+      (await call('get_lease', { leaseId, today: TODAY })).notices[0].files.map(
+        ({ id }: { id: string }) => id,
+      );
+    // #when
+    await call('delete_file', { fileId: photo });
+    const without = await filesNow();
+    await call('put_back_files', { clusterId, fileIds: [photo] });
+    // #then
+    expect([without, await filesNow()]).toEqual([[], [photo]]);
+  });
+
+  it('lights the window until the rent is paid', async () => {
+    // #given
+    const { call, leaseId, give, pay } = await setUp();
+    await pay('2026-10-01', '3700.00');
+    await give({ answers: { receivedOn: '2026-12-15', days: '3' } });
+    const kinds = async () =>
+      (await call('get_lease', { leaseId, today: TODAY })).deadlines.map(
+        ({ kind }: { kind: string }) => kind,
+      );
+    // #when
+    const before = await kinds();
+    await pay('2026-12-20');
+    // #then
+    expect([before, await kinds()]).toEqual([['notice'], []]);
+  });
+
+  it('can be noted by an AI, and only deleted with a yes', async () => {
+    const { sam, leaseId } = await setUp();
+    const claude = asAgent(sam);
+    const { id: noticeId } = await claude('record_notice', {
+      leaseId,
+      kind: 'other',
+      givenOn: '2026-12-15',
+      how: 'mail',
+    });
+    expect((await claude('delete_notice', { noticeId })).status).toBe('needs_approval');
+  });
+
+  it('that ypuf didn’t write can’t have answers', async () => {
+    const { give } = await setUp();
+    expect(await errorMessage(give({ kind: 'other', answers: {} }))).toMatch(/didn’t write this one/);
+  });
+});
+
+describe('the records for a judge', () => {
+  it('go back to the first lease, over a renewal', async () => {
+    // #given
+    const { call, leaseId, pay, add, proofOf } = await setUp({ endsOn: '2026-11-30' });
+    const first = await add('document', 'Lease 2026.pdf');
+    await pay('2026-10-01');
+    const { id: newer } = await call('renew_lease', {
+      leaseId,
+      startsOn: '2026-12-01',
+      endsOn: '2027-11-30',
+      rent: '1900.00',
+    });
+    // #when
+    const { proof } = await proofOf('rent', newer);
+    // #then
+    expect(proof).toMatchObject({
+      address: '100 Test Creek Dr, Round Rock, TX 78664',
+      leases: [{ rent: '1850.00' }, { rent: '1900.00' }],
+      history: { unpaidCents: 375_000, unpaidSince: '2026-11-01' },
+      files: [{ id: first, name: 'Lease 2026.pdf', signed: null }],
+    });
+  });
+
+  it('keep fees apart from the rent', async () => {
+    const { call, leaseId, proofOf } = await setUp();
+    await call('add_charge', { leaseId, kind: 'late_fee', on: '2026-11-05', amount: '75.00' });
+    const { proof } = await proofOf();
+    expect([proof.charges, proof.history.lines.some(({ cents }) => cents === 7_500)]).toEqual([
+      [{ on: '2026-11-05', what: 'late_fee', amount: '75.00', note: null }],
+      false,
+    ]);
+  });
+
+  it('have only messages that went out', async () => {
+    // #given
+    const { call, leaseId, proofOf } = await setUp();
+    const write = async (subject: string) =>
+      (await call('draft_message', { leaseId, subject, body: 'Hi Dana' })).id;
+    await write('Never sent');
+    await call('send_message', { messageId: await write('Rent for December') });
+    // #then
+    expect((await proofOf()).proof.messages.map(({ subject }) => subject)).toEqual(['Rent for December']);
+  });
+
+  it('have each room on the day they came and on the day they left', async () => {
+    // #given
+    const { call, leaseId, add, proofOf } = await setUp();
+    const before = await add('photo', 'a.jpg', { moment: 'in', room: 'Kitchen' });
+    const after = await add('photo', 'b.jpg', { moment: 'out', room: 'Kitchen' });
+    await call('note_condition', { leaseId, moment: 'out', room: 'Kitchen', note: 'The counter is burned' });
+    // #then
+    expect((await proofOf('deposit')).proof.rooms).toMatchObject([
+      {
+        room: 'Kitchen',
+        in: { note: null, photos: [{ id: before }] },
+        out: { note: 'The counter is burned', photos: [{ id: after }] },
+      },
+    ]);
+  });
+
+  it('don’t have repairs from before they moved in', async () => {
+    const { call, propertyId, proofOf } = await setUp({ startsOn: '2026-12-25', countFrom: '2026-12-25' });
+    await call('create_repair', { propertyId, title: 'Old leak' });
+    expect((await proofOf()).proof.repairs).toEqual([]);
+  });
+});
+
+describe('what is missing', () => {
+  it('is the lease and the notice at first', async () => {
+    const { gapsOf } = await setUp();
+    expect(await gapsOf()).toMatch(/no lease here.*No notice is noted/s);
+  });
+
+  it('is nothing once all of it is there', async () => {
+    // #given
+    const { add, give, gapsOf } = await setUp();
+    await add('document', 'Lease.pdf');
+    const fileIds = [await add('photo', 'At the door.jpg')];
+    await give({ answers: { receivedOn: '2026-12-15', days: '3' }, fileIds });
+    // #then
+    expect(await gapsOf()).toBe('');
+  });
+
+  it.each([
+    [
+      'their time isn’t over',
+      { givenOn: '2026-12-22', leaveBy: '2026-12-28' },
+      /first day to file is December 29/,
+    ],
+    ['it gives them less than 3 days', { leaveBy: '2026-12-16' }, /3 days after they got it is December 18/],
+    ['it came by email', { how: 'email' }, /agreed to that in writing/],
+    ['nobody knows whether they got it', { how: 'other' }, /names four ways/],
+  ])('says when %s', async (_what, fields, words) => {
+    const { give, gapsOf } = await setUp();
+    await give({ kind: 'other', ...fields });
+    expect(await gapsOf()).toMatch(words);
+  });
+
+  it('says when a tenant who was never late got the wrong notice', async () => {
+    // #given
+    const { pay, give, gapsOf } = await setUp();
+    await pay('2026-10-01');
+    await pay('2026-11-01');
+    // #when
+    await give({ kind: 'vacate' });
+    // #then
+    expect(await gapsOf()).toMatch(/wants a notice to pay rent or vacate/);
+  });
+
+  it('says when the last notice was about rent that they paid since', async () => {
+    // #given
+    const { pay, give, gapsOf } = await setUp();
+    await give({ givenOn: '2026-10-08' });
+    // #when
+    await pay('2026-10-10');
+    // #then
+    expect(await gapsOf()).toMatch(/before the rent that’s open now was due/);
+  });
+
+  it('leaves out Texas law for a rental somewhere else', async () => {
+    // #given
+    const { call, clusterId } = await setUp();
+    const { id: propertyId } = await call(
+      'create_property',
+      propertyInput(clusterId, { street: '1 Mesa Rd', state: 'NM', zip: '87101' }),
+    );
+    const { id: leaseId } = await call('create_lease', leaseInput(propertyId));
+    await call('record_notice', { leaseId, kind: 'other', givenOn: '2026-12-22', how: 'other' });
+    // #then
+    const { gaps } = await call('get_proof', { leaseId, about: 'rent', today: TODAY });
+    expect(gaps.map(({ text }: ProofGap) => text).join(' ')).not.toMatch(/The law|first day to file/);
+  });
+});

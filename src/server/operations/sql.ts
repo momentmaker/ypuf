@@ -102,6 +102,7 @@ type ScopedTable =
   | 'listing_posts'
   | 'applications'
   | 'applicants'
+  | 'notices'
   | 'leases'
   | 'rent_entries'
   | 'messages'

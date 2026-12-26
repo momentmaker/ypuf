@@ -1,0 +1,58 @@
+.notices {
+  margin-top: 18px;
+}
+
+.notices > li {
+  border-top: 1px solid var(--line);
+}
+
+.notices > li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.notices details {
+  padding-bottom: 4px;
+}
+
+.notices > li > details > summary {
+  color: var(--ink);
+}
+
+.notices .facts {
+  margin: 4px 0 12px;
+}
+
+.notices .paper-sheet {
+  margin: 6px 0 16px;
+}
+
+.notice-files,
+.notice-photos ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+
+.notice-files .thumb,
+.notice-photos .thumb {
+  width: 132px;
+  height: 99px;
+}
+
+.notice-photos li {
+  position: relative;
+}
+
+.notice-photos li button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(10 17 40 / 0.72);
+  color: #ffffff;
+}

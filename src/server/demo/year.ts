@@ -3,7 +3,16 @@ import { daysAfter } from '../../shared/dates.ts';
 import type { AssetKind } from '../../shared/depreciation.ts';
 import { fromCents } from '../../shared/money.ts';
 import type { BankLineList } from '../../shared/records.ts';
-import { dueDayAgo, type Homes, LATE_DAYS, type Leases, PAID_DAYS, TOM_LEFT_DAYS_AGO } from './homes.ts';
+import {
+  dueDayAgo,
+  type Homes,
+  LATE_DAYS,
+  type Leases,
+  MARCUS_PAID_AFTER,
+  marcusWasLate,
+  PAID_DAYS,
+  TOM_LEFT_DAYS_AGO,
+} from './homes.ts';
 import type { Do, Stage } from './stage.ts';
 
 type Home = keyof Homes['properties'];
@@ -355,7 +364,7 @@ function rentLines(leases: Leases, months: string[], day: (days: number) => stri
       .map((month) => dateIn(month, dueDay))
       .filter((due) => due < until)
       .map((due, i) => ({
-        postedOn: daysAfter(due, 1),
+        postedOn: daysAfter(due, lease === 'marcus' && due === marcusWasLate(day) ? MARCUS_PAID_AFTER : 1),
         description: `ZELLE FROM ${name} REF ${40100 + i}`,
         amount,
         answer: { as: 'rent', leaseId: leases[lease] },

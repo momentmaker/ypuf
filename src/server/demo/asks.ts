@@ -11,7 +11,8 @@ import {
   repairRuleWords,
   VISIT_RULE_WORDS,
 } from '../../shared/house-rules.ts';
-import { dollars } from '../../shared/money.ts';
+import { dollars, fromCents } from '../../shared/money.ts';
+import type { Proof, ProofGap } from '../../shared/proof.ts';
 import type {
   BankLineList,
   Lease,
@@ -208,6 +209,38 @@ const deposit: Script = async (use, stage) => {
       body: `Hi Tom,\n\nThank you for leaving Unit C in good shape.\n\nI’m returning ${back} of your ${dollars(held)} deposit.\n\nI kept:\n- ${WINDOW.what}: ${dollars(WINDOW.amount)}\n\nThe photos from the day you moved in and the day you left are attached to your lease, and I’m happy to send them. Where should I mail the check?\n\nThank you,\nSam`,
     },
     `Texas gives you ${rule.days} days, so until ${spokenDay(due)} (${rule.cite}). The rooms match the move-in photos, except for the bedroom window, which is cracked now. I wrote Tom a letter that returns ${back} and lists the window. Change the amount if your repair quote is different.`,
+  );
+};
+
+const proof: Script = async (use, stage) => {
+  const lease = await leaseOf(use, stage, 'Marcus');
+  if (!lease) return done(ALREADY, '/rent', 'See your leases');
+  const { proof: records, gaps } = await use<{ proof: Proof; gaps: ProofGap[] }>(
+    'Went through everything about Marcus',
+    'get_proof',
+    { leaseId: lease.id, about: 'rent', today: stage.day(0) },
+  );
+  const { unpaidCents, unpaidSince, late } = records.history;
+  const before = late.filter(({ paidOn }) => paidOn !== null);
+  const open =
+    unpaidSince === null
+      ? 'nothing anymore'
+      : `${dollars(fromCents(unpaidCents))} of rent, since ${spokenDay(unpaidSince)}`;
+  const asked = [
+    `• What he owes: ${open}.`,
+    `• Whether he was late before: ${before.map(({ daysLate, dueOn }) => `${daysLate} days, for the rent of ${spokenDay(dueOn)}`).join(', and ') || 'never, as far as your books know'}.`,
+    '• When and how he got your notice.',
+  ];
+  return done(
+    inLines(
+      'Three things, and your records answer them:',
+      ...asked,
+      gaps.length > 0 && 'Before you go to court:',
+      ...gaps.map(({ text }) => `• ${text}`),
+      'Then one tap makes one PDF of all of it. I’m not a lawyer, so show it to one if you can.',
+    ),
+    `/leases/${lease.id}/proof`,
+    'See the proof folder',
   );
 };
 
@@ -427,6 +460,7 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   receipt,
   deposit,
   move_in: moveIn,
+  proof,
   applied,
   listing,
   quote,

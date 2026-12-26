@@ -159,8 +159,9 @@ async function ownIds({ vault, actor }: AccountContext, ids: string[]): Promise<
 function rename(records: Records, newIds: ReadonlyMap<string, string>): Records {
   const renamed = (column: string, value: Row[string]) => {
     if (typeof value !== 'string') return value;
-    // The photos on a paper are inside it.
-    if (column === 'paper_json') return value.replace(UUID, (id) => newIds.get(id) ?? id);
+    // The photos on a paper, and the ones of a notice, are inside it.
+    if (column === 'paper_json' || column === 'files_json')
+      return value.replace(UUID, (id) => newIds.get(id) ?? id);
     return newIds.get(value) ?? value;
   };
   return new Map(

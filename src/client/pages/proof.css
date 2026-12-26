@@ -1,0 +1,76 @@
+.proof-lead {
+  max-width: 62ch;
+}
+
+.proof-cases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 26px;
+  margin: 6px 0 36px;
+}
+
+.proof-cases a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--soft);
+  text-decoration: none;
+}
+
+.proof-cases a:hover,
+.proof-cases [aria-current="true"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+}
+
+.proof-cases [aria-current="true"] {
+  font-weight: 600;
+}
+
+.proof-pick {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.proof-pick .name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.proof-pick .soft {
+  flex: none;
+  max-width: 45%;
+  text-align: right;
+}
+
+.proof-tips {
+  display: grid;
+  gap: 14px;
+  max-width: 62ch;
+  padding-left: 1.1em;
+  list-style: disc;
+}
+
+.proof-tips li {
+  padding-left: 4px;
+}
+
+.proof-form .facts > div {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.proof-form .hint {
+  margin-top: 12px;
+}
+
+.proof-made {
+  max-width: 62ch;
+  margin-top: 14px;
+}

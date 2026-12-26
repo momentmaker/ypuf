@@ -3509,6 +3509,113 @@ export const zh: Dictionary = {
     'Fix this in the ad first and save it. Then you get your code here:':
       '请先在广告里改好这些并保存，然后就能在这里拿到二维码：',
     'Get the QR code': '获取二维码',
+    'Handed to a tenant who is 16 or older': '交给一位年满 16 岁的租客',
+    'Who took it, and where': '谁收下的，在哪里',
+    'Left inside the home, in plain sight': '放在屋内显眼的地方',
+    'Where you left it': '放在哪里',
+    'Mail, or a delivery service': '邮寄或快递',
+    'The tracking number': '追踪号码',
+    'Email, as you agreed in writing': '电子邮件，双方书面同意过',
+    'From which address to which': '从哪个邮箱发到哪个邮箱',
+    'Another way': '其他方式',
+    'What you did': '你是怎么做的',
+    'They got it': '他们收到了',
+    'Once they have it, note the day and how. A court asks for both.':
+      '他们收到之后，记下日期和送达方式。法院两样都会问。',
+    'The proof folder': '证据材料',
+    'The lease, the rent, the notice, and the photos in one PDF for the judge':
+      '租约、房租、通知和照片，合成一份 PDF 给法官看',
+    'They don’t pay': '他们不付租',
+    'They have to leave': '他们必须搬走',
+    'The deposit': '押金',
+    'One PDF for the judge, with only what your records say. What is it about?':
+      '一份给法官看的 PDF，只写你的记录里有的内容。是为了什么事？',
+    'What it is about': '为了什么事',
+    'Before you go': '去法院之前',
+    'Nothing is missing, as far as ypuf can tell.': '就 ypuf 所知，什么都不缺。',
+    Look: '去看看',
+    'Rent, line by line': '房租明细',
+    'The notice, and how they got it': '通知，以及送达方式',
+    'What you wrote them': '你写给他们的信息',
+    'The rooms, before and after': '各个房间，入住时和搬走后',
+    '{0} open today': '今天还欠 {0}',
+    'Nothing is open': '没有欠款',
+    'Not settled yet': '还没结清',
+    '{0} kept': '扣下 {0}',
+    'What goes in': '放进哪些内容',
+    'Putting it together, {0} of {1}…': '正在整理，第 {0} 项，共 {1} 项…',
+    'Make the PDF': '生成 PDF',
+    'It’s in your downloads, {0} long. Read all of it before anyone else does.':
+      '已经下载好了，共{0}。给别人看之前，请自己先从头看一遍。',
+    'ypuf couldn’t open these, so they aren’t in it: {0}.': '这些 ypuf 打不开，所以没有放进去：{0}。',
+    'Where it says [?], somebody used a symbol that the PDF can’t show, such as a smiley.':
+      '写着 [?] 的地方，原来是 PDF 显示不了的符号，比如表情。',
+    'What the court form asks': '法院表格会问的',
+    'It also wants the name of everyone on the lease, and whether any of them is in the military.':
+      '还要写上租约上每个人的名字，以及其中有没有现役军人。',
+    'Court papers are public, and the other side gets a copy. Look for bank, Social Security, and driver’s license numbers, and cross them out first.':
+      '法院文件是公开的，对方也会拿到一份。请先找找有没有银行账号、社会安全号码和驾照号码，把它们涂掉。',
+    'Print three: one for the judge, one for them, and one for you.':
+      '打印三份：法官一份，他们一份，你自己一份。',
+    'You file in the justice court of the precinct that the home is in. {0}':
+      '要在房子所在辖区的治安法院（justice court）起诉。{0}',
+    'ypuf only puts your records in order. It isn’t a lawyer, and it can’t say who is right.':
+      'ypuf 只是把你的记录整理好。它不是律师，也不能说谁对谁错。',
+    '{0} message': '{0} 条信息',
+    '{0} page': '{0} 页',
+    'Some of the files didn’t load. Try again.': '有些文件没有加载出来，请再试一次。',
+    '{0} of the rooms': '各个房间的{0}',
+    'The notice runs out': '通知期限到期',
+    'Make the proof folder': '整理证据材料',
+    'To pay the rent or leave': '付清房租，否则搬走',
+    'To leave': '搬走',
+    'What the paper is called': '文件的名称',
+    'The last day it gives them': '给他们的最后期限',
+    'The day they got it': '他们收到的日期',
+    'The day it came, not the day you sent it.': '是送到的那天，不是寄出的那天。',
+    'About what time': '大约几点',
+    'How they got it': '怎么送达的',
+    'Who gave it to them': '谁交给他们的',
+    'Add photos of it': '添加照片',
+    'The signed paper, and how they got it.': '签好字的通知，以及送达时的样子。',
+    'If it goes to court': '如果要上法庭',
+    'What was due and paid, what you wrote them, how they got your notice, and what the rooms looked like: one PDF for the judge.':
+      '该付多少、付了多少，你写过什么，通知怎么送达，房间是什么样子：都放进一份给法官看的 PDF。',
+    'Write a notice': '写一份通知',
+    'They already got one': '他们已经收到通知了',
+    How: '方式',
+    'Given by': '送达人',
+    'Time until': '期限到',
+    'Delete this notice?': '删除这份通知？',
+    'ypuf forgets when and how they got it. The photos stay with the lease.':
+      'ypuf 会忘掉他们是什么时候、怎么收到的。照片仍然留在租约里。',
+    'Marcus still hasn’t paid. What would a judge ask me?': 'Marcus 还没付租。法官会问我什么？',
+    'It gives them until {0}, and 3 days after they got it is {1}. Give them a new one, unless your lease says fewer days.':
+      '通知只给到 {0}，而收到后 3 天是 {1}。请重新给一份，除非租约写明天数可以更少。',
+    'Email only counts when they agreed to that in writing. Have that paper with you.':
+      '只有他们书面同意过，电子邮件才算数。请把那份文件带上。',
+    'The law names four ways. Any other one only counts when you can show that they really got it.':
+      '法律写明了四种送达方式。用其他方式的话，你要能证明他们真的收到了才算数。',
+    'There’s no lease here. Add the signed one to the lease page.':
+      '这里没有租约。请把签好字的租约加到租约页面。',
+    'No notice is noted. The court asks when and how they got it.':
+      '还没有记录通知。法院会问他们是什么时候、怎么收到的。',
+    'They got the last notice before the rent that’s open now was due. That calls for a new one.':
+      '上一份通知送达时，现在欠的这笔房租还没到期。这次需要一份新的通知。',
+    'Their time isn’t over yet. The first day to file is {0}.': '期限还没到。最早可以起诉的日子是 {0}。',
+    'There’s no photo of the notice. Add one of the signed paper, and one of how they got it.':
+      '没有通知的照片。请加一张签好字的通知，和一张送达时的照片。',
+    'They were never late before, as far as these books know. Then the law wants a notice to pay rent or vacate, and this one doesn’t let them pay.':
+      '就账本所知，他们以前从没迟交过。这种情况法律要求用“付租或搬离通知”，而这份没有给他们付清的机会。',
+    'No rent is open in your books.': '你的账本上没有欠租。',
+    'The justice court only takes up to $20,000 of rent. Ask a lawyer.':
+      '治安法院（justice court）最多只受理 $20,000 的欠租。请咨询律师。',
+    'They still live there, as far as these books know.': '就账本所知，他们还住在那里。',
+    'The deposit isn’t settled. Say what you keep and why on the lease page.':
+      '押金还没结清。请在租约页面写明扣下多少、为什么。',
+    'There are no photos from the day they moved in.': '没有他们入住那天的照片。',
+    'There are no photos from the day they left. You have to show why you kept something.':
+      '没有他们搬走那天的照片。扣押金的理由要由你来证明。',
   },
   fromServer: {
     'One of your papers needs this PDF. Delete the paper instead.':
@@ -4443,5 +4550,51 @@ export const zh: Dictionary = {
     'Note that somebody no longer wants {0}': '记下有人不想租 {0} 了',
     'Delete an application for {0}': '删除一份 {0} 的申请',
     'They applied the last time. Ask them to apply again.': '他们是上一次申请的。请让他们重新申请。',
+    'Add the photos to this lease first.': '请先把照片加到这份租约。',
+    'ypuf didn’t write this one. Leave out the answers.': '这份不是 ypuf 写的，请不要附上答案。',
+    'Went through everything about Marcus': '查看了关于 Marcus 的所有记录',
+    'Three things, and your records answer them:': '三件事，你的记录里都有答案：',
+    '• What he owes: {0} of rent, since {1}.': '• 他欠多少：从{1}起，欠租 {0}。',
+    '• What he owes: nothing anymore.': '• 他欠多少：已经不欠了。',
+    '• Whether he was late before: {0} days, for the rent of {1}.':
+      '• 他以前有没有迟交：{1}的房租迟了 {0} 天。',
+    '• Whether he was late before: never, as far as your books know.':
+      '• 他以前有没有迟交：就你的账本所知，从来没有。',
+    '• When and how he got your notice.': '• 他什么时候、怎么收到你的通知。',
+    'Before you go to court:': '去法院之前：',
+    'Then one tap makes one PDF of all of it. I’m not a lawyer, so show it to one if you can.':
+      '然后点一下，就能把这些全部合成一份 PDF。我不是律师，所以最好请律师看一看。',
+    'See the proof folder': '看证据材料',
+    'Note that {0} got a notice on {1}': '记下 {0} 在 {1} 收到了通知',
+    'Edit how a notice was given: {0}': '修改通知的送达方式：{0*}',
+    'Delete the record of a notice: {0}, given on {1}': '删除通知记录：{0*}，{1} 送达',
+    'It gives them until {0}, and 3 days after they got it is {1}. Give them a new one, unless your lease says fewer days.':
+      '通知只给到 {0}，而收到后 3 天是 {1}。请重新给一份，除非租约写明天数可以更少。',
+    'Email only counts when they agreed to that in writing. Have that paper with you.':
+      '只有他们书面同意过，电子邮件才算数。请把那份文件带上。',
+    'The law names four ways. Any other one only counts when you can show that they really got it.':
+      '法律写明了四种送达方式。用其他方式的话，你要能证明他们真的收到了才算数。',
+    'There’s no lease here. Add the signed one to the lease page.':
+      '这里没有租约。请把签好字的租约加到租约页面。',
+    'No notice is noted. The court asks when and how they got it.':
+      '还没有记录通知。法院会问他们是什么时候、怎么收到的。',
+    'They got the last notice before the rent that’s open now was due. That calls for a new one.':
+      '上一份通知送达时，现在欠的这笔房租还没到期。这次需要一份新的通知。',
+    'Their time isn’t over yet. The first day to file is {0}.': '期限还没到。最早可以起诉的日子是 {0}。',
+    'There’s no photo of the notice. Add one of the signed paper, and one of how they got it.':
+      '没有通知的照片。请加一张签好字的通知，和一张送达时的照片。',
+    'They were never late before, as far as these books know. Then the law wants a notice to pay rent or vacate, and this one doesn’t let them pay.':
+      '就账本所知，他们以前从没迟交过。这种情况法律要求用“付租或搬离通知”，而这份没有给他们付清的机会。',
+    'No rent is open in your books.': '你的账本上没有欠租。',
+    'The justice court only takes up to $20,000 of rent. Ask a lawyer.':
+      '治安法院（justice court）最多只受理 $20,000 的欠租。请咨询律师。',
+    'They still live there, as far as these books know.': '就账本所知，他们还住在那里。',
+    'The deposit isn’t settled. Say what you keep and why on the lease page.':
+      '押金还没结清。请在租约页面写明扣下多少、为什么。',
+    'There are no photos from the day they moved in.': '没有他们入住那天的照片。',
+    'There are no photos from the day they left. You have to show why you kept something.':
+      '没有他们搬走那天的照片。扣押金的理由要由你来证明。',
+    'Notice to pay rent or vacate': '付租或搬离通知',
+    'Notice to vacate': '搬离通知',
   },
 };

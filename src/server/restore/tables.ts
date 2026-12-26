@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { APPLICANT_CHECKS } from '../../shared/applying.ts';
 import { CATEGORY_IDS } from '../../shared/categories.ts';
 import { EQUIPMENT_KIND_IDS, MADE_ON } from '../../shared/equipment.ts';
+import { NOTICE_KINDS, NOTICE_WAYS } from '../../shared/notices.ts';
 import { PAPER_IDS } from '../../shared/papers/paper.ts';
 import { JOB_IDS } from '../../shared/repairs.ts';
 import { SIGNED_PAPERS } from '../../shared/signing.ts';
@@ -316,6 +317,25 @@ export const TABLES: Record<TableName, Table> = {
       created_at: moment,
       sent_at: maybeMoment,
       sent_by: maybeText,
+    }),
+    partOf: { lease_id: 'leases' },
+  },
+  notices: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      lease_id: id,
+      kind: z.enum(NOTICE_KINDS),
+      title: oneLine,
+      paper_json: maybe(json(paper)),
+      leave_by: maybeDay,
+      given_on: day,
+      given_at: maybeText,
+      how: z.enum(NOTICE_WAYS),
+      details: maybeText,
+      given_by: maybeText,
+      files_json: json(z.array(id)).default('[]'),
+      ...madeAndChanged,
     }),
     partOf: { lease_id: 'leases' },
   },

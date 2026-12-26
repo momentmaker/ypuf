@@ -25,11 +25,13 @@ import { memberOperations } from './members.ts';
 import { messageOperations } from './messages.ts';
 import { moveInOperations } from './move-in.ts';
 import { newRentOperations } from './new-rent.ts';
+import { noticeOperations } from './notices.ts';
 import { ownPaperOperations } from './own-papers.ts';
 import { ownerOperations } from './owners.ts';
 import { paperOperations } from './papers.ts';
 import { paymentOperations } from './payments.ts';
 import { priceOperations } from './prices.ts';
+import { proofOperations } from './proof.ts';
 import { propertyOperations } from './properties.ts';
 import { receiptReadingOperations } from './receipt-reading.ts';
 import { rentOperations } from './rent.ts';
@@ -84,6 +86,8 @@ const all: Operation[] = [
   ...bankOperations,
   ...messageOperations,
   ...conditionOperations,
+  ...noticeOperations,
+  ...proofOperations,
   ...moveInOperations,
   ...walkThroughOperations,
   ...fileOperations,

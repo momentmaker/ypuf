@@ -90,3 +90,11 @@
     display: block;
   }
 }
+
+.desk-given {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-bottom: 14px;
+}

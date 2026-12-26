@@ -1,0 +1,97 @@
+import { daysAfter, daysBetween } from './dates.ts';
+import { type LedgerEntry, type RentTerms, rentDays } from './rent.ts';
+
+/** One line of what a judge sees: rent that came due, or money that came in. Amounts are cents. */
+export interface HistoryLine {
+  on: string;
+  what: 'rent' | 'payment' | 'credit';
+  cents: number;
+  note: string | null;
+  /** Rent that is open after this line. Negative when they are ahead. */
+  balanceCents: number;
+}
+
+export interface LateRent {
+  dueOn: string;
+  /** Null while it isn't paid in full. */
+  paidOn: string | null;
+  daysLate: number;
+}
+
+export interface RentHistory {
+  lines: HistoryLine[];
+  /** Rent alone, because an eviction case can't ask for fees. */
+  unpaidCents: number;
+  unpaidSince: string | null;
+  /** Every rent that came after the days of grace. */
+  late: LateRent[];
+  /** From when these books know. */
+  countFrom: string;
+}
+
+export interface LeaseBooks {
+  terms: RentTerms;
+  entries: (LedgerEntry & { note: string | null })[];
+}
+
+const isMoneyIn = (
+  entry: LedgerEntry & { note: string | null },
+): entry is LedgerEntry & { kind: 'payment' | 'credit'; note: string | null } =>
+  entry.kind === 'payment' || entry.kind === 'credit';
+
+/**
+ * Rent alone, over a lease and the ones before it. Whatever they paid counts for the rent first, so the sum never says
+ * more than they owe. Rent that is due today isn't late yet, so it isn't in here.
+ */
+export function rentHistory(leases: readonly LeaseBooks[], today: string): RentHistory {
+  const due = leases
+    .flatMap(({ terms }) =>
+      rentDays(terms, daysAfter(today, -1)).map((on) => ({
+        on,
+        cents: terms.rentCents,
+        grace: terms.graceDays,
+      })),
+    )
+    .toSorted((a, b) => a.on.localeCompare(b.on));
+  const paid = leases
+    .flatMap(({ entries }) => entries.filter(isMoneyIn))
+    .filter(({ on }) => on <= today)
+    .toSorted((a, b) => a.on.localeCompare(b.on));
+
+  let balanceCents = 0;
+  const lines = [
+    ...due.map(({ on, cents }) => ({ on, what: 'rent' as const, cents, note: null })),
+    ...paid.map(({ on, kind, cents, note }) => ({ on, what: kind, cents, note })),
+  ]
+    .toSorted((a, b) => a.on.localeCompare(b.on))
+    .map((line): HistoryLine => {
+      balanceCents += line.what === 'rent' ? line.cents : -line.cents;
+      return { ...line, balanceCents };
+    });
+
+  let needed = 0;
+  const covered = due.map(({ on, cents, grace }) => {
+    needed += cents;
+    let sum = 0;
+    const last = paid.find((one) => {
+      sum += one.cents;
+      return sum >= needed;
+    });
+    // Money that came early still pays it on the day it's due.
+    return { dueOn: on, paidOn: last ? ([on, last.on].toSorted().at(-1) ?? on) : null, grace };
+  });
+  return {
+    lines,
+    unpaidCents: Math.max(0, balanceCents),
+    unpaidSince: covered.find(({ paidOn }) => paidOn === null)?.dueOn ?? null,
+    late: covered.flatMap(({ dueOn, paidOn, grace }) => {
+      const daysLate = daysBetween(dueOn, paidOn ?? today);
+      return daysLate > grace ? [{ dueOn, paidOn, daysLate }] : [];
+    }),
+    countFrom: leases.map(({ terms }) => terms.countFrom).toSorted()[0] ?? today,
+  };
+}
+
+/** Rule 510.6(a)(11) wants to know whether they were late before the month in which they got the notice. */
+export const lateBefore = ({ late }: Pick<RentHistory, 'late'>, givenOn: string): LateRent[] =>
+  late.filter(({ dueOn }) => dueOn < `${givenOn.slice(0, 7)}-01`);

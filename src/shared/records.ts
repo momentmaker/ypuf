@@ -9,6 +9,7 @@ import type { Letter } from './letters.ts';
 import type { ListingGap, ListingWording } from './listings.ts';
 import type { Suggestion } from './matching.ts';
 import type { MoveInStep } from './move-in.ts';
+import type { Notice } from './notices.ts';
 import type { FilledBox, Mark } from './own-papers.ts';
 import type { Paper } from './papers/paper.ts';
 import type { Playbook } from './playbook.ts';
@@ -329,6 +330,8 @@ export interface LeaseDetail extends Lease {
   /** Payments, fees, charges, and credits, newest first. */
   entries: RentEntry[];
   messages: Message[];
+  /** What they got before a court case, newest first. */
+  notices: Notice[];
   /** What was handed over when they moved in, for the day it comes back. */
   keys: { on: string; note: string | null } | null;
   /** What to do before and when they move in. Empty when nobody is moving in. */

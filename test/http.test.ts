@@ -193,6 +193,18 @@ describe('files over the web', () => {
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(JPEG);
     });
 
+    it('is a JPEG for a PDF, which can’t hold every kind of photo', async () => {
+      const { sam, id } = await uploaded('print@example.com', await photoOf(1600, 1200));
+      const response = await sam.fetch(`/api/files/${id}/print`);
+      expect(response.headers.get('content-type')).toBe('image/jpeg');
+    });
+
+    it('is only made for a PDF of somebody who may see the photo', async () => {
+      const { id } = await uploaded('yours@example.com', JPEG);
+      const other = await browser().signIn('nosy@example.com');
+      expect((await other.fetch(`/api/files/${id}/print`)).status).toBe(404);
+    });
+
     it('is only for people who may see the photo', async () => {
       const { id } = await uploaded('mine@example.com', JPEG);
       const other = await browser().signIn('curious@example.com');

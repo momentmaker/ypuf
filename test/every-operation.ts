@@ -40,6 +40,7 @@ export interface Fixture {
   stickerId: string;
   listingId: string;
   postId: string;
+  noticeId: string;
   /** On the sign in the yard. */
   adId: string;
   /** Waits for an answer. */
@@ -400,6 +401,13 @@ export const CLUSTER_RULES: Record<string, Rule> = {
     input: (f) => ({ listingId: f.listingId, site: 'Zillow', postedOn: '2026-12-23' }),
   },
   update_listing_post: { role: 'manager', input: (f) => ({ postId: f.postId, takenDownOn: '2026-12-23' }) },
+  get_proof: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
+  record_notice: {
+    role: 'manager',
+    input: (f) => ({ leaseId: f.leaseId, kind: 'vacate', givenOn: '2026-12-20', how: 'hand', answers: {} }),
+  },
+  update_notice: { role: 'manager', input: (f) => ({ noticeId: f.noticeId, details: 'To Dana' }) },
+  delete_notice: { role: 'manager', input: (f) => ({ noticeId: f.noticeId }) },
   take_applications: { role: 'manager', input: (f) => ({ listingId: f.adId, isOn: false }) },
   list_applications: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
   get_application: { role: 'manager', input: (f) => ({ applicationId: f.applicationId }) },
@@ -513,6 +521,12 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   await call('settle_bank_lines', { clusterId, decisions: [{ lineId: lineIds[1], as: 'ignore' }] });
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
   await call('agree_to_papers', { version: PAPER_TERMS_VERSION });
+  const notice = await call('record_notice', {
+    leaseId: lease.id,
+    kind: 'other',
+    givenOn: '2026-12-10',
+    how: 'mail',
+  });
   const ad = await call('create_listing', {
     propertyId: property.id,
     unitId: units[1].id,
@@ -570,6 +584,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     stickerId: sticker.id,
     listingId: listing.id,
     postId: post.id,
+    noticeId: notice.id,
     adId: ad.id,
     applicationId: application.id,
     applicantId: application.applicants[0].id,

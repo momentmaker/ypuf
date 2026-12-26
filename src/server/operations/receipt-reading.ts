@@ -204,7 +204,7 @@ export const receiptReadingOperations = [
   clusterChange({
     name: 'read_label',
     description:
-      'Have Claude read a photo of the label on a water heater, an AC, or an appliance, to fill in the form with what it says.',
+      'Have Claude read a photo of the label on an appliance. It fills in the form with what it says, also for a water heater or an AC.',
     input: z.strictObject({ fileId: id }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'files', input.fileId),

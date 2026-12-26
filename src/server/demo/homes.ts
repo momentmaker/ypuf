@@ -1,3 +1,4 @@
+import { monthsAfter } from '../../shared/dates.ts';
 import { weekday } from '../../shared/format.ts';
 import type { Sticker, Weekday } from '../../shared/repairs.ts';
 import type { Stage } from './stage.ts';
@@ -162,6 +163,13 @@ export const dueDayAgo = (day: Stage['day'], days: number): number =>
   Math.min(28, Number(day(-days).slice(8)));
 
 export const LATE_DAYS = { marcus: 9, priya: 12 };
+/** The rent that he paid late once, half a year ago, after a notice. */
+export const marcusWasLate = (day: Stage['day']): string => {
+  const month = monthsAfter(`${day(-LATE_DAYS.marcus).slice(0, 7)}-01`, -6).slice(0, 7);
+  return `${month}-${String(dueDayAgo(day, LATE_DAYS.marcus)).padStart(2, '0')}`;
+};
+export const MARCUS_PAID_AFTER = 11;
+
 /** Their rent came in this week. */
 export const PAID_DAYS = { elena: 4, grace: 3 };
 export const TOM_LEFT_DAYS_AGO = 12;

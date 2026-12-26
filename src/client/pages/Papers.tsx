@@ -62,6 +62,7 @@ export function BeforeTheFirst() {
 function Shelf({ agreedOn }: { agreedOn: string }) {
   const [params] = useSearchParams();
   const about = params.size > 0 ? `?${params}` : '';
+  const leaseId = params.get('lease');
   const { clusters } = useAccount();
   const byWhen = Map.groupBy(PAPER_IDS, (id) => PAPERS[id].when);
   return (
@@ -89,6 +90,16 @@ function Shelf({ agreedOn }: { agreedOn: string }) {
               {ids.map((id) => (
                 <PaperRow key={id} id={id} about={about} />
               ))}
+              {when === 'trouble' && leaseId && (
+                <li className="row">
+                  <span className="grow">
+                    <Link to={`/leases/${leaseId}/proof`} className="name">
+                      {t`The proof folder`}
+                    </Link>
+                    <span className="soft">{t`The lease, the rent, the notice, and the photos in one PDF for the judge`}</span>
+                  </span>
+                </li>
+              )}
             </ul>
           </Section>
         ))}

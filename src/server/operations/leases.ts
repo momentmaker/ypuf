@@ -6,6 +6,7 @@ import type { PageNeed, ReadyReminder } from '../../shared/home.ts';
 import { REMINDER_SUBJECT, rentReminder } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import { type MoveInFacts, type MoveInTicks, moveInSteps } from '../../shared/move-in.ts';
+import type { NoticeKind } from '../../shared/notices.ts';
 import type {
   ConditionNote,
   FileRecord,
@@ -24,6 +25,7 @@ import {
   type Standing,
   standingOf,
 } from '../../shared/rent.ts';
+import { rentHistory } from '../../shared/rent-history.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import {
   type Deadline,
@@ -37,6 +39,7 @@ import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { date, id, line, paragraph, positivePrice, price } from './fields.ts';
 import { MINE, type NeedSource } from './needs.ts';
+import { type NoticeRow, presentNotice, SELECT_NOTICE } from './notice-rows.ts';
 import {
   alongWith,
   assignments,
@@ -119,6 +122,8 @@ export interface LeaseRow {
   moveInJson: string;
   yearBuilt: number | null;
   notes: string | null;
+  /** The last one that says when their time is over. */
+  noticeJson: string | null;
   createdAt: string;
   updatedAt: string;
   entriesJson: string;
@@ -134,6 +139,8 @@ export const SELECT_LEASE = `
          l.rekeyed_on AS rekeyedOn, l.moved_out_on AS movedOutOn, l.forwarding_address AS forwardingAddress,
          l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson,
          l.move_in_json AS moveInJson, p.year_built AS yearBuilt, l.notes,
+         (SELECT json_object('kind', kind, 'leaveBy', leave_by) FROM notices
+          WHERE lease_id = l.id AND leave_by IS NOT NULL ORDER BY given_on DESC, rowid DESC LIMIT 1) AS noticeJson,
          l.created_at AS createdAt, l.updated_at AS updatedAt,
          (SELECT json_group_array(json_object('kind', kind, 'on', happened_on, 'cents', amount_cents))
           FROM rent_entries WHERE lease_id = l.id) AS entriesJson
@@ -196,7 +203,7 @@ export function placeOf({ street, nickname, unit }: Pick<LeaseRow, 'street' | 'n
   return unit === null ? name : `${name}, ${unitWords(unit)}`;
 }
 
-function termsOf(row: LeaseRow): RentTerms {
+export function termsOf(row: LeaseRow): RentTerms {
   const { rentCents, dueDay, countFrom, graceDays, movedOutOn, renewedById, endsOn } = row;
   return {
     rentCents,
@@ -209,6 +216,16 @@ function termsOf(row: LeaseRow): RentTerms {
 
 export const standing = (row: LeaseRow, day: string): Standing =>
   standingOf(termsOf(row), JSON.parse(row.entriesJson) as LedgerEntry[], day);
+
+/** Once the rent is paid, a notice to pay it is over. */
+function noticeOf(row: LeaseRow, day: string): { leaveBy: string } | null {
+  if (row.noticeJson === null) return null;
+  const { kind, leaveBy } = JSON.parse(row.noticeJson) as { kind: NoticeKind; leaveBy: string };
+  const entries = (JSON.parse(row.entriesJson) as LedgerEntry[]).map((entry) => ({ ...entry, note: null }));
+  const isPaid =
+    kind === 'pay_or_vacate' && rentHistory([{ terms: termsOf(row), entries }], day).unpaidCents === 0;
+  return isPaid ? null : { leaveBy };
+}
 
 function deadlinesFor(row: LeaseRow, day: string): Deadline[] {
   return deadlinesOf(
@@ -223,6 +240,7 @@ function deadlinesFor(row: LeaseRow, day: string): Deadline[] {
       depositCents: row.depositCents,
       depositSettledOn: row.depositSettledOn,
       enteredOn: row.createdAt.slice(0, 10),
+      notice: noticeOf(row, day),
     },
     day,
   );
@@ -281,6 +299,7 @@ function present(row: LeaseRow, day: string): Lease {
     deductionsJson,
     moveInJson: _moveIn,
     yearBuilt: _yearBuilt,
+    noticeJson: _notice,
     entriesJson: _entries,
     ...rest
   } = row;
@@ -377,6 +396,7 @@ const deadlineTitles: Record<Deadline['kind'], (row: LeaseRow) => string> = {
   deposit: () => 'Return the deposit',
   rekey: () => 'Change the locks',
   lease_end: (row) => `${tenantNames(tenantsOf(row))}: lease ends`,
+  notice: (row) => `${tenantNames(tenantsOf(row))}: the notice runs out`,
 };
 
 function readyReminder(
@@ -484,14 +504,14 @@ export const leaseOperations = [
   clusterRead({
     name: 'get_lease',
     description:
-      'See one lease in full. It has the rent ledger, payments, messages to the tenants, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee. For new tenants, moveIn has what is left to do before they move in.',
+      'See one lease in full. It has the rent ledger, payments, messages to the tenants, notices they got, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee. For new tenants, moveIn has what is left to do before they move in.',
     input: z.strictObject({ leaseId: id, today }),
     role: 'viewer',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     async read(ctx, input): Promise<LeaseDetail> {
       const row = await findLease(ctx, input.leaseId);
       const day = dayFor(ctx, input.today);
-      const [entries, messages, notes, photos, papers] = await ctx.db.batch([
+      const [entries, messages, notes, photos, papers, notices] = await ctx.db.batch([
         ctx.db
           .prepare(
             `SELECT id, kind, happened_on AS "on", amount_cents AS cents, note FROM rent_entries
@@ -519,6 +539,9 @@ export const leaseOperations = [
              ORDER BY created_at DESC, rowid DESC`,
           )
           .bind(row.id, ctx.now.toISOString()),
+        ctx.db
+          .prepare(`${SELECT_NOTICE} WHERE n.lease_id = ? ORDER BY n.given_on DESC, n.rowid DESC`)
+          .bind(row.id),
       ]);
       const { owed, openSince } = standing(row, day);
       const booked = (entries?.results ?? []) as EntryRow[];
@@ -536,6 +559,7 @@ export const leaseOperations = [
           note: kind === 'rent' ? null : (booked.find((e) => e.kind === kind && e.on === on)?.note ?? null),
         })),
         entries: booked.map(({ cents, ...entry }): RentEntry => ({ ...entry, amount: fromCents(cents) })),
+        notices: ((notices?.results ?? []) as NoticeRow[]).map(presentNotice),
         messages: ((messages?.results ?? []) as MessageRow[]).map(presentMessage),
         condition: {
           notes: (notes?.results ?? []) as ConditionNote[],

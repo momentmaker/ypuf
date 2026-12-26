@@ -2,7 +2,7 @@ import fontkit from '@cantoo/fontkit';
 import { PDFDocument, type PDFFont, type PDFImage, type PDFPage, rgb } from '@cantoo/pdf-lib';
 import { wrap } from './fit.ts';
 import type { PaperFonts } from './font-paths.ts';
-import type { Block, Paper, PaperPhoto } from './paper.ts';
+import type { Block, PaperPhoto, PdfPaper, Sides } from './paper.ts';
 
 /** The fonts have no such letters, such as the ones of a Chinese name. */
 export class LettersMissing extends Error {
@@ -69,6 +69,8 @@ interface Piece {
   /** A heading never ends a page, and a short list stays whole. */
   staysWithNext?: boolean;
   startsPage?: boolean;
+  /** Comes again above it when it starts a page. */
+  head?: Piece;
   /** `top` is counted from the bottom of the page, the way a PDF does. */
   draw: (page: PDFPage, top: number) => void;
 }
@@ -189,10 +191,11 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
     });
   };
 
-  const table = ({ head, rows }: Extract<Block, { kind: 'table' }>): Piece[] => {
+  const table = ({ head, rows, shares }: Extract<Block, { kind: 'table' }>): Piece[] => {
     const first = head.length === 2 ? 0.7 : 0.26;
-    const widths = head.map((_, i) => WIDTH * (i === 0 ? first : (1 - first) / (head.length - 1)));
-    return [head, ...rows].flatMap((row, i): Piece[] => {
+    const usual = head.map((_, i) => (i === 0 ? first : (1 - first) / (head.length - 1)));
+    const widths = (shares ?? usual).map((share) => WIDTH * share);
+    const [top, ...others] = [head, ...rows].flatMap((row, i): Piece[] => {
       const typeOf = (column: number) => (i === 0 || column === 0 ? strong : body);
       const cells = row.map((cell, column) =>
         wrap(cell, typeOf(column), (widths[column] ?? 0) - 2 * CELL.side),
@@ -215,6 +218,7 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
         };
       });
     });
+    return top ? [top, ...others.map((piece) => ({ ...piece, head: top }))] : [];
   };
 
   const putSignature = (page: PDFPage, { strokes, typedName }: SignedAs, x: number, y: number) => {
@@ -280,10 +284,12 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
       draw: (page, top) => rule(page, MARGIN.side, top - WRITING_LINE + 2, WIDTH),
     }));
 
-  const photoRow = (photos: PaperPhoto[]): Piece => {
-    const shown = photos.map(({ id, words }) => {
-      const image = images.get(id);
-      return { words, image, ...(image?.scaleToFit(PHOTO_SIDE, PHOTO_SIDE) ?? { width: 0, height: 0 }) };
+  /** Null leaves its place empty. */
+  const photoRow = (photos: (PaperPhoto | null)[]): Piece => {
+    const shown = photos.map((photo) => {
+      const image = photo && images.get(photo.id);
+      const size = image?.scaleToFit(PHOTO_SIDE, PHOTO_SIDE) ?? { width: 0, height: 0 };
+      return { words: photo?.words, image, ...size };
     });
     const tallest = Math.max(...shown.map(({ height }) => height));
     return {
@@ -292,6 +298,7 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
       draw(page, top) {
         shown.forEach(({ words, image, width, height }, i) => {
           const x = MARGIN.side + i * (PHOTO_SIDE + PHOTO.gap);
+          if (words === undefined) return;
           if (image) page.drawImage(image, { x, y: top - height, width, height });
           const caption = image ? words : `This photo is gone. ${words}`;
           page.drawText(caption, { x, y: top - height - 10, size: SMALL, font: regular, color: SOFT });
@@ -305,6 +312,38 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
       photoRow(photos.slice(i * PHOTO.across, (i + 1) * PHOTO.across)),
     );
 
+  const inTwo = (texts: string[], type: Type, gap: number, staysWithNext: boolean): Piece[] =>
+    inParts(texts.map((text) => wrap(text, type, PHOTO_SIDE))).map((columns, part, { length }) => ({
+      gap: part === 0 ? gap : 0,
+      height: Math.max(...columns.map((lines) => lines.length)) * type.line,
+      staysWithNext: staysWithNext && part === length - 1,
+      draw: (page, top) =>
+        columns.forEach((lines, i) => {
+          write(page, lines, type, MARGIN.side + i * (PHOTO_SIDE + PHOTO.gap), top);
+        }),
+    }));
+
+  const beside = ({ sides }: Sides): Piece[] => {
+    const rows = Math.max(...sides.map(({ photos }) => photos.length));
+    return [
+      ...inTwo(
+        sides.map(({ title }) => title),
+        strong,
+        8,
+        true,
+      ),
+      ...(sides.some(({ text }) => text !== '')
+        ? inTwo(
+            sides.map(({ text }) => text),
+            body,
+            2,
+            rows > 0,
+          )
+        : []),
+      ...Array.from({ length: rows }, (_, i) => photoRow(sides.map(({ photos }) => photos[i] ?? null))),
+    ];
+  };
+
   const heading = (text: string): Piece => {
     const type = { font: headingFont(text), ...HEADING };
     const lines = wrap(text, type, WIDTH);
@@ -316,7 +355,7 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
     };
   };
 
-  const ofBlock = (block: Block): Piece[] => {
+  const ofBlock = (block: Block | Sides): Piece[] => {
     switch (block.kind) {
       case 'page':
         return [titled(block.title, true)];
@@ -340,24 +379,30 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
         return room(block.lines);
       case 'photos':
         return photoRows(block.photos);
+      case 'sides':
+        return beside(block);
       case 'signatures':
         return signatures(block);
     }
   };
 
-  return (paper: Paper): Piece[] => [titled(paper.title, false), ...paper.blocks.flatMap(ofBlock)];
+  return (paper: PdfPaper): Piece[] => [titled(paper.title, false), ...paper.blocks.flatMap(ofBlock)];
 }
 
 /** Everything it says, to see whether the fonts have the letters for it. */
-const wordsIn = (paper: Paper, signatures: readonly SignedAs[]): string =>
+const wordsIn = (paper: PdfPaper, signatures: readonly SignedAs[]): string =>
   JSON.stringify([paper, signatures]).replaceAll('\\n', ' ');
 
-export function requireLetters(words: string, { regular, bold }: Fonts): void {
+export function missingLetters(words: string, { regular, bold }: Fonts): string {
   const known = [regular, bold].map((font) => new Set(font.getCharacterSet()));
-  const missing = [...new Set(words)].filter((letter) =>
-    known.some((letters) => !letters.has(letter.codePointAt(0) ?? 0)),
-  );
-  if (missing.length > 0) throw new LettersMissing(missing.join(''));
+  return [...new Set(words)]
+    .filter((letter) => known.some((letters) => !letters.has(letter.codePointAt(0) ?? 0)))
+    .join('');
+}
+
+export function requireLetters(words: string, fonts: Fonts): void {
+  const missing = missingLetters(words, fonts);
+  if (missing !== '') throw new LettersMissing(missing);
 }
 
 /** A damaged photo is left out, like one that is gone. */
@@ -379,7 +424,7 @@ interface PdfOptions {
   needsPhotos?: boolean;
 }
 
-function requirePhotos({ blocks }: Paper, images: Images): void {
+function requirePhotos({ blocks }: PdfPaper, images: Images): void {
   for (const block of blocks) {
     if (block.kind === 'photos' && block.photos.some(({ id }) => !images.has(id))) {
       throw new PhotoMissing(block.room);
@@ -389,7 +434,7 @@ function requirePhotos({ blocks }: Paper, images: Images): void {
 
 /** A clean file, without the date and address that a browser prints around a page. */
 export async function paperPdf(
-  paper: Paper,
+  paper: PdfPaper,
   files: PaperFonts,
   signatures: readonly SignedAs[] = [],
   { isNumbered = true, photos = new Map(), needsPhotos = false }: PdfOptions = {},
@@ -418,6 +463,8 @@ export async function paperPdf(
     if (!isFirst && (piece.startsPage || y - Math.min(needed, ROOM) < MARGIN.bottom)) {
       page = pdf.addPage([PAGE.width, PAGE.height]);
       y = top;
+      piece.head?.draw(page, y);
+      y -= piece.head?.height ?? 0;
     }
     if (y !== top) y -= piece.gap;
     piece.draw(page, y);

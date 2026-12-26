@@ -142,7 +142,14 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
    - An AI can read applications and tick off what the owner did. Putting an ad on the sign and answering wait for a person's yes. It's told never to judge or rank people.
    - Photos on the sign's page are always the smaller copies, because the original can say where and with which phone it was taken.
    - Not now: reminders for somebody who hasn't done their part, applications outside Texas, a fee paid online.
-5. **The proof folder.** One PDF for the judge: the lease, what was paid and when, messages, the notice, and a photo of how it was delivered.
+5. **The proof folder.** One PDF for the judge. Built 2026-12-25, not live yet. `0040_notices.sql`.
+   - **A record of each notice** (`notices`): every word of the one that ypuf wrote, when they got it, how, who gave it to them, and photos of it. A notice from a lawyer can be noted, too. The four ways are the ones in Property Code 24.005(f-3), and the ways that don't count by themselves get a warning.
+   - **The page** (`/leases/:id/proof`): what the case is about (they don't pay, they have to leave, the deposit), what goes in, what's missing, and the answers for the court's form. On the lease page it only shows up when something goes wrong.
+   - **Rent alone.** An eviction case can't ask for late fees, so the history counts rent by itself, over all renewals, and whatever they paid counts for the rent first (`src/shared/rent-history.ts`). So the sum never says more than they owe. Fees stand apart.
+   - **No opinion in it.** It says what the records say, in order of date, and never who is right. A letter that the PDF can't show becomes [?], and a file that can't be opened is named, because a gap that nobody sees looks like tampering.
+   - **The browser makes the PDF** (`src/client/proof.ts`, `src/shared/papers/bind.ts`), so no copy of it stays anywhere. Somebody else's page gets a little longer at the bottom for its number, so nothing on it is covered. A PDF that can't go into another one goes in as pictures of its pages.
+   - **What the court asks** is from [Rule 510.6 of the Texas Rules of Civil Procedure](https://www.jp.hctx.net/files/TEXAS%20RULES%20OF%20CIVIL%20PROCEDURE%201.1.26.pdf), in force since January 1, 2026: when and how they got the notice, the rent due and unpaid on the day of filing, and whether they were late before the month of the notice. The petition names every tenant, asks for up to $20,000 of rent, and is served with its papers. What to bring is from [Travis County's information sheet](https://www.traviscountytx.gov/images/justices_of_peace/Doc/JP5/Civil_Forms/Filing_an_Eviction_Information_Sheet_Eff_Jan_2026.pdf). For a deposit, the landlord has to show why they kept something (Property Code 92.109).
+   - The monthly law check reads the Property Code, and not the court rules. Read Rule 510 again each January.
 
 ---
 

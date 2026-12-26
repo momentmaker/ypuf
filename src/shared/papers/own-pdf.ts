@@ -37,7 +37,7 @@ function forgetLock({ context }: PDFDocument): void {
   }
 }
 
-async function open(bytes: Uint8Array): Promise<PDFDocument> {
+export async function open(bytes: Uint8Array): Promise<PDFDocument> {
   try {
     // Many forms are locked with an empty password, which every reader tries first.
     const pdf = await PDFDocument.load(bytes, { password: '', updateMetadata: false });
@@ -71,7 +71,7 @@ export async function checkPdf(bytes: Uint8Array): Promise<PdfCheck> {
 }
 
 /** A box on the page as it shows, which can be turned or cut off, in the page's own points. */
-interface Spot {
+export interface Spot {
   width: number;
   height: number;
   /** Turns a point inside the box, from its top left corner, into one of the page. */
@@ -80,7 +80,7 @@ interface Spot {
 }
 
 /** Readers only show what is on the page, even when its crop box says more. */
-function shownPart(page: PDFPage): { left: number; bottom: number; width: number; height: number } {
+export function shownPart(page: PDFPage): { left: number; bottom: number; width: number; height: number } {
   const [crop, media] = [page.getCropBox(), page.getMediaBox()];
   const [left, bottom] = [Math.max(crop.x, media.x), Math.max(crop.y, media.y)];
   const right = Math.min(crop.x + crop.width, media.x + media.width);
@@ -91,7 +91,7 @@ function shownPart(page: PDFPage): { left: number; bottom: number; width: number
   return { left, bottom, width: right - left, height: top - bottom };
 }
 
-function spotOn(page: PDFPage, { x, y, w, h }: Place): Spot {
+export function spotOn(page: PDFPage, { x, y, w, h }: Place): Spot {
   const { left, bottom, width, height } = shownPart(page);
   const angle = ((page.getRotation().angle % 360) + 360) % 360;
   const [across, tall] = angle % 180 === 0 ? [width, height] : [height, width];
@@ -157,7 +157,7 @@ function drawField(field: PDFField, fonts: Fonts): void {
 }
 
 /** Makes its fields part of the page, so that nobody can type in them after others have signed. */
-function flatten(pdf: PDFDocument, fonts: Fonts): void {
+export function flatten(pdf: PDFDocument, fonts: Fonts): void {
   if (!pdf.catalog.has(PDFName.of('AcroForm'))) return;
   const form = pdf.getForm();
   for (const field of form.getFields()) {
