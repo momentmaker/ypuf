@@ -105,7 +105,7 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 Owner (2026-12-25): "ooo i like them all". In this order, after signing.
 
-1. **Read my old lease.** Built 2026-12-25, not live yet. On the new-lease page, a PDF or photos of the pages fill in the tenants, dates, rent, days of grace, deposit, and notes (`src/server/lease-reader.ts`), with the page of each answer.
+1. **Read my old lease.** Live on both sites since 2026-12-25. On the new-lease page, a PDF or photos of the pages fill in the tenants, dates, rent, days of grace, deposit, and notes (`src/server/lease-reader.ts`), with the page of each answer.
    - **The yes is for one lease.** Picking the file is the yes, and it says first that the whole lease goes to Claude. A yes for receipts doesn't cover it. It counts with the receipts (`0037_lease_reading.sql`).
    - **Private numbers:** Claude is told to leave out IDs, birthdays, bank numbers, and children's names. ypuf also drops any note with a long number. Nothing is stored before the owner adds the lease, neither the file nor the answer, so a lease that somebody only tried leaves nothing behind.
    - **Pictures of the pages:** the browser draws each page (up to 30) and sends only that. So a locked PDF, a form with typed-in fields, and a huge scan all work the same way, and nobody has to unlock anything. On made-up leases, pictures were read as well as the PDF itself.
