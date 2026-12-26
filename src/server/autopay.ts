@@ -1,10 +1,9 @@
 import { localDate } from '../shared/format.ts';
 import { type AccountContext, AUTOPAY_NAME } from './context.ts';
 import { execute } from './execute.ts';
+import { LAST_ZONE } from './time-zones.ts';
 
 const MOST_PER_RUN = 50;
-/** The last place in the US where a day begins, so nothing is recorded before its date anywhere. */
-const LAST_ZONE = 'Pacific/Honolulu';
 
 interface DueBill {
   id: string;

@@ -70,12 +70,21 @@ function OpenOffer() {
   const { homes } = useHomes();
   const [done, setDone] = useState<Finished | null>(null);
   const [open] = homes?.flatMap((home) => home.needs.map((need) => ({ need, home }))).filter(isOffer) ?? [];
-  if (done)
+  const undo = useAction(async () => {
+    await done?.undo?.();
+    setDone(null);
+  });
+  if (done) {
     return (
-      <p className="soft" role="status">
-        {done.words}.
-      </p>
+      <div className="open-offer" role="status">
+        {done.words}.{' '}
+        <button type="button" className="text-button" disabled={undo.isBusy} onClick={() => undo.run()}>
+          {t`Undo`}
+        </button>
+        <Problem error={undo.error} />
+      </div>
     );
+  }
   if (!open) return null;
   const { title, about } = questionWords([open], localDate(new Date()));
   return (

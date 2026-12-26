@@ -6,7 +6,7 @@ import type { Vendor } from '../../shared/repairs.ts';
 import { say, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { startRules, toRules, withVendor } from '../house-rules.ts';
+import { isSaved, startRules, toRules, withVendor } from '../house-rules.ts';
 import { tx } from '../rich.tsx';
 import { Field, Problem } from './Field.tsx';
 import { Section } from './Section.tsx';
@@ -41,7 +41,7 @@ interface RulesFormProps {
 function RulesForm({ rules, vendors, isAdmin }: RulesFormProps) {
   const [typed, setTyped] = useState(() => startRules(rules));
   const change = (to: Partial<typeof typed>) => setTyped((now) => ({ ...now, ...to }));
-  const isChanged = JSON.stringify(typed) !== JSON.stringify(startRules(rules));
+  const isChanged = !isSaved(typed, rules);
   const save = useAction(() => op('set_house_rules', toRules(typed, rules)));
   const submit = (event: FormEvent) => {
     event.preventDefault();

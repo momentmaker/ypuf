@@ -41,7 +41,9 @@ export function PropertyPage() {
   const { data: property, error, reload } = useRead('get_property', { propertyId });
   const { homes } = useHomes();
   const { state: cameFrom } = useLocation() as { state: { from?: string } | null };
-  const home = homes?.find(({ id }) => id === propertyId);
+  const found = homes?.find(({ id }) => id === propertyId);
+  // The street makes offers, where a wrong answer can be taken back.
+  const home = found && { ...found, needs: found.needs.filter(({ kind }) => kind !== 'offer') };
   const place = property ?? home;
   if (!property && error) return <Failed error={error} onRetry={reload} />;
   if (!place) return <Page title={t`Property`}>{null}</Page>;

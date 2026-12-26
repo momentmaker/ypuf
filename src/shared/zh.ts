@@ -3750,6 +3750,8 @@ export const zh: Dictionary = {
   },
   fromServer: {
     'Somebody filed it already.': '已经有人归档了。',
+    'Look at these yourself. They count for years, or not at all.':
+      '这些请你自己看。它们分多年折旧，或者根本不能抵税。',
     'This offer is over. Look again.': '情况变了，请再看一下。',
     'Only an admin can change what ypuf writes to tenants.': '只有管理员可以改 ypuf 给租客写什么。',
     'Turn on writing down {0} on its day': '打开：到期那天自动记{0*}',

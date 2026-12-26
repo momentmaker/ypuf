@@ -6,6 +6,9 @@ import { MOST_REMINDER_DAYS } from './house-rules.ts';
 import { toCents } from './money.ts';
 import type { ReceiptRead } from './receipt-reading.ts';
 
+/** These count for years, or not at all, so a person looks at every one. */
+export const NEVER_BY_ITSELF: readonly CategoryId[] = ['improvement', 'principal'];
+
 /** After this many times the same way, ypuf offers to take over. */
 export const TIMES_THE_SAME = 3;
 /** Paid this close to its due date, a bill counts as paid on its day. */
@@ -37,6 +40,7 @@ const isSameStore = (one: string, other: string): boolean =>
 /** Whether a receipt can go in the books without anybody looking. Any doubt, and it waits in the mailbox. */
 export function fitsHabit(read: ReceiptRead, before: FiledBefore): boolean {
   const { problem, vendor, spentOn, amount, category, street, zip, unsure } = read;
+  if (NEVER_BY_ITSELF.includes(before.category)) return false;
   if (problem !== null || vendor === null || spentOn === null || amount === null) return false;
   if (unsure.length > 0 || !isSameStore(vendor, before.store)) return false;
   if (category !== null && category !== before.category) return false;

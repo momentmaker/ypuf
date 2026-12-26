@@ -46,5 +46,16 @@ export function toRules(typed: TypedRules, before: HouseRules) {
   };
 }
 
+/** Whether these are the rules that are saved, however somebody wrote them. A limit counts only with repairs allowed. */
+export function isSaved(typed: TypedRules, rules: HouseRules): boolean {
+  const centsOf = (limit: string) => {
+    const amount = readAmount(limit);
+    return amount === null ? limit : toCents(amount);
+  };
+  const plain = ({ books, limit, vendorIds, notes }: TypedRules) =>
+    JSON.stringify([books && [centsOf(limit), vendorIds.toSorted()], notes.trim()]);
+  return plain(typed) === plain(startRules(rules));
+}
+
 export const withVendor = (ids: string[], id: string, isIn: boolean): string[] =>
   isIn ? [...ids, id] : ids.filter((one) => one !== id);

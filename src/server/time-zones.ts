@@ -5,6 +5,9 @@ import { HOME_TIME_ZONE } from '../shared/report.ts';
 const MONDAY = 1;
 const REPORT_HOUR = 7;
 
+/** The last place in the US where a day begins, so nothing is recorded before its date anywhere. */
+export const LAST_ZONE = 'Pacific/Honolulu';
+
 export function isTimeZone(name: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: name });

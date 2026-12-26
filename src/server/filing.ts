@@ -1,6 +1,6 @@
 import { CATEGORIES, type CategoryId } from '../shared/categories.ts';
 import { daysAfter, MS_PER_DAY, MS_PER_HOUR } from '../shared/dates.ts';
-import { fitsHabit } from '../shared/habits.ts';
+import { type FiledBefore, fitsHabit } from '../shared/habits.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { ReceiptRead } from '../shared/receipt-reading.ts';
 import { type AccountContext, type ClusterContext, YPUF_NAME } from './context.ts';
@@ -77,20 +77,25 @@ async function fileOne(base: Base, receipt: NewReceipt): Promise<void> {
   const actor = { userId, agentName: YPUF_NAME, canWrite: true };
   const ctx: ClusterContext = { ...base, actor, clusterId, role: 'manager' };
   const read = await readInBackground(ctx, fileId);
-  await base.db
-    .prepare('INSERT INTO seen_receipts (file_id, seen_at) VALUES (?, ?) ON CONFLICT DO NOTHING')
-    .bind(fileId, base.now.toISOString())
-    .run();
   const habit = await habitFor(ctx, read);
-  if (!habit) return;
-  const before = {
-    ...habit,
-    largest: fromCents(habit.largestCents),
-    homes: JSON.parse(habit.homesJson),
-  };
-  if (!fitsHabit(read, before) || (await mayBeInTheBooks(ctx, read, habit))) return;
-  await applyChange(ctx, FILE_RECEIPT, filing(ctx, receipt, read, habit), clusterId);
+  if (habit && fitsHabit(read, asBefore(habit)) && !(await mayBeInTheBooks(ctx, read, habit))) {
+    await applyChange(ctx, FILE_RECEIPT, filing(ctx, receipt, read, habit), clusterId);
+  } else {
+    await seen(ctx, fileId).run();
+  }
 }
+
+/** Written once it's decided, so that a receipt gets another try when something broke before that. */
+const seen = ({ db, now }: ClusterContext, fileId: string): D1PreparedStatement =>
+  db
+    .prepare('INSERT INTO seen_receipts (file_id, seen_at) VALUES (?, ?) ON CONFLICT DO NOTHING')
+    .bind(fileId, now.toISOString());
+
+const asBefore = ({ largestCents, homesJson, ...habit }: Habit): FiledBefore => ({
+  ...habit,
+  largest: fromCents(largestCents),
+  homes: JSON.parse(homesJson),
+});
 
 const habitFor = ({ db, clusterId }: ClusterContext, { vendor }: ReceiptRead): Promise<Habit | null> =>
   db
@@ -173,6 +178,7 @@ function filing(
            WHERE id = ?2 AND cluster_id = ?3 AND EXISTS (SELECT 1 FROM expenses WHERE id = ?1)`,
         )
         .bind(expenseId, fileId, ctx.clusterId),
+      seen(ctx, fileId),
     ],
     refused: new AppError('conflict', 'Somebody filed it already.'),
     summary: `File receipt from ${store}, ${dollars(read.amount ?? '0')}, ${name ?? CATEGORIES[category].label}`,

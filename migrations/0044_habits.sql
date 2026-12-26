@@ -7,7 +7,7 @@ CREATE TABLE habits (
   -- src/server/operations/habits.ts.
   about TEXT NOT NULL,
   is_on INTEGER NOT NULL CHECK (is_on IN (0, 1)),
-  -- Only for a store: how its receipts get filed.
+  -- Only for a store with a yes: how its receipts get filed.
   store TEXT,
   category TEXT,
   name_id TEXT REFERENCES expense_names (id) ON DELETE SET NULL,
@@ -20,12 +20,19 @@ CREATE TABLE habits (
 CREATE INDEX habits_property ON habits (property_id);
 CREATE INDEX habits_name ON habits (name_id);
 
--- Receipts that ypuf has looked at to file them by itself. It does that once, so one that somebody took back stays in
--- the mailbox, and one that doesn't fit keeps no other waiting.
+-- Receipts that ypuf doesn't file by itself any more. It looks at each one once, so one that doesn't fit keeps no other
+-- waiting. And one that somebody took out of the books stays in the mailbox, whichever way they did that.
 CREATE TABLE seen_receipts (
   file_id TEXT PRIMARY KEY REFERENCES files (id) ON DELETE CASCADE,
   seen_at TEXT NOT NULL
 );
+CREATE TRIGGER files_taken_back AFTER UPDATE OF expense_id ON files
+WHEN OLD.expense_id IS NOT NULL AND NEW.expense_id IS NULL
+BEGIN
+  INSERT INTO seen_receipts (file_id, seen_at)
+  SELECT NEW.id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  WHERE NOT EXISTS (SELECT 1 FROM seen_receipts WHERE file_id = NEW.id);
+END;
 
 -- One reminder for whoever hasn't signed a paper. ypuf did this before there was a switch, so it starts out on.
 ALTER TABLE house_rules ADD COLUMN reminds_signers INTEGER NOT NULL DEFAULT 1 CHECK (reminds_signers IN (0, 1));

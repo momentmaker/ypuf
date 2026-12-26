@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { startRules, toRules } from '../../src/client/house-rules.ts';
+import { isSaved, startRules, toRules } from '../../src/client/house-rules.ts';
 import type { HouseRules } from '../../src/shared/house-rules.ts';
 
 const NONE: HouseRules = {
@@ -52,6 +52,26 @@ describe('what an AI may do, as it is typed', () => {
   ])('needs to say %s', (_, missing) => {
     const typed = { ...startRules(SOME), ...missing };
     expect(() => toRules(typed, SOME)).toThrow();
+  });
+
+  it.each([
+    ['the limit is written another way', { limit: '250' }],
+    ['there is a space after the notes', { notes: 'Nobody comes before 9. ' }],
+  ])('is saved already when only %s', (_, typed) => {
+    expect(isSaved({ ...startRules(SOME), ...typed }, SOME)).toBe(true);
+  });
+
+  it('is saved already when a limit changed that isn’t used', () => {
+    expect(isSaved({ ...startRules(NONE), limit: '900' }, NONE)).toBe(true);
+  });
+
+  it.each([
+    ['another limit', { limit: '300' }],
+    ['a limit that makes no sense yet', { limit: '2x' }],
+    ['somebody else', { vendorIds: ['w'] }],
+    ['no notes', { notes: '' }],
+  ])('has something to save with %s', (_, typed) => {
+    expect(isSaved({ ...startRules(SOME), ...typed }, SOME)).toBe(false);
   });
 
   it('is off when everyone it named is gone', () => {

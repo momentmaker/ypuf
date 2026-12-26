@@ -120,6 +120,18 @@ describe('a bill that gets paid on its day, time after time', () => {
     ]);
   });
 
+  it('can be answered in the evening, when it’s tomorrow already in other time zones', async () => {
+    // #given
+    const { sam, call, clusterId, propertyId } = await setUp();
+    const offerId = await payDues(call, propertyId);
+    const evening = asPerson(sam, { now: new Date('2027-01-05T01:00:00Z') });
+    const offers = await offersIn(evening, '2027-01-04');
+    // #when
+    const answer = await errorCode(evening('answer_offer', { clusterId, offerId, isYes: true }));
+    // #then
+    expect([offers, answer]).toMatchObject([[{ id: offerId }], 'no error']);
+  });
+
   it('stays off when somebody else said no in the same moment', async () => {
     // #given
     const { sam, call, clusterId, propertyId } = await setUp();
@@ -159,19 +171,18 @@ describe('a bill that gets paid on its day, time after time', () => {
       const { actor: _, ...base } = contextFor({ userId: '', agentName: null, canWrite: false }, on(day));
       return payDueBills(base);
     };
-    await runAt(TODAY);
+    for (const day of [TODAY, '2027-01-21', '2027-02-21']) await runAt(day);
     const spent = async () => (await call('list_expenses', { clusterId })).expenses.length;
     const before = await spent();
     // #when
     await call('take_back_bill', { billId });
-    await runAt('2027-01-25');
+    await runAt('2027-03-25');
     // #then
-    const bills: { paysItself: boolean }[] = await call('list_bills', { clusterId });
-    expect([before, await spent(), bills.map(({ paysItself }) => paysItself)]).toEqual([
-      1,
-      0,
-      [false, false],
-    ]);
+    const bills: { paysItself: boolean; expenseId: string | null }[] = await call('list_bills', {
+      clusterId,
+    });
+    const open = bills.filter(({ expenseId }) => expenseId === null).map(({ paysItself }) => paysItself);
+    expect([before, await spent(), open]).toEqual([3, 2, [false, false]]);
   });
 
   it('is never offered again after a no, not even for the next one in line', async () => {
@@ -365,6 +376,77 @@ describe('receipts from the same store', () => {
     await run({}, 3);
     // #then
     expect(await inMailbox()).toBe(1);
+  });
+
+  it('stay in the mailbox when the owner took their own expense back', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, call, clusterId, propertyId, run, inMailbox } = place;
+    await sayYes(place);
+    const { id: expenseId } = await call('create_expense', {
+      clusterId,
+      propertyId,
+      spentOn: '2026-12-20',
+      vendor: 'Hill Country Paint',
+      category: 'repairs',
+      amount: '86.42',
+    });
+    await call('update_file', { fileId: await addReceipt(sam), expenseId });
+    // #when
+    await call('delete_expense', { expenseId, keepsReceipts: true });
+    await run();
+    // #then
+    expect(await inMailbox()).toBe(1);
+  });
+
+  it('get another try when something broke on the way', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, run, inMailbox } = place;
+    await sayYes(place);
+    await addReceipt(sam);
+    await env.DB.prepare(
+      `CREATE TRIGGER broken BEFORE INSERT ON expenses BEGIN SELECT RAISE(ABORT, 'Out of order'); END`,
+    ).run();
+    await run().catch(() => {});
+    await env.DB.prepare('DROP TRIGGER broken').run();
+    // #when
+    await run({}, 3);
+    // #then
+    expect(await inMailbox()).toBe(0);
+  });
+
+  it('aren’t offered for a store with a bill that comes again, because each one may be for that', async () => {
+    // #given
+    const { call, propertyId } = await fileThree();
+    // #when
+    await call('create_bill', {
+      propertyId,
+      title: 'Touch-ups',
+      vendor: 'Hill Country Paint',
+      category: 'repairs',
+      amount: '60.00',
+      dueOn: '2027-01-08',
+      everyMonths: 1,
+    });
+    // #then
+    expect(await offersIn(call)).toEqual([]);
+  });
+
+  it('stop filing themselves once their name counts as an improvement', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, call, clusterId, run, inMailbox } = place;
+    const habitId = await sayYes(place);
+    const [paint] = await call('list_expense_names', { clusterId });
+    // #when
+    await call('update_expense_name', { nameId: paint.id, category: 'improvement' });
+    await addReceipt(sam);
+    await run({ category: null });
+    // #then
+    const [store] = (await call('get_habits', { clusterId })).stores;
+    const turnOn = await errorCode(call('set_store_habit', { clusterId, habitId, isOn: true }));
+    expect([store.isOn, await inMailbox(), turnOn]).toEqual([false, 1, 'invalid_input']);
   });
 
   it('are left alone for an hour, because the owner may be typing', async () => {

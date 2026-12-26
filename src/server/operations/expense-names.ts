@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORIES, type CategoryId, taxLine } from '../../shared/categories.ts';
+import { NEVER_BY_ITSELF } from '../../shared/habits.ts';
 import { fromCents } from '../../shared/money.ts';
 import type { ExpenseName } from '../../shared/records.ts';
 import type { ClusterContext } from '../context.ts';
@@ -179,10 +180,11 @@ export const expenseNameOperations = [
             : [
                 ctx.db
                   .prepare(
-                    `UPDATE habits SET category = ?1 WHERE name_id = ?2 AND category = ?3
+                    `UPDATE habits SET category = ?1, is_on = CASE WHEN ?4 THEN 0 ELSE is_on END
+                     WHERE name_id = ?2 AND category = ?3
                        AND EXISTS (SELECT 1 FROM expense_names WHERE id = ?2 AND category = ?1)`,
                   )
-                  .bind(usual, nameId, before.category),
+                  .bind(usual, nameId, before.category, Number(NEVER_BY_ITSELF.includes(usual))),
               ]),
         ],
         refused: nameTaken(name ?? before.name),
