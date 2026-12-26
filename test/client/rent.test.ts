@@ -14,7 +14,12 @@ describe('where the tenants stand', () => {
     ['paid', { balance: '0.00', openSince: null, isLate: false }, 'Paid. Next rent Jan 1, 2027'],
     ['ahead', { balance: '-150.00', openSince: null, isLate: false }, '$150.00 ahead. Next rent Jan 1, 2027'],
   ])('says it when rent is %s', (_, lease, words) => {
-    expect(standingWords({ ...lease, nextRentOn: '2027-01-01' }, TODAY)).toBe(words);
+    expect(standingWords({ startsOn: '2026-01-01', ...lease, nextRentOn: '2027-01-01' }, TODAY)).toBe(words);
+  });
+
+  it('say when a lease starts that hasn’t yet', () => {
+    const lease = { balance: '0.00', openSince: null, isLate: false, nextRentOn: '2027-02-01' };
+    expect(standingWords({ ...lease, startsOn: '2027-02-01' }, TODAY)).toBe('Starts Feb 1, 2027');
   });
 });
 
@@ -114,19 +119,30 @@ describe('the lease for a unit', () => {
     id,
     unitId,
     movedOutOn,
+    startsOn: '2026-01-01',
+    renewedOn: null as string | null,
   });
 
   it('is the one whose tenants still live there', () => {
     const leases = [lease('left', 'a', '2026-11-30'), lease('next door', 'b'), lease('here', 'a')];
-    expect(leaseAt(leases, 'a')?.id).toBe('here');
+    expect(leaseAt(leases, 'a', '2026-12-23')?.id).toBe('here');
   });
 
   it('is the whole place’s lease when nobody rents by the unit', () => {
-    expect(leaseAt([lease('all of it', null)], 'a')?.id).toBe('all of it');
+    expect(leaseAt([lease('all of it', null)], 'a', '2026-12-23')?.id).toBe('all of it');
+  });
+
+  it('is the one before a renewal, until that starts', () => {
+    const leases = [
+      { ...lease('next', null), startsOn: '2027-02-01' },
+      { ...lease('now', null), renewedOn: '2027-02-01' },
+    ];
+    const on = (day: string) => leaseAt(leases, null, day)?.id;
+    expect([on('2026-12-23'), on('2027-02-01')]).toEqual(['now', 'next']);
   });
 
   it('is nobody’s when the repair is about a building with several tenants', () => {
-    expect(leaseAt([lease('a', 'a'), lease('b', 'b')], null)).toBeUndefined();
+    expect(leaseAt([lease('a', 'a'), lease('b', 'b')], null, '2026-12-23')).toBeUndefined();
   });
 });
 

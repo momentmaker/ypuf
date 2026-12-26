@@ -7,12 +7,21 @@ import { ApiError } from './api.ts';
 
 export const namesOf = (tenants: Tenant[]): string => listOf(tenants.map(({ name }) => name));
 
+type Running = Pick<Lease, 'startsOn' | 'movedOutOn' | 'renewedOn'>;
+
+/** Whether somebody lives there under it. A renewal takes over on the day it starts. */
+export const isRunning = ({ startsOn, movedOutOn, renewedOn }: Running, today: string): boolean =>
+  startsOn <= today &&
+  (movedOutOn === null || movedOutOn > today) &&
+  (renewedOn === null || renewedOn > today);
+
 /** The lease of whoever lives in a unit now. For a whole building, only when one lease covers it. */
-export function leaseAt<T extends Pick<Lease, 'unitId' | 'movedOutOn'>>(
+export function leaseAt<T extends Running & Pick<Lease, 'unitId'>>(
   leases: T[],
   unitId: string | null,
+  today: string,
 ): T | undefined {
-  const current = leases.filter(({ movedOutOn }) => movedOutOn === null);
+  const current = leases.filter((lease) => isRunning(lease, today));
   if (unitId === null) return current.length === 1 ? current[0] : undefined;
   return current.find((lease) => lease.unitId === unitId || lease.unitId === null);
 }
@@ -29,9 +38,11 @@ export function newAddressWords({
   return newAddresses.map(({ name, address }) => `${name}: ${address}`);
 }
 
+type Standing = Pick<Lease, 'balance' | 'openSince' | 'isLate' | 'nextRentOn' | 'startsOn'>;
+
 /** Where the tenants stand today, in a few words. */
 export function standingWords(
-  { balance, openSince, isLate, nextRentOn }: Pick<Lease, 'balance' | 'openSince' | 'isLate' | 'nextRentOn'>,
+  { balance, openSince, isLate, nextRentOn, startsOn }: Standing,
   today: string,
 ): string {
   const cents = toCents(balance);
@@ -39,6 +50,7 @@ export function standingWords(
     const since = dayName(openSince, today);
     return isLate ? t`${dollars(balance)} late since ${since}` : t`${dollars(balance)} open since ${since}`;
   }
+  if (cents === 0 && startsOn > today) return t`Starts ${dayName(startsOn, today)}`;
   const next = nextRentOn === null ? '' : t`. Next rent ${dayName(nextRentOn, today)}`;
   return cents < 0 ? t`${dollars(fromCents(-cents))} ahead${next}` : t`Paid${next}`;
 }

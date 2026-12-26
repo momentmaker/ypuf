@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
+import { bringsFiles } from '../dragged.ts';
 import { Icon } from './Icon.tsx';
 import './fold.css';
 
@@ -47,8 +48,8 @@ export function Fold({ title, answer, isOpenAtFirst = false, takesFiles = false,
   }, [hash, key]);
   useEffect(() => {
     if (!takesFiles) return;
-    const open = ({ dataTransfer }: DragEvent) => {
-      if (dataTransfer?.types.includes('Files')) setOpen(true);
+    const open = (event: DragEvent) => {
+      if (bringsFiles(event)) setOpen(true);
     };
     window.addEventListener('dragenter', open);
     return () => window.removeEventListener('dragenter', open);

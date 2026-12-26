@@ -101,6 +101,16 @@ describe('leases', () => {
       expect(await errorCode(again)).toBe('conflict');
     });
 
+    it('keeps the old lease in the list until the new one starts, even when nothing is open', async () => {
+      // #given
+      const { call, leaseId, listed } = await setUp({ endsOn: '2027-01-31' });
+      const { id: nextId } = await call('renew_lease', { leaseId, startsOn: '2027-02-01', endsOn: null });
+      await call('record_payment', { leaseId, paidOn: '2026-12-01', amount: '7400.00' });
+      const idsOn = async (today: string) => (await listed({ today })).map(({ id }) => id);
+      // #then
+      expect([await idsOn('2026-12-24'), await idsOn('2027-02-01')]).toEqual([[nextId, leaseId], [nextId]]);
+    });
+
     it('drops the old lease from the list once it is paid', async () => {
       const { call, leaseId, listed, next } = await renewed();
       await call('record_payment', { leaseId, paidOn: '2026-11-01', amount: '3700.00' });
@@ -109,6 +119,18 @@ describe('leases', () => {
   });
 
   describe('moving out', () => {
+    it('keeps them in the list until the day they leave', async () => {
+      // #given
+      const { call, leaseId, listed } = await setUp({ deposit: '0.00' });
+      await call('record_payment', { leaseId, paidOn: '2026-12-01', amount: '9250.00' });
+      // #when
+      await call('end_lease', { leaseId, movedOutOn: '2027-01-31', forwardingAddress: null });
+      // #then
+      expect([await listed(), await listed({ today: '2027-02-01' })].map((leases) => leases.length)).toEqual([
+        1, 0,
+      ]);
+    });
+
     it('stops the rent and starts the clock for the deposit', async () => {
       // #given
       const { call, leaseId, seen } = await setUp();

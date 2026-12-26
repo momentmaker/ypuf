@@ -258,6 +258,8 @@ export interface Lease {
   /** The lease this one follows, with the same tenants. */
   renewsId: string | null;
   renewedById: string | null;
+  /** The day the renewal starts, and takes over from this one. */
+  renewedOn: string | null;
   rekeyedOn: string | null;
   movedOutOn: string | null;
   forwardingAddress: string | null;

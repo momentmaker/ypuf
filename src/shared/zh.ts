@@ -2600,6 +2600,10 @@ export const zh: Dictionary = {
     '{0} still owes {1}.': '{0} 还欠 {1}。',
     'The new lease with {0} starts on {1}.': '和 {0} 的新租约 {1}开始。',
     'Receipts for tax time': '报税要用的收据',
+    'Starts {0}': '{0} 开始',
+    'starts {0}': '{0} 开始',
+    '{0} The new lease starts on {1}.': '{0}新租约 {1}开始。',
+    '{0} out to sign': '{0} 份等人签字',
     'Asleep. Nothing needed.': '都睡了，没有事要做。',
     'Look what turned up.': '看看找到了什么。',
     '{0} found {1}. Check them, and your houses go up right here.':

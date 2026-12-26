@@ -121,7 +121,10 @@ async function loadBooks(ctx: ClusterContext, day: string): Promise<Books> {
       .bind(ctx.clusterId),
   ]);
   const payments = (paidAs?.results ?? []) as { leaseId: string; description: string }[];
-  const isCurrent = (row: LeaseRow) => row.renewedById === null || standing(row, day).balanceCents > 0;
+  // Until a renewal starts, rent is for the lease before it.
+  const isCurrent = (row: LeaseRow) =>
+    (row.renewsId === null || row.startsOn <= day) &&
+    (row.renewedOn === null || row.renewedOn > day || standing(row, day).balanceCents > 0);
   return {
     leases: ((leases?.results ?? []) as LeaseRow[]).filter(isCurrent).map((row) => ({
       id: row.id,

@@ -113,6 +113,7 @@ export interface LeaseRow {
   depositCents: number;
   renewsId: string | null;
   renewedById: string | null;
+  renewedOn: string | null;
   rekeyedOn: string | null;
   movedOutOn: string | null;
   forwardingAddress: string | null;
@@ -145,6 +146,7 @@ export const SELECT_LEASE = `
          l.tenants_json AS tenantsJson, l.starts_on AS startsOn, l.ends_on AS endsOn, l.rent_cents AS rentCents,
          l.due_day AS dueDay, l.count_from AS countFrom, l.grace_days AS graceDays, l.deposit_cents AS depositCents,
          l.renews_id AS renewsId, (SELECT id FROM leases WHERE renews_id = l.id) AS renewedById,
+         (SELECT starts_on FROM leases WHERE renews_id = l.id) AS renewedOn,
          (SELECT moved_out_on FROM leases WHERE renews_id = l.id) AS renewalLeftOn,
          l.rekeyed_on AS rekeyedOn, l.moved_out_on AS movedOutOn, l.forwarding_address AS forwardingAddress,
          l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson,
@@ -570,7 +572,7 @@ export const leaseOperations = [
   clusterRead({
     name: 'list_leases',
     description:
-      'List leases with who lives there, the rent, what they owe today, and what is due by when. Leaves out renewed leases and tenants who left and are settled, unless includePast is true. forwardingAddress is only what the owner typed. get_lease also has what the tenants wrote.',
+      'List leases with who lives there, the rent, what they owe today, and what is due by when. Leaves out tenants who left and leases that a renewal took over, once they are settled, unless includePast is true. A renewal is there before it starts, too. forwardingAddress is only what the owner typed. get_lease also has what the tenants wrote.',
     input: z.strictObject({
       clusterId: id,
       propertyId: id.optional(),
@@ -587,9 +589,12 @@ export const leaseOperations = [
         )
         .bind(ctx.clusterId, input.propertyId ?? null)
         .all<LeaseRow>();
-      const leases = results.map((row) => present(row, dayFor(ctx, input.today)));
+      const day = dayFor(ctx, input.today);
+      const leases = results.map((row) => present(row, day));
+      const isOver = (on: string | null) => on !== null && on <= day;
+      // Until then, somebody lives there under this one.
       const isDone = (lease: Lease) =>
-        (lease.renewedById !== null || lease.movedOutOn !== null) &&
+        (isOver(lease.renewedOn) || isOver(lease.movedOutOn)) &&
         toCents(lease.balance) <= 0 &&
         lease.deadlines.length === 0;
       return input.includePast ? leases : leases.filter((lease) => !isDone(lease));

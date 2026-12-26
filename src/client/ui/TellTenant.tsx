@@ -21,7 +21,7 @@ export function TellTenant({ repair, today }: TellTenantProps) {
   const { user } = useAccount();
   const navigate = useNavigate();
   const { data: leases } = useRead('list_leases', { clusterId, propertyId, today });
-  const lease = leases && leaseAt(leases, unitId);
+  const lease = leases && leaseAt(leases, unitId, today);
   const write = useAction(async () => {
     if (!lease) return;
     const letter = repairLetter({ lease, sender: user.name || user.email, today }, repair);

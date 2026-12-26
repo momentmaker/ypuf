@@ -307,7 +307,7 @@ A page that isn't about one property can have something of its own on the horizo
 A page about one thing, such as a rental or a lease, starts with one sentence in the display face (`.sentence`): "Marcus and Priya are late with the rent, and 1 unit is empty." What it asks for stands right under it, open. The rest is folded (`Fold`), and each fold says its answer while it's closed: "Money: Made $9,827 in 2026, after everything".
 
 - The sentences and answers are in `client/answers.ts`, with a test for each kind. They say what is, not what the section contains, and never repeat a label.
-- A fold opens by itself only when somebody came for what's in it: a link to something inside, or a step that's due.
+- A fold opens by itself only when somebody came for what's in it: a link to something inside, or a step that's due. Files dragged over the page open the fold that takes them.
 - A fold with one section hides that section's title, because the fold has it. With several, each keeps its own, smaller.
 
 ### What ypuf does by itself

@@ -34,10 +34,12 @@ const lease = (names: string[], more: Partial<Lease> = {}): Lease =>
     nextRentOn: '2027-01-01',
     renewsId: null,
     renewedById: null,
+    renewedOn: null,
     ...more,
   }) as Lease;
-const RENEWAL = { id: 'new', renewsId: 'old' };
-const OLD = { id: 'old', renewedById: 'new', endsOn: '2026-12-31' };
+const RENEWAL = { renewsId: 'old' };
+const TAKEN_OVER = { renewedById: 'new', renewedOn: '2026-12-01' };
+const TO_RENEW = { renewedById: 'new', renewedOn: '2027-02-01' };
 const LATE = { isLate: true, balance: '745.00', openSince: '2026-12-14' };
 const inUnit = (unit: string, name: string, more: Partial<Lease> = {}) =>
   lease([name], { unitId: unit, unit, ...more });
@@ -82,23 +84,47 @@ describe('the sentence at the top of a rental', () => {
       'Nobody lives here yet. Dana moves in on January 15.',
       { units: [], leases: [lease(['Dana Ruiz'], { startsOn: '2027-01-15' })] },
     ],
-    // Renewed early: the old lease is paid up, so only the new one is in the list.
+    // Renewed early, so both leases are in the list.
     [
       'Dana lives here, and the rent is in.',
-      { units: [], leases: [lease(['Dana Ruiz'], { ...RENEWAL, startsOn: '2027-02-01' })] },
+      {
+        units: [],
+        leases: [
+          lease(['Dana Ruiz'], { ...RENEWAL, startsOn: '2027-02-01' }),
+          lease(['Dana Ruiz'], TO_RENEW),
+        ],
+      },
     ],
-    // Something is still open on the old one.
+    // Something is still open on the ones before.
     [
       'Dana is late with the rent.',
-      { units: [], leases: [lease(['Dana Ruiz'], { ...OLD, ...LATE }), lease(['Dana Ruiz'], RENEWAL)] },
+      {
+        units: [],
+        leases: [
+          lease(['Dana Ruiz'], RENEWAL),
+          lease(['Dana Ruiz'], { ...RENEWAL, ...TAKEN_OVER, balance: '5.00' }),
+          lease(['Dana Ruiz'], { ...TAKEN_OVER, ...LATE }),
+        ],
+      },
     ],
     [
       'Dana lives here. The rent isn’t in yet.',
       {
         units: [],
         leases: [
-          lease(['Dana Ruiz'], { ...OLD, balance: '20.00', openSince: '2026-12-25' }),
           lease(['Dana Ruiz'], RENEWAL),
+          lease(['Dana Ruiz'], { ...TAKEN_OVER, balance: '20.00', openSince: '2026-12-25' }),
+        ],
+      },
+    ],
+    // Renewed before the first lease even starts.
+    [
+      'Nobody lives here yet. Dana moves in on January 15.',
+      {
+        units: [],
+        leases: [
+          lease(['Dana Ruiz'], { ...RENEWAL, startsOn: '2028-01-15' }),
+          lease(['Dana Ruiz'], { startsOn: '2027-01-15', renewedById: 'new', renewedOn: '2028-01-15' }),
         ],
       },
     ],
@@ -113,6 +139,7 @@ describe('the sentence at the top of a rental', () => {
         units: units('A', 'B'),
         leases: [
           inUnit('A', 'Tom Reed', { movedOutOn: '2027-01-31' }),
+          inUnit('B', 'Dana Ruiz', TO_RENEW),
           inUnit('B', 'Dana Ruiz', { ...RENEWAL, startsOn: '2027-02-01' }),
         ],
       },
@@ -141,10 +168,15 @@ describe('the sentence at the top of a lease', () => {
     ],
     ['Tom moves out on December 31.', lease(['Tom Reed'], { movedOutOn: '2026-12-31', deposit: '0.00' })],
     ['Dana and Lee move in on January 15.', lease(['Dana Ruiz', 'Lee Ruiz'], { startsOn: '2027-01-15' })],
-    ['A new lease follows this one.', lease(['Dana Ruiz'], { renewedById: 'next' })],
+    ['Dana is paid up. The next rent comes on January 1.', lease(['Dana Ruiz'], TO_RENEW)],
+    [
+      'Dana is paid up. The new lease starts on February 1.',
+      lease(['Dana Ruiz'], { ...TO_RENEW, nextRentOn: null }),
+    ],
+    ['A new lease follows this one.', lease(['Dana Ruiz'], TAKEN_OVER)],
     [
       'A new lease follows this one. Dana still owes $745.00.',
-      lease(['Dana Ruiz'], { renewedById: 'next', ...LATE }),
+      lease(['Dana Ruiz'], { ...TAKEN_OVER, ...LATE }),
     ],
     [
       'Tom moved out on December 14. Tom still owes $745.00.',
@@ -165,6 +197,13 @@ describe('what a closed part of the page says', () => {
     ['$745.00 late since Dec 14', { units: [], leases: [lease(['Dana Ruiz'], LATE)] }],
     ['3 of 4 units rented. Marcus and Priya are late', FOURTH],
     ['No lease yet', { units: [], leases: [] }],
+    [
+      '$745.00 late since Dec 14',
+      {
+        units: [],
+        leases: [lease(['Dana Ruiz'], RENEWAL), lease(['Dana Ruiz'], { ...TAKEN_OVER, ...LATE })],
+      },
+    ],
     [
       'Dana moves in on January 15',
       { units: [], leases: [lease(['Dana Ruiz'], { startsOn: '2027-01-15' })] },
@@ -236,6 +275,30 @@ describe('what a closed part of the page says', () => {
       'Pet agreement: It ran out before everyone signed',
       [],
       [signing('out', { expiresAt: '2026-12-22T00:00:00Z' })],
+    ],
+    [
+      '1 signed',
+      [],
+      [
+        signing('out', { createdAt: '2026-12-01T00:00:00Z', expiresAt: '2026-12-15T00:00:00Z' }),
+        signing('done', { createdAt: '2026-12-20T00:00:00Z' }),
+      ],
+    ],
+    ['2 out to sign', [], [signing('out'), signing('out')]],
+    [
+      'Lease renewal: Your turn to sign',
+      [],
+      [
+        signing('out'),
+        signing('out', {
+          title: 'Lease renewal',
+          createdAt: '2026-12-10T00:00:00Z',
+          signers: [
+            { role: 'Tenant', name: 'Grace', email: 'g@example.com', signedAt: '2026-12-11T00:00:00Z' },
+            { role: 'Landlord', name: 'Sam', email: null, signedAt: null },
+          ] as Signing['signers'],
+        }),
+      ],
     ],
     ['Pet agreement: Tom said no', [], [refused]],
     ['1 signed', [], [refused, signing('done', { createdAt: '2026-12-24T00:00:00Z' })]],

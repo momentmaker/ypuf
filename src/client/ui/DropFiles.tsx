@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { plural, t } from '../../shared/translate.ts';
 import { asApiError } from '../data.ts';
+import { bringsFiles } from '../dragged.ts';
 import { filesIn, sortOut } from '../dropped-files.ts';
 import { Icon } from './Icon.tsx';
 import './drop-files.css';
@@ -28,27 +29,15 @@ export function DropFiles({ where, isBusy, onDrop }: DropFilesProps) {
   latest.current = { isBusy, onDrop };
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // Some browsers call a picture of the page itself a file, too.
-    let isFromHere = false;
-    const lift = () => {
-      isFromHere = true;
-    };
-    const land = () => {
-      isFromHere = false;
-    };
-    const isForHere = ({ dataTransfer }: DragEvent) =>
-      !isFromHere &&
-      dataTransfer?.types.includes('Files') === true &&
-      document.querySelector('dialog[open]') === null;
     const over = (event: DragEvent) => {
-      if (!isForHere(event)) return;
+      if (!bringsFiles(event)) return;
       event.preventDefault();
       setOver(!latest.current.isBusy);
       clearTimeout(timer);
       timer = setTimeout(() => setOver(false), MS_UNTIL_GONE);
     };
     const drop = async (event: DragEvent) => {
-      if (!isForHere(event) || !event.dataTransfer) return;
+      if (!bringsFiles(event) || !event.dataTransfer) return;
       event.preventDefault();
       clearTimeout(timer);
       setOver(false);
@@ -66,17 +55,10 @@ export function DropFiles({ where, isBusy, onDrop }: DropFilesProps) {
         setNote(asApiError(error).message);
       }
     };
-    window.addEventListener('dragstart', lift);
-    window.addEventListener('dragend', land);
-    // The picture may be gone before anyone lets go of it, and then no dragend gets here.
-    window.addEventListener('pointermove', land);
     window.addEventListener('dragover', over);
     window.addEventListener('drop', drop);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener('dragstart', lift);
-      window.removeEventListener('dragend', land);
-      window.removeEventListener('pointermove', land);
       window.removeEventListener('dragover', over);
       window.removeEventListener('drop', drop);
     };

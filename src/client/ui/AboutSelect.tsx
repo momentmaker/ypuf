@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router';
 import { placeWords, unitWords } from '../../shared/buildings.ts';
+import { dayName } from '../../shared/format.ts';
 import { firstNamesOf } from '../../shared/letters.ts';
 import type { Property } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
@@ -29,7 +30,14 @@ export function AboutSelect({ clusterId, today }: { clusterId: string; today: st
   const { data: properties } = useRead('list_properties', { clusterId });
   const tenants = leases?.map(
     (lease): Choice => ({
-      label: `${firstNamesOf(lease.tenants)}, ${placeWords(lease.place)}`,
+      // Before a renewal starts, the same people have two.
+      label: [
+        firstNamesOf(lease.tenants),
+        placeWords(lease.place),
+        lease.startsOn > today && t`starts ${dayName(lease.startsOn, today)}`,
+      ]
+        .filter(Boolean)
+        .join(t`, `),
       about: { lease: lease.id },
     }),
   );

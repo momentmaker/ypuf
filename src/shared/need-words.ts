@@ -111,11 +111,12 @@ export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
 };
 
 /** Where the owner handles it. A bill or a receipt is handled at its property. */
-export function needPath(need: Need, propertyId: string): string {
+export function needPath(need: Need & { waitsUntil?: string | null }, propertyId: string): string {
   if (need.kind === 'request') return `/approvals/${need.id}`;
   if (need.kind === 'offer') return '/by-itself';
   if (need.kind === 'bill') return `/properties/${propertyId}#bills`;
-  if (need.kind === 'receipt') return `/properties/${propertyId}#receipts`;
+  // One that needs the owner now is at the top of the page already.
+  if (need.kind === 'receipt') return `/properties/${propertyId}${need.waitsUntil ? '#receipts' : ''}`;
   return NEED_PAGES[need.kind].path(need.recordId);
 }
 
