@@ -21,7 +21,6 @@ import { FilePicker } from '../ui/FilePicker.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 
-const RENT = { to: '/rent', label: t`Rent` };
 /** The most the server takes at once. */
 const LINES_AT_ONCE = 1000;
 const ANSWERS_AT_ONCE = 200;
@@ -34,7 +33,7 @@ export function BankPage() {
   const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
   if (!cluster) {
     return (
-      <Page title={t`From your bank`} back={RENT}>
+      <Page title={t`From your bank`}>
         <p>{t`You can see these rentals, but not change them.`}</p>
       </Page>
     );
@@ -119,7 +118,7 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
       </Section>
     );
   return (
-    <Page title={t`From your bank`} back={RENT}>
+    <Page title={t`From your bank`}>
       <div className="toolbar">
         <FilePicker
           className={data?.open === 0 ? 'button' : 'button quiet'}

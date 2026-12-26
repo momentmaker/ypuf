@@ -10,7 +10,7 @@ import { useAccount, useRole } from '../account.tsx';
 import { leaseSentence, messagesAnswer, papersAnswer, roomsAnswer, roomsAt } from '../answers.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { houseOf, useHomes } from '../properties.ts';
+import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { namesOf, newAddressWords, standingWords, statementOf, termWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
@@ -60,7 +60,11 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
     <Page
       title={namesOf(lease.tenants)}
       subtitle={placeWords(lease.place)}
-      back={{ to: '/rent', label: t`Rent` }}
+      back={
+        state?.from === 'rent'
+          ? { to: '/rent', label: t`Rent` }
+          : { to: `/properties/${lease.propertyId}`, label: home ? nameOf(home) : placeWords(lease.place) }
+      }
       {...(home ? { house: houseOf(home) } : {})}
       isAwake={lease.isLate || deadlines.length > 0}
     >

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from 'react';
-import { Link, NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import type { House } from '../../shared/house.ts';
 import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
@@ -10,12 +10,10 @@ import { AddReceipt } from './AddReceipt.tsx';
 import { Gliding } from './Gliding.tsx';
 import { Icon } from './Icon.tsx';
 import { JustDeletedNote } from './JustDeletedNote.tsx';
-import { MORE, PLACES } from './places.ts';
-
-const IN_BAR = [...PLACES.filter(({ shownIn }) => shownIn !== 'more'), MORE];
-const IN_TABS = [...PLACES.filter(({ shownIn }) => shownIn === 'tabs'), MORE];
+import { backFrom, MENU, menuPlaceOf } from './places.ts';
 
 export function TopBar({ name }: { name: string }) {
+  const here = menuPlaceOf(useLocation().pathname);
   const canWrite = useWritableClusters().length > 0;
   return (
     <header className="top-bar on-sky">
@@ -23,10 +21,10 @@ export function TopBar({ name }: { name: string }) {
         {name}
       </Link>
       <nav className="places" aria-label={t`Main`}>
-        {IN_BAR.map(({ to, label }) => (
-          <NavLink key={to} to={to} end={to === '/'}>
+        {MENU.map(({ to, label }) => (
+          <Link key={to} to={to} aria-current={here === to ? 'page' : undefined}>
             {label}
-          </NavLink>
+          </Link>
         ))}
       </nav>
       <Link to="/search" className="to-search" aria-label={t`Search`}>
@@ -43,13 +41,14 @@ export function TopBar({ name }: { name: string }) {
 }
 
 export function Tabs() {
+  const here = menuPlaceOf(useLocation().pathname);
   return (
     <nav className="tabs" aria-label={t`Main`}>
-      {IN_TABS.map(({ to, label, icon }) => (
-        <NavLink key={to} to={to} end={to === '/'}>
+      {MENU.map(({ to, label, icon }) => (
+        <Link key={to} to={to} aria-current={here === to ? 'page' : undefined}>
           <Icon name={icon} />
           {label}
-        </NavLink>
+        </Link>
       ))}
     </nav>
   );
@@ -72,6 +71,8 @@ interface PageProps {
 export function Page({ title, subtitle, back, house, homeId, isAwake = false, scene, children }: PageProps) {
   const { season } = useSky();
   const ink = useSkyInk();
+  const { pathname, search } = useLocation();
+  const way = back ?? backFrom(pathname, new URLSearchParams(search).get('cluster'));
   useDocumentTitle(title);
   const drawing = house && <HouseOnLot house={house} season={season} />;
   return (
@@ -87,11 +88,11 @@ export function Page({ title, subtitle, back, house, homeId, isAwake = false, sc
           )}
           {scene}
           <div className="page-title on-sky">
-            {back && (
+            {way && (
               <p>
-                <Link to={back.to} state={back.state} className="back">
+                <Link to={way.to} state={back?.state} className="back">
                   <Icon name="back" size={18} />
-                  {back.label}
+                  {way.label}
                 </Link>
               </p>
             )}

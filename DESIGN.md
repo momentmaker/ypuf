@@ -205,7 +205,7 @@ Houses are SVG in `street/buildings.tsx`, `nature.tsx`, and `shapes.tsx`: flat s
 Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for errors. The owner's own word for a cost comes first, and its tax line sits under it in small `--soft` type (`.on-line`), changeable but never in the way. Focus is a 3px `--link` ring. On the sky the ring takes `--sky-ink`, like the words. On the street's ground it is gold.
 
 ### Navigation
-Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons. The bar's one gold action is "Add expense" on computers and "Add receipt" on phones.
+Three places and "More", in `ui/places.ts`: Home, Rentals, Money. A new page goes under one of them (`leadsTo`), which gives it a way back and keeps its place lit in the menu. It doesn't get a place of its own. Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons. The bar's one gold action is "Add expense" on computers and "Add receipt" on phones.
 
 ### Tables and lists
 `.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner. Use `.steps` for numbered instructions, inside `<details className="more">` when there is more than one way to do it.
@@ -309,6 +309,8 @@ A page about one thing, such as a rental or a lease, starts with one sentence in
 - The sentences and answers are in `client/answers.ts`, with a test for each kind. They say what is, not what the section contains, and never repeat a label.
 - A fold opens by itself only when somebody came for what's in it: a link to something inside, or a step that's due. Files dragged over the page open the fold that takes them.
 - A fold with one section hides that section's title, because the fold has it. With several, each keeps its own, smaller.
+- Rentals and Money start the same way, for all rentals together. Their rows (`Lead`) look like folds but go to a page, with an arrow to the right, and say its answer first: "Bills: Next is HOA dues, by January 3". A row and its page have the same name.
+- With more than eight rentals in a group, the first six show, and those are the ones that need the owner most. "Show all 16" brings the rest.
 
 ### What ypuf does by itself
 

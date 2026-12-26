@@ -28,7 +28,7 @@ export function TaxesPage() {
   const withHomes = clusters.filter(({ id }) => homes?.some(({ clusterId }) => clusterId === id));
   return (
     <Page
-      title={t`Property taxes`}
+      title={t`Property tax`}
       subtitle={t`What the county says, next to homes like yours`}
       scene={<Courthouse />}
     >

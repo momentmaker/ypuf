@@ -4,7 +4,7 @@ import { dollars } from '../../shared/money.ts';
 import { isAsking } from '../../shared/questions.ts';
 import type { Cluster, PropertySummary } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
-import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
+import { useAccount } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
 import { expensesPath } from '../links.ts';
@@ -18,27 +18,17 @@ import { SpendingHead } from '../ui/SpendingHead.tsx';
 import { useWay, WaySwitch } from '../ui/WaySwitch.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 
-export function PropertiesPage() {
-  const account = useAccount();
-  const { clusters, contactEmail } = account;
-  const canAdd = useWritableClusters().length > 0;
+/** Each rental's year next to the others. */
+export function SpendingPage() {
+  const { clusters } = useAccount();
   const { homes, error, reload } = useHomes();
   const [params] = useSearchParams();
   const year = Number(params.get('year')) || new Date().getFullYear();
   return (
-    <Page title={t`Properties`}>
+    <Page title={t`Spent on each`}>
       <div className="toolbar">
         <YearSteps year={year} />
         <WaySwitch />
-        {canAdd &&
-          (contactEmail && !hasRoom(account) ? (
-            <a
-              href={`mailto:${contactEmail}?subject=More%20properties`}
-              className="button quiet last"
-            >{t`Ask for room for more`}</a>
-          ) : (
-            <Link to="/properties/new" className="button quiet last">{t`Add a property`}</Link>
-          ))}
       </div>
       <Problem error={error} />
       {error && !homes && (

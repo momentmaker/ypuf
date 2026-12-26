@@ -1,14 +1,14 @@
 import { Link } from 'react-router';
 import { t } from '../../shared/translate.ts';
 import { Icon } from '../ui/Icon.tsx';
-import { PLACES } from '../ui/places.ts';
+import { OTHER_PLACES } from '../ui/places.ts';
 import { Page } from '../ui/Shell.tsx';
 
 export function MorePage() {
   return (
-    <Page title={t`Everything`}>
+    <Page title={t`More`}>
       <ul className="rows everything">
-        {PLACES.map(({ to, label, icon, about }) => (
+        {OTHER_PLACES.map(({ to, label, icon, about }) => (
           <li key={to} className="row">
             <Icon name={icon} />
             <span className="grow">

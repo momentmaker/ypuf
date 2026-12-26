@@ -253,11 +253,6 @@
   .places {
     gap: 14px;
   }
-
-  /* It's under More as well, and the bar is full. */
-  .places a[href="/taxes"] {
-    display: none;
-  }
 }
 
 @media (min-width: 761px) and (max-width: 920px) {

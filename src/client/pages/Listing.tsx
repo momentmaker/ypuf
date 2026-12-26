@@ -45,7 +45,7 @@ function OneListing({ listing, property }: { listing: ListingDetail; property: P
     <Page
       title={name}
       subtitle={t`For rent in ${property.city}, ${property.state}`}
-      back={{ to: '/listings', label: t`Listings` }}
+      back={{ to: '/listings', label: t`For rent` }}
       house={houseOf(property)}
       isAwake={listing.gaps.some(({ isNeeded }) => isNeeded)}
     >

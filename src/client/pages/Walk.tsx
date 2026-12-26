@@ -107,7 +107,7 @@ const STOPS: Stop[] = [
     handled: t`Filled in`,
   },
   {
-    name: t`Listings`,
+    name: t`For rent`,
     about: t`An ad that reads well, stays clear of fair housing trouble, and is ready for Zillow.`,
     to: '/listings',
     house: {

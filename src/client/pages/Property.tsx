@@ -70,7 +70,7 @@ export function PropertyPage() {
       back={
         cameFrom?.from === 'street'
           ? { to: '/', label: t`Home`, state: { home: propertyId } }
-          : { to: '/properties', label: t`Properties` }
+          : { to: '/properties', label: t`Rentals`, state: { home: propertyId } }
       }
       house={houseOf(place)}
       homeId={propertyId}

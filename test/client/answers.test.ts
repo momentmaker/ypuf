@@ -1,22 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import {
+  adsAnswer,
   billsAnswer,
   countOfFiles,
   houseAnswer,
   leaseSentence,
+  makesAnswer,
   messagesAnswer,
   moneyAnswer,
+  moneySentence,
+  outToSignAnswer,
   papersAnswer,
   type Renters,
+  rentAnswer,
   rentalSentence,
+  rentalsSentence,
+  repairsAnswer,
   roomsAnswer,
+  spentAnswer,
+  taxesAnswer,
   tenantsAnswer,
 } from '../../src/client/answers.ts';
-import type { PropertyEarnings } from '../../src/shared/earnings.ts';
+import type { Earnings, PropertyEarnings } from '../../src/shared/earnings.ts';
 import type { Equipment } from '../../src/shared/equipment.ts';
-import type { Bill, FileRecord, Lease, LeaseDetail, Message } from '../../src/shared/records.ts';
+import type {
+  Bill,
+  FileRecord,
+  Lease,
+  LeaseDetail,
+  ListingDetail,
+  Message,
+  YearSummary,
+} from '../../src/shared/records.ts';
 import type { Repair } from '../../src/shared/repairs.ts';
 import type { Signing } from '../../src/shared/signing.ts';
+import type { TaxOverview } from '../../src/shared/taxes.ts';
 
 const TODAY = '2026-12-26';
 let last = 0;
@@ -180,6 +198,57 @@ describe('the sentence at the top of a rental', () => {
     ],
   ])('%s', (words, renters) => {
     expect(rentalSentence(renters, TODAY)).toBe(words);
+  });
+});
+
+describe('the sentence at the top of all rentals', () => {
+  const OAK: Renters = { units: [], leases: [lease(['Dana Ruiz', 'Lee Ruiz'])] };
+  const EMPTY: Renters = { units: [], leases: [] };
+  it.each<[string, Renters[]]>([
+    ['Dana and Lee live here, and the rent is in.', [OAK]],
+    [
+      'All 2 homes are rented, and the rent is in.',
+      [OAK, { units: [], leases: [lease(['Grace Lindgren'])] }],
+    ],
+    [
+      'All 2 homes are rented.',
+      [OAK, { units: [], leases: [lease(['Grace Lindgren'], { balance: '5.00', openSince: TODAY })] }],
+    ],
+    ['Marcus and Priya are late with the rent, and 1 of 5 homes is empty.', [FOURTH, OAK]],
+    ['1 of 2 homes is empty. Everybody else’s rent is in.', [OAK, EMPTY]],
+    ['2 of 3 homes are empty. Everybody else’s rent is in.', [OAK, EMPTY, EMPTY]],
+    ['Nobody lives in any of your 2 homes right now.', [EMPTY, EMPTY]],
+    [
+      '4 tenants are late with the rent.',
+      ['Ana', 'Ben', 'Cy', 'Di'].map((name) => ({ units: [], leases: [lease([name], LATE)] })),
+    ],
+  ])('%s', (words, rentals) => {
+    expect(rentalsSentence(rentals, TODAY)).toBe(words);
+  });
+});
+
+describe('the sentence at the top of the money', () => {
+  const month = (due: string, paid: string, name: string, more: Partial<Lease> = {}) =>
+    lease([name], { thisMonth: { due, paid }, ...more });
+  it.each<[string, Lease[]]>([
+    [
+      '$2,350 of $3,800 is in for December. Marcus is late.',
+      [month('2350.00', '2350.00', 'Dana Ruiz'), month('1450.00', '0.00', 'Marcus Bell', LATE)],
+    ],
+    ['All the rent for December is in, $2,350.', [month('2350.00', '2350.00', 'Dana Ruiz')]],
+    ['$0 of $1,450 is in for December.', [month('1450.00', '0.00', 'Marcus Bell')]],
+    ['No rent is due in December.', []],
+  ])('%s', (words, leases) => {
+    expect(moneySentence(leases, TODAY)).toBe(words);
+  });
+
+  it.each<[string, Lease[]]>([
+    ['$745 still to come', [lease(['Dana Ruiz']), lease(['Marcus Bell'], LATE)]],
+    ['Everybody has paid', [lease(['Dana Ruiz'])]],
+    ['$10 still to come', [lease(['Dana Ruiz'], { balance: '10.00', openSince: TODAY })]],
+    ['Nobody lives in your rentals yet', []],
+  ])('about rent: %s', (words, leases) => {
+    expect(rentAnswer(leases, TODAY)).toBe(words);
   });
 });
 
@@ -379,6 +448,57 @@ describe('what a closed part of the page says', () => {
     ['No photos yet', seen()],
   ])('about the rooms: %s', (words, condition) => {
     expect(roomsAnswer(condition)).toBe(words);
+  });
+
+  const ad = (status: ListingDetail['status'], isOpen = false) =>
+    ({ status, isOpen, posts: [], gaps: [] }) as unknown as ListingDetail;
+  it.each<[string, ListingDetail[]]>([
+    ['Up on your yard sign', [ad('closed'), ad('posted', true)]],
+    ['2 ads', [ad('draft'), ad('posted', true)]],
+    ['Nothing for rent', [ad('closed')]],
+  ])('about ads: %s', (words, listings) => {
+    expect(adsAnswer(listings)).toBe(words);
+  });
+
+  it.each<[string, Signing[]]>([
+    ['1 out to sign', [signing('out'), signing('done')]],
+    ['Leases, notices, and more for Texas', [signing('done')]],
+  ])('about all papers: %s', (words, signings) => {
+    expect(outToSignAnswer(signings, new Date(`${TODAY}T18:00:00Z`))).toBe(words);
+  });
+
+  it.each<[string, Pick<Earnings, 'all'>]>([
+    ['$512 a month, after everything', { all: { left: '6144.00', perMonth: '512.40' } }],
+    ['$88 a month short, after everything', { all: { left: '-1056.00', perMonth: '-88.00' } }],
+    ['Nothing in the books yet', { all: null }],
+  ])('about what is left: %s', (words, earnings) => {
+    expect(makesAnswer(earnings)).toBe(words);
+  });
+
+  it('about what was spent', () => {
+    const one = { deductibleTotal: '1000.40', improvementTotal: '500.00', principalTotal: '0.00' };
+    const summary = (properties: object[]) => ({ year: 2026, properties }) as YearSummary;
+    expect([spentAnswer(summary([one, one]), 2026), spentAnswer(summary([]), 2026)]).toEqual([
+      '$3,001 in 2026',
+      'Nothing in 2026 yet',
+    ]);
+  });
+
+  const taxed = (verdict: string | null) =>
+    ({
+      case: verdict === null ? null : { verdict },
+      protests: [],
+    }) as unknown as TaxOverview['properties'][number];
+  it.each<[string, TaxOverview['properties']]>([
+    ['1 worth protesting', [taxed('protest'), taxed('fair'), taxed(null)]],
+    ['Looks fair', [taxed('fair'), taxed('capped')]],
+    ['Is the county charging too much?', [taxed(null)]],
+  ])('about property tax: %s', (words, properties) => {
+    expect(taxesAnswer(properties)).toBe(words);
+  });
+
+  it('is the same about repairs everywhere', () => {
+    expect([repairsAnswer([repair('Sink', 'new')]), repairsAnswer([])]).toEqual(['Sink', 'Nothing to fix']);
   });
 
   const file = (kind: FileRecord['kind']) => ({ kind }) as FileRecord;

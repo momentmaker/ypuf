@@ -34,6 +34,7 @@ import { LeasePage } from './pages/Lease.tsx';
 import { ListingPage } from './pages/Listing.tsx';
 import { ListingsPage } from './pages/Listings.tsx';
 import { MailboxPage } from './pages/Mailbox.tsx';
+import { MoneyPage } from './pages/Money.tsx';
 import { MorePage } from './pages/More.tsx';
 import { MyApplicationPage } from './pages/MyApplication.tsx';
 import { NewLeasePage } from './pages/NewLease.tsx';
@@ -46,10 +47,10 @@ import { PaperPage } from './pages/Paper.tsx';
 import { PapersPage } from './pages/Papers.tsx';
 import { PrivacyPage } from './pages/Privacy.tsx';
 import { ProofPage } from './pages/Proof.tsx';
-import { PropertiesPage } from './pages/Properties.tsx';
 import { PropertyPage } from './pages/Property.tsx';
 import { ReminderPage } from './pages/Reminder.tsx';
 import { RentPage } from './pages/Rent.tsx';
+import { RentalsPage } from './pages/Rentals.tsx';
 import { RepairPage } from './pages/Repair.tsx';
 import { RepairsPage } from './pages/Repairs.tsx';
 import { ReportPage } from './pages/Report.tsx';
@@ -60,6 +61,7 @@ import { SettingsPage } from './pages/Settings.tsx';
 import { SignPage } from './pages/Sign.tsx';
 import { SignInPage } from './pages/SignIn.tsx';
 import { SigningPage } from './pages/Signing.tsx';
+import { SpendingPage } from './pages/Spending.tsx';
 import { StickersPage } from './pages/Stickers.tsx';
 import { TaxCasePage } from './pages/TaxCase.tsx';
 import { TaxesPage } from './pages/Taxes.tsx';
@@ -100,7 +102,9 @@ export function App() {
             <Route path="terms" element={<TermsPage />} />
             <Route element={<SignedIn />}>
               <Route index element={<StreetPage />} />
-              <Route path="properties" element={<PropertiesPage />} />
+              <Route path="properties" element={<RentalsPage />} />
+              <Route path="spending" element={<SpendingPage />} />
+              <Route path="money" element={<MoneyPage />} />
               <Route path="properties/new" element={<NewPropertyPage />} />
               <Route path="properties/:propertyId" element={<PropertyPage />} />
               <Route path="properties/:propertyId/edit" element={<EditPropertyPage />} />

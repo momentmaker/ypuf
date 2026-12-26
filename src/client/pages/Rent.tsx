@@ -212,7 +212,7 @@ function Earlier({ clusterId, today, current }: EarlierProps) {
         {earlier?.map((lease) => (
           <li key={lease.id} className="row">
             <span className="grow">
-              <Link to={`/leases/${lease.id}`} className="name">
+              <Link to={`/leases/${lease.id}`} state={{ from: 'rent' }} className="name">
                 {namesOf(lease.tenants)}
               </Link>
               <span className="soft">{placeWords(lease.place)}</span>
@@ -238,7 +238,7 @@ function LeaseRow({ lease, today, canWrite, onFinish }: LeaseRowProps) {
     <li className="row">
       {lease.isLate && <LitWindow />}
       <span className="grow">
-        <Link to={`/leases/${lease.id}`} className="name">
+        <Link to={`/leases/${lease.id}`} state={{ from: 'rent' }} className="name">
           {namesOf(lease.tenants)}
         </Link>
         <span className="soft">

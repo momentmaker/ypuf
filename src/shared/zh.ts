@@ -1092,7 +1092,6 @@ export const zh: Dictionary = {
     'Needs your yes': '等你点头',
     Listing: '招租广告',
     'For rent in {0}, {1}': '出租：{0}，{1}',
-    Listings: '招租广告',
     'How it reads': '读起来怎么样',
     'Before it goes up': '发布之前',
     'Worth fixing': '值得改一改',
@@ -1176,8 +1175,6 @@ export const zh: Dictionary = {
     'ypuf isn’t answering. Your signal may be weak.': 'ypuf 没有回应。可能是信号太弱。',
     '{0} on this device. They go up once there’s a signal.': '这台设备上有 {0}。有信号了会自己上传。',
     'What each one makes': '每套赚多少',
-    'What’s left of the rent at each rental, after every cost and the loan':
-      '每套房子的租金，扣掉所有开销和贷款后还剩多少',
     'No money in {0} yet. Once there’s rent or an expense, this page says what’s left of it.':
       '{0} 年还没有进出账。有了租金或开销，这里会告诉你还剩多少。',
     'In {0}, your rentals cost you {1} a month more than they brought in.':
@@ -1361,8 +1358,6 @@ export const zh: Dictionary = {
     'Your own papers': '你自己的文件',
     'The papers that ypuf fills in, such as a lease or a notice, are templates. They are not a substitute for the advice of an attorney, so have one read them, or use your own. If you use them as they are, that’s your decision, and what comes of it is up to you.':
       'ypuf 帮你填的文件，比如租约或通知，都是模板。它们不能代替律师的意见，所以请律师看一遍，或者用你自己的。如果你直接使用，那是你的决定，后果由你承担。',
-    'A lease, a renewal, a late rent notice, and more, filled in for you. Templates for Texas':
-      '租约、续租、欠租通知等等，都帮你填好。德州用的模板',
     'Rental application': '租房申请',
     'How you choose, on the first page, and then what you ask everyone':
       '第一页写你怎么挑选租客，后面是你要问每个人的内容',
@@ -1674,7 +1669,6 @@ export const zh: Dictionary = {
     'Read it, print it, and sign the first page. You send it, not ypuf.':
       '读一遍，打印出来，在第一页签名。要由你寄出，ypuf 不会寄。',
     'Every packet': '全部申诉材料',
-    'Property taxes': '房产税',
     'Nothing here is worth protesting.': '这里没有值得申诉的。',
     'December 25, 2026': '2026 年 12 月 25 日',
     'Whoever runs this ypuf hasn’t written one. Ask them before you put anything in.':
@@ -2606,6 +2600,32 @@ export const zh: Dictionary = {
     '. Moving out {0}': '。{0} 搬走',
     '{0} The new lease starts on {1}.': '{0}新租约 {1}开始。',
     '{0} out to sign': '{0} 份等人签字',
+    'Nobody lives in any of your {0} homes right now.': '你的 {0} 处房子现在都没有人住。',
+    '1 of {0} homes is empty': '{0} 处房子里有 1 处空着',
+    '{0} of {1} homes are empty': '{1} 处房子里有 {0} 处空着',
+    'All {0} homes are rented.': '{0} 处房子都租出去了。',
+    'All {0} homes are rented, and the rent is in.': '{0} 处房子都租出去了，房租也到了。',
+    'No rent is due in {0}.': '{0}没有要收的房租。',
+    'All the rent for {0} is in, {1}.': '{0}的房租都到了，共 {1}。',
+    '{0} of {1} is in for {2}.': '{2}的房租 {1} 里到了 {0}。',
+    'Nobody lives in your rentals yet': '还没有人住进来',
+    '{0} still to come': '还有 {0} 没到',
+    'Everybody has paid': '都付清了',
+    'Nothing for rent': '没有在出租的',
+    'Leases, notices, and more for Texas': '租约、通知等得州文件',
+    'Nothing in the books yet': '账上还没有记录',
+    '{0} a month short, after everything': '扣掉所有开支，每月差 {0}',
+    '{0} in {1}': '{1} 年 {0}',
+    '{0} worth protesting': '{0} 处值得申诉',
+    'Is the county charging too much?': '县里是不是收多了？',
+    '{0} tenant': '{0} 位租客',
+    '{0} ad': '{0} 个广告',
+    'Spent on each': '每处的支出',
+    'Side by side, like Schedule E': '并排列出，像 Schedule E 那样',
+    'Your year, for your tax preparer': '你的一年，给报税师看',
+    'Nothing to look at': '没有要看的',
+    'Photos and files': '照片和文件',
+    'Hard freeze': '强寒潮',
     'Asleep. Nothing needed.': '都睡了，没有事要做。',
     'Look what turned up.': '看看找到了什么。',
     '{0} found {1}. Check them, and your houses go up right here.':
@@ -3085,24 +3105,11 @@ export const zh: Dictionary = {
     'Improvements you paid for, depreciated over years': '你付的改良费用，分多年折旧',
     'How much has a receipt': '有收据的比例',
     Days: '天数',
-    'Your street, and what needs you': '你的街，还有等你处理的事',
     'What came in, what went out, and what your AI did. By email on Mondays, if you like':
       '进了什么、出了什么，还有你的 AI 做了什么。愿意的话每周一发邮件给你',
     'Everything you handled, and a picture of your street to show around':
       '你办好的所有事，还有一张可以给人看的街景',
-    'Your rentals and who owns them': '你的出租房，还有业主是谁',
-    'Who lives where, who paid, and what’s due': '谁住在哪里、谁付了、什么快到期',
-    'What you spent, laid out like Schedule E': '你花的钱，按 Schedule E 的样子排好',
-    'What goes out and when. Mortgage, insurance, and the rest fill themselves in':
-      '要付什么、什么时候付。房贷、保险这些会自己填好',
-    'What’s broken, who fixes it, and what it should cost': '什么坏了、谁来修、应该多少钱',
-    'Is the county charging you too much? Your case, and the letter to send':
-      '县里收你的税是不是太多了？你的理由，还有要寄的信',
     'Receipts, photos, and papers': '收据、照片和文件',
-    'Write the ad, check it, and get it posted': '写广告、检查、发布',
-    'Your year laid out like Schedule E, for you or your tax preparer':
-      '你的一年，按 Schedule E 的样子排好，给你或你的报税师',
-    'Whether one is coming, and a message ready for every tenant': '会不会来，以及给每位租客准备好的信息',
     'Your AI, people, backups, and your data': '你的 AI、成员、备份和资料',
     'My street in {0}': '我的街，{0} 年',
     'If you didn’t ask for this, ignore it and nothing will happen.':

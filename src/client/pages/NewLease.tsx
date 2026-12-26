@@ -71,6 +71,7 @@ export function NewLeasePage() {
       startAt={asked?.id ?? first.id}
       startUnit={params.get('unit')}
       startWith={application ? leaseFor(application) : emptyLease()}
+      back={asked ? { to: `/properties/${asked.id}`, label: nameOf(asked) } : RENT}
     />
   );
 }
@@ -105,9 +106,10 @@ interface NewLeaseProps {
   startUnit: string | null;
   /** From the people who got a yes. Otherwise empty. */
   startWith: TypedLease;
+  back: typeof RENT;
 }
 
-function NewLease({ places, startAt, startUnit, startWith }: NewLeaseProps) {
+function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps) {
   const today = localDate(new Date());
   const navigate = useNavigate();
   /** What the owner picked, or came here for. */
@@ -162,7 +164,7 @@ function NewLease({ places, startAt, startUnit, startWith }: NewLeaseProps) {
     <Page
       title={t`New lease`}
       subtitle={place && nameOf(place)}
-      back={RENT}
+      back={back}
       {...(place ? { house: houseOf(place) } : {})}
       isAwake
     >

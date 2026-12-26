@@ -23,7 +23,7 @@ export function ListingsPage() {
   const chosen = params.get('for');
   const start = (propertyId: string) => setParams({ for: propertyId }, { replace: true });
   return (
-    <Page title={t`Listings`} scene={<SignOnLawn />}>
+    <Page title={t`For rent`} scene={<SignOnLawn />}>
       <p>{t`Write the ad for an empty place, and see how it reads. Then post it yourself, or have your AI do it.`}</p>
       <Problem error={error} />
       {rentable.length > 0 && chosen === null && (

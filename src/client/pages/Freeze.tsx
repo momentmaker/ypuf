@@ -28,17 +28,12 @@ export function FreezePage() {
   if (error && !weather) return <Failed error={error} onRetry={reload} />;
   const freeze = coldest(weather ?? []);
   if (!freeze) {
-    return (
-      <Page title={t`Hard freezes`} back={{ to: '/', label: t`Home` }}>
-        {weather && <NoFreeze isKnown={weather.length > 0} />}
-      </Page>
-    );
+    return <Page title={t`Hard freezes`}>{weather && <NoFreeze isKnown={weather.length > 0} />}</Page>;
   }
   return (
     <Page
       title={t`Hard freeze ${freezeNight(freeze)}`}
       subtitle={t`Down to ${freeze.low}°, ${freezeSpan(freeze)}`}
-      back={{ to: '/', label: t`Home` }}
     >
       <Warn tenants={weather?.flatMap(({ tenants }) => tenants) ?? []} />
       <Section title={t`Before it gets here`}>

@@ -9,19 +9,20 @@ import { expensesPath } from '../links.ts';
 import { tx } from '../rich.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { fileUrl } from '../ui/FileThumb.tsx';
-import { Icon, type IconName } from '../ui/Icon.tsx';
+import { Icon } from '../ui/Icon.tsx';
+import type { IconName } from '../ui/icon-paths.ts';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 
 const KINDS: Record<FoundKind, { title: string; icon: IconName }> = {
-  property: { title: t`Properties`, icon: 'properties' },
+  property: { title: t`Rentals`, icon: 'properties' },
   lease: { title: t`Tenants`, icon: 'rent' },
   expense: { title: t`Expenses`, icon: 'expenses' },
   bill: { title: t`Bills`, icon: 'bills' },
   repair: { title: t`Repairs`, icon: 'repairs' },
   equipment: { title: t`House book`, icon: 'properties' },
   vendor: { title: t`People you call`, icon: 'repairs' },
-  listing: { title: t`Listings`, icon: 'listings' },
+  listing: { title: t`For rent`, icon: 'listings' },
   file: { title: t`Photos and papers`, icon: 'files' },
 };
 

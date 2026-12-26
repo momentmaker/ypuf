@@ -74,7 +74,7 @@ export function FilesPage() {
       { replace: true },
     );
   return (
-    <Page title={t`Files`}>
+    <Page title={t`Photos and files`}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
@@ -135,7 +135,7 @@ export function FilesPage() {
       {isDeleted && cluster && <DeletedFiles clusterId={cluster.id} />}
       {canAdd && canWrite && !isDeleted && (
         <DropFiles
-          where={properties.find(({ id }) => id === property)?.name ?? t`Files`}
+          where={properties.find(({ id }) => id === property)?.name ?? t`Photos and files`}
           isBusy={add.isBusy}
           onDrop={add.run}
         />

@@ -142,7 +142,7 @@ One page, `/by-itself`, says everything that ypuf does without asking, each with
   - _A store_: its last three receipts have the same tax line, name, and property. Only when receipt reading is on. Never for improvements or loan principal, because those count for years or not at all, and not for a store with a bill that comes again, because each receipt may be for that one.
 - **Filing a receipt by itself** (hourly): only when Claude read the store, day, and amount without a doubt, the kind of cost and the address fit, the amount is at most twice the largest so far, and nothing like it is in the books. No bill from that store or over that amount is open, either. Everything else stays in the mailbox. ypuf looks at each receipt once, an hour after it came (`seen_receipts`), so one that somebody took back stays there, whichever way they did that (the trigger `files_taken_back`). Each one is in the log and can be undone. Taking back a bill that wrote itself down also puts the bill back on the owner's list.
 
-### Part 4: a short menu (in progress on the branch `short-menu`)
+### Part 4: a short menu (built on the branch `short-menu`)
 
 The menu has Home, Rentals, and Money. Search, adding an expense, and "More" stay as they are until part 5 puts them into one box.
 
@@ -151,6 +151,7 @@ The menu has Home, Rentals, and Money. Search, adding an expense, and "More" sta
 - **Every old address still works.** `/properties?year=2025` goes to `/spending?year=2025`. Each page under Rentals or Money has a way back to it, and the menu shows which of the two somebody is in.
 - **The answers** are functions with tests in `src/client/answers.ts`, like in part 3. A row whose answer isn't there yet still leads on.
 - "More" keeps what belongs to neither: the week, the year, what ypuf does, what an AI did, and settings.
+- **Decided along the way:** a row and its page have the same name, so Listings is now "For rent" and Files is "Photos and files". A lease leads back to its rental, or to Rent for somebody who came from there. With more than eight rentals in a group, six show at first, so the rows below stay close.
 
 ---
 
