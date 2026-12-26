@@ -896,6 +896,7 @@ form + .section,
   display: flex;
   align-items: center;
   gap: 16px;
+  text-align: left;
   text-decoration: none;
 }
 
