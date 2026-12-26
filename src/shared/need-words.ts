@@ -40,6 +40,12 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
         amount: null,
         when: t`answer ${deadline(dayOf(need.due, timeZone), today)}`,
       };
+    case 'application':
+      return {
+        what: say(need.title),
+        amount: null,
+        when: need.due === null ? '' : t`answer ${deadline(need.due, today)}`,
+      };
     case 'message':
       return { what: t`Message: “${need.title}”`, amount: null, when: pageNeedTime(need, today) };
     case 'protest':

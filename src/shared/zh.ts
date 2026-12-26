@@ -4354,6 +4354,8 @@ export const zh: Dictionary = {
       '这已经不能更改了。请刷新页面看看现在的情况。',
     'First write down how you choose: the fee, income, rental history, credit, and criminal history. An AI does that with save_usual_answers for the application.':
       '请先写下你怎么挑选：申请费、收入、租房记录、信用和犯罪记录。AI 可以用 save_usual_answers 为申请表保存这些。',
+    'First add your name in Settings. Whoever scans the sign reads who rents the home out.':
+      '请先在设置里填上你的名字。扫描招牌的人会看到是谁在出租。',
     'Say why. It has to be one of the points in how you choose.': '请说明原因。必须是你挑选条件里的一条。',
     'Nobody who finished before them has a yes, so that isn’t the reason. Pick the point that it came down to.':
       '排在他们前面的人还没有得到答应，所以这不是原因。请选真正的那一条。',

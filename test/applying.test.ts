@@ -180,6 +180,18 @@ describe('taking applications', () => {
     );
   });
 
+  it('needs a name, so that nobody’s email address ends up on a public page', async () => {
+    // #given
+    const { sam, clusterId, propertyId, call, open } = await setUp();
+    await env.DB.prepare(`UPDATE "user" SET name = '' WHERE id = ?`).bind(sam.id).run();
+    expect(await errorMessage(open())).toMatch(/^First add your name/);
+    // #when
+    const { id: ownerId } = await call('create_owner', { clusterId, name: 'Creek LLC', kind: 'llc' });
+    await call('set_property_owners', { propertyId, owners: [{ ownerId, percent: 100 }] });
+    // #then
+    expect((await readSign(strangerAt(), await open())).ads[0]?.rules.landlord).toBe('Creek LLC');
+  });
+
   it.each([
     ['without a rent', { rent: null }, /Set the rent/],
     ['that nobody knows a day for', { availableOn: null }, /available/],

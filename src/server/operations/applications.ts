@@ -171,6 +171,17 @@ const RULES = ['fee', 'income', 'rentalHistory', 'credit', 'criminal'] as const;
 /** What the owner wrote down for the application. ypuf never makes up a rule for them. */
 async function rulesFor(ctx: ClusterContext, propertyId: string): Promise<HomeRules> {
   const { landlords, saved } = await factsAbout(ctx, 'application', { propertyId }, dayFor(ctx, undefined));
+  const [me, account] = await Promise.all([
+    senderOf(ctx),
+    ctx.db.prepare('SELECT email FROM "user" WHERE id = ?').bind(ctx.actor.userId).first<string>('email'),
+  ]);
+  // Without a name, papers fall back to the address. Those go to one person, and this page to everybody.
+  if (landlords.includes(me) && me === account) {
+    throw new AppError(
+      'invalid_input',
+      'First add your name in Settings. Whoever scans the sign reads who rents the home out.',
+    );
+  }
   const missing = RULES.some((rule) => !saved[rule]?.trim());
   if (missing) {
     throw new AppError(
