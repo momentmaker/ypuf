@@ -48,7 +48,7 @@ export function PrivacyPage() {
             <p>{t`Your landlord may use ypuf to keep your name, how to reach you, your lease, what you’ve paid, and photos of your home. They decide what goes in, so ask them first if you want to see it, fix it, or have it deleted. If that goes nowhere, write to us.`}</p>
             <p>{t`When you scan the sticker in your home and report a repair, your landlord gets what you write and the photos you add. You don’t need an account, and you can leave your name out.`}</p>
             <p>{t`Anyone who scans that sticker, or has its link, can read what your landlord put on it, such as the Wi-Fi password. Your name isn’t there, unless they typed it in.`}</p>
-            <p>{t`When you sign a paper from a link, we keep your name, your signature, the time, your network address, and the kind of browser, because that shows later that it was you. It’s all on the last page of the signed PDF, and everyone who signed gets a copy. If you only open the link, none of that is saved. If you say no, your landlord can read why.`}</p>
+            <p>{t`When you sign a paper from a link, we keep your name, your signature, what you add to it, the time, your network address, and the kind of browser, because that shows later that it was you. It’s all on the last page of the signed PDF, and everyone who signed gets a copy. If you only open the link, none of that is saved. If you say no, your landlord can read why.`}</p>
           </Part>
           <Part title={t`Who else sees it`}>
             <ul>

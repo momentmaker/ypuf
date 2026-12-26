@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { LINE_TO_FILL, placeInList, placeOf, questionsBehind } from '../src/shared/papers/blanks.ts';
-import { answersFor, answersForAll, PAPERS, problemsWith, writePaper } from '../src/shared/papers/index.ts';
+import {
+  answersFor,
+  answersForAll,
+  PAPERS,
+  problemsWith,
+  questionsFor,
+  writePaper,
+} from '../src/shared/papers/index.ts';
 import { type Block, namesIn, PAPER_IDS, type PaperFacts, type PaperId } from '../src/shared/papers/paper.ts';
 import { isTexasHoliday, lastDayOfNotice } from '../src/shared/papers/texas-days.ts';
+import { signersOf } from '../src/shared/signing.ts';
 import { speak } from '../src/shared/translate.ts';
 import { zh } from '../src/shared/zh.ts';
 import { asAgent, asPerson, createUser, errorCode, leaseInput, propertyInput } from './support.ts';
@@ -62,6 +70,8 @@ const wordsOf = (block: Block): string => {
       return '';
     case 'signatures':
       return block.people.map(({ name, role }) => `${name} ${role}`).join('\n');
+    case 'photos':
+      return block.photos.map(({ words }) => words).join('\n');
     case 'page':
       return block.title;
     default:
@@ -376,6 +386,40 @@ describe('every paper', () => {
     ]);
   });
 
+  it('puts the pet agreement into the lease, so that everyone signs once', () => {
+    // #given
+    const answers = {
+      pets: 'agreement',
+      petList: 'Milo, a cat',
+      petDeposit: '300',
+      petFee: '0',
+      petRent: '25',
+    };
+
+    // #when
+    const lease = writePaper('lease', FACTS, answers);
+
+    // #then
+    expect([
+      wordsIn('lease', answers).match(/^Pet agreement$|Milo, a cat|\$300 more deposit|\$25 more rent/gm),
+      signersOf(lease).map(({ name }) => name),
+    ]).toEqual([
+      ['Pet agreement', 'Milo, a cat', '$300 more deposit', '$25 more rent'],
+      ['Dana Ruiz', 'Rivera Rentals LLC'],
+    ]);
+  });
+
+  it('asks about the pets in a lease only when there are some', () => {
+    const asked = (pets: string) =>
+      questionsFor('lease', FACTS, { pets })
+        .map(({ id }) => id)
+        .filter((id) => id.startsWith('pet'));
+    expect([asked('none'), asked('agreement')]).toEqual([
+      ['pets'],
+      ['pets', 'petList', 'petDeposit', 'petFee', 'petRent'],
+    ]);
+  });
+
   it('never says that there is none when somebody only left it empty', () => {
     const empty = (id: PaperId) =>
       wordsIn(id, Object.fromEntries(PAPERS[id].questions(FACTS).map((question) => [question.id, ''])));
@@ -459,6 +503,14 @@ describe('where an answer goes on the paper', () => {
 
   it('is known for every amount in a pet agreement', () => {
     const lines = linesOf('pets');
+    expect([lines.includes(undefined), lines]).toEqual([
+      false,
+      expect.arrayContaining(['petDeposit', 'petFee', 'petRent']),
+    ]);
+  });
+
+  it('is known for every amount of a pet agreement inside a lease', () => {
+    const lines = linesOf('lease', { pets: 'agreement' });
     expect([lines.includes(undefined), lines]).toEqual([
       false,
       expect.arrayContaining(['petDeposit', 'petFee', 'petRent']),

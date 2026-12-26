@@ -1023,6 +1023,29 @@ describe('who may put a cluster back', () => {
       },
     );
 
+    it('keeps the photos on a signed walk-through with the photos of this person', async () => {
+      // #given
+      const { sam, call, clusterId, property } = await setUp();
+      const { id: leaseId } = await call('create_lease', leaseInput(property.id));
+      const about = { clusterId, kind: 'photo', name: 'Sink.jpg', leaseId, moment: 'in', room: 'Kitchen' };
+      await sendFile((await call('create_upload', about)).uploadUrl, JPEG);
+      await call('send_walk_through', { leaseId });
+      const backup = await backupOf(sam);
+      await call('delete_cluster', { clusterId });
+      await asPerson(await createUser('Partner'))('restore_backup', backup);
+      // #when
+      await call('restore_backup', backup);
+      // #then
+      const { clusters } = await call('get_account');
+      const { signings } = await recordsIn(clusters.at(-1).id);
+      const mine = await env.DB.prepare('SELECT id FROM files_to_come WHERE account_id = ?')
+        .bind(sam.id)
+        .first<string>('id');
+      const { blocks } = JSON.parse(String(signings?.[0]?.paper_json));
+      const onPaper = blocks.find(({ kind }: { kind: string }) => kind === 'photos').photos[0].id;
+      expect(onPaper).toBe(mine);
+    });
+
     it('doesn’t double what two rentals share once the partner deleted theirs', async () => {
       // #given
       const { sam, call, clusterId, property } = await setUp();

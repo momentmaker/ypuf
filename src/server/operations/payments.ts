@@ -85,7 +85,7 @@ export const paymentOperations = [
   clusterChange({
     name: 'create_payment',
     description:
-      'Record one payment that covers several things, such as a mortgage payment with interest, principal, property tax, and insurance, or one bill for two houses. It stays one payment with one receipt, and each part counts on its own tax line. Principal is recorded but never deducted. The parts have to add up to the amount.',
+      'Record one payment that covers several things, such as a mortgage payment or one bill for two houses. A mortgage payment can have interest, principal, property tax, and insurance in it. It stays one payment with one receipt, and each part counts on its own tax line. Principal is recorded but never deducted. The parts have to add up to the amount.',
     input: z.strictObject({
       clusterId: id,
       propertyId: id.nullable().optional().describe('Leave out for a shared cost not assigned to a property'),

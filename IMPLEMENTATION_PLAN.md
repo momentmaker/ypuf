@@ -116,7 +116,13 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
    - **Tried on GitHub (2026-12-25):** the first run was refused by the legislature's server, and the second went through. Now it asks for one file after the other, and tries again up to three times.
    - **What it can't see:** court rulings, city rules, and the federal laws themselves (15 USC 1681m, 42 USC 3604), only the rules under them.
    - A test (`test/laws.test.ts`) fails when ypuf names or links to a section that nobody watches.
-3. **Move-in day in one go.** Which papers this tenant needs, all signed in one sitting, and what is still missing. Needs signing.
+3. **Move-in day in one go.** The owner said yes on 2026-12-25, and "the tenant don't need some stuff i feel like. no need to overwhelm them". So the tenant gets two things in all: one paper to sign, and one look at the photos. Everything else is on the owner's list. Status: built 2026-12-25, `0038_move_in.sql`, not on the sites yet.
+   - **One paper instead of one link for several.** Saying yes to pets in the lease puts the pet agreement into it, like the flood notice and the lead page. One email, one thing to read, one signature on every line, one PDF. The pet agreement stays a paper of its own for a pet that comes later.
+   - **A "Moving in" list on the lease**, for the owner only: lease signed, lead booklet handed over (homes from before 1978, or when nobody knows), deposit, first rent, locks, smoke alarms, walk-through, keys. It leaves out what this tenant doesn't need, and ticks off what ypuf knows. Everything can be ticked by hand, too, because some of it happens on paper (`check_move_in`). It shows from the day the lease is typed in until 30 days after it starts, and never for a renewal or a tenant who lived there before ypuf.
+   - **The walk-through, signed.** The notes and photos of each room go out as one page (`send_walk_through`). The tenant looks, writes down what's missing if anything is, and signs. Then the owner, with one signature for all landlords. Everyone gets the PDF with the photos in it.
+   - **Photos on a paper** are the same files as on the lease page. Each is made smaller once for the PDF (`print/<id>`, 1,000 pixels). Up to 80 fit. A photo that can't be opened stops the paper from going out. One that is deleted for good before everyone has signed leaves a line that says so.
+   - What the tenant added stands under their name, and whoever signs after them sees it.
+   - Not now: a guarantor who signs on a screen, photos that a tenant adds, and a signed walk on the way out.
 4. **Apply from the yard sign.** One QR code for each rental or unit, for good. It follows the ad and not whether someone lives there: when no ad is up, it says that the home isn't for rent now, never why.
    - **When it's ready** is a guess, shown as "Around February 25": the end of the lease and the time that the owner usually needs for cleaning and repairs. The day itself only after the owner says it's ready.
    - **No Social Security numbers.** The owner sends a link to a screening service. TransUnion SmartMove, read on its own site on 2026-12-25: the landlord only gives an email address, the applicant proves who they are and agrees there, the number isn't shown to the landlord, either side can pay, and it doesn't touch their credit score. $25 has no eviction or credit check, $42 has all three, $49 adds an ID check and an income estimate, and proof of income is $11 more. It can't screen someone without a US Social Security number, so ask those for something else, the same for all of them.
@@ -141,7 +147,7 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 | -------------------- | -------------------------------------------------------------------------------------------------- | --------------------- |
 | 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql`    |
 | 2. Your own papers   | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once | `0035_own_papers.sql` |
-| 3. The move-in walk  | Both sign the photos and notes of each room, on the way in and on the way out                      |                       |
+| 3. The move-in walk  | Both sign the photos and notes of each room on the way in. Not on the way out yet                  | `0038_move_in.sql`    |
 | 4. Lead paint        | EPA's booklet goes along with the lease, and the signed page stays for 3 years                     |                       |
 | 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI  |                       |
 
@@ -156,7 +162,7 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - Nobody can write on a screen, so a paper only goes out when every place is filled in.
 - Every hour ypuf goes back to what went wrong after a signature: a PDF that couldn't be drawn, a co-owner who never got the link, a copy that didn't go out (for 3 days, because that's how long a landlord has to hand it over).
 - When whoever sent a paper leaves, another manager takes their place.
-- Built for the three papers that both sides sign: the renewal, the pet agreement, and the lease (`SIGNABLE`). The move-in checklist and the guaranty come with their own slices.
+- Built for the three papers that both sides sign: the renewal, the pet agreement, and the lease (`SIGNABLE`). The walk-through has its own way out (`send_walk_through`), and the guaranty isn't signed on a screen yet.
 - No certificate seal for now. One that ypuf signs by itself shows up as "unknown" in PDF readers, and that scares people more than it helps.
 - Nothing can be edited once it's sent. Changing it takes it back and starts over.
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.

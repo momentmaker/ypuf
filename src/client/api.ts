@@ -295,6 +295,8 @@ export interface Signature {
   /** Null when they only typed their name. */
   strokes: Strokes | null;
   consentVersion: string;
+  /** What the walk-through misses. Only for a tenant. */
+  note?: string;
 }
 
 const toSign = (token: string) => `/api/sign/${encodeURIComponent(token)}`;
@@ -307,6 +309,7 @@ export const paperLink = {
   /** The owner's own PDF, the way everyone reads it before they sign. */
   sentPdf: (token: string) => `${toSign(token)}/sent.pdf`,
   pdf: (token: string) => `${toSign(token)}/paper.pdf`,
+  photo: (token: string, photoId: string) => `${toSign(token)}/photos/${photoId}`,
 };
 
 interface Redirect {

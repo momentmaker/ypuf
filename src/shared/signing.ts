@@ -7,8 +7,8 @@ import { t } from './translate.ts';
 export const SIGNABLE = ['renewal', 'pets', 'lease'] as const satisfies PaperId[];
 
 export type SignablePaper = (typeof SIGNABLE)[number];
-/** One of ypuf's papers, or a PDF of the owner's own. */
-export const SIGNED_PAPERS = [...SIGNABLE, 'own'] as const;
+/** One of ypuf's papers, a PDF of the owner's own, or the notes and photos of the walk-through. */
+export const SIGNED_PAPERS = [...SIGNABLE, 'own', 'walk'] as const;
 export type SignedPaper = (typeof SIGNED_PAPERS)[number];
 
 export const isSignable = (paper: PaperId): paper is SignablePaper =>
@@ -97,6 +97,8 @@ export interface PaperToSign {
   me: { name: string; role: SignerRole; signedAt: string | null };
   /** Landlords sign last. */
   isMyTurn: boolean;
+  /** Before they sign, they can write down what the paper misses. */
+  canAdd: boolean;
   signers: SignedLine[];
 }
 
@@ -144,6 +146,20 @@ export const hasNamesakes = ({ blocks }: Paper): boolean =>
       block.kind === 'signatures' &&
       new Set(block.people.map(({ name }) => name.trim().toLowerCase())).size < block.people.length,
   );
+
+/** What somebody added stands right above the signatures, under their name. */
+export function withNotes(paper: Paper, signers: readonly { name: string; note: string | null }[]): Paper {
+  const added = signers.flatMap(({ name, note }): Block[] =>
+    note === null
+      ? []
+      : [
+          { kind: 'heading', text: `Added by ${name}` },
+          { kind: 'text', text: note },
+        ],
+  );
+  const at = paper.blocks.findLastIndex(({ kind }) => kind === 'signatures');
+  return { ...paper, blocks: paper.blocks.toSpliced(at, 0, ...added) };
+}
 
 /** Everyone with a line to sign, once, in the order of the paper. */
 export function signersOf({ blocks }: Paper): Signatory[] {

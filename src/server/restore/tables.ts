@@ -7,6 +7,7 @@ import { SIGNED_PAPERS } from '../../shared/signing.ts';
 import type { CLUSTER_TABLES } from '../export.ts';
 import { FILE_TYPES } from '../files.ts';
 import { house, id, webAddress } from '../operations/fields.ts';
+import { moveInTicks } from '../operations/move-in.ts';
 import type { Row } from '../operations/sql.ts';
 import { boxesInput, marksInput } from '../own-boxes.ts';
 
@@ -261,6 +262,7 @@ export const TABLES: Record<TableName, Table> = {
       forwarding_address: maybeText,
       deposit_settled_on: maybeDay,
       deductions_json: deductions,
+      move_in_json: json(moveInTicks).default('{}'),
       notes: maybeText,
       ...madeAndChanged,
     }),
@@ -476,6 +478,7 @@ export const TABLES: Record<TableName, Table> = {
       browser: maybeText,
       declined_at: maybeMoment,
       reason: maybeText,
+      note: maybeText,
       is_copy_due: flag.default(0),
     }),
     partOf: { signing_id: 'signings' },

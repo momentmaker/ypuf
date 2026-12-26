@@ -342,6 +342,14 @@ export const CLUSTER_RULES: Record<string, Rule> = {
     role: 'manager',
     input: (f) => ({ leaseId: f.leaseId, moment: 'in', room: 'Kitchen', note: 'Clean, no marks' }),
   },
+  send_walk_through: {
+    role: 'manager',
+    input: (f) => ({ leaseId: f.leaseId }),
+  },
+  check_move_in: {
+    role: 'manager',
+    input: (f) => ({ leaseId: f.leaseId, what: 'alarms', on: '2026-10-01' }),
+  },
   create_upload: {
     role: 'manager',
     input: (f) => ({ clusterId: f.clusterId, kind: 'receipt', name: 'r.jpg', expenseId: f.expenseId }),
@@ -465,6 +473,7 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   });
   const tenants = [{ name: 'Dana Ruiz', email: 'dana@example.com', phone: '(512) 555-0147' }];
   const lease = await call('create_lease', leaseInput(property.id, { tenants }));
+  await call('note_condition', { leaseId: lease.id, moment: 'in', room: 'Garage', note: 'Swept' });
   const pastLease = await call('create_lease', leaseInput(property.id));
   const endingLease = await call('create_lease', leaseInput(property.id, { endsOn: '2027-02-28' }));
   await call('end_lease', { leaseId: pastLease.id, movedOutOn: '2026-12-01' });

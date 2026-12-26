@@ -3,6 +3,8 @@ import type { AccountContext } from '../context.ts';
 import { inParts, type Row } from '../operations/sql.ts';
 import type { TableName } from './tables.ts';
 
+const UUID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
+
 export type Records = Map<TableName, Row[]>;
 
 /** gone: it's missing. here: this person runs it. not_yours: they can see it, and someone else runs it. */
@@ -155,12 +157,17 @@ async function ownIds({ vault, actor }: AccountContext, ids: string[]): Promise<
 
 /** An id can be in any column, such as what a line of the log is about. Longer text keeps what it says. */
 function rename(records: Records, newIds: ReadonlyMap<string, string>): Records {
-  const renamed = (value: Row[string]) => (typeof value === 'string' ? (newIds.get(value) ?? value) : value);
+  const renamed = (column: string, value: Row[string]) => {
+    if (typeof value !== 'string') return value;
+    // The photos on a paper are inside it.
+    if (column === 'paper_json') return value.replace(UUID, (id) => newIds.get(id) ?? id);
+    return newIds.get(value) ?? value;
+  };
   return new Map(
     [...records].map(([table, rows]) => [
       table,
       rows.map((row) =>
-        Object.fromEntries(Object.entries(row).map(([column, value]) => [column, renamed(value)])),
+        Object.fromEntries(Object.entries(row).map(([column, value]) => [column, renamed(column, value)])),
       ),
     ]),
   );

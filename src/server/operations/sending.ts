@@ -17,7 +17,7 @@ const MOST_SIGNERS = 10;
 export const SENT_LATELY = `
   (SELECT count(*) FROM activity_log
    WHERE user_id = ?1 AND created_at > ?2
-     AND operation IN ('send_for_signing', 'send_own_paper', 'send_signing_again'))`;
+     AND operation IN ('send_for_signing', 'send_own_paper', 'send_walk_through', 'send_signing_again'))`;
 
 export const tooMany = () =>
   new AppError('limit_reached', `ypuf sends up to ${SENDS_A_DAY} papers a day to be signed. Try tomorrow.`);
@@ -57,7 +57,7 @@ export function withEmails(people: Signatory[], addresses: Record<string, string
 }
 
 interface Outgoing {
-  operation: 'send_for_signing' | 'send_own_paper';
+  operation: 'send_for_signing' | 'send_own_paper' | 'send_walk_through';
   paper: SignedPaper;
   /** What everyone reads. For a PDF of the owner's own, only the page at the end. */
   content: Paper;

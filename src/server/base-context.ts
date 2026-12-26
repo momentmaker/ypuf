@@ -4,6 +4,7 @@ import type { DemoBase } from './demo/account.ts';
 import { OLD_LEASE_READ } from './demo/old-lease.ts';
 import { AppError } from './errors.ts';
 import { areaPath } from './government-rents.ts';
+import { photosFor } from './paper-photos.ts';
 import { askRentCast } from './rentcast.ts';
 import { readSettings } from './settings.ts';
 import { createVault } from './vault.ts';
@@ -65,7 +66,7 @@ async function orSay<Result>(work: () => Promise<Result>): Promise<Result> {
 const loadPdf = () => import('../shared/papers/pdf.ts');
 const loadOwnPdf = () => import('../shared/papers/own-pdf.ts');
 
-function pdfToolsWith(env: Env): Pick<AccountContext, 'drawPaper' | 'ownPdf'> {
+function pdfToolsWith(env: Env, isDemo: boolean): Pick<AccountContext, 'drawPaper' | 'ownPdf'> {
   const readFonts = async () => {
     const readFont = async (path: string) => {
       const response = await env.ASSETS.fetch(new URL(path, env.APP_URL));
@@ -80,8 +81,15 @@ function pdfToolsWith(env: Env): Pick<AccountContext, 'drawPaper' | 'ownPdf'> {
     return { regular, bold, title };
   };
   return {
-    drawPaper: (paper, signatures) =>
-      orSay(async () => (await loadPdf()).paperPdf(paper, await readFonts(), signatures)),
+    drawPaper: (paper, signatures, options) =>
+      orSay(async () => {
+        const [{ paperPdf }, fonts, photos] = await Promise.all([
+          loadPdf(),
+          readFonts(),
+          photosFor(env, paper, { isDemo, needsAll: options?.needsPhotos ?? false }),
+        ]);
+        return paperPdf(paper, fonts, signatures, { photos });
+      }),
     ownPdf: {
       check: (bytes) => orSay(async () => (await loadOwnPdf()).checkPdf(bytes)),
       fill: (bytes, boxes) =>
@@ -113,7 +121,7 @@ export function baseContext(
     ...readersWith(claudeKey, env.IMAGES),
     ...(settings.isDemo && { readLease: async () => OLD_LEASE_READ }),
     askRents: rentKey ? (question) => askRentCast(rentKey, question) : null,
-    ...pdfToolsWith(env),
+    ...pdfToolsWith(env, settings.isDemo),
     async readGovernmentRents(zip) {
       const response = await env.ASSETS.fetch(new URL(areaPath(zip), env.APP_URL));
       return response.ok ? response.json() : null;

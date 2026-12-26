@@ -1,11 +1,12 @@
-import type { ReactNode, Ref } from 'react';
+import { type ReactNode, type Ref, useState } from 'react';
 import { dayOf } from '../../shared/format.ts';
 import { inEnglish } from '../../shared/own-papers.ts';
 import { LINE_TO_FILL, placeInList, placeOf, WHOLE } from '../../shared/papers/blanks.ts';
-import type { Block, Paper } from '../../shared/papers/paper.ts';
+import type { Block, Paper, PaperPhoto } from '../../shared/papers/paper.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import type { SignedLine } from '../../shared/signing.ts';
 import { t } from '../../shared/translate.ts';
+import { fileUrl, smallUrl } from './FileThumb.tsx';
 import { Drawn } from './SignaturePad.tsx';
 import './paper-sheet.css';
 
@@ -20,10 +21,26 @@ interface PaperSheetProps {
   onAsk?: (questionId: string) => void;
   /** Who has signed, for the lines at the end. */
   signers?: readonly SignedLine[];
+  /** Where the photos on it are. */
+  photoUrls?: PhotoUrls;
 }
 
+export interface PhotoUrls {
+  small: (photoId: string) => string;
+  large: (photoId: string) => string;
+}
+
+const OWN_PHOTOS: PhotoUrls = { small: smallUrl, large: fileUrl };
+
 /** The paper itself, the way it prints. Always in English. */
-export function PaperSheet({ paper, ref, behind = NOWHERE, onAsk, signers = [] }: PaperSheetProps) {
+export function PaperSheet({
+  paper,
+  ref,
+  behind = NOWHERE,
+  onAsk,
+  signers = [],
+  photoUrls = OWN_PHOTOS,
+}: PaperSheetProps) {
   return (
     <article className="paper-sheet" lang="en" ref={ref}>
       <h2>{paper.title}</h2>
@@ -45,7 +62,7 @@ export function PaperSheet({ paper, ref, behind = NOWHERE, onAsk, signers = [] }
             </button>
           );
         };
-        return <Part key={i} block={block} tap={tap} signers={signers} />;
+        return <Part key={i} block={block} tap={tap} signers={signers} photoUrls={photoUrls} />;
       })}
     </article>
   );
@@ -55,6 +72,7 @@ interface PartProps {
   block: Block;
   tap: (place: number | string, children: ReactNode) => ReactNode;
   signers: readonly SignedLine[];
+  photoUrls: PhotoUrls;
 }
 
 function withLines(text: string, tap: PartProps['tap']): ReactNode[] {
@@ -77,7 +95,31 @@ function OnTheLine({ name, typedName, strokes }: SignedLine) {
   );
 }
 
-function Part({ block, tap, signers }: PartProps) {
+/** Small beside the others, and as wide as the paper after a tap. */
+function PaperPhotos({ room, photos, urls }: { room: string; photos: PaperPhoto[]; urls: PhotoUrls }) {
+  const [largeId, setLargeId] = useState<string | null>(null);
+  return (
+    <ul className="paper-photos">
+      {photos.map(({ id, words }, i) => {
+        const isLarge = id === largeId;
+        return (
+          <li key={id} className={isLarge ? 'is-large' : ''}>
+            <button type="button" aria-expanded={isLarge} onClick={() => setLargeId(isLarge ? null : id)}>
+              <img
+                src={isLarge ? urls.large(id) : urls.small(id)}
+                alt={`${room}, ${i + 1} of ${photos.length}`}
+                loading="lazy"
+              />
+            </button>
+            {words !== '' && <span>{words}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Part({ block, tap, signers, photoUrls }: PartProps) {
   switch (block.kind) {
     case 'page':
       return <h2 className="paper-page">{block.title}</h2>;
@@ -154,6 +196,8 @@ function Part({ block, tap, signers }: PartProps) {
           )}
         </div>
       );
+    case 'photos':
+      return <PaperPhotos room={block.room} photos={block.photos} urls={photoUrls} />;
     case 'signatures':
       return (
         <table className="paper-signatures">

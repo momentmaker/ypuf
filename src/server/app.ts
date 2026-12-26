@@ -35,11 +35,12 @@ import {
   declineByLink,
   originOf,
   readPaperToSign,
+  readPhotoToSign,
   readSentPaper,
   readSignedPaper,
   signByLink,
 } from './signing.ts';
-import { smallPhoto } from './small-photos.ts';
+import { printPhoto, smallPhoto } from './small-photos.ts';
 import { readSticker, receiveReport } from './sticker.ts';
 import { taxPack } from './tax-pack/pack.ts';
 import { checkAddress } from './taxes/public-check.ts';
@@ -385,6 +386,24 @@ export function createApp(dependencies: AppDependencies) {
       ),
     ),
   );
+
+  app.get('/api/sign/:token/photos/:id', async (c) => {
+    const base = baseContext(c.env, dependencies);
+    const [token, photoId] = [c.req.param('token'), c.req.param('id')];
+    const photo = await readPhotoToSign(base, token, photoId);
+    // The demo's pictures are small already.
+    if (base.settings.isDemo) return sendFile(photo);
+    if (c.req.query('small') !== undefined) {
+      const small = await smallPhoto(c.env, photo);
+      return sendFile(small ?? (await readPhotoToSign(base, token, photoId)));
+    }
+    const print = await printPhoto(c.env, photoId);
+    if (!print) return sendFile(photo);
+    await photo.body.body.cancel();
+    return new Response(print, {
+      headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' },
+    });
+  });
 
   app.get('/api/sign/:token/sent.pdf', async (c) => {
     const body = await readSentPaper(baseContext(c.env, dependencies), c.req.param('token'));

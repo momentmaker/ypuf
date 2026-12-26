@@ -11,13 +11,16 @@ interface SignFormProps {
   name: string;
   /** Who to write to for paper instead. Null for the landlord, who sends it. */
   asker: { from: string; contact: string } | null;
+  /** Whether they can write down what's missing. */
+  canAdd?: boolean;
   isBusy: boolean;
   error: ApiError | null;
   onSign: (signature: Signature) => void;
   children?: ReactNode;
 }
 
-export function SignForm({ name, asker, isBusy, error, onSign, children }: SignFormProps) {
+export function SignForm({ name, asker, canAdd = false, isBusy, error, onSign, children }: SignFormProps) {
+  const [note, setNote] = useState('');
   const [typed, setTyped] = useState('');
   const [strokes, setStrokes] = useState<Strokes>([]);
   const [hasAgreed, setAgreed] = useState(false);
@@ -31,9 +34,26 @@ export function SignForm({ name, asker, isBusy, error, onSign, children }: SignF
           name: typed.trim(),
           strokes: strokes.length > 0 ? strokes : null,
           consentVersion: CONSENT_VERSION,
+          ...(note.trim() !== '' && { note: note.trim() }),
         });
       }}
     >
+      {canAdd && (
+        <Field
+          label={t`Is anything missing?`}
+          hint={t`Such as a scratch, and in which room. If nothing is, leave it empty.`}
+        >
+          {(ids) => (
+            <textarea
+              {...ids}
+              rows={3}
+              maxLength={2000}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
       <Field label={t`Type your full name`} hint={t`You’re signing as ${name}.`}>
         {(ids) => (
           <input

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Paper } from '../src/shared/papers/paper.ts';
 import { LettersMissing, paperPdf } from '../src/shared/papers/pdf.ts';
 import { boxesIn, FONTS as fonts, linesIn } from './own-pdfs.ts';
+import { photoOf } from './samples.ts';
 
 const paper = (...blocks: Paper['blocks']): Paper => ({ title: 'Lease renewal', blocks });
 const pagesOf = async (one: Paper) => (await PDFDocument.load(await paperPdf(one, fonts))).getPageCount();
@@ -51,6 +52,29 @@ describe('a paper as a PDF', () => {
     const drawn = await linesIn(await paperPdf(lines, fonts, [{ ...dana, strokes }]));
     const typed = await linesIn(await paperPdf(lines, fonts, [{ ...dana, strokes: null }]));
     expect(drawn - typed).toBe(3);
+  });
+
+  it('puts two photos beside each other, and says so when one is gone', async () => {
+    // #given
+    const photo = (id: string) => ({ id, words: 'Taken January 3, 2027' });
+    const wall = (count: number) =>
+      paper({
+        kind: 'photos',
+        room: 'Kitchen',
+        photos: Array.from({ length: count }, (_, i) => photo(String(i))),
+      });
+    const picture = await photoOf(80, 60);
+    const drawnWith = async (count: number, photos: Map<string, Uint8Array>) =>
+      PDFDocument.load(await paperPdf(wall(count), fonts, [], { photos }));
+    const all = new Map(Array.from({ length: 8 }, (_, i) => [String(i), picture]));
+    // #when
+    const [six, seven, gone] = await Promise.all([
+      drawnWith(6, all),
+      drawnWith(7, all),
+      drawnWith(6, new Map()),
+    ]);
+    // #then
+    expect([six, seven, gone].map((pdf) => pdf.getPageCount())).toEqual([1, 2, 1]);
   });
 
   it('has room for a long name under its line', async () => {

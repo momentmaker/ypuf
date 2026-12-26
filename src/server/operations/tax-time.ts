@@ -317,7 +317,7 @@ export const taxTimeOperations = [
   clusterChange({
     name: 'set_tax_days',
     description:
-      'Record how many days of a year a property was rented at a fair price, and how many days the owner or their family used it, for line 2 of Schedule E. Send only what to change. Null clears it.',
+      'Record how many days of a year a property was rented, and how many the owner used it. It’s for line 2 of Schedule E. Only days at a fair price count as rented, and days of the owner’s family count as the owner’s. Send only what to change. Null clears it.',
     input: z.strictObject({ propertyId: id, year, daysRented: days, daysPersonal: days }),
     role: 'manager',
     findCluster: (db, input) => clusterOf(db, 'properties', input.propertyId),

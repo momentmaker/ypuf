@@ -72,6 +72,8 @@ export const zh: Dictionary = {
     'Go through my bank lines.': '帮我过一遍银行流水。',
     'There’s a receipt in the pile. File it.': '那堆里有一张收据，帮我归好。',
     'Tom moved out. What do I do about his deposit?': 'Tom 搬走了，他的押金该怎么处理？',
+    'Mia Torres takes Unit C. What’s left before she moves in?':
+      'Mia Torres 要租 C 单元。她入住前还有什么要办？',
     'What can you do without asking me?': '哪些事你不用问我就能做？',
     'Get the ad for Unit C ready to post.': '把 C 单元的招租广告准备好。',
     'Is the water heater quote fair?': '热水器的报价合理吗？',
@@ -1514,7 +1516,10 @@ export const zh: Dictionary = {
     'A lease from month to month doesn’t end with this. It takes a month’s notice first.':
       '按月的租约不能用这个结束，要先提前一个月通知。',
     'Pet agreement': '宠物协议',
-    'Which pets may live there, what that costs, and who cleans up': '哪些宠物可以住、要多少钱、谁来清理',
+    'For a pet that comes later. In a new lease, just say yes to pets':
+      '给以后才来的宠物。新租约里，只要在宠物那一项选“可以”就行',
+    'With a yes, the pet agreement goes into this lease, and they sign once.':
+      '选“可以”的话，宠物协议会直接放进这份租约，租客只签一次。',
     'The pets': '宠物',
     'One on each line: what kind, breed, name, age, and weight': '每行一只：种类、品种、名字、年龄和体重',
     'More deposit': '追加押金',
@@ -3006,6 +3011,35 @@ export const zh: Dictionary = {
     'This ran out of time': '这份已经过期',
     'Thank you. You’ve signed': '谢谢，你已经签好了',
     'Please read this and sign': '请阅读并签字',
+    'Please look at each room and sign': '请看看每个房间，然后签字',
+    'Is anything missing?': '有什么漏掉的吗？',
+    'Such as a scratch, and in which room. If nothing is, leave it empty.':
+      '比如一道划痕，在哪个房间。没有就留空。',
+    'Signed by the tenants': '请租客签字确认',
+    'They look at the move-in photos and notes, add what you missed, and sign. If something is broken when they leave, nobody has to argue about how it was.':
+      '他们看一遍入住时的照片和记录，补上你漏掉的，然后签字。以后退房时有东西坏了，谁都不用争当初是什么样。',
+    'Add a photo or a note of at least one room first.': '请先给至少一个房间加照片或记录。',
+    'Lead paint booklet handed over': '已给含铅油漆手册',
+    'Lease signed': '租约已签',
+    '{0} deposit received': '已收到押金 {0}',
+    'First rent received': '已收到第一笔房租',
+    'Locks changed': '门锁已换',
+    'Every smoke alarm tested': '每个烟雾报警器都测试过',
+    'Walk-through signed': '房屋状况已签字确认',
+    'Keys handed over': '钥匙已交',
+    'All done': '都办好了',
+    'Show the list': '查看清单',
+    'It’s out. See who has signed': '已发出，看看谁签了',
+    'Before they sign. For a home built before 1978, or when nobody knows.':
+      '要在签字之前给。1978 年以前建的房子，或者不知道哪年建的，都需要。',
+    'Get the booklet': '下载手册',
+    'Write it and send it to sign': '填好并发去签字',
+    'Send it to them to sign': '发给他们签字',
+    'Take a photo of each room': '给每个房间拍照',
+    'Done by itself once the payment is under Rent.': '在“房租”下面记了这笔付款，就会自动打勾。',
+    'Write down how many': '记下有几把',
+    'What they got': '交给他们的东西',
+    '2 keys and 1 garage remote': '2 把钥匙和 1 个车库遥控器',
     'It isn’t your turn yet': '还没轮到你',
     'Your copy went out by email, too. Please keep it.': '你的那份也已经用邮件发出，请保存好。',
     'Open the signed PDF': '打开签好的 PDF',
@@ -3024,8 +3058,8 @@ export const zh: Dictionary = {
     'A paper to sign': '要签的文件',
     'Who signs': '谁来签',
     'Signed {0}': '{0}已签',
-    'When you sign a paper from a link, we keep your name, your signature, the time, your network address, and the kind of browser, because that shows later that it was you. It’s all on the last page of the signed PDF, and everyone who signed gets a copy. If you only open the link, none of that is saved. If you say no, your landlord can read why.':
-      '你从链接签文件时，我们会保存你的姓名、签名、时间、网络地址和浏览器类型，以便日后证明是你签的。这些都写在签好的 PDF 的最后一页，每个签字的人都会收到一份。只是打开链接，不会保存这些。如果你不同意签，你的房东能看到你写的原因。',
+    'When you sign a paper from a link, we keep your name, your signature, what you add to it, the time, your network address, and the kind of browser, because that shows later that it was you. It’s all on the last page of the signed PDF, and everyone who signed gets a copy. If you only open the link, none of that is saved. If you say no, your landlord can read why.':
+      '你从链接签文件时，我们会保存你的姓名、签名、你补充的内容、时间、网络地址和浏览器类型，以便日后证明是你签的。这些都写在签好的 PDF 的最后一页，每个签字的人都会收到一份。只是打开链接，不会保存这些。如果你不同意签，你的房东能看到你写的原因。',
     'When people sign a paper here, it’s between them. We pass it along and keep the signed copy. We aren’t part of it, and we don’t check who someone is, other than that the link went to their email address.':
       '大家在这里签的文件，是他们之间的事。我们只负责传递，并保存签好的那一份。我们不是其中一方，也不核实签字人的身份，只知道链接发到了对方的邮箱。',
     'Out to sign': '等待签字',
@@ -3337,6 +3371,25 @@ export const zh: Dictionary = {
     'Your turn to sign the {0}': '轮到你签{0*}',
     '{0} said no to the {1}': '{0} 不同意签{1*}',
     'Not everyone signed the {0} in time': '{0*}没有在期限内签完',
+    'Tick off {0} for {1}': '给 {1} 的入住清单打勾：{0*}',
+    'Untick {0} for {1}': '取消 {1} 入住清单上的勾：{0*}',
+    'the lead paint booklet': '含铅油漆手册',
+    'the signed lease': '签好的租约',
+    'the deposit': '押金',
+    'the first rent': '第一笔房租',
+    'the new locks': '新锁',
+    'the smoke alarms': '烟雾报警器',
+    'the walk-through': '房屋状况确认',
+    'the keys': '钥匙',
+    'This lease renews another one, so nobody is moving in.': '这份租约是续租，没有人要搬进来。',
+    'Up to {0} photos fit on one paper. Delete the ones that show the same thing.':
+      '一份文件最多放 {0} 张照片。请删掉拍重复的。',
+    'A photo of “{0}” can’t be opened. Delete it, or take it again.':
+      '“{0*}”有一张照片打不开。请删掉，或者重新拍一张。',
+    'These photos are too big for one PDF right now. Try again later.':
+      '这些照片现在太大，放不进一份 PDF。过一会儿再试。',
+    'Nothing can be added to this paper. Say no to it, and why.':
+      '这份文件不能补充内容。可以选择不同意签，并写明原因。',
     // Errors
     'This login doesn’t work here. Your person may have disconnected you.':
       '这个登录在这里不能用。你的主人可能已经断开了你。',
@@ -3934,6 +3987,18 @@ export const zh: Dictionary = {
     'Recorded what it says': '按收据记了账',
     'Attached the receipt': '附上了收据',
     'Compared the move-in and move-out photos': '比较了入住和退房的照片',
+    'Looked up Unit C': '查了 C 单元',
+    'Added the lease, with the rent from your ad': '添加了租约，房租按你的广告',
+    'Looked at what’s left': '看了还剩什么',
+    'See the list': '看清单',
+    'Mia moves in on {0}.': 'Mia {0}入住。',
+    '{0} things left, and they’re all on one list.': '还剩 {0} 件事，都在一张清单上。',
+    'Start with the lease: I can fill it in, and you both sign on a screen.':
+      '先从租约开始：我可以填好，你们两边在屏幕上签字。',
+    'Tell me when something is done, such as “the locks are changed”, and I’ll tick it off.':
+      '办好一件就告诉我，比如“锁换好了”，我来打勾。',
+    'Mia only has two things to look at: the lease, and the photos of each room.':
+      'Mia 只需要看两样东西：租约，还有每个房间的照片。',
     'Read the draft': '读了草稿',
     'Checked the wording against fair housing rules': '按公平住房规定检查了措辞',
     'Rewrote one sentence, and added what renters ask about': '改写了一句话，补上了租客会问的事',

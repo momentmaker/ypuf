@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { localDate, photoDays } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
@@ -9,11 +9,14 @@ import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
+import { signingWords } from '../signing.ts';
 import { DeleteFile } from '../ui/DeleteFile.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileThumb } from '../ui/FileThumb.tsx';
 import { PhotoViewer } from '../ui/PhotoViewer.tsx';
+import { Section } from '../ui/Section.tsx';
+import { SendToSign } from '../ui/SendToSign.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { useUploads } from '../uploads.ts';
 import { Failed } from './Failed.tsx';
@@ -73,7 +76,36 @@ function Rooms({ lease }: { lease: LeaseDetail }) {
         </tbody>
       </table>
       {canWrite && <AddRoom onAdd={(room) => setAdded((all) => [...all, room])} />}
+      <SignTheWalk lease={lease} canWrite={canWrite} />
     </Page>
+  );
+}
+
+/** The tenants agree to what it looks like on the first day, so that nobody argues about it on the last one. */
+function SignTheWalk({ lease, canWrite }: { lease: LeaseDetail; canWrite: boolean }) {
+  const { id: leaseId, clusterId, tenants, condition, movedOutOn } = lease;
+  const { data: signings } = useRead('list_signings', { clusterId, leaseId });
+  const walk = signings?.find(({ paper, status }) => paper === 'walk' && status !== 'taken_back');
+  if (!signings || (!walk && (!canWrite || movedOutOn !== null))) return null;
+  const hasStarted = [...condition.notes, ...condition.photos].some(({ moment }) => moment === 'in');
+  return (
+    <Section title={t`Signed by the tenants`} className="no-print">
+      {walk ? (
+        <p>
+          {signingWords(walk, new Date())}. <Link to={`/signings/${walk.id}`}>{t`Open it`}</Link>
+        </p>
+      ) : (
+        <>
+          <p>{t`They look at the move-in photos and notes, add what you missed, and sign. If something is broken when they leave, nobody has to argue about how it was.`}</p>
+          <SendToSign
+            people={tenants.map(({ name }) => ({ name, role: 'Tenant' }))}
+            tenants={tenants}
+            missing={hasStarted ? null : t`Add a photo or a note of at least one room first.`}
+            onSend={(emails) => op('send_walk_through', { leaseId, emails })}
+          />
+        </>
+      )}
+    </Section>
   );
 }
 

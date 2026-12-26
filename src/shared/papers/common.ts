@@ -112,6 +112,13 @@ export const datesProblem = ({ startsOn, endsOn, term }: Answers): string[] =>
 export const special = (answers: Answers): Block[] =>
   answers.special?.trim() ? [{ kind: 'text', text: answers.special.trim() }] : [];
 
+export const withSpecial = (answers: Answers, place: number): Block[] => {
+  const blocks = special(answers);
+  return blocks.length === 0
+    ? []
+    : [{ kind: 'heading', text: `${place}. What else we agreed on` }, ...blocks];
+};
+
 const tick = (isTicked: boolean) => (isTicked ? '( X )' : '(   )');
 
 const isOrIsNot = (answer: string | undefined) =>

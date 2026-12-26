@@ -71,6 +71,10 @@ export function SignPage() {
 /** The owner's own PDF stays as it is, and shows who signed where. */
 function ToRead({ paper, token, onOpen }: { paper: PaperToSign; token: string; onOpen: () => void }) {
   const { content, marks, signers, me, status } = paper;
+  const photoUrls = {
+    small: (id: string) => `${paperLink.photo(token, id)}?small`,
+    large: (id: string) => paperLink.photo(token, id),
+  };
   // Once everyone has signed, this is the PDF that everybody keeps.
   if (marks && status === 'done') return <PdfPages url={paperLink.pdf(token)} />;
   return (
@@ -85,17 +89,20 @@ function ToRead({ paper, token, onOpen }: { paper: PaperToSign; token: string; o
           )}
         </PdfPages>
       )}
-      {(!marks || content.blocks.length > 0) && <PaperSheet paper={content} signers={signers} />}
+      {(!marks || content.blocks.length > 0) && (
+        <PaperSheet paper={content} signers={signers} photoUrls={photoUrls} />
+      )}
     </>
   );
 }
 
-function titleFor({ me, status, isMyTurn }: PaperToSign): string {
+function titleFor({ me, status, isMyTurn, canAdd }: PaperToSign): string {
   if (status === 'done') return t`Everyone has signed`;
   if (status === 'declined') return t`This won’t be signed`;
   if (status === 'expired') return t`This ran out of time`;
   if (me.signedAt !== null) return t`Thank you. You’ve signed`;
-  return isMyTurn ? t`Please read this and sign` : t`It isn’t your turn yet`;
+  if (!isMyTurn) return t`It isn’t your turn yet`;
+  return canAdd ? t`Please look at each room and sign` : t`Please read this and sign`;
 }
 
 function Standing({ paper, token }: { paper: PaperToSign; token: string }) {
@@ -187,6 +194,7 @@ function Turn({ paper, token, canSign, onDone }: TurnProps) {
     <SignForm
       name={me.name}
       asker={{ from, contact }}
+      canAdd={paper.canAdd}
       isBusy={sign.isBusy}
       error={sign.error}
       onSign={(signature) => sign.run(signature)}

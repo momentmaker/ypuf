@@ -132,6 +132,51 @@
   border-bottom: 1px solid var(--paper-line);
 }
 
+/* The class makes it stronger than a list on the paper. */
+.paper-sheet .paper-photos {
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 45%), 1fr));
+  gap: 14px 10px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.paper-photos button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #ececf0;
+  cursor: zoom-in;
+}
+
+.paper-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.paper-photos span {
+  color: #5c5c66;
+  font-size: 0.8125rem;
+}
+
+/* All of the photo, and nothing cut off. */
+.paper-photos .is-large {
+  grid-column: 1 / -1;
+}
+
+.paper-photos .is-large button {
+  cursor: zoom-out;
+}
+
+.paper-photos .is-large img {
+  aspect-ratio: auto;
+}
+
 /* Room to sign above each line, and the name below it, however long it is. */
 .paper-signatures {
   --room: 46px;

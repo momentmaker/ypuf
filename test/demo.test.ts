@@ -335,7 +335,7 @@ describe('the demo’s AI', () => {
     },
   );
 
-  it.each(['sink', 'bank', 'receipt', 'deposit', 'listing', 'renewal', 'monday'] as const)(
+  it.each(['sink', 'bank', 'receipt', 'deposit', 'move_in', 'listing', 'renewal', 'monday'] as const)(
     'doesn’t do “%s” twice',
     async (id) => {
       const { visitor } = await visit();

@@ -1,8 +1,8 @@
 import fontkit from '@cantoo/fontkit';
-import { PDFDocument, type PDFFont, type PDFPage, rgb } from '@cantoo/pdf-lib';
+import { PDFDocument, type PDFFont, type PDFImage, type PDFPage, rgb } from '@cantoo/pdf-lib';
 import { wrap } from './fit.ts';
 import type { PaperFonts } from './font-paths.ts';
-import type { Block, Paper } from './paper.ts';
+import type { Block, Paper, PaperPhoto } from './paper.ts';
 
 /** The fonts have no such letters, such as the ones of a Chinese name. */
 export class LettersMissing extends Error {
@@ -33,6 +33,9 @@ const SIGNATURE = { height: 35, date: 0.3, gap: 18 };
 /** How wide a drawn signature is on the paper. The pad is 0.3 times as high. */
 const DRAWN_WIDTH = 104;
 const TYPED_SIZE = 17;
+/** Two beside each other, each as large as fits into a square. */
+const PHOTO = { across: 2, gap: 12, caption: 14 };
+const PHOTO_SIDE = (WIDTH - PHOTO.gap) / PHOTO.across;
 
 const INK = rgb(0.1, 0.1, 0.12);
 const LINE = rgb(0.6, 0.6, 0.64);
@@ -109,7 +112,9 @@ const pathOf = (stroke: readonly number[], scale: number): string =>
     return `${i === 0 ? 'M' : 'L'}${(x * scale).toFixed(2)} ${(y * scale).toFixed(2)}`;
   }).join(' ');
 
-function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly SignedAs[]) {
+type Images = ReadonlyMap<string, PDFImage>;
+
+function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly SignedAs[], images: Images) {
   const body: Type = { font: regular, ...BODY };
   const strong: Type = { font: bold, ...BODY };
 
@@ -265,6 +270,31 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
       draw: (page, top) => rule(page, MARGIN.side, top - WRITING_LINE + 2, WIDTH),
     }));
 
+  const photoRow = (photos: PaperPhoto[]): Piece => {
+    const shown = photos.map(({ id, words }) => {
+      const image = images.get(id);
+      return { words, image, ...(image?.scaleToFit(PHOTO_SIDE, PHOTO_SIDE) ?? { width: 0, height: 0 }) };
+    });
+    const tallest = Math.max(...shown.map(({ height }) => height));
+    return {
+      gap: 8,
+      height: tallest + PHOTO.caption,
+      draw(page, top) {
+        shown.forEach(({ words, image, width, height }, i) => {
+          const x = MARGIN.side + i * (PHOTO_SIDE + PHOTO.gap);
+          if (image) page.drawImage(image, { x, y: top - height, width, height });
+          const caption = image ? words : `This photo is gone. ${words}`;
+          page.drawText(caption, { x, y: top - height - 10, size: SMALL, font: regular, color: SOFT });
+        });
+      },
+    };
+  };
+
+  const photoRows = (photos: PaperPhoto[]): Piece[] =>
+    Array.from({ length: Math.ceil(photos.length / PHOTO.across) }, (_, i) =>
+      photoRow(photos.slice(i * PHOTO.across, (i + 1) * PHOTO.across)),
+    );
+
   const heading = (text: string): Piece => {
     const type = { font: headingFont(text), ...HEADING };
     const lines = wrap(text, type, WIDTH);
@@ -298,6 +328,8 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
         return table(block);
       case 'room':
         return room(block.lines);
+      case 'photos':
+        return photoRows(block.photos);
       case 'signatures':
         return signatures(block);
     }
@@ -318,12 +350,29 @@ export function requireLetters(words: string, { regular, bold }: Fonts): void {
   if (missing.length > 0) throw new LettersMissing(missing.join(''));
 }
 
+/** A damaged photo is left out, like one that is gone. */
+async function embedPhotos(pdf: PDFDocument, photos: ReadonlyMap<string, Uint8Array>): Promise<Images> {
+  const images = new Map<string, PDFImage>();
+  for (const [id, bytes] of photos) {
+    const embed = bytes[0] === 0xff ? pdf.embedJpg(bytes) : pdf.embedPng(bytes);
+    const image = await embed.catch(() => null);
+    if (image) images.set(id, image);
+  }
+  return images;
+}
+
+interface PdfOptions {
+  isNumbered?: boolean;
+  /** Each photo on the paper by its id, as a JPEG or a PNG. */
+  photos?: ReadonlyMap<string, Uint8Array>;
+}
+
 /** A clean file, without the date and address that a browser prints around a page. */
 export async function paperPdf(
   paper: Paper,
   files: PaperFonts,
   signatures: readonly SignedAs[] = [],
-  { isNumbered = true }: { isNumbered?: boolean } = {},
+  { isNumbered = true, photos = new Map() }: PdfOptions = {},
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
@@ -334,7 +383,7 @@ export async function paperPdf(
   pdf.setCreator('ypuf');
   pdf.setProducer('ypuf');
 
-  const pieces = piecesFor(fonts, signatures)(paper);
+  const pieces = piecesFor(fonts, signatures, await embedPhotos(pdf, photos))(paper);
   const top = PAGE.height - MARGIN.top;
   let page = pdf.addPage([PAGE.width, PAGE.height]);
   let y = top;

@@ -20,6 +20,12 @@ export interface Box {
   isTicked: boolean;
 }
 
+/** A photo in ypuf, by its id. `words` say when it was taken, unless the paper says it for all of them. */
+export interface PaperPhoto {
+  id: string;
+  words: string;
+}
+
 export type Block =
   | { kind: 'heading'; text: string }
   | { kind: 'text'; text: string }
@@ -32,6 +38,7 @@ export type Block =
   | { kind: 'table'; head: string[]; rows: string[][] }
   /** Empty lines to write on. */
   | { kind: 'room'; lines: number }
+  | { kind: 'photos'; room: string; photos: PaperPhoto[] }
   | { kind: 'signatures'; people: { name: string; role: string }[] }
   /** Starts a new sheet. */
   | { kind: 'page'; title: string };

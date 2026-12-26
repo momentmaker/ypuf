@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { unitWords } from '../../shared/buildings.ts';
 import { daysAfter } from '../../shared/dates.ts';
+import { dayOf } from '../../shared/format.ts';
 import type { PageNeed, ReadyReminder } from '../../shared/home.ts';
 import { REMINDER_SUBJECT, rentReminder } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
+import { type MoveInFacts, moveInSteps } from '../../shared/move-in.ts';
 import type {
   ConditionNote,
   FileRecord,
@@ -22,6 +24,7 @@ import {
   type Standing,
   standingOf,
 } from '../../shared/rent.ts';
+import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import {
   type Deadline,
   deadlinesOf,
@@ -113,6 +116,8 @@ export interface LeaseRow {
   forwardingAddress: string | null;
   depositSettledOn: string | null;
   deductionsJson: string;
+  moveInJson: string;
+  yearBuilt: number | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -127,7 +132,8 @@ export const SELECT_LEASE = `
          l.due_day AS dueDay, l.count_from AS countFrom, l.grace_days AS graceDays, l.deposit_cents AS depositCents,
          l.renews_id AS renewsId, (SELECT id FROM leases WHERE renews_id = l.id) AS renewedById,
          l.rekeyed_on AS rekeyedOn, l.moved_out_on AS movedOutOn, l.forwarding_address AS forwardingAddress,
-         l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson, l.notes,
+         l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson,
+         l.move_in_json AS moveInJson, p.year_built AS yearBuilt, l.notes,
          l.created_at AS createdAt, l.updated_at AS updatedAt,
          (SELECT json_group_array(json_object('kind', kind, 'on', happened_on, 'cents', amount_cents))
           FROM rent_entries WHERE lease_id = l.id) AS entriesJson
@@ -222,6 +228,38 @@ function deadlinesFor(row: LeaseRow, day: string): Deadline[] {
   );
 }
 
+type SignedRow = Omit<MoveInFacts['papers'][number], 'isSigned'> & { isSigned: number };
+
+/** The first rent is there when it's paid in full, also before it comes due. */
+function isFirstRentPaid(row: LeaseRow, day: string): boolean {
+  const { owed, balanceCents } = standing(row, day);
+  const first = owed.find(({ kind }) => kind === 'rent');
+  return first ? first.paidCents >= first.cents : -balanceCents >= row.rentCents;
+}
+
+const moveInOf = (row: LeaseRow, papers: SignedRow[], day: string) =>
+  moveInSteps(
+    {
+      state: row.state,
+      startsOn: row.startsOn,
+      enteredOn: row.createdAt.slice(0, 10),
+      isRenewal: row.renewsId !== null,
+      isRenewed: row.renewedById !== null,
+      movedOutOn: row.movedOutOn,
+      yearBuilt: row.yearBuilt,
+      depositCents: row.depositCents,
+      isRentPaid: isFirstRentPaid(row, day),
+      rekeyedOn: row.rekeyedOn,
+      ticks: JSON.parse(row.moveInJson),
+      papers: papers.map(({ isSigned, signedOn, ...paper }) => ({
+        ...paper,
+        isSigned: isSigned === 1,
+        signedOn: signedOn && dayOf(signedOn, HOME_TIME_ZONE),
+      })),
+    },
+    day,
+  );
+
 function present(row: LeaseRow, day: string): Lease {
   const { owed, balanceCents, openSince, isLate } = standing(row, day);
   const dueThisMonth = owed.filter(({ kind, on }) => kind === 'rent' && on.slice(0, 7) === day.slice(0, 7));
@@ -236,6 +274,8 @@ function present(row: LeaseRow, day: string): Lease {
     rentCents,
     depositCents,
     deductionsJson,
+    moveInJson: _moveIn,
+    yearBuilt: _yearBuilt,
     entriesJson: _entries,
     ...rest
   } = row;
@@ -439,14 +479,14 @@ export const leaseOperations = [
   clusterRead({
     name: 'get_lease',
     description:
-      'See one lease in full. It has the rent ledger, payments, messages to the tenants, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee.',
+      'See one lease in full. It has the rent ledger, payments, messages to the tenants, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee. For new tenants, moveIn has what is left to do before they move in.',
     input: z.strictObject({ leaseId: id, today }),
     role: 'viewer',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     async read(ctx, input): Promise<LeaseDetail> {
       const row = await findLease(ctx, input.leaseId);
       const day = dayFor(ctx, input.today);
-      const [entries, messages, notes, photos] = await ctx.db.batch([
+      const [entries, messages, notes, photos, papers] = await ctx.db.batch([
         ctx.db
           .prepare(
             `SELECT id, kind, happened_on AS "on", amount_cents AS cents, note FROM rent_entries
@@ -467,6 +507,13 @@ export const leaseOperations = [
              FROM files WHERE lease_id = ? AND room IS NOT NULL ORDER BY created_at, rowid`,
           )
           .bind(row.id),
+        ctx.db
+          .prepare(
+            `SELECT id, paper, title, status = 'done' AS isSigned, done_at AS signedOn FROM signings
+             WHERE lease_id = ?1 AND (status = 'done' OR (status = 'out' AND expires_at > ?2))
+             ORDER BY created_at DESC, rowid DESC`,
+          )
+          .bind(row.id, ctx.now.toISOString()),
       ]);
       const { owed, openSince } = standing(row, day);
       const booked = (entries?.results ?? []) as EntryRow[];
@@ -489,6 +536,7 @@ export const leaseOperations = [
           notes: (notes?.results ?? []) as ConditionNote[],
           photos: (photos?.results ?? []) as ConditionPhoto[],
         },
+        moveIn: moveInOf(row, (papers?.results ?? []) as SignedRow[], day),
         lateFee:
           rules && openSince !== null && rentIsOpenSince
             ? {

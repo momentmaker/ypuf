@@ -13,6 +13,8 @@ export interface StateRules {
   checkedOn: string;
   deposit: Law & { days: number; penalty: string };
   rekey: Law & { days: number };
+  /** Testing them on the day the tenants move in. */
+  alarms: Law;
   lateFee: Law & {
     /** Full days the rent has to be unpaid before any fee. */
     fullDays: number;
@@ -38,6 +40,7 @@ export const STATE_RULES: Partial<Record<string, StateRules>> = {
       penalty: t`After that, the law presumes bad faith: $100, three times what was kept wrongly, and their lawyer.`,
     },
     rekey: { ...texasPropertyCode('92.156'), days: 7 },
+    alarms: texasPropertyCode('92.258'),
     lateFee: { ...texasPropertyCode('92.019'), fullDays: 2, smallPercent: 12, bigPercent: 10 },
   },
 };

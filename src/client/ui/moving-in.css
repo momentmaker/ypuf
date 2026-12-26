@@ -1,0 +1,32 @@
+.moving-in .row {
+  gap: 0 24px;
+}
+
+.move-in-step {
+  display: flex;
+  flex: 1;
+  gap: 14px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.move-in-step:has(:disabled) {
+  cursor: default;
+}
+
+/* Under the words, and not under the box. */
+.move-in-about {
+  flex: 0 0 100%;
+  padding: 0 0 8px 36px;
+}
+
+.move-in-about .one-line {
+  padding-block: 4px;
+}
+
+.move-in-about .input {
+  flex: 1 1 200px;
+  width: auto;
+  max-width: 340px;
+}

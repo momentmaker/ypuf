@@ -20,6 +20,7 @@ import { Problem } from '../ui/Field.tsx';
 import { FileSection } from '../ui/FileSection.tsx';
 import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
+import { MovingIn } from '../ui/MovingIn.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
 import { OutToSign } from '../ui/OutToSign.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
@@ -41,6 +42,8 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
   const { homes } = useHomes();
   const { user } = useAccount();
   const home = homes?.find(({ id }) => id === lease.propertyId);
+  // The list for new tenants has the locks already.
+  const comingUp = lease.deadlines.filter(({ kind }) => kind !== 'rekey' || lease.moveIn.length === 0);
   useEffect(() => {
     const target = window.location.hash.slice(1);
     if (target) document.getElementById(target)?.scrollIntoView();
@@ -55,13 +58,14 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
     >
       <div className="columns">
         <div>
+          <MovingIn lease={lease} today={today} canWrite={canWrite} />
           <Standing lease={lease} today={today} canWrite={canWrite} />
         </div>
         <div>
-          {lease.deadlines.length > 0 && (
+          {comingUp.length > 0 && (
             <Section title={t`Coming up`}>
               <ul className="rows">
-                {lease.deadlines.map((one) => (
+                {comingUp.map((one) => (
                   <DeadlineRow key={one.kind} deadline={one} lease={lease} today={today} />
                 ))}
               </ul>

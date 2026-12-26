@@ -1,5 +1,6 @@
 import { longDate, ordinal } from '../dates.ts';
 import { wholeAmount } from '../format.ts';
+import { EPA_BOOKLET, mayHaveLead } from '../lead.ts';
 import { fromCents, toCents } from '../money.ts';
 import { STATE_RULES } from '../state-rules.ts';
 import { t } from '../translate.ts';
@@ -33,12 +34,17 @@ import {
   type Question,
   texasLaw,
 } from './paper.ts';
+import { askAboutPets, petAgreement } from './pets.ts';
 
 const FEWEST_GRACE_DAYS = 2;
-const LEAD_YEAR = 1978;
-const EPA_BOOKLET = 'https://www.epa.gov/lead/protect-your-family-lead-your-home-english';
 
-const mayHaveLead = ({ yearBuilt }: PaperFacts): boolean => yearBuilt === null || yearBuilt < LEAD_YEAR;
+const hasPets = (pets: string | undefined): boolean => pets === 'agreement';
+
+const petPages = (answers: Answers): Block[] => [
+  { kind: 'page', title: 'Pet agreement' },
+  ...petAgreement(answers, answers.petList),
+  signedByBoth(answers),
+];
 
 /** The share of the rent that Texas counts as a fair late fee without any proof. The lower one when nobody is sure. */
 const mostPercent = ({ building }: Answers): number => {
@@ -193,6 +199,7 @@ function questions(facts: PaperFacts, typed: Answers = {}): Question[] {
       isForAll: true,
       label: t`Pets`,
       type: 'choice',
+      hint: t`With a yes, the pet agreement goes into this lease, and they sign once.`,
       options: [
         OPEN,
         { id: 'none', label: t`None` },
@@ -200,6 +207,7 @@ function questions(facts: PaperFacts, typed: Answers = {}): Question[] {
       ],
       usual: unlessEmpty('none'),
     },
+    ...(hasPets(typed.pets ?? facts.saved.pets) ? askAboutPets('petList') : []),
     {
       id: 'parking',
       label: t`Parking rules`,
@@ -749,6 +757,7 @@ export const LEASE: PaperForm = {
           },
         ]),
         signedByBoth(answers),
+        ...(hasPets(answers.pets) ? petPages(answers) : []),
         ...floodNotice(answers),
         ...(mayHaveLead(facts) ? leadNotice(answers) : []),
       ],

@@ -1,4 +1,5 @@
 import { CATEGORIES } from '../../shared/categories.ts';
+import { daysAfter, monthsAfter } from '../../shared/dates.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
 import { listOf } from '../../shared/format.ts';
 import type { Home } from '../../shared/home.ts';
@@ -209,6 +210,37 @@ const deposit: Script = async (use, stage) => {
   );
 };
 
+const DAYS_UNTIL_MIA = 12;
+
+const moveIn: Script = async (use, stage) => {
+  if (await leaseOf(use, stage, 'Mia')) return done(ALREADY, '/rent', 'See your leases');
+  const { clusterId, day } = stage;
+  const homes = await use<PropertyWithOwners[]>('Looked up Unit C', 'list_properties', { clusterId });
+  const home = homes.find(({ units }) => units.some(({ name }) => name === 'C'));
+  const unit = home?.units.find(({ name }) => name === 'C');
+  if (!home || !unit) return done(ALREADY, '/properties', 'See your properties');
+  const startsOn = day(DAYS_UNTIL_MIA);
+  const { id: leaseId } = await use('Added the lease, with the rent from your ad', 'create_lease', {
+    propertyId: home.id,
+    unitId: unit.id,
+    tenants: [{ name: 'Mia Torres', email: 'mia@example.com', phone: '(512) 555-0143' }],
+    startsOn,
+    endsOn: daysAfter(monthsAfter(startsOn, 12), -1),
+    rent: '1525.00',
+    deposit: '1525.00',
+    today: day(0),
+  });
+  const { moveIn: steps } = await use<LeaseDetail>('Looked at what’s left', 'get_lease', {
+    leaseId,
+    today: day(0),
+  });
+  return done(
+    `Mia moves in on ${spokenDay(startsOn)}. ${plural(steps.length, 'thing')} left, and they’re all on one list. Start with the lease: I can fill it in, and you both sign on a screen. Tell me when something is done, such as “the locks are changed”, and I’ll tick it off. Mia only has two things to look at: the lease, and the photos of each room.`,
+    `/leases/${leaseId}`,
+    'See the list',
+  );
+};
+
 const BETTER_AD =
   'Upstairs two bedroom, one bath, with a new range and blinds. The living room gets the morning sun, and downtown Round Rock is a short walk away. One covered parking spot comes with it.';
 
@@ -365,6 +397,7 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   bank,
   receipt,
   deposit,
+  move_in: moveIn,
   listing,
   quote,
   renewal,

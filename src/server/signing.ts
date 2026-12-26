@@ -7,6 +7,7 @@ import { toCents } from '../shared/money.ts';
 import type { Mark } from '../shared/own-papers.ts';
 import type { Block, Paper } from '../shared/papers/paper.ts';
 import type { SignedAs } from '../shared/papers/pdf.ts';
+import { photosIn } from '../shared/papers/walk.ts';
 import { HOME_TIME_ZONE } from '../shared/report.ts';
 import {
   CONSENT_VERSION,
@@ -21,6 +22,7 @@ import {
   type SigningDetail,
   type SigningStatus,
   type Strokes,
+  withNotes,
 } from '../shared/signing.ts';
 import { t, writeIn } from '../shared/translate.ts';
 import {
@@ -32,7 +34,7 @@ import {
 } from './context.ts';
 import { emailButton, emailPage, escapeHtml } from './email.ts';
 import { AppError, notFound } from './errors.ts';
-import { hashToken, keepFile, type StoredFile } from './files.ts';
+import { FileContent, hashToken, keepFile, type StoredFile } from './files.ts';
 import { inLanguage, languageOfAccount } from './language.ts';
 import { date, line } from './operations/fields.ts';
 import { leaseOperations } from './operations/leases.ts';
@@ -64,7 +66,12 @@ export const signatureFields = {
   strokes: strokes.nullable().optional(),
   consentVersion: z.literal(CONSENT_VERSION),
 };
-const Signature = z.strictObject(signatureFields);
+const LONGEST_NOTE = 2000;
+/** By link, a tenant can also write down what the walk-through misses. */
+const Signature = z.strictObject({
+  ...signatureFields,
+  note: z.string().trim().max(LONGEST_NOTE).optional(),
+});
 export type Signature = z.infer<typeof Signature>;
 
 const Refusal = z.strictObject({ reason: z.string().trim().max(1000).optional() });
@@ -112,6 +119,7 @@ interface SignerRow {
   browser: string | null;
   declinedAt: string | null;
   reason: string | null;
+  note: string | null;
   isCopyDue: number;
 }
 
@@ -130,7 +138,7 @@ export const SELECT_SIGNING = `
 
 export const SELECT_SIGNER = `
   SELECT id, signing_id AS signingId, role, name, email, token_hash AS tokenHash, signed_at AS signedAt,
-         typed_name AS typedName, strokes_json AS strokesJson, ip, browser, declined_at AS declinedAt, reason,
+         typed_name AS typedName, strokes_json AS strokesJson, ip, browser, declined_at AS declinedAt, reason, note,
          is_copy_due AS isCopyDue
   FROM signers`;
 
@@ -170,6 +178,12 @@ const placeOf = ({ street, nickname, unit }: SigningRow): string =>
 const marksOf = ({ marksJson }: SigningRow): Mark[] | null =>
   marksJson === null ? null : (JSON.parse(marksJson) as Mark[]);
 
+/** Word for word as it went out, with what the tenants added. */
+const contentOf = ({ signing, signers }: Loaded): Paper =>
+  withNotes(JSON.parse(signing.paperJson) as Paper, signers);
+
+const canAdd = ({ paper }: SigningRow, { role }: SignerRow): boolean => paper === 'walk' && role === 'Tenant';
+
 export const presentSigning = ({ signing, signers }: Loaded): SigningDetail => ({
   id: signing.id,
   clusterId: signing.clusterId,
@@ -184,7 +198,7 @@ export const presentSigning = ({ signing, signers }: Loaded): SigningDetail => (
   doneAt: signing.doneAt,
   fileId: signing.fileId,
   signers: signers.map(present),
-  content: JSON.parse(signing.paperJson) as Paper,
+  content: contentOf({ signing, signers }),
   own: signing.sentFileId === null ? null : { fileId: signing.sentFileId, marks: marksOf(signing) ?? [] },
 });
 
@@ -223,7 +237,7 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
   const isExpired = status === 'out' && expiresAt <= now.toISOString() && !hasEveryone(signers);
   return {
     title,
-    content: JSON.parse(signing.paperJson) as Paper,
+    content: contentOf({ signing, signers }),
     marks: marksOf(signing),
     status: isExpired ? 'expired' : status,
     from: senderName ?? senderEmail ?? '',
@@ -233,6 +247,7 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
     expiresAt,
     me: { name: me.name, role: me.role, signedAt: me.signedAt },
     isMyTurn: status === 'out' && !isExpired && isTurnOf(me, signers),
+    canAdd: canAdd(signing, me),
     signers: signers.map(present).map(({ name, role, signedAt, typedName, strokes: drawn }) => ({
       name,
       role,
@@ -241,6 +256,16 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
       strokes: drawn,
     })),
   };
+}
+
+/** A photo on the paper, and no other one. It's there even when the owner deleted it in the meantime. */
+export async function readPhotoToSign(base: Base, token: string, photoId: string): Promise<FileContent> {
+  const { signing } = await loadByLink(base, token);
+  const isOnIt = photosIn(JSON.parse(signing.paperJson) as Paper).includes(photoId);
+  const photo = isOnIt ? await base.files.get(photoId) : null;
+  if (!photo) throw notFound('photo');
+  const contentType = (photo.httpMetadata?.contentType ?? 'image/jpeg') as StoredFile['contentType'];
+  return new FileContent({ id: photoId, name: 'Photo', contentType, sizeBytes: photo.size }, photo);
 }
 
 /** The owner's own PDF as it went out, for whoever got a link. */
@@ -302,20 +327,30 @@ const tooLate = () =>
 export function signStatement(
   { db, now }: Pick<Base, 'db' | 'now'>,
   signerId: string,
-  { name, strokes: drawn, consentVersion }: Signature,
+  { name, strokes: drawn, consentVersion, note }: Signature,
   { ip, browser }: Origin,
 ): D1PreparedStatement {
   const at = now.toISOString();
   return db
     .prepare(
-      `UPDATE signers SET signed_at = ?1, typed_name = ?2, strokes_json = ?3, consent_version = ?4, ip = ?5, browser = ?6
+      `UPDATE signers SET signed_at = ?1, typed_name = ?2, strokes_json = ?3, consent_version = ?4, ip = ?5, browser = ?6,
+              note = ?8
        WHERE id = ?7 AND signed_at IS NULL AND declined_at IS NULL
          AND EXISTS (SELECT 1 FROM signings s WHERE s.id = signing_id AND s.status = 'out' AND s.expires_at > ?1)
          AND (role = 'Tenant' OR NOT EXISTS (
            SELECT 1 FROM signers other
            WHERE other.signing_id = signers.signing_id AND other.role = 'Tenant' AND other.signed_at IS NULL))`,
     )
-    .bind(at, name, drawn ? JSON.stringify(drawn) : null, consentVersion, ip, browser, signerId);
+    .bind(
+      at,
+      name,
+      drawn ? JSON.stringify(drawn) : null,
+      consentVersion,
+      ip,
+      browser,
+      signerId,
+      note || null,
+    );
 }
 
 export async function signByLink(
@@ -328,7 +363,11 @@ export async function signByLink(
   if (!parsed.success) throw new AppError('invalid_input', 'Type your name first, and tick the box.');
   const { signing, signers, me } = await loadByLink(base, token);
   if (!isTurnOf(me, signers)) throw tooLate();
-  await requireDrawable(base, parsed.data.name);
+  const { name, note } = parsed.data;
+  if (note && !canAdd(signing, me)) {
+    throw new AppError('invalid_input', 'Nothing can be added to this paper. Say no to it, and why.');
+  }
+  await requireDrawable(base, `${name} ${note ?? ''}`);
   const change = {
     statements: [signStatement(base, me.id, parsed.data, origin)] as [D1PreparedStatement],
     refused: tooLate(),
@@ -489,9 +528,11 @@ function askEmail(
     ...letter(
       [
         `Hi ${firstNameOf(name)},`,
-        `${from} asks you to sign ${nameFor({ paper, title })} for ${street}. You can read it first, and you don’t need an account.`,
+        paper === 'walk'
+          ? `${from} asks you to look at the photos and notes of each room at ${street}, and to sign them. If something is missing, write it down before you sign. You don’t need an account.`
+          : `${from} asks you to sign ${nameFor({ paper, title })} for ${street}. You can read it first, and you don’t need an account.`,
       ],
-      { url: link, label: 'Read it and sign' },
+      { url: link, label: paper === 'walk' ? 'Look at it and sign' : 'Read it and sign' },
       [
         `The link is only for you, so please don’t pass it on. It works until ${longDate(dayOf(expiresAt, HOME_TIME_ZONE))}.`,
         'If you’d rather sign on paper, or if something in it isn’t right, just reply to this email.',
@@ -588,6 +629,7 @@ async function howItWasSigned(
   { signing, signers }: Loaded,
   { host, read }: { host: string; read: Uint8Array },
 ): Promise<Block[]> {
+  const hasNotes = signers.some(({ note }) => note !== null);
   const people = signers.flatMap((signer): Block[] => [
     { kind: 'heading', text: `${signer.name}, ${signer.role}` },
     {
@@ -606,7 +648,7 @@ async function howItWasSigned(
     { kind: 'page', title: 'How this was signed' },
     {
       kind: 'text',
-      text: `Everyone below was shown this paper on ${host}, agreed to sign it on a screen instead of on paper, and then signed it. Nothing in it changed after it was sent.`,
+      text: `Everyone below was shown this paper on ${host}, agreed to sign it on a screen instead of on paper, and then signed it. Nothing in it changed after it was sent${hasNotes ? ', except for what the tenants added under their names' : ''}.`,
     },
     {
       kind: 'facts',
@@ -642,7 +684,7 @@ const signaturesOf = (signers: SignerRow[]): SignedAs[] =>
 async function drawSigned(base: Base, loaded: Loaded): Promise<Uint8Array> {
   const { signing, signers } = loaded;
   const { host } = new URL(base.settings.appUrl);
-  const content = JSON.parse(signing.paperJson) as Paper;
+  const content = contentOf(loaded);
   const signatures = signaturesOf(signers);
   const marks = marksOf(signing);
   if (marks === null) {

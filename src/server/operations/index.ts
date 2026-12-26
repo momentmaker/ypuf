@@ -22,6 +22,7 @@ import { leaseOperations } from './leases.ts';
 import { listingOperations } from './listings.ts';
 import { memberOperations } from './members.ts';
 import { messageOperations } from './messages.ts';
+import { moveInOperations } from './move-in.ts';
 import { newRentOperations } from './new-rent.ts';
 import { ownPaperOperations } from './own-papers.ts';
 import { ownerOperations } from './owners.ts';
@@ -41,6 +42,7 @@ import { taxTimeOperations } from './tax-time.ts';
 import { taxOperations } from './taxes.ts';
 import { unitOperations } from './units.ts';
 import { vendorOperations } from './vendors.ts';
+import { walkThroughOperations } from './walk-through.ts';
 import { weatherOperation } from './weather.ts';
 import { yearOperation } from './year.ts';
 
@@ -81,6 +83,8 @@ const all: Operation[] = [
   ...bankOperations,
   ...messageOperations,
   ...conditionOperations,
+  ...moveInOperations,
+  ...walkThroughOperations,
   ...fileOperations,
   ...receiptReadingOperations,
   ...inboxOperations,

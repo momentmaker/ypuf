@@ -69,8 +69,12 @@ export interface AccountContext {
   readLease: ((lease: SignedLease) => Promise<LeaseRead>) | null;
   /** Asks RentCast what similar homes ask. Null when this install has no key for it. */
   askRents: ((question: RentQuestion) => Promise<unknown>) | null;
-  /** Draws a paper as a PDF, with the signatures on its lines. */
-  drawPaper: (paper: Paper, signatures: SignedAs[]) => Promise<Uint8Array>;
+  /** Draws a paper as a PDF, with the signatures on its lines. `needsPhotos` refuses one with a photo that can't be opened. */
+  drawPaper: (
+    paper: Paper,
+    signatures: SignedAs[],
+    options?: { needsPhotos: boolean },
+  ) => Promise<Uint8Array>;
   /** Reads and writes a PDF of the owner's own. */
   ownPdf: OwnPdfTools;
   /** HUD's rents around a ZIP code. Null when there are none. */

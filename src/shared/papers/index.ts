@@ -4,8 +4,9 @@ import { t, writeIn } from '../translate.ts';
 import { APPLICATION, RENTAL_HISTORY } from './before.ts';
 import { LEASE } from './lease.ts';
 import type { Answers, Paper, PaperFacts, PaperForm, PaperId, Question } from './paper.ts';
+import { PETS } from './pets.ts';
 import { PAY_OR_VACATE, VACATE } from './trouble.ts';
-import { CONDITION, GUARANTY, PETS, RENEWAL } from './with-lease.ts';
+import { CONDITION, GUARANTY, RENEWAL } from './with-lease.ts';
 
 /** In the order that a tenancy needs them. */
 export const PAPERS: Record<PaperId, PaperForm> = {

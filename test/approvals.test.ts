@@ -57,6 +57,7 @@ describe('approvals', () => {
       'send_message',
       'send_own_paper',
       'send_signing_again',
+      'send_walk_through',
       'set_how_to_pay',
       'text_message',
       'transfer_property',

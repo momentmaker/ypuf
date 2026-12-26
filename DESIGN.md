@@ -259,6 +259,11 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Signing
 The signing pages show the same `PaperSheet`, with what each person drew or typed on their line. The tenant's page (`/sign/:token`) has one thing to do: read, then sign below the paper. It says no word about ypuf and has nothing to sell. The pad (`SignaturePad`) is white with dark ink at night, too, because the ink ends up on paper. Drawing is never needed: a typed name counts the same, for whoever can't draw. The owner's page (`/signings/:id`) starts with where it stands, in one line.
 
+### Moving in
+A list on the lease page (`MovingIn`), for the owner only. Each line is one thing to tick with a tap anywhere on it, and below it at most one link: the next thing to do, or the law that asks for it. It leaves out what these tenants don't need, and nothing on it ever shows up on the tenants' side. Once all of it is done it folds up.
+
+What a tenant sees is as short as it can be: one paper to sign, and one look at the photos. When every photo is from the same day, the paper says the day once. On a paper, photos are small and cut to 4:3 beside each other, and a tap shows all of one as wide as the paper (`.paper-photos`).
+
 ### A PDF of the owner's own
 `PdfPages` shows the PDF itself, page by page, because a phone shows only the first page of one inside a website. What ypuf adds lies on top as `PdfInk`, in dark blue like a pen, and breaks its lines in the same places as the finished file (`src/shared/papers/fit.ts`). Where someone still has to sign is a gold spot with their name (`MarkSpots`), and gray when it's somebody else's turn.
 

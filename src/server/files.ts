@@ -19,11 +19,13 @@ export const FILE_TYPES = {
 export type ContentType = keyof typeof FILE_TYPES;
 
 const HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1'];
-/** Each photo has its small version with it, and storage deletes up to 1,000 things at once. */
-const SWEEP_BATCH = 500;
+/** Each photo has two smaller versions with it, and storage deletes up to 1,000 things at once. */
+const SWEEP_BATCH = 300;
 
 /** Where the small version of a photo is stored. */
 export const smallOf = (fileId: string): string => `small/${fileId}`;
+/** And the one for a PDF. */
+export const printOf = (fileId: string): string => `print/${fileId}`;
 
 export interface StoredFile {
   id: string;
@@ -227,7 +229,7 @@ export async function sweepDeletedFiles(db: D1Database, files: R2Bucket): Promis
       .all<{ id: string }>();
     if (results.length === 0) return;
     const ids = results.map((row) => row.id);
-    await files.delete([...ids, ...ids.map(smallOf)]);
+    await files.delete([...ids, ...ids.map(smallOf), ...ids.map(printOf)]);
     await db
       .prepare('DELETE FROM deleted_files WHERE id IN (SELECT value FROM json_each(?))')
       .bind(JSON.stringify(ids))

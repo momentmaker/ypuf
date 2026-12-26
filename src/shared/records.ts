@@ -6,6 +6,7 @@ import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
 import type { ListingGap, ListingWording } from './listings.ts';
 import type { Suggestion } from './matching.ts';
+import type { MoveInStep } from './move-in.ts';
 import type { FilledBox, Mark } from './own-papers.ts';
 import type { Paper } from './papers/paper.ts';
 import type { Playbook } from './playbook.ts';
@@ -326,6 +327,8 @@ export interface LeaseDetail extends Lease {
   /** Payments, fees, charges, and credits, newest first. */
   entries: RentEntry[];
   messages: Message[];
+  /** What to do before and when they move in. Empty when nobody is moving in. */
+  moveIn: MoveInStep[];
   condition: { notes: ConditionNote[]; photos: (FileRecord & { moment: Moment; room: string })[] };
   /** What the law allows for a late fee now. Null when nothing is late, or when the state's rules aren't in ypuf. */
   lateFee: { allowedFrom: string; most: string; cite: string; url: string } | null;
