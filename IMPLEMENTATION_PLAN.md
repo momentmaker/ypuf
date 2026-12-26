@@ -105,7 +105,7 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
 
-Status: a clickable sample at `/sample` on the branch `calm-sample`, to look at before the real pages change. The sample goes away once they do.
+Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is built, with two of the extra ideas: alike things are one question, and a house opens up into its own page. Next is part 2.
 
 | Part              | What changes                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
@@ -117,11 +117,12 @@ Status: a clickable sample at `/sample` on the branch `calm-sample`, to look at 
 
 **How each works**
 
-- **When it's time** is a rule for each kind of thing, in one place with tests (`src/shared/when.ts`): rent once it's late, and again 3 days after a reminder. A bill 7 days before it's due, property tax 14. A deposit 14 days before, a lease that ends 90. A repair that a tenant reports, a signature, an application, and a question from an AI at once. A missing receipt only before tax time.
+- **When it's time** is a rule for each kind of thing, in one place with tests (`src/shared/when.ts`): rent once it's late, and again 3 days after a reminder. A bill 7 days before it's due, property tax 14. A deposit 14 days before, a hearing 7, a protest 30, a lease that ends 90. A repair that a tenant reports, a signature, an application, and a question from an AI at once. A receipt in the first 3 days, and then only at tax time (January 2 to April 15).
 - **Nothing gets lost.** "Six more can wait" opens the whole list, each with the day it comes back. A house whose question can wait is dark.
-- **Tomorrow** puts one off until the next morning, for that person only. Something that the law sets a day for can't be put off past that day.
+- **Tomorrow** puts one off until the next day, for that person only (`0043_put_off.sql`, `put_off_needs`). With more than 2 weeks of time it's a week. Something that the law sets a day for can't be put off past that day, only until later today, which moves it to the end of the line.
 - **Send the text** still opens the owner's own texting app with the words in it, because ypuf has no phone. By email it goes out right there.
-- **What it did** comes from the log, since the owner's last visit. Each line can be undone where that's possible.
+- **What it did** comes from the log, since yesterday. Undoing each line comes with part 2.
+- **No notifications**, because this is a website (owner, 2026-12-26).
 - **Habits are rules, not AI:** the same store filed the same way three times, a late tenant reminded with the usual words three times, a bill marked as paid on its day three times. The house rules and the automatic messages move to the same page, with the same limits as before. It never signs, deletes, spends, or writes to a court or a county by itself.
 - **The box** knows names, rentals, amounts, and a few dozen words. What it doesn't understand becomes a search. A photo goes to receipt reading if the owner turned that on, and a bank's file to the bank page.
 - **Many rentals:** the one with the question stands in front, and the rest sleep on the hill, as today.

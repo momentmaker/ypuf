@@ -128,6 +128,13 @@ function joined(items: string[], word: 'and' | 'or'): string {
   return `${before.toReversed().join(', ')}${comma} ${word} ${last}`;
 }
 
+const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** In words up to ten. */
+export function count(value: number): string {
+  return (isEnglish() && NUMBERS[value]) || String(value);
+}
+
 export const listOf = (items: string[]): string => joined(items, 'and');
 
 export const anyOf = (items: string[]): string => joined(items, 'or');

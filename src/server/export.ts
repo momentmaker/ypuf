@@ -67,6 +67,7 @@ export const TABLES_IN_EXPORT = [
 
 /** Secrets, short-lived links, what somebody deleted, and what ypuf keeps for its own chores. None of it is the person's own records. */
 export const NOT_EXPORTED = [
+  'put_off',
   'session',
   'account',
   'verification',

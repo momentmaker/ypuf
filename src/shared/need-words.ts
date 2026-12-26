@@ -85,23 +85,21 @@ function pageNeedTime({ due, since }: PageNeed, today: string): string {
 }
 
 interface NeedPage {
-  /** What the need is called in a sentence that sums up the street. */
-  noun: string;
   action: string;
   path: (recordId: string) => string;
 }
 
 /** Where the owner handles each need that has a page of its own. */
 export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
-  rent: { noun: 'late payment', action: t`See the rent`, path: (id) => `/leases/${id}` },
-  deadline: { noun: 'deadline', action: t`Handle it`, path: (id) => `/leases/${id}` },
-  message: { noun: 'message to send', action: t`Read it`, path: (id) => `/leases/${id}#messages` },
-  repair: { noun: 'repair', action: t`Look at it`, path: (id) => `/repairs/${id}` },
-  signing: { noun: 'signature', action: t`Open it`, path: (id) => `/signings/${id}` },
-  application: { noun: 'application', action: t`Read it`, path: (id) => `/applications/${id}` },
-  equipment: { noun: 'thing to look at', action: t`Look at it`, path: (id) => `/properties/${id}#book` },
-  protest: { noun: 'tax protest', action: t`See the case`, path: (id) => `/taxes/${id}` },
-  hearing: { noun: 'tax hearing', action: t`See the case`, path: (id) => `/taxes/${id}` },
+  rent: { action: t`See the rent`, path: (id) => `/leases/${id}` },
+  deadline: { action: t`Handle it`, path: (id) => `/leases/${id}` },
+  message: { action: t`Read it`, path: (id) => `/leases/${id}#messages` },
+  repair: { action: t`Look at it`, path: (id) => `/repairs/${id}` },
+  signing: { action: t`Open it`, path: (id) => `/signings/${id}` },
+  application: { action: t`Read it`, path: (id) => `/applications/${id}` },
+  equipment: { action: t`Look at it`, path: (id) => `/properties/${id}#book` },
+  protest: { action: t`See the case`, path: (id) => `/taxes/${id}` },
+  hearing: { action: t`See the case`, path: (id) => `/taxes/${id}` },
 };
 
 /** Where the owner handles it. A bill or a receipt is handled at its property. */

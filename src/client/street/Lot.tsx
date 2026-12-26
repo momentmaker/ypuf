@@ -173,21 +173,6 @@ function Cat() {
   );
 }
 
-export function EmptyLot() {
-  return (
-    <svg viewBox="-65 -230 130 264" aria-hidden="true">
-      <g filter="url(#daylight)">
-        <path d="M-60 3c26-13 88-15 120 0z" fill="#7f9d6d" />
-        <Box x={-34} y={-84} width={6} height={84} fill="#f1ede3" />
-        <Box x={-34} y={-84} width={62} height={6} fill="#f1ede3" />
-        <Box x={-22} y={-72} width={46} height={38} fill="#f1ede3" />
-        <path d="M-7-53H9M1-61v16" stroke="#33415f" strokeWidth={4} strokeLinecap="round" />
-        <path d="M-14-78v6M16-78v6" stroke="#8a7a68" strokeWidth={2} />
-      </g>
-    </svg>
-  );
-}
-
 /** The paint every drawing shares. It has to be on the page once. */
 export function LightPaints({ ambient }: { ambient: number[] }) {
   return (

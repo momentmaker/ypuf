@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  count,
-  finishedWords,
-  headline,
-  invitationLine,
-  keepOrder,
-  needSummary,
-} from '../../src/client/street/words.ts';
-import { asDone, dayName, deadline, fileSize, listOf, recordWords } from '../../src/shared/format.ts';
-import type {
-  BillNeed,
-  HomeProperty,
-  Need,
-  PageNeed,
-  ReceiptNeed,
-  RequestNeed,
-} from '../../src/shared/home.ts';
+import { finishedWords, invitationLine, keepOrder } from '../../src/client/street/words.ts';
+import { asDone, count, dayName, deadline, fileSize, listOf, recordWords } from '../../src/shared/format.ts';
+import type { BillNeed, Need, PageNeed, ReceiptNeed, RequestNeed } from '../../src/shared/home.ts';
 import { dollars } from '../../src/shared/money.ts';
 import { mailLines, needWords } from '../../src/shared/need-words.ts';
 
@@ -57,7 +43,6 @@ const repair: PageNeed = {
   due: null,
   since: '2026-12-20',
 };
-const home = (id: string, needs: Need[], kind = 'single_family') => ({ id, needs, kind }) as HomeProperty;
 const EMPTY_MAIL = {
   drafts: [],
   unfiledReceipts: 0,
@@ -65,6 +50,7 @@ const EMPTY_MAIL = {
   bills: [],
   invitations: [],
   backupProblem: null,
+  waitsUntil: null,
 };
 const drafts = { clusterId: 'c', agent: 'Claude', properties: 2, expenses: 211 };
 
@@ -98,6 +84,10 @@ describe('money and dates', () => {
   it('names days without shifting them across time zones', () => {
     expect(dayName('2026-12-09', TODAY)).toBe('Dec 9');
     expect(dayName('2025-01-01', TODAY)).toBe('Jan 1, 2025');
+  });
+
+  it('counts past ten in digits', () => {
+    expect([count(3), count(10), count(14)]).toEqual(['three', 'ten', '14']);
   });
 
   it('writes sizes and lists the way people do', () => {
@@ -195,37 +185,6 @@ describe('what a house needs', () => {
   });
 });
 
-describe('the headline', () => {
-  it.each([
-    [[home('1', [bill()]), home('2', [receipt])], EMPTY_MAIL, 'Two houses need you'],
-    [[home('1', [bill()]), home('2', [])], EMPTY_MAIL, 'One house needs you'],
-    [[home('1', [bill()]), home('2', [bill()], 'land')], EMPTY_MAIL, 'Two places need you'],
-    [[home('1', [])], { ...EMPTY_MAIL, unfiledReceipts: 2 }, 'You’ve got mail'],
-    [[home('1', [])], { ...EMPTY_MAIL, drafts: [drafts] }, 'You’ve got mail'],
-    [[home('1', [])], { ...EMPTY_MAIL, backupProblem: 'That key is wrong.' }, 'You’ve got mail'],
-    [[home('1', [])], EMPTY_MAIL, 'All unf*ed.'],
-  ])('counts what needs the owner', (homes, mailbox, words) => {
-    expect(headline(homes, mailbox)).toBe(words);
-  });
-
-  it('counts past ten in digits', () => {
-    expect([count(3), count(10), count(14)]).toEqual(['three', 'ten', '14']);
-  });
-
-  it('sums up the kinds of work under it', () => {
-    const homes = [
-      home('1', [bill(), bill({ category: 'insurance' })]),
-      home('2', [bill(), receipt]),
-      home('3', [request, bill({ category: 'utilities' })]),
-    ];
-    expect(needSummary(homes)).toBe(
-      'Two tax bills, an insurance bill, another bill, a missing receipt, and a question from Claude.',
-    );
-    expect(needSummary([home('1', [bill({ category: 'other' })])])).toBe('A bill.');
-    expect(needSummary([home('1', [repair, repair])])).toBe('Two repairs.');
-  });
-});
-
 describe('the mailbox', () => {
   it('lists what is inside', () => {
     const invitation = { id: 'i', role: 'viewer', clusterName: 'Ana’s rentals', invitedBy: 'Ana' } as const;
@@ -236,6 +195,7 @@ describe('the mailbox', () => {
       bills: [bill()],
       invitations: [invitation],
       backupProblem: 'That key is wrong.',
+      waitsUntil: null,
     };
     expect(mailLines(mailbox)).toEqual([
       'Your backup needs a look',

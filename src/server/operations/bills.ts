@@ -162,7 +162,7 @@ export const billOperations = [
   clusterChange({
     name: 'create_bill',
     description:
-      "Note a bill that has to be paid, so it shows on the owner's home screen as its due date gets close. It can repeat, such as a mortgage, insurance, HOA dues, or lawn care.",
+      'Note a bill that has to be paid, so the home screen asks about it before it is due. It can repeat, such as a mortgage, insurance, HOA dues, or lawn care.',
     input: z
       .strictObject({
         propertyId: id.nullable().optional(),

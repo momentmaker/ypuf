@@ -36,7 +36,7 @@ export async function requireVendor(ctx: ClusterContext, vendorId: string | null
 export const vendorOperations = [
   clusterRead({
     name: 'list_vendors',
-    description: 'List the people the owner calls for repairs, such as plumbers and electricians.',
+    description: 'List who the owner calls for repairs, such as plumbers.',
     input: z.strictObject({ clusterId: id }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,

@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
 import { dayName, listOf, localDate, wholeAmount } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import { needWords } from '../../shared/need-words.ts';
+import { isAsking } from '../../shared/questions.ts';
 import type { PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
@@ -39,9 +40,28 @@ export function PropertyPage() {
   const { propertyId = '' } = useParams();
   const { data: property, error, reload } = useRead('get_property', { propertyId });
   const { homes } = useHomes();
-  const needs = homes?.find(({ id }) => id === propertyId)?.needs ?? [];
-  if (property) return <Property key={propertyId} property={property} needs={needs} />;
-  return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`Property`}>{null}</Page>;
+  const { state: cameFrom } = useLocation() as { state: { from?: string } | null };
+  const home = homes?.find(({ id }) => id === propertyId);
+  const place = property ?? home;
+  if (!property && error) return <Failed error={error} onRetry={reload} />;
+  if (!place) return <Page title={t`Property`}>{null}</Page>;
+  const { street, city, state, zip, nickname } = place;
+  return (
+    <Page
+      title={nameOf(place)}
+      subtitle={`${nickname ? `${street}, ` : ''}${city}, ${state} ${zip}`}
+      back={
+        cameFrom?.from === 'street'
+          ? { to: '/', label: t`Home`, state: { home: propertyId } }
+          : { to: '/properties', label: t`Properties` }
+      }
+      house={houseOf(place)}
+      homeId={propertyId}
+      isAwake={home !== undefined && isAsking(home)}
+    >
+      {property && <Property key={propertyId} property={property} needs={home?.needs ?? []} />}
+    </Page>
+  );
 }
 
 function useScrollToHash(): void {
@@ -52,19 +72,13 @@ function useScrollToHash(): void {
 }
 
 function Property({ property, needs }: { property: PropertyWithOwners; needs: HomeProperty['needs'] }) {
-  const { id, clusterId, street, city, state, zip } = property;
+  const { id, clusterId } = property;
   const today = localDate(new Date());
   const { canWrite } = useRole(clusterId);
   const looseEnds = needs.filter(({ kind }) => kind !== 'bill' && kind !== 'repair');
   useScrollToHash();
   return (
-    <Page
-      title={nameOf(property)}
-      subtitle={`${property.nickname ? `${street}, ` : ''}${city}, ${state} ${zip}`}
-      back={{ to: '/properties', label: t`Properties` }}
-      house={houseOf(property)}
-      isAwake={needs.length > 0}
-    >
+    <>
       <div className="columns">
         <div>
           <Renting property={property} today={today} canWrite={canWrite} />
@@ -91,7 +105,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
       <Latest property={property} today={today} canWrite={canWrite} />
       <ForRent property={property} canWrite={canWrite} />
       <Files property={property} canWrite={canWrite} />
-    </Page>
+    </>
   );
 }
 

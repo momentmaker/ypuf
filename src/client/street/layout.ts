@@ -9,6 +9,8 @@ const EDGES = 90;
 const NARROWEST_LOT = 256;
 const NARROWEST_SMALL_LOT = 148;
 const SHORT_SCREEN = 720;
+/** Without the bar at the bottom. A browser's own bars make most phones this short. */
+const SHORT_PHONE = 700;
 const ROOM_UNDER_HEADLINE = 8;
 const SMALLEST_HOUSE = 0.55;
 /** The bar at the bottom of a phone. */
@@ -19,6 +21,7 @@ export interface StreetLayout {
   scale: number;
   /** How wide a house's place on the street is. It can be wider than the house. */
   lot: number;
+  /** For the mailbox. */
   smallLot: number;
   gap: number;
   /** The height under a house for its words. It stays the same while lights go out, so the street stays put. */
@@ -29,9 +32,22 @@ export interface StreetLayout {
 
 interface Contents {
   houses: number;
-  /** The mailbox, and the empty lot when there is one. */
-  smallLots: number;
+  /** There is a question below the houses, or what can wait. */
+  isAsking: boolean;
 }
+
+interface Below {
+  /** Enough for the words under a house. */
+  quiet: number;
+  asking: number;
+}
+
+const BELOW: Record<'shortPhone' | 'phone' | 'short' | 'roomy', Below> = {
+  shortPhone: { quiet: 264, asking: 288 },
+  phone: { quiet: 264, asking: 402 },
+  short: { quiet: 244, asking: 306 },
+  roomy: { quiet: 268, asking: 360 },
+};
 
 /** How many lots the sleeping houses on the hill take. */
 export const HILL_LOTS = 1.6;
@@ -40,7 +56,7 @@ export const HILL_LOTS = 1.6;
 export function roomUpFront(width: number): number {
   return Math.min(
     5,
-    Math.max(1, Math.floor((width - EDGES - 2 * NARROWEST_SMALL_LOT) / NARROWEST_LOT - HILL_LOTS)),
+    Math.max(1, Math.floor((width - EDGES - NARROWEST_SMALL_LOT) / NARROWEST_LOT - HILL_LOTS)),
   );
 }
 
@@ -48,18 +64,19 @@ export function roomUpFront(width: number): number {
 export function layOut(
   { width, height }: { width: number; height: number },
   wordsBottom: number,
-  { houses, smallLots }: Contents,
+  { houses, isAsking }: Contents,
 ): StreetLayout {
   const isPhone = width <= PHONE_WIDTH;
-  const roomiest = isPhone ? 264 : 268;
-  const below = !isPhone && height < SHORT_SCREEN ? 244 : roomiest;
+  const need = isAsking ? 'asking' : 'quiet';
+  const [least, most, short] = isPhone
+    ? [BELOW.shortPhone[need], BELOW.phone[need], SHORT_PHONE]
+    : [BELOW.short[need], BELOW.roomy[need], SHORT_SCREEN];
+  const below = height < short ? least : most;
   const tallest = (height - wordsBottom - ROOM_UNDER_HEADLINE - below) / HOUSE_HEIGHT;
+  const neededWith = (under: number) =>
+    wordsBottom + ROOM_UNDER_HEADLINE + SMALLEST_HOUSE * HOUSE_HEIGHT + under;
   const neededHeight =
-    wordsBottom +
-    ROOM_UNDER_HEADLINE +
-    SMALLEST_HOUSE * HOUSE_HEIGHT +
-    roomiest +
-    (isPhone ? TABS_HEIGHT : 0);
+    (neededWith(least) < short ? neededWith(least) : neededWith(most)) + (isPhone ? TABS_HEIGHT : 0);
   const sized = (wanted: number) => Math.max(SMALLEST_HOUSE, Math.min(wanted, tallest));
 
   if (isPhone) {
@@ -69,8 +86,8 @@ export function layOut(
   }
 
   const gap = houses <= 3 ? 36 : 0;
-  const room = width - EDGES - smallLots * SMALL_PADDING - gap * (houses + smallLots - 1);
-  const fits = room / (houses * HOUSE_WIDTH + smallLots * SMALL_WIDTH);
+  const room = width - EDGES - SMALL_PADDING - gap * houses;
+  const fits = room / (houses * HOUSE_WIDTH + SMALL_WIDTH);
   const isScrolled = fits < 0.86;
   if (isScrolled) {
     const isTall = height > width;

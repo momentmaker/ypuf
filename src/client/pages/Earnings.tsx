@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router';
 import type { Earnings, PropertyEarnings, UsualCost } from '../../shared/earnings.ts';
 import { listOf, localDate, wholeAmount } from '../../shared/format.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
+import { isAsking } from '../../shared/questions.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
@@ -87,7 +88,7 @@ function Everything({ earnings, all, clusterId }: EverythingProps) {
           const home = homes?.find(({ id }) => id === one.propertyId);
           return (
             <li key={one.propertyId} id={one.propertyId}>
-              <span className={home && home.needs.length > 0 ? 'makes-house' : 'makes-house off'}>
+              <span className={home && isAsking(home) ? 'makes-house' : 'makes-house off'}>
                 {home && <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />}
               </span>
               <div className="makes-words">

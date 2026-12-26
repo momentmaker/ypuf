@@ -11,6 +11,7 @@ const ACCOUNT_OPERATIONS = [
   'search',
   'get_account',
   'get_home',
+  'put_off_needs',
   'get_report',
   'get_year',
   'get_weather',

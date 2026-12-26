@@ -15,7 +15,8 @@ import { RemindByText } from './RemindByText.tsx';
 
 export interface Finished {
   words: string;
-  undo: () => Promise<unknown>;
+  /** Null for what can't be taken back, such as a text. */
+  undo: (() => Promise<unknown>) | null;
 }
 
 /** Puts back the bill that went away when the lender was said to pay it. */
@@ -29,11 +30,20 @@ interface NeedActionProps {
   clusterId: string;
   propertyId: string;
   today: string;
+  /** Below the street, where the answer that is ready comes first. */
+  isAsked?: boolean;
   onFinish: (finished: Finished) => void;
 }
 
 /** The one thing to do about a need. Tells the parent how to take it back. */
-export function NeedAction({ need, clusterId, propertyId, today, onFinish }: NeedActionProps) {
+export function NeedAction({
+  need,
+  clusterId,
+  propertyId,
+  today,
+  isAsked = false,
+  onFinish,
+}: NeedActionProps) {
   const finish = useAction(async (work: () => Promise<Finished>) => onFinish(await work()));
 
   if (need.kind === 'request') {
@@ -41,11 +51,27 @@ export function NeedAction({ need, clusterId, propertyId, today, onFinish }: Nee
   }
 
   if (need.kind === 'rent' && need.amount !== null) {
+    const { reminder } = need;
+    const canText = reminder !== undefined && reminder.phones.length > 0;
+    if (isAsked && canText) {
+      return (
+        <>
+          <RemindByText leaseId={need.recordId} {...reminder} isMain onFinish={onFinish} />
+          <PaidButton
+            leaseId={need.recordId}
+            amount={need.amount}
+            today={today}
+            isMain={false}
+            onFinish={onFinish}
+          />
+        </>
+      );
+    }
     return (
       <>
         <PaidButton leaseId={need.recordId} amount={need.amount} today={today} onFinish={onFinish} />
-        {need.reminder && need.reminder.phones.length > 0 ? (
-          <RemindByText leaseId={need.recordId} {...need.reminder} />
+        {canText ? (
+          <RemindByText leaseId={need.recordId} {...reminder} />
         ) : (
           <Link className="text-button" to={NEED_PAGES.rent.path(need.recordId)}>{t`See the lease`}</Link>
         )}

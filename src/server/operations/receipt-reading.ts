@@ -142,7 +142,7 @@ const keep = <Found extends Read>(ctx: ClusterContext, fileId: string, found: Fo
 export const receiptReadingOperations = [
   accountRead({
     name: 'get_receipt_reading',
-    description: 'Whether ypuf reads this person’s new receipts, and how many it may still read this month.',
+    description: 'Whether ypuf reads this person’s new receipts, and how many more this month.',
     input: z.strictObject({}),
     access: 'person',
     async read(ctx): Promise<{ reading: ReceiptReading | null }> {

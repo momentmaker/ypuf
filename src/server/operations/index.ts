@@ -16,7 +16,7 @@ import { equipmentOperations } from './equipment.ts';
 import { expenseNameOperations } from './expense-names.ts';
 import { expenseOperations } from './expenses.ts';
 import { fileOperations } from './files.ts';
-import { homeOperation } from './home.ts';
+import { homeOperation, putOffOperation } from './home.ts';
 import { houseRuleOperations } from './house-rules.ts';
 import { inboxOperations } from './inboxes.ts';
 import { leaseOperations } from './leases.ts';
@@ -52,6 +52,7 @@ import { yearOperation } from './year.ts';
 const all: Operation[] = [
   ...accountOperations,
   homeOperation,
+  putOffOperation,
   searchOperation,
   ...reportOperations,
   yearOperation,

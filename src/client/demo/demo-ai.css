@@ -233,6 +233,11 @@
   }
 }
 
+/* The pill sits in the corner where this would be. */
+:root:has(.demo-pill) .ask-later {
+  margin-left: 0;
+}
+
 @media (max-width: 760px) {
   .demo-pill {
     right: 16px;
@@ -241,6 +246,7 @@
   }
 
   /* A phone has no room for both. */
+  :root:has(.demo-pill) .ask-windows,
   :root:has(.picked-files) .demo-pill {
     display: none;
   }

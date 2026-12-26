@@ -1,12 +1,17 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
+import { applyChange } from '../src/server/run.ts';
+import { forgetOldVisits } from '../src/server/visits.ts';
 import { JPEG } from './samples.ts';
 import {
   addMember,
   asAgent,
   asPerson,
   type Caller,
+  contextFor,
   createUser,
   errorCode,
+  NOW,
   propertyInput,
   sendFile,
   type TestUser,
@@ -260,5 +265,104 @@ describe('how a house is drawn', () => {
   ])('refuses anything but known shapes and plain colors', async (bad) => {
     const { call, first } = await streetWith('1 Bad St');
     expect(await errorCode(call('update_property', { propertyId: first, house: bad }))).toBe('invalid_input');
+  });
+});
+
+describe('what can wait', () => {
+  const waits = async (call: Caller, today = TODAY) =>
+    (await call('get_home', { today })).homes[0].needs.map(
+      ({ waitsUntil }: { waitsUntil: string | null }) => waitsUntil,
+    );
+
+  it('comes with the day that ypuf brings it up, and with null once that is here', async () => {
+    const { call, first } = await streetWith('1 Tax St');
+    await addBill(call, first, '2027-01-31');
+    expect([await waits(call), await waits(call, '2027-01-17')]).toEqual([['2027-01-17'], [null]]);
+  });
+
+  it('is up to the owner, on every device, and to nobody else', async () => {
+    // #given
+    const { sam, call, first } = await streetWith('1 Late St');
+    await addBill(call, first, '2026-12-20');
+    const { id } = (await homeOf(call)).homes[0].needs[0];
+    const ana = await createUser();
+    await addMember(sam.clusterId, ana, 'manager');
+    // #when
+    await call('put_off_needs', { needs: [`bill:${id}`], until: '2026-12-24' });
+    // #then
+    const forAna = asPerson(ana);
+    expect([await waits(call), await waits(call, '2026-12-24'), await waits(forAna)]).toEqual([
+      ['2026-12-24'],
+      [null],
+      [null],
+    ]);
+  });
+
+  it('comes back when the owner takes that back', async () => {
+    const { call, first } = await streetWith('1 Late St');
+    await addBill(call, first, '2026-12-20');
+    const { id } = (await homeOf(call)).homes[0].needs[0];
+    await call('put_off_needs', { needs: [`bill:${id}`], until: '2026-12-24' });
+    await call('put_off_needs', { needs: [`bill:${id}`], until: null });
+    expect(await waits(call)).toEqual([null]);
+  });
+
+  it('can be the mailbox', async () => {
+    const { sam, call } = await streetWith('1 Mail St');
+    await addReceipt(call, sam);
+    const before = (await homeOf(call)).mailbox.waitsUntil;
+    await call('put_off_needs', { needs: ['mailbox'], until: '2026-12-24' });
+    expect([before, (await homeOf(call)).mailbox.waitsUntil]).toEqual([null, '2026-12-24']);
+  });
+
+  it.each([
+    ['2026-12-01', 'invalid_input'],
+    ['2027-03-01', 'invalid_input'],
+    ['2027-01-10', 'no error'],
+  ])('can’t wait forever, or until a day that is over: %s', async (until, outcome) => {
+    const { call } = await streetWith('1 Some St');
+    expect(await errorCode(call('put_off_needs', { needs: ['bill:x'], until }))).toBe(outcome);
+  });
+
+  it('is forgotten once its day is long over', async () => {
+    const { sam, call } = await streetWith('1 Some St');
+    await call('put_off_needs', { needs: ['bill:x'], until: '2026-12-24' });
+    await forgetOldVisits(env.DB, new Date('2026-12-30T00:00:00Z'));
+    const left = await env.DB.prepare('SELECT count(*) AS count FROM put_off WHERE user_id = ?')
+      .bind(sam.id)
+      .first('count');
+    expect(left).toBe(0);
+  });
+});
+
+describe('what happened by itself', () => {
+  it('has what ypuf and the owner’s AI did since yesterday, and nothing that a person did', async () => {
+    // #given
+    const { sam, call } = await streetWith('1 Some St');
+    const did = async (agentName: string, summary: string, now = NOW) => {
+      const actor = { userId: sam.id, agentName, canWrite: true };
+      const statement = env.DB.prepare('UPDATE clusters SET name = name WHERE id = ?').bind(sam.clusterId);
+      const change = {
+        statements: [statement] as [D1PreparedStatement],
+        refused: new Error('nothing'),
+        summary,
+        targetId: sam.clusterId,
+        result: null,
+      };
+      await applyChange(contextFor(actor, now), 'test', change as never, sam.clusterId);
+    };
+    // #when
+    await did('Autopay', 'Pay bill Mortgage, $1,074.55');
+    await did('Claude', 'Add expense $20.00');
+    await did('Unit sticker', 'Report a repair');
+    await did('Autopay', 'Pay bill HOA dues', new Date('2026-12-20T18:00:00Z'));
+    // #then
+    const { handled } = await homeOf(call);
+    expect(handled.map(({ agent, summary }: { agent: string; summary: string }) => [agent, summary])).toEqual(
+      [
+        ['Claude', 'Add expense $20.00'],
+        ['Autopay', 'Pay bill Mortgage, $1,074.55'],
+      ],
+    );
   });
 });

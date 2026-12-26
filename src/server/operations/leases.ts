@@ -521,13 +521,15 @@ export const leaseNeeds: NeedSource = {
       const need = (
         kind: PageNeed['kind'],
         what: string,
-        rest: Pick<PageNeed, 'title' | 'amount' | 'due' | 'reminder'>,
+        rest: Pick<PageNeed, 'title' | 'amount' | 'due' | 'reminder' | 'about'>,
       ) => ({
         kind,
         id: `${row.id} ${what}`,
         recordId: row.id,
         propertyId: row.propertyId,
         since: null,
+        who: tenantsOf(row).map(({ name }) => name.split(' ')[0] ?? name),
+        unit: row.unit,
         ...rest,
         title: at + rest.title,
       });
@@ -544,6 +546,7 @@ export const leaseNeeds: NeedSource = {
         : [];
       const deadlines = deadlinesFor(row, day).map(({ kind, due }) =>
         need('deadline', kind, {
+          about: kind,
           title: deadlineTitles[kind](row),
           amount: kind === 'deposit' ? fromCents(row.depositCents) : null,
           due,

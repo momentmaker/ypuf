@@ -192,7 +192,7 @@ export const reportOperations = [
   accountChange({
     name: 'set_report_email',
     description:
-      'Start or stop emailing the person this report every Monday at 7 in the morning, for the week before. It only ever goes to the address they sign in with, and a week with nothing in it is skipped.',
+      'Start or stop emailing the person this report every Monday at 7 AM, for the week before. It only ever goes to the address they sign in with, and a week with nothing in it is skipped.',
     input: z.strictObject({ isOn: z.boolean(), timeZone }),
     access: 'write',
     async change(ctx, { isOn, timeZone: zone = HOME_TIME_ZONE }) {

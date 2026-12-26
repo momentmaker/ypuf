@@ -1,37 +1,54 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { Link, useLocation } from 'react-router';
 import type { CategoryId } from '../../shared/categories.ts';
-import { capitalize, localDate, recordWords } from '../../shared/format.ts';
+import { capitalize, count, localDate } from '../../shared/format.ts';
 import type { Home, HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
-import { mailLines, needPath, needWords } from '../../shared/need-words.ts';
+import { mailLines } from '../../shared/need-words.ts';
 import { outsideWords } from '../../shared/outside.ts';
-import { roleAllows } from '../../shared/roles.ts';
-import { plural, t } from '../../shared/translate.ts';
-import { freezeNight } from '../../shared/weather.ts';
-import { isYearEnd } from '../../shared/year.ts';
-import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
+import { isAsking, type Question, questionKey, questionsOf, waitingIn } from '../../shared/questions.ts';
+import { t } from '../../shared/translate.ts';
+import { useWritableClusters } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
+import { Gliding } from '../ui/Gliding.tsx';
+import { LitWindow } from '../ui/Icon.tsx';
+import type { Finished } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
 import { useSize } from '../ui/useSize.ts';
+import { Ask, AskAboutMail } from './Ask.tsx';
 import { Backdrop, Say } from './Backdrop.tsx';
+import { Greeting, NoHousesYet } from './Greeting.tsx';
 import { Hillside } from './Hillside.tsx';
-import { EmptyLot, HouseOnLot, MailboxOnLot } from './Lot.tsx';
+import { HandledList, WaitingList } from './Lists.tsx';
+import { HouseOnLot, MailboxOnLot } from './Lot.tsx';
 import { HILL_LOTS, layOut, roomUpFront } from './layout.ts';
 import { settle } from './neighborhood.ts';
 import { useSky } from './SkyProvider.tsx';
-import { isDaylight } from './sky.ts';
-import { count, headline, invitationLine, isMailEmpty, keepOrder, needSummary } from './words.ts';
+import { useNightfall } from './useEvening.ts';
+import { isMailEmpty, keepOrder } from './words.ts';
 
 const NAME = 'your property, unf*ed';
 const LONG_NAME = 26;
+const MAIL = 'mail';
+const MOST_HILL_NEWS = 3;
 
-type Done = Finished & { propertyId: string };
+interface Done extends Finished {
+  /** The question it answered, and the houses that was about. */
+  question: string;
+  homes: string[];
+}
 
 export function StreetPage() {
   const today = localDate(new Date());
@@ -75,39 +92,95 @@ function Scene({ children, className, style }: SceneProps) {
   );
 }
 
-const MOST_HILL_NEWS = 3;
+/** On a street wider than the screen, brings one place to the middle. The first time it is there already. */
+function useInTheMiddle(
+  street: RefObject<HTMLElement | null>,
+  place: string | undefined,
+  width: number,
+): void {
+  const hasMoved = useRef(false);
+  useLayoutEffect(() => {
+    const list = street.current;
+    if (!list || width === 0 || place === undefined) return;
+    const lot = [...list.querySelectorAll<HTMLElement>('[data-place]')].find(
+      (one) => one.dataset.place === place,
+    );
+    if (!lot) return;
+    list.scrollTo({
+      left: lot.offsetLeft - (list.clientWidth - lot.clientWidth) / 2,
+      behavior: hasMoved.current ? 'smooth' : 'instant',
+    });
+    hasMoved.current = true;
+  }, [street, place, width]);
+}
 
 function Street({ home, today }: { home: Home; today: string }) {
-  const account = useAccount();
+  const { homes: all, mailbox, handled, year } = home;
   const canAdd = useWritableClusters().length > 0;
   const { season, isFreezing } = useSky();
+  const { state: cameFrom } = useLocation() as { state: { home?: string } | null };
   const [order, setOrder] = useState<string[]>([]);
   const [done, setDone] = useState<Done[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [most, setMost] = useState(0);
+  const [hasActed, setActed] = useState(false);
+  const [later, setLater] = useState<string[]>([]);
+  const [list, setList] = useState<'handled' | 'waiting' | null>(null);
   const [ref, size] = useSize<HTMLUListElement>();
   const [words, { bottom: wordsBottom }] = useSize<HTMLElement>();
 
   const ids = keepOrder(
     order,
-    home.homes.map(({ id }) => id),
+    all.map(({ id }) => id),
   );
   const idsText = ids.join();
   useEffect(() => setOrder(idsText ? idsText.split(',') : []), [idsText]);
-  const homes = ids.flatMap((id) => home.homes.find((one) => one.id === id) ?? []);
+  const homes = ids.flatMap((id) => all.find((one) => one.id === id) ?? []);
   const { front, behind } = settle(homes, {
     room: roomUpFront(size.width),
-    stay: new Set(done.map(({ propertyId }) => propertyId)),
+    stay: new Set(done.flatMap((one) => one.homes)),
   });
 
+  const hasHomes = homes.length > 0;
+  const inLine = (one: Question) => later.indexOf(questionKey(one));
+  const questions = questionsOf(homes).toSorted((a, b) => inLine(a) - inLine(b));
+  const hasMail = hasHomes && !isMailEmpty(mailbox) && mailbox.waitsUntil === null;
+  const [next] = questions;
+  const isMailNext = hasMail && next !== undefined && inLine(next) >= 0;
+  const asked = questions.find((one) => questionKey(one) === current) ?? (isMailNext ? undefined : next);
+  const askedKey = asked ? questionKey(asked) : null;
+  if (askedKey !== current) setCurrent(askedKey);
+  const left = questions.length + Number(hasMail);
+  if (left > most) setMost(left);
+  const isAsleep = hasHomes ? left === 0 : isMailEmpty(mailbox);
+  useNightfall(isAsleep && done.length > 0);
+
+  const waiting = waitingIn(homes);
+  const waitingMail = hasHomes && !isMailEmpty(mailbox) && !hasMail ? mailbox : null;
+  const canWait = waiting.length + Number(waitingMail !== null);
+  const lastDone = done.at(-1);
   const undo = useAction(async (last: Done) => {
-    await last.undo();
-    setDone((all) => all.filter((one) => one !== last));
+    await last.undo?.();
+    setDone((before) => before.filter((one) => one !== last));
   });
-  const isMailDone = isMailEmpty(home.mailbox);
-  const isAsleep = isMailDone && homes.every(({ needs }) => needs.length === 0);
-  const smallLots = 1 + Number(canAdd);
+  const undoLast = async () => {
+    if (lastDone && (await undo.run(lastDone))) setCurrent(lastDone.question);
+  };
+  const finish = (question: string, about: string[]) => (finished: Finished) => {
+    setActed(true);
+    setDone((before) => [...before, { ...finished, question, homes: about }]);
+  };
+
+  const askLater = (question: string) => {
+    setActed(true);
+    setLater((before) => [...before.filter((one) => one !== question), question]);
+    setCurrent(null);
+  };
+
+  const hasFoot = most > 0 || canWait > 0;
   const { scale, lot, smallLot, gap, below, neededHeight } = layOut(size, wordsBottom, {
     houses: front.length + (behind.length > 0 ? HILL_LOTS : 0),
-    smallLots,
+    isAsking: hasFoot,
   });
   const style = {
     '--scale': scale,
@@ -118,329 +191,229 @@ function Street({ home, today }: { home: Home; today: string }) {
     '--needed': `${neededHeight}px`,
   } as CSSProperties;
 
+  const askedHomes = new Set(asked?.map((one) => one.home.id));
+  const askedPlace = asked?.[0].home.id ?? (hasMail ? MAIL : front[0]?.id);
+  const [arrivedAt, setArrivedAt] = useState(cameFrom?.home);
+  if (arrivedAt !== undefined && done.length > 0) setArrivedAt(undefined);
+  useInTheMiddle(ref, arrivedAt ?? askedPlace, size.width);
+
+  const mood = isAsleep ? 'asleep' : left > 0 ? 'asking' : '';
   return (
-    <Scene className={isAsleep ? 'asleep' : ''} style={style}>
+    <Scene className={hasHomes ? `home-street ${mood}` : mood} style={style}>
       <Say ref={words} isLive>
-        {homes.length === 0 ? (
-          <NoHousesYet canAdd={canAdd} mailbox={home.mailbox} />
-        ) : (
+        {hasHomes ? (
           <Greeting
-            home={home}
-            isAsleep={isAsleep}
+            left={left}
+            handled={handled}
             today={today}
-            lastDone={done.at(-1)}
-            onUndo={undo.run}
+            lastDone={lastDone}
             isUndoing={undo.isBusy}
+            onUndo={undoLast}
+            onSeeHandled={() => setList('handled')}
           />
+        ) : (
+          <NoHousesYet canAdd={canAdd} mailbox={mailbox} />
         )}
         <Problem error={undo.error} />
       </Say>
       <ul className="street" ref={ref}>
-        {front.map((one, i) => {
-          const lastHere = done.findLast(({ propertyId }) => propertyId === one.id);
-          return (
-            <li
-              key={one.id}
-              className={`lot ${one.needs.length === 0 ? 'off' : ''}`}
-              style={{ zIndex: front.length + 1 - i }}
-            >
-              <Link to={`/properties/${one.id}`} tabIndex={-1} aria-hidden="true">
+        {front.map((one, i) => (
+          <li
+            key={one.id}
+            data-place={one.id}
+            className={`lot ${isAsking(one) ? '' : 'off'} ${askedHomes.has(one.id) ? 'is-asked' : ''}`}
+            style={{ zIndex: front.length + 1 - i }}
+          >
+            <Link to={`/properties/${one.id}`} state={FROM_STREET} tabIndex={-1} aria-hidden="true">
+              <Gliding homeId={one.id}>
                 <HouseOnLot
                   house={houseOf(one)}
                   season={season}
                   outside={one.outside}
                   hasIcicles={isFreezing}
                 />
-              </Link>
-              <div className="info">
-                <HouseWords home={one} year={home.year} isAsleep={isAsleep}>
-                  <NextNeed
-                    home={one}
-                    today={today}
-                    onFinish={(finished) => setDone((all) => [...all, { ...finished, propertyId: one.id }])}
-                  />
-                </HouseWords>
-                {lastHere && !isAsleep && (
-                  <p className="just-done">
-                    {lastHere.words}.{' '}
-                    <UndoButton isBusy={undo.isBusy} onUndo={() => undo.run(lastHere)}>{t`Undo`}</UndoButton>
-                  </p>
-                )}
-              </div>
-            </li>
-          );
-        })}
+              </Gliding>
+            </Link>
+            <div className="info">
+              <HouseWords home={one} />
+              {isAsleep && <YearSoFar home={one} year={year} />}
+            </div>
+          </li>
+        ))}
         {behind.length > 0 && (
           <li className="lot behind">
             <Hillside homes={behind} />
             <div className="info">
-              <h2>
-                <Link to="/properties">{tx`${capitalize(count(behind.length))} more`}</Link>
-              </h2>
-              <p className="what">{t`Asleep. Nothing needed.`}</p>
-              {behind
-                .flatMap((one) => one.outside.map((what) => `${nameOf(one)}: ${outsideWords(what)}`))
-                .slice(0, MOST_HILL_NEWS)
-                .map((line) => (
-                  <p key={line}>{line}</p>
-                ))}
+              <HillWords homes={behind} isAsleep={isAsleep} />
             </div>
           </li>
         )}
-        <li className={`lot small ${isMailDone ? 'off' : ''}`}>
+        <li
+          data-place={MAIL}
+          className={`lot small ${isMailEmpty(mailbox) || waitingMail ? 'off' : ''} ${hasMail && !asked ? 'is-asked' : ''}`}
+        >
           <MailboxOnLot />
           <div className="info">
-            <MailWords mailbox={home.mailbox} />
+            <MailWords mailbox={mailbox} isShort={hasHomes && !isAsleep} canOpen={!hasHomes} />
           </div>
         </li>
-        {canAdd && homes.length > 0 && (
-          <li className="lot small">
-            <EmptyLot />
-            <div className="info">
-              <EmptyLotWords
-                contactEmail={hasRoom(account) ? null : account.contactEmail}
-                left={account.propertyLimit === null ? null : account.propertyLimit - account.propertiesUsed}
-              />
-            </div>
-          </li>
-        )}
       </ul>
+      {asked && (
+        <Ask
+          key={askedKey}
+          question={asked}
+          today={today}
+          takesFocus={hasActed}
+          onLater={left > 1 ? () => askLater(questionKey(asked)) : null}
+          onFinish={finish(questionKey(asked), [...askedHomes])}
+        />
+      )}
+      {!asked && hasMail && (
+        <AskAboutMail
+          mailbox={mailbox}
+          today={today}
+          takesFocus={hasActed}
+          onLater={null}
+          onFinish={finish(MAIL, [])}
+        />
+      )}
+      {hasHomes && hasFoot && (
+        <footer className="ask-foot">
+          {most > 0 && <Windows left={left} most={most} />}
+          {canWait > 0 && (
+            <button type="button" className="ask-later" onClick={() => setList('waiting')}>
+              {canWaitWords(canWait, left > 0)}
+            </button>
+          )}
+        </footer>
+      )}
+      <WaitingList
+        waiting={waiting}
+        mailbox={waitingMail}
+        today={today}
+        isOpen={list === 'waiting'}
+        onClose={() => setList(null)}
+      />
+      <HandledList
+        handled={handled}
+        today={today}
+        isOpen={list === 'handled'}
+        onClose={() => setList(null)}
+      />
     </Scene>
   );
 }
 
-interface UndoButtonProps {
-  isBusy: boolean;
-  onUndo: () => void;
-  children: string;
+/** So the way back from a house goes to the street. */
+const FROM_STREET = { from: 'street' };
+
+function canWaitWords(total: number, isMore: boolean): string {
+  if (total === 1) return isMore ? t`One more can wait` : t`One thing can wait`;
+  const many = capitalize(count(total));
+  return isMore ? t`${many} more can wait` : t`${many} things can wait`;
 }
 
-/** Takes the focus, because the button the owner just pressed is gone. */
-function UndoButton({ isBusy, onUndo, children }: UndoButtonProps) {
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    button.current?.focus({ preventScroll: true });
-  }, []);
+/** One lit window for each question. They go dark one by one. */
+function Windows({ left, most }: { left: number; most: number }) {
   return (
-    <button type="button" className="text-button" ref={button} disabled={isBusy} onClick={onUndo}>
-      {children}
-    </button>
-  );
-}
-
-interface NoHousesYetProps {
-  canAdd: boolean;
-  mailbox: Home['mailbox'];
-}
-
-function NoHousesYet({ canAdd, mailbox: { drafts, invitations } }: NoHousesYetProps) {
-  const [found] = drafts;
-  if (found) {
-    return (
-      <>
-        <h1>{t`Look what turned up.`}</h1>
-        <p>
-          {tx`${found.agent ?? t`Your AI`} found ${recordWords(found)}. Check them, and your houses go up right here.`}
-        </p>
-        <Link to={`/drafts/${found.clusterId}`} className="button">{t`Check them`}</Link>
-      </>
-    );
-  }
-  if (invitations.length > 0) {
-    return (
-      <>
-        <h1>{t`You’re invited.`}</h1>
-        <p>{invitationLine(invitations)}</p>
-        <Link to="/mailbox" className="button">{t`Open the mailbox`}</Link>
-      </>
-    );
-  }
-  return (
-    <>
-      <h1>{t`Quiet street.`}</h1>
-      {canAdd ? (
-        <>
-          <p>{t`Add your first rental, and its house goes up right here.`}</p>
-          <Link to="/properties/new" className="button">{t`Add a property`}</Link>
-          <p>
-            {tx`Got it all in a spreadsheet? ${<Link to="/bring-in">{t`Your AI can bring it in`}</Link>}`}
-          </p>
-        </>
-      ) : (
-        <p>{t`Nothing is shared with you yet.`}</p>
-      )}
-    </>
-  );
-}
-
-interface GreetingProps {
-  home: Home;
-  isAsleep: boolean;
-  today: string;
-  lastDone: Done | undefined;
-  onUndo: (last: Done) => void;
-  isUndoing: boolean;
-}
-
-/** Pipes can't wait, so this comes before the mail. */
-function FreezeNews() {
-  const { data } = useRead('get_weather');
-  const cold = data?.filter(({ freeze }) => freeze !== null) ?? [];
-  const freeze = cold.toSorted((a, b) => (a.freeze?.low ?? 0) - (b.freeze?.low ?? 0))[0]?.freeze;
-  if (!freeze) return null;
-  const waiting = cold.flatMap(({ tenants }) => tenants).filter(({ toldAt }) => toldAt === null).length;
-  return (
-    <p>
-      {tx`A hard freeze is coming ${freezeNight(freeze)}, down to ${freeze.low}°. ${<Link to="/freeze">{waiting > 0 ? t`Tell your tenants` : t`Everyone knows`}</Link>}`}
+    <p className="ask-windows">
+      {Array.from({ length: most }, (_, i) => (
+        <span key={i} className={i < most - left ? 'is-out' : ''}>
+          <LitWindow />
+        </span>
+      ))}
+      <span className="unseen">{t`${left} left`}</span>
     </p>
   );
 }
 
-function Greeting({ home, isAsleep, today, lastDone, onUndo, isUndoing }: GreetingProps) {
-  const { homes, mailbox } = home;
-  const needsNothing = homes.every(({ needs }) => needs.length === 0);
-  const { sun } = useSky();
-  const resting = isDaylight(sun.height) ? t`napping` : t`asleep`;
-  const line = isAsleep
-    ? t`Nothing needs you. The whole street’s ${resting}.`
-    : needsNothing
-      ? t`The houses are ${resting}. Just the mail left.`
-      : needSummary(homes);
+function HouseWords({ home }: { home: HomeProperty }) {
+  const label = nameOf(home);
+  const news = home.outside.map(outsideWords).join('. ');
   return (
     <>
-      <h1>{headline(homes, mailbox)}</h1>
-      <p>{line}</p>
-      {isAsleep && lastDone && (
-        <p>
-          <UndoButton isBusy={isUndoing} onUndo={() => onUndo(lastDone)}>{t`Undo the last one`}</UndoButton>
-        </p>
-      )}
-      {isAsleep && !lastDone && (
-        <p>
-          {isYearEnd(today) ? (
-            <Link to="/year">{t`See your year`}</Link>
-          ) : (
-            <Link to="/report">{t`See your week`}</Link>
-          )}
-        </p>
-      )}
-      {!lastDone && <FreezeNews />}
-      {!isAsleep && !isMailEmpty(mailbox) && (
-        <p>
-          <Link to="/mailbox">{t`There’s mail, too`}</Link>
+      <h2 className={label.length > LONG_NAME ? 'long' : ''}>
+        <Link to={`/properties/${home.id}`} state={FROM_STREET}>
+          {label}
+        </Link>
+      </h2>
+      {news !== '' && (
+        <p className="outside-words" title={news}>
+          {news}
         </p>
       )}
     </>
   );
 }
 
-function HouseWords(props: { home: HomeProperty; year: number; isAsleep: boolean; children: ReactNode }) {
-  const { home, year, isAsleep, children } = props;
+function YearSoFar({ home, year }: { home: HomeProperty; year: number }) {
   const { spent } = home;
   const rowsOf = (category?: CategoryId) =>
     expensesPath({ cluster: home.clusterId, property: home.id, year, category });
-  const label = home.nickname ?? home.street;
-  const name = (
-    <h2 className={label.length > LONG_NAME ? 'long' : ''}>
-      <Link to={`/properties/${home.id}`}>{label}</Link>
-    </h2>
-  );
-  const newsWords = home.outside.map(outsideWords).join('. ');
-  const news = newsWords !== '' && (
-    <p className="outside-words" title={newsWords}>
-      {newsWords}
-    </p>
-  );
-  if (isAsleep) {
-    const lines = [
-      [t`Taxes`, spent.taxes, rowsOf('taxes')],
-      [t`Insurance`, spent.insurance, rowsOf('insurance')],
-      [t`Repairs`, spent.repairs, rowsOf('repairs')],
-      [t`Everything else`, spent.everythingElse, `/properties/${home.id}?year=${year}`],
-    ] as const;
-    return (
-      <>
-        {name}
-        {news}
-        <p>{tx`Spent in ${year}`}</p>
-        <strong>
-          <Link to={rowsOf()}>{dollars(spent.total)}</Link>
-        </strong>
-        <dl>
-          {lines.map(([label, amount, to]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>
-                <Link to={to}>{dollars(amount).replace('$', '')}</Link>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </>
-    );
-  }
+  const lines = [
+    [t`Taxes`, spent.taxes, rowsOf('taxes')],
+    [t`Insurance`, spent.insurance, rowsOf('insurance')],
+    [t`Repairs`, spent.repairs, rowsOf('repairs')],
+    [t`Everything else`, spent.everythingElse, `/properties/${home.id}?year=${year}`],
+  ] as const;
   return (
     <>
-      {name}
-      {news}
-      {children}
-      {home.needs.length === 0 && (
+      <p>{tx`Spent in ${year}`}</p>
+      <strong>
+        <Link to={rowsOf()}>{dollars(spent.total)}</Link>
+      </strong>
+      <dl>
+        {lines.map(([label, amount, to]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <Link to={to}>{dollars(amount).replace('$', '')}</Link>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+function HillWords({ homes, isAsleep }: { homes: HomeProperty[]; isAsleep: boolean }) {
+  const news = homes.flatMap((one) => one.outside.map((what) => `${nameOf(one)}: ${outsideWords(what)}`));
+  return (
+    <>
+      <h2>
+        <Link to="/properties">{tx`${capitalize(count(homes.length))} more`}</Link>
+      </h2>
+      {isAsleep ? (
         <>
           <p className="what">{t`Asleep. Nothing needed.`}</p>
-          <p className="year">{tx`${<Link to={rowsOf()}>{dollars(spent.total)}</Link>} spent in ${year}`}</p>
+          {news.slice(0, MOST_HILL_NEWS).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
         </>
+      ) : (
+        news.length > 0 && (
+          <p className="outside-words" title={news.join('. ')}>
+            {news.join('. ')}
+          </p>
+        )
       )}
     </>
   );
 }
 
-interface NextNeedProps {
-  home: HomeProperty;
-  today: string;
-  onFinish: (finished: Finished) => void;
+interface MailWordsProps {
+  mailbox: Home['mailbox'];
+  /** While something is asked, only its name. */
+  isShort: boolean;
+  canOpen: boolean;
 }
 
-function NextNeed({ home, today, onFinish }: NextNeedProps) {
-  const [need, ...others] = home.needs;
-  if (!need) return null;
-  const { what, amount, when } = needWords(need, today);
-  return (
-    <>
-      <p className={`what ${amount ? '' : 'alone'}`} title={what}>
-        {need.kind === 'rent' ? <Link to={needPath(need, home.id)}>{what}</Link> : what}
-      </p>
-      {amount && <strong>{amount}</strong>}
-      <p>{when}</p>
-      <div className="actions">
-        {roleAllows(home.role, 'manager') && (
-          <NeedAction
-            key={need.id}
-            need={need}
-            clusterId={home.clusterId}
-            propertyId={home.id}
-            today={today}
-            onFinish={onFinish}
-          />
-        )}
-      </div>
-      {others.length > 0 && (
-        <p>
-          <Link
-            className="text-button"
-            to={`/properties/${home.id}`}
-          >{tx`and ${count(others.length)} more`}</Link>
-        </p>
-      )}
-    </>
-  );
-}
-
-function MailWords({ mailbox }: { mailbox: Home['mailbox'] }) {
+function MailWords({ mailbox, isShort, canOpen }: MailWordsProps) {
   if (isMailEmpty(mailbox)) {
     return (
       <>
         <h2>{t`Mailbox`}</h2>
-        <p className="what">{t`Empty.`}</p>
+        {!isShort && <p className="what">{t`Empty.`}</p>}
       </>
     );
   }
@@ -449,42 +422,18 @@ function MailWords({ mailbox }: { mailbox: Home['mailbox'] }) {
       <h2>
         <Link to="/mailbox">{t`Mailbox`}</Link>
       </h2>
-      <ul className="what">
-        {mailLines(mailbox).map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-      <div className="actions">
-        <Link className="do" to="/mailbox">{t`Open it`}</Link>
-      </div>
-    </>
-  );
-}
-
-function EmptyLotWords({ contactEmail, left }: { contactEmail: string | null; left: number | null }) {
-  if (left !== null && left <= 0) {
-    return (
-      <>
-        <h2>{t`Street’s full`}</h2>
-        <p className="what">{t`Got more rentals?`}</p>
-        {contactEmail && (
-          <p>
-            <a
-              className="text-button"
-              href={`mailto:${contactEmail}?subject=More%20properties`}
-            >{t`Ask for room`}</a>
-          </p>
-        )}
-      </>
-    );
-  }
-  return (
-    <>
-      <h2>{t`Empty lot`}</h2>
-      <p className="what">{left === null ? t`Room to grow.` : t`Room for ${plural(left, 'house')}.`}</p>
-      <p>
-        <Link className="text-button" to="/properties/new">{t`Add a property`}</Link>
-      </p>
+      {!isShort && (
+        <ul className="what">
+          {mailLines(mailbox).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {canOpen && (
+        <div className="actions">
+          <Link className="do" to="/mailbox">{t`Open it`}</Link>
+        </div>
+      )}
     </>
   );
 }

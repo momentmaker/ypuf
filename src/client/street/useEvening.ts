@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useMatches } from '../ui/useMatches.ts';
-import { eveningAt } from './evening.ts';
+import { eveningAt, nightfallAt } from './evening.ts';
 import { useSky } from './SkyProvider.tsx';
 
 /** About as long as the lights on the front page take to go out. */
@@ -44,4 +44,30 @@ export function useEvening(): void {
       window.removeEventListener('scroll', update);
     };
   }, [showEvening, isStill]);
+}
+
+const NIGHTFALL_MS = 3200;
+
+/** Night comes once the last thing is done, whatever time it is. When it is dark already, nothing changes. */
+export function useNightfall(isDone: boolean): void {
+  const { sun, showEvening } = useSky();
+  const isStill = useMatches('(prefers-reduced-motion: reduce)');
+  const from = useRef(sun.height);
+  useEffect(() => {
+    if (!isDone) from.current = sun.height;
+  }, [isDone, sun.height]);
+  useEffect(() => {
+    if (!isDone) return;
+    const start = performance.now();
+    const step = () => {
+      const share = isStill ? 1 : Math.min(1, (performance.now() - start) / NIGHTFALL_MS);
+      showEvening(nightfallAt(from.current, share));
+      if (share === 1) clearInterval(timer);
+    };
+    const timer = setInterval(step, TICK_MS);
+    return () => {
+      clearInterval(timer);
+      showEvening(null);
+    };
+  }, [isDone, isStill, showEvening]);
 }

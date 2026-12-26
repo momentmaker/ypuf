@@ -94,7 +94,7 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
   const [open, setOpen] = useState<'payment' | 'charge' | null>(null);
   const [done, setDone] = useState<Finished | null>(null);
   const undo = useAction(async (last: Finished) => {
-    await last.undo();
+    await last.undo?.();
     setDone(null);
   });
   const rows = statementOf(lease);

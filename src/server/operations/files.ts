@@ -417,7 +417,7 @@ export const fileOperations = [
 
   clusterRead({
     name: 'list_deleted_files',
-    description: 'Files that somebody deleted and that can still be put back, the last one first.',
+    description: 'Deleted files that can still be put back, the last one first.',
     input: z.strictObject({ clusterId: id }),
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,

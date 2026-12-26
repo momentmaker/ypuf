@@ -8,7 +8,7 @@
 
 ## What works today
 
-- **Your street.** Each rental is a house drawn in its real colors under the real sky of its town. A lit window means that house needs you: a bill, a missing receipt, or a question from your AI. Handle it and the light goes out.
+- **Your street.** Each rental is a house drawn in its real colors under the real sky of its town. A lit window means that house needs you. ypuf asks one thing at a time, with the answer ready: “Priya is 12 days late”, and the text to them is written. Alike things, such as the same bill at five homes, are one question. Say yes, or put it off until tomorrow. What isn’t due yet waits, and comes up when it’s time. After the last one, night falls on the street.
 - **Rent.** Who lives where, who paid, and who's late. Drop in your bank's CSV and ypuf finds the payments. What it isn't sure about, it asks. It writes the reminder, and nothing goes to a tenant until you say so. It never moves money.
 - **Deadlines you'd rather not miss.** Deposits, new locks, late fees, and leases that end, by Texas law, with how many days are left. Move-in and move-out photos sit side by side, room by room.
 - **Your week.** What came in, what went out, what your AI did, and what's still open. By email on Monday at 7, if you like.

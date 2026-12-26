@@ -1,9 +1,10 @@
 import { Link, useSearchParams } from 'react-router';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
+import { isAsking } from '../../shared/questions.ts';
 import type { Cluster, PropertySummary } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
-import { useAccount, useWritableClusters } from '../account.tsx';
+import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
 import { expensesPath } from '../links.ts';
@@ -18,7 +19,8 @@ import { useWay, WaySwitch } from '../ui/WaySwitch.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 
 export function PropertiesPage() {
-  const { clusters } = useAccount();
+  const account = useAccount();
+  const { clusters, contactEmail } = account;
   const canAdd = useWritableClusters().length > 0;
   const { homes, error, reload } = useHomes();
   const [params] = useSearchParams();
@@ -28,7 +30,15 @@ export function PropertiesPage() {
       <div className="toolbar">
         <YearSteps year={year} />
         <WaySwitch />
-        {canAdd && <Link to="/properties/new" className="button quiet last">{t`Add a property`}</Link>}
+        {canAdd &&
+          (contactEmail && !hasRoom(account) ? (
+            <a
+              href={`mailto:${contactEmail}?subject=More%20properties`}
+              className="button quiet last"
+            >{t`Ask for room for more`}</a>
+          ) : (
+            <Link to="/properties/new" className="button quiet last">{t`Add a property`}</Link>
+          ))}
       </div>
       <Problem error={error} />
       {error && !homes && (
@@ -113,7 +123,7 @@ function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: numb
           <tr className="houses">
             <td />
             {columns.map(({ id, home }) => (
-              <td key={id} className={home?.needs.length === 0 ? 'off' : ''}>
+              <td key={id} className={home && !isAsking(home) ? 'off' : ''}>
                 {home && (
                   <Link to={`/properties/${id}`} tabIndex={-1} aria-hidden="true">
                     <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />
@@ -171,7 +181,7 @@ function Totals({ columns, year, clusterId }: { columns: Column[]; year: number;
           </span>
         );
         return (
-          <li key={id} className={home?.needs.length === 0 ? 'off' : ''}>
+          <li key={id} className={home && !isAsking(home) ? 'off' : ''}>
             {home ? (
               <Link to={`/properties/${id}?year=${year}`}>
                 <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />

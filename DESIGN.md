@@ -121,7 +121,7 @@ components:
 
 **Creative North Star: "The Evening Street"**
 
-The owner's rentals stand on one street under the real sky above them. A lit window means that house needs the owner; finishing the task turns the light off. The words and amounts are always written under the house, so the picture never carries meaning alone.
+The owner's rentals stand on one street under the real sky above them. A lit window means that house needs the owner; finishing the task turns the light off. What it needs is always said in words below the street, one question at a time, so the picture never carries meaning alone.
 
 There are two kinds of screen. The home screen and sign-in are the whole street (`Backdrop`). Every other page is a plain work page (`Page`): a strip of the same sky across the top, then standard controls and tables on a flat surface.
 
@@ -166,7 +166,7 @@ Marcellus is for place names and headings, in its one weight (400). Hanken Grote
 ### Hierarchy
 - **Display:** the home and sign-in headline. 2.75rem on phones, 2.25rem on short phones.
 - **Headline:** the page title on the strip. 2.125rem on phones.
-- **Title:** section and dialog headings. House names under the street are 1.5625rem.
+- **Title:** section and dialog headings. House names under the street are 1.5625rem, and plain 1.125rem body type while a question is asked, because then the question is the title.
 - **Body:** all text and controls. Paragraphs stop at 66ch. Names use 500; buttons and totals use 600.
 - **Label:** field labels, hints, and table headings; hints use 400. Only the phone tabs go smaller (0.8125rem).
 
@@ -180,7 +180,7 @@ Content is up to 1320px wide, with `--side` margins of at least 60px (32px from 
 
 Sections sit 52px apart. `.columns` splits 7:5 and `.split` splits 5:7; both become one column when narrow (at 1100px and 900px). Phones start at 760px: navigation moves to bottom tabs (64px), and expense rows stack into lines. The expense entry row becomes a short form, and the Schedule E table becomes a list of houses, at 1000px.
 
-On the street, `layOut` makes houses as large as fit without a roof reaching the words. A phone shows one house with the next peeking in. The space under a house stays the same while lights go out, so the street never jumps.
+On the street, `layOut` makes houses as large as fit without a roof reaching the words. A phone shows one house with the next peeking in. The space below the houses stays the same from the first question to the last, so the street never jumps.
 
 ## Elevation & Depth
 
@@ -199,7 +199,7 @@ Houses are SVG in `street/buildings.tsx`, `nature.tsx`, and `shapes.tsx`: flat s
 - **Quiet (`.button quiet`):** a 1.5px inset border for actions beside the main one.
 - **Danger (`.button danger`):** confirms a deletion. Darkens on hover (lightens at night).
 - **Text (`.text-button`):** underlined, for small actions. Add `quiet` in table rows and `danger` for deletion.
-- **Need action (`.do`):** finishes one need. Solid gold on work pages; on the street, gold words on a 14% gold tint that fill on hover.
+- **Need action (`.do`):** finishes one need. Solid gold on work pages and for the question below the street, where it is the only gold button.
 
 ### Inputs
 Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for errors. The owner's own word for a cost comes first, and its tax line sits under it in small `--soft` type (`.on-line`), changeable but never in the way. Focus is a 3px `--link` ring. On the sky the ring takes `--sky-ink`, like the words. On the street's ground it is gold.
@@ -289,6 +289,17 @@ The sky has the real weather over the first rental (`WeatherWatch`, `Weather`). 
 A page that isn't about one property can have something of its own on the horizon (`Page`'s `scene`, drawn in `scenes.tsx`). It shows a fact when there is one: the porch light is on at every door where rent is late, and the van is only on Repairs on the day of a visit.
 
 ### Many rentals
+### One question at a time
+
+`Ask` stands on the ground below the houses: one sentence that says it all ("Priya is 12 days late."), one line with what somebody needs to know to answer, the words that would go out, and the answer as the one gold button. "Tomorrow" puts it off. The house it's about has its name in white, the others are paler, and a phone brings it to the middle.
+
+- **What is asked, and in which order,** is in `shared/questions.ts`. The same bill at several homes, missing receipts, or people who want the same home are one question. What has to do with one person or one visit stays alone. The wording is in `shared/question-words.ts`.
+- **When** is a rule for each kind of thing, in `shared/when.ts`. "Seven more can wait" opens the rest, each with its day. A house whose question can wait is dark. What the law sets a day for can't be put off past that day, only until later today.
+- **One lit window for each question** stands at the bottom, and they go dark one by one. After the last, night falls in three seconds, whatever the hour (`useNightfall`).
+- What was just done, with its Undo, takes the line under the headline. Without one, that line says what got done by itself since yesterday.
+- **The way in:** a house on the street and the one on its own page are the same (`Gliding`), so it moves there and back. With reduced motion, and with the browser's own back button, it just changes.
+- `Sheet` is for a look at a list without leaving the street: over the page on a computer, from the bottom on a phone. Nothing gets typed in it.
+
 A street that won't fit keeps whoever needs something up front, and the rest sleep on the hill (`settle`, `Hillside`). A house whose light just went out stays where it is until the page opens again.
 
 ### Your year

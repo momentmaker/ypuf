@@ -8,6 +8,7 @@ import { Sky, useSkyInk } from '../street/Sky.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { SceneOnStrip } from '../street/scenes.tsx';
 import { AddReceipt } from './AddReceipt.tsx';
+import { Gliding } from './Gliding.tsx';
 import { Icon } from './Icon.tsx';
 import { JustDeletedNote } from './JustDeletedNote.tsx';
 import { MORE, PLACES } from './places.ts';
@@ -58,19 +59,22 @@ export function Tabs() {
 interface PageProps {
   title: string;
   subtitle?: ReactNode;
-  back?: { to: string; label: string };
+  back?: { to: string; label: string; state?: unknown };
   /** The property this page is about. Its house stands on the horizon. */
   house?: House;
+  /** For the property's own page, where its house comes from the street. */
+  homeId?: string;
   isAwake?: boolean;
   /** What stands on the horizon of a page that isn't about one property. */
   scene?: ReactNode;
   children: ReactNode;
 }
 
-export function Page({ title, subtitle, back, house, isAwake = false, scene, children }: PageProps) {
+export function Page({ title, subtitle, back, house, homeId, isAwake = false, scene, children }: PageProps) {
   const { season } = useSky();
   const ink = useSkyInk();
   useDocumentTitle(title);
+  const drawing = house && <HouseOnLot house={house} season={season} />;
   return (
     <div className="page" style={ink} data-sky>
       <TopBar name="ypuf" />
@@ -79,14 +83,14 @@ export function Page({ title, subtitle, back, house, isAwake = false, scene, chi
           <Sky isStrip />
           {house && (
             <div className={`strip-house ${isAwake ? '' : 'off'}`}>
-              <HouseOnLot house={house} season={season} />
+              {homeId ? <Gliding homeId={homeId}>{drawing}</Gliding> : drawing}
             </div>
           )}
           {scene && <SceneOnStrip>{scene}</SceneOnStrip>}
           <div className="page-title on-sky">
             {back && (
               <p>
-                <Link to={back.to} className="back">
+                <Link to={back.to} state={back.state} className="back">
                   <Icon name="back" size={18} />
                   {back.label}
                 </Link>

@@ -153,7 +153,7 @@ export const restoreOperations = [
   accountChange({
     name: 'restore_backup',
     description:
-      'Put back what is missing from one cluster of a backup: the whole cluster, or the properties that are gone from it. What is there now stays as it is. The files follow one at a time.',
+      'Put back what is missing from one cluster of a backup: all of it, or the properties that are gone. What is there now stays as it is. The files follow one at a time.',
     input: backupInput,
     access: 'person',
     async change(ctx, input) {

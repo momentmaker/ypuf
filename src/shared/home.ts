@@ -4,6 +4,7 @@ import type { House } from './house.ts';
 import type { Outside } from './outside.ts';
 import type { PropertyKind } from './records.ts';
 import type { Role } from './roles.ts';
+import type { Deadline } from './state-rules.ts';
 
 export interface BillNeed {
   kind: 'bill';
@@ -61,6 +62,12 @@ export interface PageNeed {
   since: string | null;
   /** Only for late rent. */
   reminder?: ReadyReminder;
+  /** Which deadline of a lease it is. */
+  about?: Deadline['kind'];
+  /** The tenants it's about, by their first names. */
+  who?: string[];
+  /** Which unit, such as "B". Null when the whole place is one rental. */
+  unit?: string | null;
 }
 
 /** The words for a tenant who is late, to text from the owner's own phone. */
@@ -72,6 +79,21 @@ export interface ReadyReminder {
 }
 
 export type Need = BillNeed | ReceiptNeed | RequestNeed | PageNeed;
+
+/** `waitsUntil` is the day that ypuf brings it up. Null when it needs the owner now. */
+export type Asked = Need & { waitsUntil: string | null };
+
+/** What puts one thing off. The mailbox is "mailbox". */
+export const needKey = ({ kind, id }: Pick<Need, 'kind' | 'id'>): string => `${kind}:${id}`;
+export const MAILBOX_KEY = 'mailbox';
+
+/** Something that ypuf or somebody's AI did, in the words of the log. */
+export interface Handled {
+  id: string;
+  summary: string;
+  agent: string;
+  at: string;
+}
 
 export interface YearSoFar {
   total: string;
@@ -96,7 +118,7 @@ export interface HomeProperty {
   /** 0 when the whole place is one rental. */
   unitCount: number;
   /** Nearest deadline first, then the largest amount. */
-  needs: Need[];
+  needs: Asked[];
   outside: Outside[];
   spent: YearSoFar;
 }
@@ -130,7 +152,11 @@ export interface Home {
     invitations: Invitation[];
     /** Why the automatic backup keeps failing. Null when it doesn't. */
     backupProblem: string | null;
+    /** The owner looks at it another day. Null when it can come up now. */
+    waitsUntil: string | null;
   };
+  /** What happened by itself since yesterday, the newest first. */
+  handled: Handled[];
   propertyLimit: number | null;
   propertiesUsed: number;
 }

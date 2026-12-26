@@ -77,7 +77,7 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
   const { data: leases, error, reload } = useRead('list_leases', { clusterId: cluster.id, today });
   const { data: properties } = useRead('list_properties', { clusterId: cluster.id });
   const undo = useAction(async (last: Finished) => {
-    await last.undo();
+    await last.undo?.();
     setDone(null);
   });
   const due = sum(leases?.map(({ thisMonth }) => thisMonth.due) ?? []);
