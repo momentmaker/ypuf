@@ -124,6 +124,7 @@ Status: the owner liked the clickable sample (it stays on the branch `calm-sampl
 - **What it did** comes from the log, since yesterday. What went in the books by itself can be taken back there.
 - **No notifications**, because this is a website (owner, 2026-12-26).
 - **Habits are rules, not AI:** the same store filed the same way three times, a late tenant reminded with the usual words three times, a bill marked as paid on its day three times. The house rules and the automatic messages move to the same page, with the same limits as before. It never signs, deletes, spends, or writes to a court or a county by itself.
+- **Answer first** (built on the branch `answer-first`): a rental and a lease start with one sentence, then what needs the owner, then folds that say their answers (`src/client/answers.ts`, `Fold`). A rental went from 12 sections to 7 folds. The pages that are lists, such as rent, repairs, and bills, get their sentence with part 4, because that puts them together.
 - **The box** knows names, rentals, amounts, and a few dozen words. What it doesn't understand becomes a search. A photo goes to receipt reading if the owner turned that on, and a bank's file to the bank page.
 - **Many rentals:** the one with the question stands in front, and the rest sleep on the hill, as today.
 

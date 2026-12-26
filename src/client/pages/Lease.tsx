@@ -7,8 +7,8 @@ import { dollars, toCents } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
+import { leaseSentence, messagesAnswer, papersAnswer, roomsAnswer, roomsAt } from '../answers.ts';
 import { op } from '../api.ts';
-
 import { useAction, useRead } from '../data.ts';
 import { houseOf, useHomes } from '../properties.ts';
 import { namesOf, newAddressWords, standingWords, statementOf, termWords } from '../rent.ts';
@@ -18,12 +18,14 @@ import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { EntryForm } from '../ui/EntryForm.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileSection } from '../ui/FileSection.tsx';
+import { Fold, Folds } from '../ui/Fold.tsx';
+import '../ui/fold.css';
 import { Keys } from '../ui/Keys.tsx';
 import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import { MovingIn } from '../ui/MovingIn.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
-import { Notices } from '../ui/Notices.tsx';
+import { mayGoToCourt, Notices } from '../ui/Notices.tsx';
 import { OutToSign } from '../ui/OutToSign.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
 import { RemindAboutLease } from '../ui/RemindByText.tsx';
@@ -40,65 +42,139 @@ export function LeasePage() {
 
 function LeaseView({ lease }: { lease: LeaseDetail }) {
   const today = localDate(new Date());
-  const { canWrite } = useRole(lease.clusterId);
+  const { clusterId, id: leaseId, condition, deposit, deadlines, movedOutOn, depositSettledOn } = lease;
+  const { canWrite } = useRole(clusterId);
   const { homes } = useHomes();
   const { user } = useAccount();
+  const { hash, state } = useLocation();
+  const [params] = useSearchParams();
+  const { data: files } = useRead('list_files', { clusterId, leaseId });
+  const { data: signings } = useRead('list_signings', { clusterId, leaseId });
   const home = homes?.find(({ id }) => id === lease.propertyId);
   // The list for new tenants has the locks already.
-  const comingUp = lease.deadlines.filter(({ kind }) => kind !== 'rekey' || lease.moveIn.length === 0);
-  useEffect(() => {
-    const target = window.location.hash.slice(1);
-    if (target) document.getElementById(target)?.scrollIntoView();
-  }, []);
+  const comingUp = deadlines.filter(({ kind }) => kind !== 'rekey' || lease.moveIn.length === 0);
+  const owesDeposit = movedOutOn !== null && depositSettledOn === null && toCents(deposit) > 0;
+  const isEnding = deadlines.some(({ kind }) => kind === 'lease_end');
+  const hasRooms = canWrite || condition.notes.length + condition.photos.length > 0;
   return (
     <Page
       title={namesOf(lease.tenants)}
       subtitle={placeWords(lease.place)}
       back={{ to: '/rent', label: t`Rent` }}
       {...(home ? { house: houseOf(home) } : {})}
-      isAwake={lease.isLate || lease.deadlines.length > 0}
+      isAwake={lease.isLate || deadlines.length > 0}
     >
-      <div className="columns">
-        <div>
-          <MovingIn lease={lease} today={today} canWrite={canWrite} />
-          <Standing lease={lease} today={today} canWrite={canWrite} />
-        </div>
-        <div>
-          {comingUp.length > 0 && (
-            <Section title={t`Coming up`}>
-              <ul className="rows">
-                {comingUp.map((one) => (
-                  <DeadlineRow key={one.kind} deadline={one} lease={lease} today={today} />
-                ))}
-              </ul>
-            </Section>
-          )}
-          <TheLease lease={lease} today={today} canWrite={canWrite} sender={user.name || user.email} />
-        </div>
+      <p className="sentence">{leaseSentence(lease, today)}</p>
+      {canWrite && <Owed lease={lease} today={today} />}
+      <div className="now">
+        <MovingIn lease={lease} today={today} canWrite={canWrite} />
+        {comingUp.length > 0 && (
+          <Section title={t`Coming up`}>
+            <ul className="rows">
+              {comingUp.map((one) => (
+                <DeadlineRow key={one.kind} deadline={one} lease={lease} today={today} />
+              ))}
+            </ul>
+          </Section>
+        )}
       </div>
-      <Messages lease={lease} today={today} canWrite={canWrite} />
-      <Rooms lease={lease} canWrite={canWrite} />
-      <Notices lease={lease} today={today} canWrite={canWrite} />
-      <OutToSign clusterId={lease.clusterId} leaseId={lease.id} />
-      <Papers lease={lease} canWrite={canWrite} />
+      <Folds>
+        <Fold title={t`Rent`} answer={standingWords(lease, today)}>
+          <Standing lease={lease} today={today} canWrite={canWrite} />
+        </Fold>
+        <Fold
+          title={t`The lease`}
+          answer={t`${dollars(lease.rent)} a month. ${termWords(lease, today)}`}
+          isOpenAtFirst={params.has('rent') || (canWrite && (owesDeposit || isEnding))}
+        >
+          <TheLease lease={lease} today={today} canWrite={canWrite} sender={user.name || user.email} />
+        </Fold>
+        {(canWrite || lease.messages.length > 0) && (
+          <Fold title={t`Messages`} answer={messagesAnswer(lease.messages, today)}>
+            <Messages lease={lease} today={today} canWrite={canWrite} />
+          </Fold>
+        )}
+        {hasRooms && (
+          <Fold
+            title={t`Move-in and move-out`}
+            answer={roomsAnswer(condition)}
+            isOpenAtFirst={canWrite && isTimeForLastPhotos(lease, today)}
+          >
+            <Rooms lease={lease} canWrite={canWrite} />
+          </Fold>
+        )}
+        <Fold
+          title={t`Papers`}
+          answer={files && signings ? papersAnswer(files, signings) : null}
+          isOpenAtFirst={Boolean((state as PapersState)?.paperProblem)}
+        >
+          <OutToSign clusterId={clusterId} leaseId={leaseId} />
+          <Papers lease={lease} canWrite={canWrite} />
+        </Fold>
+        {mayGoToCourt(lease, hash) && (
+          <Fold
+            title={t`If it goes to court`}
+            answer={
+              lease.notices.length > 0 ? plural(lease.notices.length, 'notice') : t`One PDF for the judge`
+            }
+          >
+            <Notices lease={lease} today={today} canWrite={canWrite} />
+          </Fold>
+        )}
+      </Folds>
     </Page>
   );
 }
+
+/** What went wrong with the paper of a lease that somebody just added. */
+type PapersState = { paperProblem?: string | null } | null;
+
+/** They're out, and nobody took photos yet. */
+const isTimeForLastPhotos = ({ movedOutOn, depositSettledOn, condition }: LeaseDetail, today: string) =>
+  movedOutOn !== null && movedOutOn <= today && depositSettledOn === null && roomsAt(condition, 'out') === 0;
 
 interface PartProps {
   lease: LeaseDetail;
   canWrite: boolean;
 }
 
-function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
-  const [open, setOpen] = useState<'payment' | 'charge' | null>(null);
+/** What to do about rent that's open, right under the sentence that says so. */
+function Owed({ lease, today }: { lease: LeaseDetail; today: string }) {
   const [done, setDone] = useState<Finished | null>(null);
   const undo = useAction(async (last: Finished) => {
     await last.undo?.();
     setDone(null);
   });
-  const rows = statementOf(lease);
   const isOpen = toCents(lease.balance) > 0;
+  if (!isOpen && !done) return null;
+  return (
+    <div className="owed">
+      {isOpen && <PaidButton leaseId={lease.id} amount={lease.balance} today={today} onFinish={setDone} />}
+      {lease.isLate && lease.movedOutOn === null && <RemindAboutLease lease={lease} today={today} />}
+      {done && (
+        <p role="status">
+          {done.words}.{' '}
+          <button
+            type="button"
+            className="text-button"
+            disabled={undo.isBusy}
+            onClick={() => undo.run(done)}
+          >{t`Undo`}</button>
+        </p>
+      )}
+      <Problem error={undo.error} />
+    </div>
+  );
+}
+
+/** A year of rent and payments. */
+const ROWS_AT_FIRST = 24;
+
+function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
+  const [open, setOpen] = useState<'payment' | 'charge' | null>(null);
+  const [showsAll, setShowsAll] = useState(false);
+  const all = statementOf(lease);
+  const rows = showsAll ? all : all.slice(0, ROWS_AT_FIRST);
   return (
     <Section
       title={t`Rent`}
@@ -119,27 +195,6 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
         )
       }
     >
-      <div className="standing">
-        <p className={lease.isLate ? 'late' : ''}>{standingWords(lease, today)}.</p>
-        {canWrite && isOpen && (
-          <PaidButton leaseId={lease.id} amount={lease.balance} today={today} onFinish={setDone} />
-        )}
-        {canWrite && lease.isLate && lease.movedOutOn === null && (
-          <RemindAboutLease lease={lease} today={today} />
-        )}
-        {done && (
-          <p role="status">
-            {done.words}.{' '}
-            <button
-              type="button"
-              className="text-button"
-              disabled={undo.isBusy}
-              onClick={() => undo.run(done)}
-            >{t`Undo`}</button>
-          </p>
-        )}
-      </div>
-      <Problem error={undo.error} />
       {open !== null && (
         <EntryForm key={open} lease={lease} today={today} what={open} onClose={() => setOpen(null)} />
       )}
@@ -185,6 +240,11 @@ function Standing({ lease, today, canWrite }: PartProps & { today: string }) {
             ))}
           </tbody>
         </table>
+      )}
+      {rows.length < all.length && (
+        <button type="button" className="text-button" onClick={() => setShowsAll(true)}>
+          {t`See all ${all.length}`}
+        </button>
       )}
     </Section>
   );
@@ -297,15 +357,11 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
 }
 
 function Rooms({ lease, canWrite }: PartProps) {
-  const { notes, photos } = lease.condition;
-  const roomsAt = (moment: 'in' | 'out') =>
-    new Set([...notes, ...photos].filter((one) => one.moment === moment).map(({ room }) => room)).size;
-  const [movedIn, movedOut] = [roomsAt('in'), roomsAt('out')];
-  const { movedOutOn, depositSettledOn } = lease;
-  const isOut = movedOutOn !== null && movedOutOn <= localDate(new Date());
-  const isTimeForOut = canWrite && isOut && depositSettledOn === null && movedOut === 0;
+  const { condition } = lease;
+  const { photos } = condition;
+  const [movedIn, movedOut] = [roomsAt(condition, 'in'), roomsAt(condition, 'out')];
+  const isTimeForOut = canWrite && isTimeForLastPhotos(lease, localDate(new Date()));
   const to = `/leases/${lease.id}/rooms`;
-  if (!canWrite && movedIn + movedOut === 0) return null;
   return (
     <Section title={t`Move-in and move-out`}>
       {movedIn + movedOut > 0 && (
@@ -333,7 +389,7 @@ function Papers({ lease, canWrite }: PartProps) {
   const { data, error } = useRead('list_files', { clusterId, leaseId });
   const { state, pathname } = useLocation();
   const navigate = useNavigate();
-  const [lost] = useState((state as { paperProblem?: string | null } | null)?.paperProblem);
+  const [lost] = useState((state as PapersState)?.paperProblem);
   useEffect(() => {
     // It's only news once, and a reload would say it again.
     if (lost) navigate(pathname, { replace: true, state: null });

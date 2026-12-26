@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { dayName, timeOfDay } from '../../shared/format.ts';
 import { type Notice, noticeProblems } from '../../shared/notices.ts';
 import type { ProofCase } from '../../shared/proof.ts';
@@ -28,13 +28,13 @@ const likelyCase = ({ movedOutOn, notices: [last] }: LeaseDetail): ProofCase => 
 };
 
 /** Only when something goes wrong. Most leases never need it. */
+export const mayGoToCourt = ({ isLate, notices, movedOutOn }: LeaseDetail, hash: string): boolean =>
+  isLate || notices.length > 0 || movedOutOn !== null || hash === '#notices';
+
 export function Notices({ lease, today, canWrite }: NoticesProps) {
   const { user } = useAccount();
-  const { hash } = useLocation();
   const [isAdding, setAdding] = useState(false);
-  const { id: leaseId, clusterId, notices, isLate, movedOutOn } = lease;
-  const isNeeded = isLate || notices.length > 0 || movedOutOn !== null || hash === '#notices';
-  if (!isNeeded) return null;
+  const { id: leaseId, clusterId, notices, movedOutOn } = lease;
   return (
     <Section id="notices" title={t`If it goes to court`}>
       <p>{t`What was due and paid, what you wrote them, how they got your notice, and what the rooms looked like: one PDF for the judge.`}</p>

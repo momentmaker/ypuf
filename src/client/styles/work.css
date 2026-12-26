@@ -1556,20 +1556,6 @@ form + .section,
   max-width: 62ch;
 }
 
-.standing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 20px;
-  min-height: 52px;
-  padding-bottom: 12px;
-  font-size: 1.25rem;
-}
-
-.standing [role="status"] {
-  font-size: 1.0625rem;
-}
-
 .statement .date,
 .statement .row-action {
   white-space: nowrap;

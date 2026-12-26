@@ -1,23 +1,36 @@
-import { useEffect } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
+import type { Equipment } from '../../shared/equipment.ts';
 import { dayName, listOf, localDate, wholeAmount } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import { needWords } from '../../shared/need-words.ts';
 import { isAsking } from '../../shared/questions.ts';
-import type { PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
+import type { ListedFile, PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
+import type { PropertyTaxes } from '../../shared/taxes.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
+import {
+  billsAnswer,
+  countOfFiles,
+  houseAnswer,
+  moneyAnswer,
+  rentalSentence,
+  tenantsAnswer,
+} from '../answers.ts';
+import { ENTER_AMOUNT } from '../bills.ts';
 import { useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
+import { statusWords } from '../listings.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
-import type { SpendingRow } from '../spending.ts';
+import { addUp, type SpendingRow } from '../spending.ts';
 import { standingWords } from '../tax-words.ts';
 import { Bills } from '../ui/Bills.tsx';
 import { ExpenseTable } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
+import { Fold, Folds } from '../ui/Fold.tsx';
+import '../ui/fold.css';
 import { FileSection } from '../ui/FileSection.tsx';
 import { ForRent } from '../ui/ForRent.tsx';
 import { HouseBook } from '../ui/HouseBook.tsx';
@@ -66,61 +79,105 @@ export function PropertyPage() {
   );
 }
 
-function useScrollToHash(): void {
-  useEffect(() => {
-    const target = window.location.hash.slice(1);
-    if (target) document.getElementById(target)?.scrollIntoView();
-  }, []);
-}
-
 function Property({ property, needs }: { property: PropertyWithOwners; needs: HomeProperty['needs'] }) {
-  const { id, clusterId } = property;
+  const { id, clusterId, units, kind } = property;
   const today = localDate(new Date());
   const { canWrite } = useRole(clusterId);
-  const looseEnds = needs.filter(({ kind }) => kind !== 'bill' && kind !== 'repair');
-  useScrollToHash();
+  const [params] = useSearchParams();
+  const year = Number(params.get('year')) || new Date().getFullYear();
+  const here = { clusterId, propertyId: id };
+  const { data: leases } = useRead('list_leases', { ...here, today });
+  const { data: earnings } = useRead('get_earnings', { clusterId, year, today });
+  const { data: spending } = useRead('summarize_expenses', { clusterId, year });
+  const { data: bills } = useRead('list_bills', here);
+  const { data: repairs } = useRead('list_repairs', here);
+  const { data: things } = useRead('list_equipment', here);
+  const { data: files } = useRead('list_files', here);
+  const { data: listings } = useRead('list_listings', here);
+  const { data: taxes } = useRead('get_tax_case', { propertyId: id, today });
+
+  const isLand = kind === 'land';
+  const renters = leases && { units, leases };
+  const now = needs.filter(({ waitsUntil }) => waitsUntil === null);
+  const one = earnings?.properties.find(({ propertyId }) => propertyId === id);
+  const summary = spending?.properties.find(({ propertyId }) => propertyId === id);
+  const spent = summary
+    ? addUp([summary.deductibleTotal, summary.improvementTotal, summary.principalTotal])
+    : '0.00';
+  const isForRent = listings !== undefined && listings.length > 0;
+  const shown = files && ownFiles(files, things ?? []);
+  const isInCounty = taxes && taxes.match !== 'no_data' && taxes.match !== 'not_covered';
   return (
     <>
-      <div className="columns">
-        <div>
-          <Renting property={property} today={today} canWrite={canWrite} />
+      {renters && !isLand && <p className="sentence">{rentalSentence(renters, today)}</p>}
+      {now.length > 0 && <Now needs={now} property={property} today={today} canWrite={canWrite} />}
+      <Folds>
+        {!isLand && (
+          <Fold title={t`Tenants`} answer={renters ? tenantsAnswer(renters, today) : null}>
+            <Renting property={property} today={today} canWrite={canWrite} />
+          </Fold>
+        )}
+        <Fold
+          title={t`Money`}
+          answer={earnings && spending ? moneyAnswer(one, spent, year) : null}
+          isOpenAtFirst={params.has('year')}
+        >
+          <Year property={property} />
+          <WhatWentUp clusterId={clusterId} propertyId={id} />
+          <Latest property={property} today={today} canWrite={canWrite} />
+        </Fold>
+        <Fold
+          title={t`Bills`}
+          answer={bills ? billsAnswer(bills, today) : null}
+          isOpenAtFirst={params.has(ENTER_AMOUNT)}
+        >
           <Bills
             clusterId={clusterId}
             propertyId={id}
             today={today}
             canWrite={canWrite}
-            dueSoon={needs.map((need) => need.id)}
+            dueSoon={now.map((need) => need.id)}
           />
-          <WhatWentUp clusterId={clusterId} propertyId={id} />
-          {looseEnds.length > 0 && (
-            <LooseEnds needs={looseEnds} property={property} today={today} canWrite={canWrite} />
-          )}
+        </Fold>
+        <Fold title={t`The house`} answer={repairs && things ? houseAnswer(repairs, things, today) : null}>
           <PropertyRepairs property={property} today={today} canWrite={canWrite} />
           <HouseBook property={property} canWrite={canWrite} />
-        </div>
-        <div>
-          <Year property={property} />
           <Details property={property} canWrite={canWrite} today={today} />
-          <CountyValue propertyId={id} today={today} />
-        </div>
-      </div>
-      <Latest property={property} today={today} canWrite={canWrite} />
-      <ForRent property={property} canWrite={canWrite} />
-      <Files property={property} canWrite={canWrite} />
+        </Fold>
+        {isInCounty && (
+          <Fold title={t`Property tax`} answer={standingWords(taxes, today).title}>
+            <CountyValue taxes={taxes} today={today} />
+          </Fold>
+        )}
+        <Fold title={t`Photos and papers`} answer={shown ? countOfFiles(shown) : null}>
+          <Files property={property} files={shown} canWrite={canWrite} />
+        </Fold>
+        {isForRent && (
+          <Fold title={t`For rent`} answer={listings[0] ? statusWords(listings[0]) : null}>
+            <ForRent property={property} canWrite={canWrite} />
+          </Fold>
+        )}
+      </Folds>
+      {canWrite && listings && !isForRent && !isLand && (
+        <p className="fold-also">
+          {tx`Getting empty? ${<Link to={`/listings?for=${id}`}>{t`Write a listing`}</Link>}.`}
+        </p>
+      )}
     </>
   );
 }
 
-interface LooseEndsProps {
+interface NowProps {
   needs: HomeProperty['needs'];
   property: PropertyWithOwners;
   today: string;
   canWrite: boolean;
 }
 
-function LooseEnds({ needs, property, today, canWrite }: LooseEndsProps) {
+/** What the light in the window is for. */
+function Now({ needs, property, today, canWrite }: NowProps) {
   return (
-    <Section title={t`Loose ends`}>
+    <Section title={t`Needs you`} className="now">
       <ul className="rows">
         {needs.map((need) => {
           const { what, amount, when } = needWords(need, today);
@@ -296,18 +353,13 @@ function Details({ property, canWrite, today }: PartProps & { today: string }) {
   );
 }
 
-function CountyValue({ propertyId, today }: { propertyId: string; today: string }) {
-  const { data: taxes } = useRead('get_tax_case', { propertyId, today });
-  if (!taxes || taxes.match === 'no_data' || taxes.match === 'not_covered') return null;
-  const { title, text } = standingWords(taxes, today);
+function CountyValue({ taxes, today }: { taxes: PropertyTaxes; today: string }) {
   return (
     <Section
       title={t`Property tax`}
-      action={<Link className="text-button" to={`/taxes/${propertyId}`}>{t`See the case`}</Link>}
+      action={<Link className="text-button" to={`/taxes/${taxes.propertyId}`}>{t`See the case`}</Link>}
     >
-      <p>
-        <strong>{title}.</strong> {text}
-      </p>
+      <p>{standingWords(taxes, today).text}</p>
     </Section>
   );
 }
@@ -346,14 +398,15 @@ function Latest({ property, today, canWrite }: PartProps & { today: string }) {
   );
 }
 
-function Files({ property, canWrite }: PartProps) {
+/** Receipts are with their expenses, and photos of repairs and labels with those. */
+function ownFiles(files: ListedFile[], things: Equipment[]): ListedFile[] {
+  const labels = new Set(things.map(({ photoId }) => photoId));
+  return files.filter(({ id, kind, repairId }) => kind !== 'receipt' && repairId === null && !labels.has(id));
+}
+
+function Files({ property, files, canWrite }: PartProps & { files: ListedFile[] | undefined }) {
   const { id: propertyId, clusterId } = property;
-  const { data, error } = useRead('list_files', { clusterId, propertyId });
-  const { data: things } = useRead('list_equipment', { clusterId, propertyId });
-  const labels = new Set(things?.map(({ photoId }) => photoId));
-  const files = data?.filter(
-    ({ id, kind, repairId }) => kind !== 'receipt' && repairId === null && !labels.has(id),
-  );
+  const { error } = useRead('list_files', { clusterId, propertyId });
   return (
     <FileSection
       title={t`Photos and papers`}
