@@ -105,7 +105,7 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
 
-Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Next is part 2.
+Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Part 2 is live on both sites since the same day. Next is part 3.
 
 | Part              | What changes                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ Status: the owner liked the clickable sample (it stays on the branch `calm-sampl
 - **The box** knows names, rentals, amounts, and a few dozen words. What it doesn't understand becomes a search. A photo goes to receipt reading if the owner turned that on, and a bank's file to the bank page.
 - **Many rentals:** the one with the question stands in front, and the rest sleep on the hill, as today.
 
-### Part 2: what ypuf does (built on the branch `by-itself`, `0044_habits.sql`)
+### Part 2: what ypuf does (live since 2026-12-26, `0044_habits.sql`)
 
 One page, `/by-itself`, says everything that ypuf does without asking, each with a switch and the last time it did it. `/rules` leads there, too.
 
