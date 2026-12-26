@@ -84,16 +84,19 @@ export function answersFor(id: PaperId, facts: PaperFacts, typed: Answers): Answ
   );
 }
 
-export function problemsWith(id: PaperId, facts: PaperFacts, typed: Answers): string[] {
-  const { problems } = PAPERS[id];
-  const unread = questionsFor(id, facts, typed).flatMap((question) => {
+/** Answers that aren't on the paper, because nobody could tell what they mean. */
+export const unreadIn = (id: PaperId, facts: PaperFacts, typed: Answers): string[] =>
+  questionsFor(id, facts, typed).flatMap((question) => {
     const answer = typed[question.id];
     return answer === undefined || readAnswer(question, answer) !== null
       ? []
       : [t`ypuf can’t read “${answer}” under ${question.label}, so it isn’t on the paper.`];
   });
-  return [...unread, ...(problems?.(answersFor(id, facts, typed)) ?? [])];
-}
+
+export const problemsWith = (id: PaperId, facts: PaperFacts, typed: Answers): string[] => [
+  ...unreadIn(id, facts, typed),
+  ...(PAPERS[id].problems?.(answersFor(id, facts, typed)) ?? []),
+];
 
 /** In English, whatever language the page is in, because it goes to tenants and courts. */
 export const writePaper = (id: PaperId, facts: PaperFacts, typed: Answers): Paper =>

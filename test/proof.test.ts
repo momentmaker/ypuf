@@ -195,6 +195,76 @@ describe('a notice that they got', () => {
     expect([shown, (await noticeNow()).givenAt]).toEqual([[], '16:30']);
   });
 
+  it('still shows an earlier one when they only did what the last one asked for', async () => {
+    // #given
+    const { call, leaseId, give, pay } = await setUp({ countFrom: '2026-12-01' });
+    await give({ kind: 'vacate', givenOn: '2026-12-14', answers: { days: '10' } });
+    await give({ givenOn: '2026-12-15', answers: { owed: '1850.00', days: '3' } });
+    // #when
+    await pay('2026-12-16');
+    // #then
+    const { deadlines } = await call('get_lease', { leaseId, today: TODAY });
+    expect(deadlines).toMatchObject([{ kind: 'notice', due: '2026-12-28' }]);
+  });
+
+  it('counts for rent from before the renewal, too', async () => {
+    // #given
+    const { call, leaseId } = await setUp({ endsOn: '2026-11-30', countFrom: '2026-11-01' });
+    const { id: newer } = await call('renew_lease', {
+      leaseId,
+      startsOn: '2026-12-01',
+      endsOn: '2027-11-30',
+    });
+    // #when
+    const answers = { owed: '1850.00', days: '3' };
+    const given = { kind: 'pay_or_vacate', givenOn: '2026-12-21', how: 'hand', answers };
+    await call('record_payment', { leaseId: newer, paidOn: '2026-12-01', amount: '1850.00' });
+    await call('record_notice', { leaseId: newer, ...given });
+    // #then
+    const { deadlines, notices } = await call('get_lease', { leaseId: newer, today: TODAY });
+    expect([deadlines.map(({ kind }: { kind: string }) => kind), notices[0].isOver]).toEqual([
+      ['notice'],
+      false,
+    ]);
+  });
+
+  it('counts anew when the owner fixes the day, if the paper left it open', async () => {
+    // #given
+    const { call, leaseId, give } = await setUp();
+    const answers = { owed: '1850.00', days: '3' };
+    const lastDay = async (receivedOn: string) => {
+      const { id: noticeId } = await give({ givenOn: '2026-12-01', answers: { ...answers, receivedOn } });
+      await call('update_notice', { noticeId, givenOn: '2026-12-08' });
+      const { notices } = await call('get_lease', { leaseId, today: TODAY });
+      return notices.find(({ id }: { id: string }) => id === noticeId).leaveBy;
+    };
+    // #then
+    expect([await lastDay(''), await lastDay('2026-12-01')]).toEqual(['2026-12-11', '2026-12-04']);
+  });
+
+  it('can be fixed in all of it when ypuf didn’t write it, and else only in how they got it', async () => {
+    // #given
+    const { call, leaseId, give } = await setUp();
+    const { id: theirs } = await give({ kind: 'other', title: 'Leter', leaveBy: '2026-12-02' });
+    const { id: ours } = await give({ answers: { owed: '1850.00', days: '3' } });
+    // #when
+    await call('update_notice', { noticeId: theirs, title: 'Letter', leaveBy: '2026-12-20' });
+    const refused = await errorCode(call('update_notice', { noticeId: ours, leaveBy: '2026-12-31' }));
+    // #then
+    const { notices } = await call('get_lease', { leaseId, today: TODAY });
+    expect(refused).toBe('invalid_input');
+    expect(notices.find(({ id }: { id: string }) => id === theirs)).toMatchObject({
+      title: 'Letter',
+      leaveBy: '2026-12-20',
+    });
+  });
+
+  it('isn’t kept with a blank where ypuf couldn’t read the answer', async () => {
+    const { give } = await setUp();
+    const attempt = give({ answers: { owed: '1850 dollars', days: '3' } });
+    expect(await errorMessage(attempt)).toMatch(/can’t read “1850 dollars”/);
+  });
+
   it('can be noted by an AI, and only deleted with a yes', async () => {
     const { sam, leaseId } = await setUp();
     const claude = asAgent(sam);
@@ -248,6 +318,31 @@ describe('the records for a judge', () => {
     const [older, newest] = [await proofOf('rent', leaseId), await proofOf('rent', newer)];
     // #then
     expect(older.proof).toEqual(newest.proof);
+  });
+
+  it('end with the day they left, also when a renewal was signed that never started', async () => {
+    // #given
+    const { call, leaseId, pay, proofOf } = await setUp({ endsOn: '2026-12-31', countFrom: '2026-10-01' });
+    const { id: newer } = await call('renew_lease', {
+      leaseId,
+      startsOn: '2027-01-01',
+      endsOn: '2027-12-31',
+    });
+    await pay('2026-10-01');
+    // #when
+    await call('end_lease', { leaseId: newer, movedOutOn: '2026-11-15' });
+    // #then
+    const { balance } = await call('get_lease', { leaseId, today: TODAY });
+    expect([(await proofOf('rent', newer)).proof.history.unpaidCents, balance]).toEqual([185_000, '1850.00']);
+  });
+
+  it('have the photo of a paper lease, whoever added it, and not the ones of a notice', async () => {
+    // #given
+    const { add, give, proofOf } = await setUp();
+    const lease = await add('photo', 'Lease page 1.jpg');
+    await give({ fileIds: [await add('photo', 'At the door.jpg')] });
+    // #then
+    expect((await proofOf()).proof.files).toMatchObject([{ id: lease, kind: 'photo' }]);
   });
 
   it('keep fees apart from the rent', async () => {
@@ -345,7 +440,7 @@ describe('what is missing', () => {
     // #when
     await pay('2026-10-10');
     // #then
-    expect(await gapsOf()).toMatch(/before the rent that’s open now was due/);
+    expect(await gapsOf()).toMatch(/No notice is about the rent that’s open now/);
   });
 
   it('says that a notice they paid after doesn’t count for a broken lease either', async () => {
@@ -355,7 +450,35 @@ describe('what is missing', () => {
     // #when
     await pay('2026-10-10', '5550.00');
     // #then
-    expect(await gapsOf('leaving')).toMatch(/that one is over/);
+    expect(await gapsOf('leaving')).toMatch(/The last notice is over/);
+  });
+
+  it('says that a notice from before a renewal is over', async () => {
+    // #given
+    const { sam, leaseId, give, gapsOf } = await setUp({ endsOn: '2026-12-31' });
+    await give({ kind: 'vacate' });
+    // #when
+    const later = asPerson(sam, { now: new Date(NOW.getTime() + 60_000) });
+    await later('renew_lease', { leaseId, startsOn: '2027-01-01', endsOn: '2027-12-31' });
+    // #then
+    expect(await gapsOf('leaving')).toMatch(/The last notice is over/);
+  });
+
+  it('says on which lease to fix it', async () => {
+    // #given
+    const { sam, call, leaseId, proofOf } = await setUp({ endsOn: '2026-11-30' });
+    const { id: newer } = await call('renew_lease', {
+      leaseId,
+      startsOn: '2027-01-01',
+      endsOn: '2027-12-31',
+    });
+    const later = asPerson(sam, { now: new Date(NOW.getTime() + 60_000) });
+    await later('record_notice', { leaseId, kind: 'vacate', givenOn: '2026-12-15', how: 'hand' });
+    // #when
+    const { gaps } = await proofOf('leaving', newer);
+    // #then
+    const photo = gaps.find(({ text }) => text.includes('no photo of the notice'));
+    expect(photo?.leaseId).toBe(leaseId);
   });
 
   it('says when nobody knows how many days the notice gives', async () => {

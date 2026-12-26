@@ -37,12 +37,16 @@ export async function forEachOf<Item>(
   throw failure.reason;
 }
 
-/** One that fails doesn't stop the others. Afterwards it says how many didn't arrive, and why. */
+/**
+ * One that fails doesn't stop the others. `keep` gets what was made of the ones that arrived. Afterwards it says how
+ * many didn't, and why.
+ */
 export async function sendAll<Result>(
   files: readonly File[],
   send: (file: File) => Promise<Result>,
   tell: (done: number) => void = () => {},
-): Promise<Result[]> {
+  keep: (arrived: Result[]) => Promise<unknown> = async () => {},
+): Promise<void> {
   let done = 0;
   const outcomes = await aFewAtATime(files, async (file) => {
     try {
@@ -52,6 +56,8 @@ export async function sendAll<Result>(
       tell(done);
     }
   });
+  const arrived = outcomes.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
+  if (arrived.length > 0) await keep(arrived);
   const failures = outcomes.flatMap((one) => (one.status === 'rejected' ? [asApiError(one.reason)] : []));
   const [first] = failures;
   if (first && files.length === 1) throw first;
@@ -59,5 +65,4 @@ export async function sendAll<Result>(
     const words = t`${failures.length} of ${files.length} files didn’t arrive. ${first.message}`;
     throw new ApiError(first.code, words);
   }
-  return outcomes.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []));
 }

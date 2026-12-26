@@ -55,9 +55,11 @@ export function NoticeForm({
   ...start
 }: NoticeFormProps) {
   const before = what && 'notice' in what ? what.notice : null;
+  // ypuf only has what the owner typed about it, so all of that can be fixed.
+  const isFromElsewhere = before?.paper === null;
   const [kind, setKind] = useState<NoticeKind>('pay_or_vacate');
-  const [title, setTitle] = useState('');
-  const [leaveBy, setLeaveBy] = useState('');
+  const [title, setTitle] = useState(before?.title ?? '');
+  const [leaveBy, setLeaveBy] = useState(before?.leaveBy ?? '');
   const [givenOn, setGivenOn] = useState(before?.givenOn ?? start.givenOn);
   const [givenAt, setGivenAt] = useState(before?.givenAt ?? '');
   const [how, setHow] = useState<NoticeWay>(before?.how ?? 'hand');
@@ -77,7 +79,8 @@ export function NoticeForm({
       givenBy: givenBy.trim() || null,
       fileIds: files.map(({ id }) => id),
     };
-    if (before) await op('update_notice', { noticeId: before.id, ...given });
+    const own = isFromElsewhere && { title: title.trim(), leaveBy: leaveBy || null };
+    if (before) await op('update_notice', { noticeId: before.id, ...own, ...given });
     else if (what && 'answers' in what) await op('record_notice', { leaseId, ...what, ...given });
     else {
       const name = kind === 'other' && { title: title.trim() };
@@ -92,42 +95,42 @@ export function NoticeForm({
   return (
     <form className="inline-form" onSubmit={submit}>
       {what === null && (
-        <>
-          <Field label={t`What it says`}>
-            {(ids) => (
-              <select {...ids} value={kind} onChange={(event) => setKind(event.target.value as NoticeKind)}>
-                {NOTICE_KINDS.map((id) => (
-                  <option key={id} value={id}>
-                    {KINDS[id]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          {kind === 'other' && (
-            <Field label={t`What the paper is called`}>
-              {(ids) => (
-                <input
-                  {...ids}
-                  required
-                  maxLength={120}
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                />
-              )}
-            </Field>
+        <Field label={t`What it says`}>
+          {(ids) => (
+            <select {...ids} value={kind} onChange={(event) => setKind(event.target.value as NoticeKind)}>
+              {NOTICE_KINDS.map((id) => (
+                <option key={id} value={id}>
+                  {KINDS[id]}
+                </option>
+              ))}
+            </select>
           )}
-          <Field label={t`The last day it gives them`}>
-            {(ids) => (
-              <input
-                {...ids}
-                type="date"
-                value={leaveBy}
-                onChange={(event) => setLeaveBy(event.target.value)}
-              />
-            )}
-          </Field>
-        </>
+        </Field>
+      )}
+      {(isFromElsewhere || (what === null && kind === 'other')) && (
+        <Field label={t`What the paper is called`}>
+          {(ids) => (
+            <input
+              {...ids}
+              required
+              maxLength={120}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
+      {(isFromElsewhere || what === null) && (
+        <Field label={t`The last day it gives them`}>
+          {(ids) => (
+            <input
+              {...ids}
+              type="date"
+              value={leaveBy}
+              onChange={(event) => setLeaveBy(event.target.value)}
+            />
+          )}
+        </Field>
       )}
       <Field
         label={t`The day they got it`}

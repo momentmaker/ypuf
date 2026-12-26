@@ -53,6 +53,8 @@ export interface Notice {
   givenBy: string | null;
   /** Photos and scans of it. */
   files: Pick<FileRecord, 'id' | 'name' | 'contentType'>[];
+  /** They paid the rent that it was about, or the owner renewed the lease after it. */
+  isOver: boolean;
 }
 
 /** A notice to pay is over once they paid the rent that was open then, also when more rent is open by now. */

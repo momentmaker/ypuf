@@ -73,6 +73,21 @@ describe('sending many files', () => {
     expect([arrived, outcome]).toEqual([['a', 'd'], '2 of 4 files didn’t arrive. There is no room left.']);
   });
 
+  it('hands on the ones that arrived, also when another didn’t', async () => {
+    // #given
+    const kept: string[][] = [];
+    const send = async ({ name }: File) => {
+      if (name === 'b') throw full;
+      return name;
+    };
+    // #when
+    await sendAll(['a', 'b', 'c'].map(file), send, undefined, async (names) => kept.push(names)).catch(
+      () => {},
+    );
+    // #then
+    expect(kept).toEqual([['a', 'c']]);
+  });
+
   it('says why when it was the only one', async () => {
     const outcome = sendAll([file('a')], () => Promise.reject(full));
     await expect(outcome).rejects.toBe(full);

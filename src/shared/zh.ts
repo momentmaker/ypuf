@@ -3600,8 +3600,8 @@ export const zh: Dictionary = {
       '这里没有租约。请把签好字的租约加到租约页面。',
     'No notice is noted. The court asks when and how they got it.':
       '还没有记录通知。法院会问他们是什么时候、怎么收到的。',
-    'They got the last notice before the rent that’s open now was due. That calls for a new one.':
-      '上一份通知送达时，现在欠的这笔房租还没到期。这次需要一份新的通知。',
+    'No notice is about the rent that’s open now. That calls for a new one.':
+      '没有哪份通知是关于现在欠的这笔房租的。这次需要一份新的通知。',
     'Their time isn’t over yet. The first day to file is {0}.': '期限还没到。最早可以起诉的日子是 {0}。',
     'There’s no photo of the notice. Add one of the signed paper, and one of how they got it.':
       '没有通知的照片。请加一张签好字的通知，和一张送达时的照片。',
@@ -3623,8 +3623,8 @@ export const zh: Dictionary = {
       'ypuf 会一字不差地保存下面这份通知：期限到 {0}。如果他们手里那份写的不一样，请先在这里改好。',
     'Nobody is on record as the owner, so the PDF says that {0} is the landlord. If that’s wrong, add the owner first.':
       '没有登记业主，所以 PDF 上的房东写的是 {0}。如果不对，请先添加业主。',
-    'They paid after the last notice, so that one is over. This calls for a new one.':
-      '上一份通知之后他们已经付清，那份通知就作废了。这次需要一份新的通知。',
+    'The last notice is over, because they paid or you renewed the lease after it. This calls for a new one.':
+      '上一份通知已经作废，因为之后他们付清了，或者你续了租约。这次需要一份新的通知。',
     'ypuf doesn’t know how many days the notice gives them. Look at the paper before you file.':
       'ypuf 不知道通知给了他们几天。起诉之前请看一下那份通知。',
   },
@@ -4589,8 +4589,8 @@ export const zh: Dictionary = {
       '这里没有租约。请把签好字的租约加到租约页面。',
     'No notice is noted. The court asks when and how they got it.':
       '还没有记录通知。法院会问他们是什么时候、怎么收到的。',
-    'They got the last notice before the rent that’s open now was due. That calls for a new one.':
-      '上一份通知送达时，现在欠的这笔房租还没到期。这次需要一份新的通知。',
+    'No notice is about the rent that’s open now. That calls for a new one.':
+      '没有哪份通知是关于现在欠的这笔房租的。这次需要一份新的通知。',
     'Their time isn’t over yet. The first day to file is {0}.': '期限还没到。最早可以起诉的日子是 {0}。',
     'There’s no photo of the notice. Add one of the signed paper, and one of how they got it.':
       '没有通知的照片。请加一张签好字的通知，和一张送达时的照片。',
@@ -4611,9 +4611,12 @@ export const zh: Dictionary = {
       '请按通知上写的内容填写，包括 ypuf 自动填好的部分。缺少：{0}。',
     'Nobody is on record as the owner, so the PDF says that {0} is the landlord. If that’s wrong, add the owner first.':
       '没有登记业主，所以 PDF 上的房东写的是 {0}。如果不对，请先添加业主。',
-    'They paid after the last notice, so that one is over. This calls for a new one.':
-      '上一份通知之后他们已经付清，那份通知就作废了。这次需要一份新的通知。',
+    'The last notice is over, because they paid or you renewed the lease after it. This calls for a new one.':
+      '上一份通知已经作废，因为之后他们付清了，或者你续了租约。这次需要一份新的通知。',
     'ypuf doesn’t know how many days the notice gives them. Look at the paper before you file.':
       'ypuf 不知道通知给了他们几天。起诉之前请看一下那份通知。',
+    'What ypuf wrote stays the way they got it.': 'ypuf 写的内容会保持他们收到时的样子。',
+    'ypuf can’t read “{0}” under {1}, so it isn’t on the paper.':
+      'ypuf 看不懂“{1*}”里填的“{0}”，所以没有写到文件上。',
   },
 };

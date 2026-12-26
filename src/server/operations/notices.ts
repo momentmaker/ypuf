@@ -3,12 +3,11 @@ import {
   isWrittenNotice,
   NOTICE_KINDS,
   NOTICE_WAYS,
-  type Notice,
   type NoticeKind,
   noticeProblems,
   type WrittenNotice,
 } from '../../shared/notices.ts';
-import { answersFor, writePaper } from '../../shared/papers/index.ts';
+import { answersFor, unreadIn, writePaper } from '../../shared/papers/index.ts';
 import type { Answers, Paper } from '../../shared/papers/paper.ts';
 import { lastDayOfNotice } from '../../shared/papers/texas-days.ts';
 import { isInTexas } from '../../shared/proof.ts';
@@ -17,19 +16,19 @@ import { AppError, notFound } from '../errors.ts';
 import { clusterChange } from '../operation.ts';
 import { date, id, line } from './fields.ts';
 import { findLease, leaseClusterOf, tenantNames, tenantsOf } from './leases.ts';
-import { type NoticeRow, presentNotice, SELECT_NOTICE } from './notice-rows.ts';
+import { type NoticeRow, SELECT_NOTICE } from './notice-rows.ts';
 import { answers, factsAbout, requireAgreement } from './papers.ts';
 import { assignments, clusterOf, insertValues, withoutUndefined } from './sql.ts';
 
 const MOST_FILES = 20;
 
-async function findNotice(ctx: ClusterContext, noticeId: string): Promise<Notice> {
+async function findNotice(ctx: ClusterContext, noticeId: string): Promise<NoticeRow> {
   const row = await ctx.db
     .prepare(`${SELECT_NOTICE} WHERE n.id = ? AND n.cluster_id = ?`)
     .bind(noticeId, ctx.clusterId)
     .first<NoticeRow>();
   if (!row) throw notFound('notice');
-  return presentNotice(row);
+  return row;
 }
 
 /** Null when it's gone. */
@@ -87,6 +86,13 @@ async function requireFiles(ctx: ClusterContext, leaseId: string, fileIds: strin
 /** What nobody may guess afterwards, because a judge compares it with the paper itself. */
 const HAS_TO_SAY: Record<WrittenNotice, string[]> = { pay_or_vacate: ['owed', 'days'], vacate: ['days'] };
 
+interface Written {
+  paper: Paper;
+  leaveBy: string | null;
+  /** When the paper leaves open from which day its days count. */
+  openDays: number | null;
+}
+
 /** The paper as they got it, with the answers that the owner filled in. */
 async function written(
   ctx: ClusterContext,
@@ -96,7 +102,7 @@ async function written(
     typed,
     givenOn,
   }: { leaseId: string; kind: WrittenNotice; typed: Answers; givenOn: string },
-): Promise<{ paper: Paper; leaveBy: string | null }> {
+): Promise<Written> {
   await requireAgreement(ctx);
   const missing = HAS_TO_SAY[kind].filter((question) => typed[question] === undefined);
   if (missing.length > 0) {
@@ -106,21 +112,24 @@ async function written(
     );
   }
   const facts = await factsAbout(ctx, kind, { leaseId }, givenOn);
+  const [unread] = unreadIn(kind, facts, typed);
+  if (unread) throw new AppError('invalid_input', unread);
   const { receivedOn, days } = answersFor(kind, facts, typed);
+  const count = days ? Number(days) : null;
   return {
     paper: writePaper(kind, facts, typed),
-    // They may have left the day open, to write it on the paper by hand.
-    leaveBy: days ? lastDayOfNotice(receivedOn || givenOn, Number(days)) : null,
+    leaveBy: count === null ? null : lastDayOfNotice(receivedOn || givenOn, count),
+    openDays: receivedOn ? null : count,
   };
 }
 
 /** Photos that are in the trash, or somewhere else for now. They stay on the notice for when they come back. */
-async function hiddenFiles(ctx: ClusterContext, { id: noticeId, files }: Notice): Promise<string[]> {
+async function hiddenFiles(ctx: ClusterContext, { id: noticeId, filesJson }: NoticeRow): Promise<string[]> {
   const all = await ctx.db
     .prepare('SELECT files_json FROM notices WHERE id = ? AND cluster_id = ?')
     .bind(noticeId, ctx.clusterId)
     .first<string>('files_json');
-  const shown = files.map((file) => file.id);
+  const shown = (JSON.parse(filesJson) as { id: string }[]).map((file) => file.id);
   return (JSON.parse(all ?? '[]') as string[]).filter((fileId) => !shown.includes(fileId));
 }
 
@@ -161,6 +170,7 @@ export const noticeOperations = [
         title: own?.paper.title ?? title ?? TITLES[kind],
         paper_json: own && JSON.stringify(own.paper),
         leave_by: last,
+        open_days: own?.openDays ?? null,
         given_on: given.givenOn,
         given_at: given.givenAt ?? null,
         how: given.how,
@@ -193,9 +203,11 @@ export const noticeOperations = [
   clusterChange({
     name: 'update_notice',
     description:
-      'Fix how or when they got a notice. This changes its photos, too. Send only the fields to change. The words of a notice stay as they were.',
+      'Fix how or when they got a notice. This changes its photos, too. Send only the fields to change. The words of a notice that ypuf wrote stay as they were.',
     input: z.strictObject({
       noticeId: id,
+      title: line(120).optional().describe('Only for one that ypuf didn’t write'),
+      leaveBy: leaveBy.describe('The last day that it gives them. Only for one that ypuf didn’t write'),
       ...howItWasGiven,
       givenOn: howItWasGiven.givenOn.optional(),
       how: howItWasGiven.how.optional(),
@@ -205,8 +217,15 @@ export const noticeOperations = [
     access: 'write',
     async change(ctx, { noticeId, fileIds, ...fields }) {
       const before = await findNotice(ctx, noticeId);
+      const { paperJson, openDays } = before;
+      if (paperJson !== null && (fields.title !== undefined || fields.leaveBy !== undefined)) {
+        throw new AppError('invalid_input', 'What ypuf wrote stays the way they got it.');
+      }
       await requireFiles(ctx, before.leaseId, fileIds);
+      const countsFrom = openDays !== null && fields.givenOn;
       const changed = withoutUndefined({
+        title: fields.title,
+        leave_by: countsFrom ? lastDayOfNotice(countsFrom, openDays) : fields.leaveBy,
         given_on: fields.givenOn,
         given_at: fields.givenAt,
         how: fields.how,

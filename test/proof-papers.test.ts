@@ -46,6 +46,7 @@ const NOTICE: Notice = {
   details: 'On the kitchen table',
   givenBy: 'Sam Fox',
   files: [{ id: 'p1', name: 'Table.jpg', contentType: 'image/jpeg' }],
+  isOver: false,
 };
 const MESSAGE = {
   subject: 'Rent for December',
@@ -70,7 +71,7 @@ const proof = (fields: Partial<Proof> = {}): Proof => ({
     { name: 'Dana Ruiz', email: null, phone: null },
     { name: 'Lee Park', email: null, phone: null },
   ],
-  leases: [{ startsOn: '2026-09-01', endsOn: '2027-08-31', rent: '1850.00' }],
+  leases: [{ id: 'l1', startsOn: '2026-09-01', endsOn: '2027-08-31', rent: '1850.00' }],
   movedOutOn: null,
   today: TODAY,
   history: rentHistory(
@@ -100,7 +101,15 @@ const linesOf = ({ blocks }: PdfPaper): string[] =>
     return 'text' in block ? [block.text] : [block.kind];
   });
 const file = (id: string, name: string, contentType = 'application/pdf') =>
-  ({ id, name, contentType, sizeBytes: 1, createdAt: '2026-09-01', signed: null }) as Proof['files'][number];
+  ({
+    id,
+    name,
+    kind: 'document',
+    contentType,
+    sizeBytes: 1,
+    createdAt: '2026-09-01',
+    signed: null,
+  }) as Proof['files'][number];
 
 describe('the first page', () => {
   const cover = (about: 'rent' | 'leaving' | 'deposit', fields: Partial<Proof> = {}) =>
@@ -153,8 +162,8 @@ describe('the first page', () => {
 
   it('has the rent and the last day of now, and not of a renewal that starts later', () => {
     const leases = [
-      { startsOn: '2026-01-01', endsOn: '2026-12-31', rent: '1850.00' },
-      { startsOn: '2027-01-01', endsOn: '2027-12-31', rent: '1950.00' },
+      { id: 'l0', startsOn: '2026-01-01', endsOn: '2026-12-31', rent: '1850.00' },
+      { id: 'l1', startsOn: '2027-01-01', endsOn: '2027-12-31', rent: '1950.00' },
     ];
     expect(cover('leaving', { leases })).toEqual(
       expect.arrayContaining(['It ends on: December 31, 2026', 'Rent a month: $1,850.00']),

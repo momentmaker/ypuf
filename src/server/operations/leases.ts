@@ -6,7 +6,6 @@ import type { PageNeed, ReadyReminder } from '../../shared/home.ts';
 import { REMINDER_SUBJECT, rentReminder } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import { type MoveInFacts, type MoveInTicks, moveInSteps } from '../../shared/move-in.ts';
-import { isSettled, type NoticeKind } from '../../shared/notices.ts';
 import type {
   ConditionNote,
   FileRecord,
@@ -39,7 +38,7 @@ import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { date, id, line, paragraph, positivePrice, price } from './fields.ts';
 import { MINE, type NeedSource } from './needs.ts';
-import { type NoticeRow, presentNotice, SELECT_NOTICE } from './notice-rows.ts';
+import { isNoticeOver, type NoticeRow, presentNotice, SELECT_NOTICE, WAS_RENEWED } from './notice-rows.ts';
 import {
   alongWith,
   assignments,
@@ -122,12 +121,22 @@ export interface LeaseRow {
   moveInJson: string;
   yearBuilt: number | null;
   notes: string | null;
-  /** The last one that says when their time is over. None once the owner renewed the lease after it. */
-  noticeJson: string | null;
+  /** The day they left, noted on the lease that renews this one, which may not have started by then. */
+  renewalLeftOn: string | null;
+  noticesJson: string;
+  /** The books of all leases with these tenants. Null without any notice, which is what needs them. */
+  tenancyJson: string | null;
   createdAt: string;
   updatedAt: string;
   entriesJson: string;
 }
+
+/** Names a table `tenancy` with a lease, what it renews, and what renews it. Ends by itself, because UNION skips repeats. */
+export const TENANCY_OF = (leaseId: string): string => `tenancy (id) AS (
+  SELECT ${leaseId}
+  UNION
+  SELECT other.id FROM tenancy JOIN leases this ON this.id = tenancy.id
+  JOIN leases other ON other.id = this.renews_id OR other.renews_id = this.id)`;
 
 /** With every payment and charge, because what a tenant owes follows from all of them. */
 export const SELECT_LEASE = `
@@ -136,13 +145,23 @@ export const SELECT_LEASE = `
          l.tenants_json AS tenantsJson, l.starts_on AS startsOn, l.ends_on AS endsOn, l.rent_cents AS rentCents,
          l.due_day AS dueDay, l.count_from AS countFrom, l.grace_days AS graceDays, l.deposit_cents AS depositCents,
          l.renews_id AS renewsId, (SELECT id FROM leases WHERE renews_id = l.id) AS renewedById,
+         (SELECT moved_out_on FROM leases WHERE renews_id = l.id) AS renewalLeftOn,
          l.rekeyed_on AS rekeyedOn, l.moved_out_on AS movedOutOn, l.forwarding_address AS forwardingAddress,
          l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson,
          l.move_in_json AS moveInJson, p.year_built AS yearBuilt, l.notes,
-         (SELECT json_object('kind', n.kind, 'givenOn', n.given_on, 'leaveBy', n.leave_by) FROM notices n
-          WHERE n.lease_id = l.id AND n.leave_by IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM leases WHERE renews_id = l.id AND created_at >= n.created_at)
-          ORDER BY n.given_on DESC, n.rowid DESC LIMIT 1) AS noticeJson,
+         (SELECT json_group_array(json_object('kind', kind, 'givenOn', given_on, 'leaveBy', leave_by, 'wasRenewed', wasRenewed))
+          FROM (SELECT n.*, ${WAS_RENEWED} AS wasRenewed FROM notices n WHERE n.lease_id = l.id
+                ORDER BY n.given_on DESC, n.rowid DESC)) AS noticesJson,
+         CASE WHEN EXISTS (SELECT 1 FROM notices WHERE lease_id = l.id) THEN (
+           WITH RECURSIVE ${TENANCY_OF('l.id')}
+           SELECT json_group_array(json_object(
+             'rentCents', one.rent_cents, 'dueDay', one.due_day, 'countFrom', one.count_from, 'graceDays', one.grace_days,
+             'endsOn', one.ends_on, 'movedOutOn', one.moved_out_on,
+             'renewedById', (SELECT id FROM leases WHERE renews_id = one.id),
+             'renewalLeftOn', (SELECT moved_out_on FROM leases WHERE renews_id = one.id),
+             'entries', (SELECT json_group_array(json_object('kind', kind, 'on', happened_on, 'cents', amount_cents))
+                         FROM rent_entries WHERE lease_id = one.id)))
+           FROM tenancy JOIN leases one ON one.id = tenancy.id) END AS tenancyJson,
          l.created_at AS createdAt, l.updated_at AS updatedAt,
          (SELECT json_group_array(json_object('kind', kind, 'on', happened_on, 'cents', amount_cents))
           FROM rent_entries WHERE lease_id = l.id) AS entriesJson
@@ -205,26 +224,52 @@ export function placeOf({ street, nickname, unit }: Pick<LeaseRow, 'street' | 'n
   return unit === null ? name : `${name}, ${unitWords(unit)}`;
 }
 
-export function termsOf(row: LeaseRow): RentTerms {
-  const { rentCents, dueDay, countFrom, graceDays, movedOutOn, renewedById, endsOn } = row;
-  return {
-    rentCents,
-    dueDay,
-    countFrom,
-    graceDays,
-    lastDay: movedOutOn ?? (renewedById === null ? null : endsOn),
-  };
+type TermsRow = Pick<
+  LeaseRow,
+  | 'rentCents'
+  | 'dueDay'
+  | 'countFrom'
+  | 'graceDays'
+  | 'movedOutOn'
+  | 'renewedById'
+  | 'renewalLeftOn'
+  | 'endsOn'
+>;
+
+function lastDayOf({ movedOutOn, renewedById, renewalLeftOn, endsOn }: TermsRow): string | null {
+  if (movedOutOn !== null || renewedById === null) return movedOutOn;
+  const ends = [endsOn, renewalLeftOn].filter((day) => day !== null);
+  return ends.toSorted()[0] ?? null;
+}
+
+export function termsOf(row: TermsRow): RentTerms {
+  const { rentCents, dueDay, countFrom, graceDays } = row;
+  return { rentCents, dueDay, countFrom, graceDays, lastDay: lastDayOf(row) };
 }
 
 export const standing = (row: LeaseRow, day: string): Standing =>
   standingOf(termsOf(row), JSON.parse(row.entriesJson) as LedgerEntry[], day);
 
+/** The oldest rent that is open over all leases with these tenants. Only known for one with a notice. */
+function unpaidSinceIn({ tenancyJson }: LeaseRow, day: string): string | null {
+  const leases = JSON.parse(tenancyJson ?? '[]') as (TermsRow & { entries: LedgerEntry[] })[];
+  const books = leases.map(({ entries, ...terms }) => ({
+    terms: termsOf(terms),
+    entries: entries.map((entry) => ({ ...entry, note: null })),
+  }));
+  return rentHistory(books, day).unpaidSince;
+}
+
+/** The newest one that still counts and says when their time is over. */
 function noticeOf(row: LeaseRow, day: string): { leaveBy: string } | null {
-  if (row.noticeJson === null) return null;
-  const notice = JSON.parse(row.noticeJson) as { kind: NoticeKind; givenOn: string; leaveBy: string };
-  const entries = (JSON.parse(row.entriesJson) as LedgerEntry[]).map((entry) => ({ ...entry, note: null }));
-  const { unpaidSince } = rentHistory([{ terms: termsOf(row), entries }], day);
-  return isSettled(notice, unpaidSince) ? null : notice;
+  const notices = JSON.parse(row.noticesJson) as Pick<
+    NoticeRow,
+    'kind' | 'givenOn' | 'leaveBy' | 'wasRenewed'
+  >[];
+  const unpaidSince = unpaidSinceIn(row, day);
+  const { leaveBy = null } =
+    notices.find((notice) => notice.leaveBy !== null && !isNoticeOver(notice, unpaidSince)) ?? {};
+  return leaveBy === null ? null : { leaveBy };
 }
 
 function deadlinesFor(row: LeaseRow, day: string): Deadline[] {
@@ -299,7 +344,9 @@ function present(row: LeaseRow, day: string): Lease {
     deductionsJson,
     moveInJson: _moveIn,
     yearBuilt: _yearBuilt,
-    noticeJson: _notice,
+    renewalLeftOn: _renewalLeftOn,
+    noticesJson: _notices,
+    tenancyJson: _tenancy,
     entriesJson: _entries,
     ...rest
   } = row;
@@ -559,7 +606,9 @@ export const leaseOperations = [
           note: kind === 'rent' ? null : (booked.find((e) => e.kind === kind && e.on === on)?.note ?? null),
         })),
         entries: booked.map(({ cents, ...entry }): RentEntry => ({ ...entry, amount: fromCents(cents) })),
-        notices: ((notices?.results ?? []) as NoticeRow[]).map(presentNotice),
+        notices: ((notices?.results ?? []) as NoticeRow[]).map((notice) =>
+          presentNotice(notice, unpaidSinceIn(row, day)),
+        ),
         messages: ((messages?.results ?? []) as MessageRow[]).map(presentMessage),
         condition: {
           notes: (notes?.results ?? []) as ConditionNote[],

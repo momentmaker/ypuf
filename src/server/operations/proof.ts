@@ -30,29 +30,20 @@ import {
   presentMessage,
   SELECT_LEASE,
   SELECT_MESSAGE,
+  TENANCY_OF,
   tenantsOf,
   termsOf,
 } from './leases.ts';
 import { type NoticeRow, presentNotice, SELECT_NOTICE } from './notice-rows.ts';
 import { factsAbout } from './papers.ts';
 
-const MOST_RENEWALS = 50;
-
 /** Every lease with these tenants, oldest first. A judge wants to see the whole time that they lived there. */
 async function tenancyOf(ctx: ClusterContext, leaseId: string): Promise<LeaseRow[]> {
   const { results } = await ctx.db
     .prepare(
-      `WITH RECURSIVE later (id, step) AS (
-         SELECT ?1, 0
-         UNION ALL
-         SELECT l.id, step + 1 FROM later JOIN leases l ON l.renews_id = later.id WHERE step < ${MOST_RENEWALS}),
-       tenancy (id, step) AS (
-         SELECT id, 0 FROM (SELECT id FROM later ORDER BY step DESC LIMIT 1)
-         UNION ALL
-         SELECT l.renews_id, step + 1 FROM tenancy JOIN leases l ON l.id = tenancy.id
-         WHERE l.renews_id IS NOT NULL AND step < ${MOST_RENEWALS})
+      `WITH RECURSIVE ${TENANCY_OF('?1')}
        SELECT lease.* FROM tenancy JOIN (${SELECT_LEASE} WHERE l.cluster_id = ?2) lease ON lease.id = tenancy.id
-       ORDER BY step DESC`,
+       ORDER BY lease.startsOn`,
     )
     .bind(leaseId, ctx.clusterId)
     .all<LeaseRow>();
@@ -123,10 +114,10 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
       .bind(ids),
     ctx.db
       .prepare(
-        `SELECT f.id, f.name, f.content_type AS contentType, f.size_bytes AS sizeBytes, f.created_at AS createdAt,
+        `SELECT f.id, f.name, f.kind, f.content_type AS contentType, f.size_bytes AS sizeBytes, f.created_at AS createdAt,
                 (SELECT paper FROM signings WHERE file_id = f.id AND status = 'done') AS signed
          FROM files f
-         WHERE f.${inTenancy} AND f.room IS NULL AND f.kind = 'document'
+         WHERE f.${inTenancy} AND f.room IS NULL AND f.kind IN ('document', 'photo')
            AND NOT EXISTS (SELECT 1 FROM signings WHERE sent_file_id = f.id)
            AND NOT EXISTS (SELECT 1 FROM notices n JOIN json_each(n.files_json) one ON one.value = f.id
                            WHERE n.${inTenancy})
@@ -144,6 +135,13 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
       .bind(lease.propertyId, lease.unitId, first.startsOn, lease.movedOutOn),
   ]);
   const booked = (entries?.results ?? []) as EntryRow[];
+  const history = rentHistory(
+    tenancy.map((one) => ({
+      terms: termsOf(one),
+      entries: booked.filter((entry) => entry.leaseId === one.id),
+    })),
+    today,
+  );
   return {
     leaseId: lease.id,
     clusterId: ctx.clusterId,
@@ -154,24 +152,21 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
     landlords,
     hasOwners: owners.length > 0,
     tenants: tenantsOf(lease),
-    leases: tenancy.map(({ startsOn, endsOn, rentCents }) => ({
+    leases: tenancy.map(({ id: ownId, startsOn, endsOn, rentCents }) => ({
+      id: ownId,
       startsOn,
       endsOn,
       rent: fromCents(rentCents),
     })),
     movedOutOn: lease.movedOutOn,
     today,
-    history: rentHistory(
-      tenancy.map((one) => ({
-        terms: termsOf(one),
-        entries: booked.filter((entry) => entry.leaseId === one.id),
-      })),
-      today,
-    ),
+    history,
     charges: booked.flatMap(({ kind, on, cents, note }) =>
       kind === 'late_fee' || kind === 'charge' ? [{ on, what: kind, amount: fromCents(cents), note }] : [],
     ),
-    notices: ((notices?.results ?? []) as NoticeRow[]).map(presentNotice),
+    notices: ((notices?.results ?? []) as NoticeRow[]).map((notice) =>
+      presentNotice(notice, history.unpaidSince),
+    ),
     messages: ((messages?.results ?? []) as MessageRow[]).map(presentMessage),
     rooms: roomsOf((notes?.results ?? []) as ConditionNote[], (photos?.results ?? []) as PhotoRow[]),
     deposit:

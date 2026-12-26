@@ -329,6 +329,7 @@ export const TABLES: Record<TableName, Table> = {
       title: oneLine,
       paper_json: maybe(json(paper)),
       leave_by: maybeDay,
+      open_days: maybeWhole,
       given_on: day,
       given_at: maybeText,
       how: z.enum(NOTICE_WAYS),

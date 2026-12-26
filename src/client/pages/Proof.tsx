@@ -97,7 +97,7 @@ interface PartProps {
 }
 
 /** Where on the website each part is filled in. */
-const placeOfPart = (part: ProofGap['part'], { leaseId, propertyId }: Proof): string =>
+const placeOfPart = ({ part, leaseId }: ProofGap, { propertyId }: Proof): string =>
   ({
     owners: `/properties/${propertyId}/edit`,
     lease: `/leases/${leaseId}#papers`,
@@ -117,10 +117,10 @@ function Gaps({ proof, about }: PartProps) {
         <p>{t`Nothing is missing, as far as ypuf can tell.`}</p>
       ) : (
         <ul className="rows">
-          {gaps.map(({ part, text }) => (
-            <li key={text} className="row">
-              <span className="grow">{text}</span>
-              <Link to={placeOfPart(part, proof)}>{t`Look`}</Link>
+          {gaps.map((gap) => (
+            <li key={gap.text} className="row">
+              <span className="grow">{gap.text}</span>
+              <Link to={placeOfPart(gap, proof)}>{t`Look`}</Link>
             </li>
           ))}
         </ul>
@@ -163,9 +163,16 @@ function inPart(part: Exclude<ProofPart, 'lease'>, proof: Proof): string | null 
   }
 }
 
-/** The walk-through is only about what broke, so a case about rent goes without it. */
-const usualFiles = ({ files }: Proof, about: ProofCase): string[] =>
-  files.filter(({ signed }) => about === 'deposit' || signed !== 'walk').map(({ id }) => id);
+/**
+ * The walk-through is only about what broke, so a case about rent goes without it. A photo can be of anything, so it
+ * only goes in by itself when there is no other paper.
+ */
+function usualFiles({ files }: Proof, about: ProofCase): string[] {
+  const papers = files.filter(({ kind }) => kind === 'document');
+  return (papers.length > 0 ? papers : files)
+    .filter(({ signed }) => about === 'deposit' || signed !== 'walk')
+    .map(({ id }) => id);
+}
 
 function Folder({ proof, about, onMaking }: PartProps & { onMaking: (isMaking: boolean) => void }) {
   const [parts, setParts] = useState<ReadonlySet<ProofPart>>(() => new Set(USUAL_PARTS[about]));

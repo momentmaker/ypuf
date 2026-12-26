@@ -4,6 +4,7 @@ import { dollars, fromCents, toCents } from '../money.ts';
 import { DETAIL_WORDS, type Notice, WAY_WORDS } from '../notices.ts';
 import {
   depositSums,
+  leaseNow,
   noticeFor,
   PROOF_PARTS,
   type Proof,
@@ -110,8 +111,7 @@ export const coverPaper = (
 ): Paper =>
   writeIn(null, () => {
     const [first] = proof.leases;
-    // A renewal can be signed before it starts.
-    const last = proof.leases.findLast(({ startsOn }) => startsOn <= proof.today) ?? first;
+    const last = leaseNow(proof);
     const said = caseFacts(proof, about);
     return {
       title: 'Records of a tenancy',

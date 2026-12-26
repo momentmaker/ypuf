@@ -213,6 +213,7 @@ function Desk({ id, about, clusterId, facts, start }: DeskProps) {
             clusterId={clusterId}
             leaseId={params.get('lease') ?? ''}
             answers={answersFor(id, facts, typed)}
+            typed={typed}
             gotOn={gotOn}
             onGotOn={setGotOn}
           />
@@ -236,6 +237,8 @@ interface TheyGotItProps {
   clusterId: string;
   leaseId: string;
   answers: Answers;
+  /** As typed, so that ypuf can say what it can't read. */
+  typed: Answers;
   /** Null while nobody notes it. */
   gotOn: string | null;
   onGotOn: (day: string | null) => void;
@@ -251,7 +254,7 @@ function keptWords(kind: WrittenNotice, { owed, days, receivedOn }: Answers, got
 }
 
 /** Once the paper has changed hands, ypuf keeps it word for word with how they got it. */
-function TheyGotIt({ kind, clusterId, leaseId, answers, gotOn, onGotOn }: TheyGotItProps) {
+function TheyGotIt({ kind, clusterId, leaseId, answers, typed, gotOn, onGotOn }: TheyGotItProps) {
   const { user } = useAccount();
   const navigate = useNavigate();
   if (gotOn === null) {
@@ -274,7 +277,7 @@ function TheyGotIt({ kind, clusterId, leaseId, answers, gotOn, onGotOn }: TheyGo
       <NoticeForm
         clusterId={clusterId}
         leaseId={leaseId}
-        what={{ kind, answers }}
+        what={{ kind, answers: { ...answers, ...typed } }}
         givenOn={gotOn}
         onGivenOn={onGotOn}
         givenBy={user.name}

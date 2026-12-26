@@ -1,6 +1,6 @@
 import { longDate } from './dates.ts';
 import { fromCents, toCents } from './money.ts';
-import { canFileFrom, isSettled, type Notice, noticeProblems } from './notices.ts';
+import { canFileFrom, type Notice, noticeProblems } from './notices.ts';
 import type { PaperPhoto } from './papers/paper.ts';
 import type { Deduction, FileRecord, Message, Tenant } from './records.ts';
 import { lateBefore, type RentHistory } from './rent-history.ts';
@@ -22,7 +22,7 @@ export const USUAL_PARTS: Record<ProofCase, readonly ProofPart[]> = {
 };
 
 export interface ProofFile
-  extends Pick<FileRecord, 'id' | 'name' | 'contentType' | 'sizeBytes' | 'createdAt'> {
+  extends Pick<FileRecord, 'id' | 'name' | 'kind' | 'contentType' | 'sizeBytes' | 'createdAt'> {
   /** Which paper it is, when everybody signed it in ypuf. */
   signed: SignedPaper | null;
 }
@@ -56,7 +56,7 @@ export interface Proof {
   hasOwners: boolean;
   tenants: Tenant[];
   /** Oldest first. */
-  leases: { startsOn: string; endsOn: string | null; rent: string }[];
+  leases: { id: string; startsOn: string; endsOn: string | null; rent: string }[];
   movedOutOn: string | null;
   today: string;
   history: RentHistory;
@@ -87,16 +87,22 @@ export const noticeFor = (
   about: ProofCase,
 ): Notice | undefined =>
   notices.find(
-    (notice) =>
-      !isSettled(notice, history.unpaidSince) &&
-      (about !== 'rent' || notice.givenOn >= (history.unpaidSince ?? '')),
+    ({ isOver, givenOn }) => !isOver && (about !== 'rent' || givenOn >= (history.unpaidSince ?? '')),
   );
 
-/** Something to look at before going to court. `part` is where it's fixed. */
+/** Something to look at before going to court. `part` is where it's fixed, on the page of that lease. */
 export interface ProofGap {
   part: ProofPart | 'owners';
+  leaseId: string;
   text: string;
 }
+
+/** The one that counts today. A renewal can be signed long before it starts. */
+export const leaseNow = ({
+  leases,
+  today,
+}: Pick<Proof, 'leases' | 'today'>): Proof['leases'][number] | undefined =>
+  leases.findLast(({ startsOn }) => startsOn <= today) ?? leases[0];
 
 /** What the law says about notices is only in ypuf for Texas. */
 export const isInTexas = ({ state }: Pick<Proof, 'state'>): boolean => state === 'TX';
@@ -119,12 +125,12 @@ export function proofGaps(proof: Proof, about: ProofCase): ProofGap[] {
       [
         about === 'rent' && notices.length > 0 && notice === undefined && history.unpaidSince !== null,
         'notices',
-        t`They got the last notice before the rent that’s open now was due. That calls for a new one.`,
+        t`No notice is about the rent that’s open now. That calls for a new one.`,
       ],
       [
         about === 'leaving' && notices.length > 0 && notice === undefined,
         'notices',
-        t`They paid after the last notice, so that one is over. This calls for a new one.`,
+        t`The last notice is over, because they paid or you renewed the lease after it. This calls for a new one.`,
       ],
     );
     if (notice) {
@@ -191,7 +197,12 @@ export function proofGaps(proof: Proof, about: ProofCase): ProofGap[] {
       ],
     );
   }
-  return gaps.flatMap(([isGap, part, text]) => (isGap ? [{ part, text }] : []));
+  const usual = leaseNow(proof)?.id ?? proof.leaseId;
+  const placeOf = (part: ProofGap['part']): string => {
+    if (part === 'notices' && notice) return notice.leaseId;
+    return part === 'deposit' || part === 'rooms' ? proof.leaseId : usual;
+  };
+  return gaps.flatMap(([isGap, part, text]) => (isGap ? [{ part, leaseId: placeOf(part), text }] : []));
 }
 
 /** What was kept, and what went back. */

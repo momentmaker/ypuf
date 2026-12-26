@@ -19,7 +19,7 @@ export interface Uploads extends Action<[File[]]> {
   words: string | undefined;
 }
 
-/** Sends the files somebody picked. `then` gets what was made of them, in the same order. */
+/** Sends the files somebody picked. `then` gets what was made of the ones that arrived, in the same order. */
 export function useUploads(
   about: (file: File) => UploadOptions,
   then: (added: FileRecord[]) => Promise<unknown> = async () => {},
@@ -29,12 +29,11 @@ export function useUploads(
     const all = files.length;
     setCount({ done: 0, all });
     try {
-      await then(
-        await sendAll(
-          files,
-          (file) => upload(file, about(file)),
-          (done) => setCount({ done, all }),
-        ),
+      await sendAll(
+        files,
+        (file) => upload(file, about(file)),
+        (done) => setCount({ done, all }),
+        then,
       );
     } catch (error) {
       // Some of them may have arrived.
