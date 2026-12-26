@@ -33,6 +33,7 @@ import { Gliding } from '../ui/Gliding.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
+import { useMatches } from '../ui/useMatches.ts';
 import { useSize } from '../ui/useSize.ts';
 import { Ask, AskAboutMail } from './Ask.tsx';
 import { Backdrop, Say } from './Backdrop.tsx';
@@ -40,7 +41,7 @@ import { Greeting, NoHousesYet } from './Greeting.tsx';
 import { Hillside } from './Hillside.tsx';
 import { HandledList, WaitingList } from './Lists.tsx';
 import { HouseOnLot, MailboxOnLot } from './Lot.tsx';
-import { HILL_LOTS, layOut, roomUpFront } from './layout.ts';
+import { HILL_LOTS, layOut, roomUpFront, SHORT_SCREEN } from './layout.ts';
 import { settle } from './neighborhood.ts';
 import { useSky } from './SkyProvider.tsx';
 import { useNightfall } from './useEvening.ts';
@@ -133,6 +134,7 @@ function Street({ home, today }: { home: Home; today: string }) {
   const [hasActed, setActed] = useState(false);
   const [later, setLater] = useState<string[]>([]);
   const [list, setList] = useState<'handled' | 'waiting' | null>(null);
+  const isShort = useMatches(SHORT_SCREEN);
   const [ref, size] = useSize<HTMLUListElement>();
   const [words, { bottom: wordsBottom }] = useSize<HTMLElement>();
 
@@ -191,6 +193,7 @@ function Street({ home, today }: { home: Home; today: string }) {
   const { scale, lot, smallLot, gap, below, neededHeight } = layOut(size, wordsBottom, {
     houses: front.length + (behind.length > 0 ? HILL_LOTS : 0),
     isAsking: hasFoot,
+    isShort,
   });
   const style = {
     '--scale': scale,

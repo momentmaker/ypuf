@@ -35,7 +35,9 @@ interface FrameProps extends AskProps {
   keys: string[];
   /** Null when it can only wait until later today. */
   until: string | null;
+  /** Why another answer than "Tomorrow" failed. */
   error?: ApiError | null;
+  onTry?: () => void;
   children: ReactNode;
 }
 
@@ -51,6 +53,7 @@ function Frame({
   onLater,
   onFinish,
   error = null,
+  onTry,
   children,
 }: FrameProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -65,6 +68,10 @@ function Frame({
       undo: () => op('put_off_needs', { needs: keys, until: null }),
     });
   });
+  const forgetErrors = () => {
+    putOff.clearError();
+    onTry?.();
+  };
   return (
     <section className="ask">
       <div className="ask-words">
@@ -73,7 +80,7 @@ function Frame({
         </h2>
         <p title={about}>{about}</p>
         <Problem error={putOff.error ?? error} />
-        <div className="ask-do">
+        <div className="ask-do" onClickCapture={forgetErrors}>
           {children}
           {until && (
             <button
@@ -129,6 +136,7 @@ export function Ask({ question, ...props }: AskProps & LineProps & { question: Q
       keys={question.map(({ need }) => needKey(need))}
       until={putOffTo(first.need, today)}
       error={payAll.error}
+      onTry={payAll.clearError}
     >
       {question.length > 1 ? (
         <Several question={question} title={words.title} payAll={payAll} today={today} onFinish={onFinish} />

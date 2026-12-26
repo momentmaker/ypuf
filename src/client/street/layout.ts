@@ -8,13 +8,14 @@ const EDGES = 90;
 /** Narrower than this, the words under a house break up. */
 const NARROWEST_LOT = 256;
 const NARROWEST_SMALL_LOT = 148;
-const SHORT_SCREEN = 720;
-/** Without the bar at the bottom. A browser's own bars make most phones this short. */
-const SHORT_PHONE = 700;
 const ROOM_UNDER_HEADLINE = 8;
 const SMALLEST_HOUSE = 0.55;
 /** The bar at the bottom of a phone. */
 const TABS_HEIGHT = 64;
+
+/** The same screens as in the stylesheets. A browser's own bars make most phones this short. */
+export const SHORT_SCREEN =
+  '(max-width: 760px) and (max-height: 763px), (min-width: 761px) and (max-height: 719px)';
 
 export interface StreetLayout {
   /** How large the houses are drawn. */
@@ -34,6 +35,8 @@ interface Contents {
   houses: number;
   /** There is a question below the houses, or what can wait. */
   isAsking: boolean;
+  /** The screen matches `SHORT_SCREEN`. The street can't tell, because the page grows with its words. */
+  isShort: boolean;
 }
 
 interface Below {
@@ -64,19 +67,14 @@ export function roomUpFront(width: number): number {
 export function layOut(
   { width, height }: { width: number; height: number },
   wordsBottom: number,
-  { houses, isAsking }: Contents,
+  { houses, isAsking, isShort }: Contents,
 ): StreetLayout {
   const isPhone = width <= PHONE_WIDTH;
-  const need = isAsking ? 'asking' : 'quiet';
-  const [least, most, short] = isPhone
-    ? [BELOW.shortPhone[need], BELOW.phone[need], SHORT_PHONE]
-    : [BELOW.short[need], BELOW.roomy[need], SHORT_SCREEN];
-  const below = height < short ? least : most;
+  const screen = isPhone ? (isShort ? 'shortPhone' : 'phone') : isShort ? 'short' : 'roomy';
+  const below = BELOW[screen][isAsking ? 'asking' : 'quiet'];
   const tallest = (height - wordsBottom - ROOM_UNDER_HEADLINE - below) / HOUSE_HEIGHT;
-  const neededWith = (under: number) =>
-    wordsBottom + ROOM_UNDER_HEADLINE + SMALLEST_HOUSE * HOUSE_HEIGHT + under;
   const neededHeight =
-    (neededWith(least) < short ? neededWith(least) : neededWith(most)) + (isPhone ? TABS_HEIGHT : 0);
+    wordsBottom + ROOM_UNDER_HEADLINE + SMALLEST_HOUSE * HOUSE_HEIGHT + below + (isPhone ? TABS_HEIGHT : 0);
   const sized = (wanted: number) => Math.max(SMALLEST_HOUSE, Math.min(wanted, tallest));
 
   if (isPhone) {
