@@ -38,6 +38,11 @@ export interface LocalWeather {
   tenants: ToWarn[];
 }
 
+/** Rentals in different areas get a slightly different forecast. The coldest one speaks for all of them. */
+export function coldest(weather: LocalWeather[]): Freeze | undefined {
+  return weather.flatMap(({ freeze }) => freeze ?? []).toSorted((a, b) => a.low - b.low)[0];
+}
+
 const EVENING = 17;
 const MORNING = 11;
 

@@ -161,13 +161,13 @@
   display: none;
 }
 
+.not-loaded {
+  margin: 14px 0 36px;
+}
+
 .fold-also {
   margin-top: 26px;
   color: var(--soft);
-}
-
-.fold-also + .leads {
-  margin-top: 44px;
 }
 
 .now {

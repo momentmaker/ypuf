@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adsAnswer,
+  bankAnswer,
   billsAnswer,
   countOfFiles,
   houseAnswer,
@@ -242,11 +243,37 @@ describe('the sentence at the top of the money', () => {
     expect(moneySentence(leases, TODAY)).toBe(words);
   });
 
+  const onTheFifth = { nextRentOn: '2027-01-05' };
+  it.each<[string, Lease[]]>([
+    ['No rent has come due in January yet.', [month('0.00', '0.00', 'Dana Ruiz', onTheFifth)]],
+    [
+      'All the rent due so far in January is in, $1,000.',
+      [month('1000.00', '1000.00', 'Grace Lindgren'), month('0.00', '0.00', 'Dana Ruiz', onTheFifth)],
+    ],
+    [
+      'All the rent for January is in, $1,000.',
+      [month('1000.00', '1000.00', 'Grace Lindgren', { nextRentOn: '2027-02-01' })],
+    ],
+  ])('with more to come, or not: %s', (words, leases) => {
+    expect(moneySentence(leases, '2027-01-02')).toBe(words);
+  });
+
+  it('counts two people with one name at two rentals', () => {
+    const marias = ['p1', 'p2'].map((propertyId) =>
+      month('745.00', '0.00', 'Maria Garcia', { ...LATE, propertyId }),
+    );
+    expect(moneySentence(marias, TODAY)).toMatch(/ 2 tenants are late\.$/);
+  });
+
   it.each<[string, Lease[]]>([
     ['$745 still to come', [lease(['Dana Ruiz']), lease(['Marcus Bell'], LATE)]],
     ['Everybody has paid', [lease(['Dana Ruiz'])]],
     ['$10 still to come', [lease(['Dana Ruiz'], { balance: '10.00', openSince: TODAY })]],
-    ['Nobody lives in your rentals yet', []],
+    ['Nobody lives in your rentals right now', []],
+    [
+      '$1,450 still to come',
+      [lease(['Dana Ruiz']), lease(['Marcus Bell'], { balance: '1450.00', movedOutOn: '2026-12-20' })],
+    ],
   ])('about rent: %s', (words, leases) => {
     expect(rentAnswer(leases, TODAY)).toBe(words);
   });
@@ -470,9 +497,9 @@ describe('what a closed part of the page says', () => {
   it.each<[string, Pick<Earnings, 'all'>]>([
     ['$512 a month, after everything', { all: { left: '6144.00', perMonth: '512.40' } }],
     ['$88 a month short, after everything', { all: { left: '-1056.00', perMonth: '-88.00' } }],
-    ['Nothing in the books yet', { all: null }],
+    ['No rent in 2026 yet', { all: null }],
   ])('about what is left: %s', (words, earnings) => {
-    expect(makesAnswer(earnings)).toBe(words);
+    expect(makesAnswer({ year: 2026, ...earnings })).toBe(words);
   });
 
   it('about what was spent', () => {
@@ -484,17 +511,27 @@ describe('what a closed part of the page says', () => {
     ]);
   });
 
-  const taxed = (verdict: string | null) =>
+  const taxed = (verdict: string | null, protest?: string) =>
     ({
       case: verdict === null ? null : { verdict },
-      protests: [],
+      roll: { taxYear: 2026 },
+      protests: protest ? [{ taxYear: 2026, status: protest }] : [],
     }) as unknown as TaxOverview['properties'][number];
   it.each<[string, TaxOverview['properties']]>([
     ['1 worth protesting', [taxed('protest'), taxed('fair'), taxed(null)]],
-    ['Looks fair', [taxed('fair'), taxed('capped')]],
+    ['Looks fair', [taxed('fair'), taxed('fair'), taxed(null)]],
+    ['Can’t tell', [taxed('unknown')]],
+    ['Already capped', [taxed('capped')]],
+    ['Nothing worth protesting', [taxed('fair'), taxed('capped')]],
+    ['Nothing worth protesting', [taxed('protest', 'decided'), taxed('protest', 'dropped')]],
+    ['1 worth protesting', [taxed('protest', 'filed'), taxed('protest', 'decided')]],
     ['Is the county charging too much?', [taxed(null)]],
   ])('about property tax: %s', (words, properties) => {
     expect(taxesAnswer(properties)).toBe(words);
+  });
+
+  it('about bank lines', () => {
+    expect([bankAnswer(3), bankAnswer(0)]).toEqual(['3 lines to look at', 'Nothing to look at']);
   });
 
   it('is the same about repairs everywhere', () => {

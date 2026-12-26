@@ -30,7 +30,8 @@ const REQUEST = t`Look at the open bank lines in ypuf. Settle the ones ypuf is s
 export function BankPage() {
   const clusters = useWritableClusters();
   const [params] = useSearchParams();
-  const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
+  const asked = params.get('cluster');
+  const cluster = asked === null ? clusters[0] : clusters.find(({ id }) => id === asked);
   if (!cluster) {
     return (
       <Page title={t`From your bank`}>

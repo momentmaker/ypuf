@@ -1,13 +1,7 @@
 import { Link } from 'react-router';
 import { dayName, dayOf, listOf, localDate } from '../../shared/format.ts';
 import { plural, t } from '../../shared/translate.ts';
-import {
-  type Freeze,
-  freezeNight,
-  freezeSpan,
-  type LocalWeather,
-  type ToWarn,
-} from '../../shared/weather.ts';
+import { coldest, freezeNight, freezeSpan, type ToWarn } from '../../shared/weather.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
@@ -17,11 +11,6 @@ import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { TextThem } from '../ui/TextThem.tsx';
 import { Failed } from './Failed.tsx';
-
-/** Rentals in different areas get a slightly different forecast. The coldest one speaks for all of them. */
-function coldest(weather: LocalWeather[]): Freeze | undefined {
-  return weather.flatMap(({ freeze }) => freeze ?? []).toSorted((a, b) => a.low - b.low)[0];
-}
 
 export function FreezePage() {
   const { data: weather, error, reload } = useRead('get_weather');

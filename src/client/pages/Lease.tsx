@@ -60,11 +60,10 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
     <Page
       title={namesOf(lease.tenants)}
       subtitle={placeWords(lease.place)}
-      back={
-        state?.from === 'rent'
-          ? { to: '/rent', label: t`Rent` }
-          : { to: `/properties/${lease.propertyId}`, label: home ? nameOf(home) : placeWords(lease.place) }
-      }
+      back={{
+        to: `/properties/${lease.propertyId}`,
+        label: home ? nameOf(home) : placeWords(lease.place),
+      }}
       {...(home ? { house: houseOf(home) } : {})}
       isAwake={lease.isLate || deadlines.length > 0}
     >

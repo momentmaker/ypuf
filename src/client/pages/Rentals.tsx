@@ -5,7 +5,7 @@ import type { HomeProperty } from '../../shared/home.ts';
 import { isAsking } from '../../shared/questions.ts';
 import type { Cluster, Lease, Property } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
-import { freezeNight } from '../../shared/weather.ts';
+import { coldest, freezeNight } from '../../shared/weather.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
 import {
   adsAnswer,
@@ -15,13 +15,14 @@ import {
   rentalsSentence,
   repairsAnswer,
 } from '../answers.ts';
+import type { Reads } from '../api.ts';
 import { useRead } from '../data.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
-import { Problem } from '../ui/Field.tsx';
 import { Gliding } from '../ui/Gliding.tsx';
 import { Lead, Leads } from '../ui/Leads.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { Page } from '../ui/Shell.tsx';
 import '../ui/fold.css';
 
@@ -31,35 +32,30 @@ const FIRST = 6;
 
 export function RentalsPage() {
   const [params] = useSearchParams();
-  const { homes, error, reload } = useHomes();
+  const { homes, error } = useHomes();
   const { clusters } = useAccount();
-  const [mine] = clusters;
   // This address had each rental's year before.
   if (params.has('year')) return <Navigate to={`/spending?${params}`} replace />;
+  const hasNone = homes?.length === 0;
   return (
     <Page title={t`Rentals`}>
-      <Problem error={error} />
-      {error && !homes && (
-        <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
+      <NotLoaded reads={[{ data: homes, error }]} />
+      {hasNone && (
+        <>
+          <p className="nothing">{t`No rentals here yet.`}</p>
+          <AddRental isFirst />
+        </>
       )}
-      {homes &&
+      {(homes || error) &&
         clusters.map((cluster) => (
           <ClusterRentals
             key={cluster.id}
             cluster={cluster}
-            homes={homes.filter((home) => home.clusterId === cluster.id)}
+            homes={homes?.filter((home) => home.clusterId === cluster.id)}
             hasTitle={clusters.length > 1}
           />
         ))}
-      {homes?.length === 0 ? (
-        <>
-          <p className="nothing">{t`No rentals here yet.`}</p>
-          <AddRental isFirst />
-          {mine && <Around clusterId={mine.id} />}
-        </>
-      ) : (
-        <AddRental />
-      )}
+      {!hasNone && <AddRental />}
     </Page>
   );
 }
@@ -86,30 +82,58 @@ function AddRental({ isFirst = false }: { isFirst?: boolean }) {
 
 interface ClusterRentalsProps {
   cluster: Cluster;
-  homes: HomeProperty[];
+  /** Undefined when they didn't load. The rest of the page works without them. */
+  homes: HomeProperty[] | undefined;
   hasTitle: boolean;
 }
 
-function ClusterRentals({ cluster, homes, hasTitle }: ClusterRentalsProps) {
+function ClusterRentals({ cluster, homes: loaded, hasTitle }: ClusterRentalsProps) {
+  const homes = loaded ?? [];
   const { id: clusterId, name } = cluster;
   const today = localDate(new Date());
-  const { state: cameFrom } = useLocation() as { state: { home?: string } | null };
-  const [isShowingAll, setShowingAll] = useState(
-    () => homes.length <= MOST_AT_FIRST || homes.findIndex(({ id }) => id === cameFrom?.home) >= FIRST,
-  );
-  const shown = isShowingAll ? homes : homes.slice(0, FIRST);
-  const { data: leases } = useRead('list_leases', { clusterId, today });
-  const { data: properties } = useRead('list_properties', { clusterId });
-  if (homes.length === 0) return null;
+  const reads = {
+    leases: useRead('list_leases', { clusterId, today }),
+    properties: useRead('list_properties', { clusterId }),
+    repairs: useRead('list_repairs', { clusterId }),
+    listings: useRead('list_listings', { clusterId }),
+    signings: useRead('list_signings', { clusterId }),
+  };
+  const [leases, properties] = [reads.leases.data, reads.properties.data];
   const rentersOf = (id: string) => leases && properties && rentersAt(id, properties, leases);
   const livable = homes.filter(({ kind }) => kind !== 'land');
   const all = livable.flatMap(({ id }) => rentersOf(id) ?? []);
   return (
     <section className="section">
       {hasTitle && <h2 className="cluster-title">{name}</h2>}
+      {loaded && <NotLoaded reads={Object.values(reads)} />}
       {all.length > 0 && <p className="sentence">{rentalsSentence(all, today)}</p>}
+      {homes.length > 0 && <Homes homes={homes} rentersOf={rentersOf} today={today} />}
+      <Around
+        clusterId={clusterId}
+        homes={homes}
+        repairs={reads.repairs.data}
+        listings={reads.listings.data}
+        signings={reads.signings.data}
+      />
+    </section>
+  );
+}
+
+interface HomesProps {
+  homes: HomeProperty[];
+  rentersOf: (id: string) => Renters | undefined;
+  today: string;
+}
+
+function Homes({ homes, rentersOf, today }: HomesProps) {
+  const [isShowingAll, setShowingAll] = useState(false);
+  const { state: cameFrom } = useLocation() as { state: { home?: string } | null };
+  const isFurtherDown = homes.findIndex(({ id }) => id === cameFrom?.home) >= FIRST;
+  const hasMore = homes.length > MOST_AT_FIRST && !isShowingAll && !isFurtherDown;
+  return (
+    <>
       <ul className="homes">
-        {shown.map((home) => (
+        {(hasMore ? homes.slice(0, FIRST) : homes).map((home) => (
           <HomeRow
             key={home.id}
             home={home}
@@ -119,13 +143,12 @@ function ClusterRentals({ cluster, homes, hasTitle }: ClusterRentalsProps) {
           />
         ))}
       </ul>
-      {shown.length < homes.length && (
+      {hasMore && (
         <button type="button" className="text-button all-homes" onClick={() => setShowingAll(true)}>
           {t`Show all ${homes.length}`}
         </button>
       )}
-      <Around clusterId={clusterId} />
-    </section>
+    </>
   );
 }
 
@@ -166,13 +189,20 @@ function HomeRow({ home, renters, today, wasHere }: HomeRowProps) {
   );
 }
 
+interface AroundProps {
+  clusterId: string;
+  homes: HomeProperty[];
+  repairs: Reads['list_repairs'] | undefined;
+  listings: Reads['list_listings'] | undefined;
+  signings: Reads['list_signings'] | undefined;
+}
+
 /** What isn't about one house. */
-function Around({ clusterId }: { clusterId: string }) {
-  const { data: repairs } = useRead('list_repairs', { clusterId });
-  const { data: listings } = useRead('list_listings', { clusterId });
-  const { data: signings } = useRead('list_signings', { clusterId });
+function Around({ clusterId, homes, repairs, listings, signings }: AroundProps) {
   const { data: weather } = useRead('get_weather');
-  const [freeze] = weather?.flatMap((one) => one.freeze ?? []) ?? [];
+  const freeze = coldest(
+    weather?.filter(({ propertyIds }) => homes.some(({ id }) => propertyIds.includes(id))) ?? [],
+  );
   const inCluster = `?${new URLSearchParams({ cluster: clusterId })}`;
   return (
     <Leads>
@@ -183,7 +213,7 @@ function Around({ clusterId }: { clusterId: string }) {
         title={t`Papers`}
         answer={signings ? outToSignAnswer(signings, new Date()) : null}
       />
-      <Lead to="/files" title={t`Photos and files`} answer={t`Receipts, photos, and papers`} />
+      <Lead to={`/files${inCluster}`} title={t`Photos and files`} answer={t`Receipts, photos, and papers`} />
       {freeze && <Lead to="/freeze" title={t`Hard freeze`} answer={freezeNight(freeze)} />}
     </Leads>
   );

@@ -7,7 +7,7 @@ import type { Cluster, Lease, Property } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
-import { newLeasePath, newListingPath } from '../links.ts';
+import { backToRent, newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
 import { hasLeft, isRunning, leavingWords, namesOf, standingWords, termWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
@@ -118,7 +118,13 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
             {tx`${<strong>{dollars(fromCents(paid))}</strong>} of ${dollars(fromCents(due))} is in for ${monthName(today)}`}
           </p>
         )}
-        {canWrite && <Link to="/leases/new" className="button quiet last">{t`Add a lease`}</Link>}
+        {canWrite && (
+          <Link
+            to="/leases/new"
+            state={backToRent(cluster.id)}
+            className="button quiet last"
+          >{t`Add a lease`}</Link>
+        )}
       </div>
       <p className="status" role="status">
         {done && (
@@ -162,7 +168,11 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
                   className="text-button"
                   to={newListingPath(propertyId, unitId)}
                 >{t`Find a tenant`}</Link>
-                <Link className="text-button" to={newLeasePath(propertyId, unitId)}>{t`Add the lease`}</Link>
+                <Link
+                  className="text-button"
+                  to={newLeasePath(propertyId, unitId)}
+                  state={backToRent(cluster.id)}
+                >{t`Add the lease`}</Link>
               </span>
             )}
           </li>
@@ -212,7 +222,7 @@ function Earlier({ clusterId, today, current }: EarlierProps) {
         {earlier?.map((lease) => (
           <li key={lease.id} className="row">
             <span className="grow">
-              <Link to={`/leases/${lease.id}`} state={{ from: 'rent' }} className="name">
+              <Link to={`/leases/${lease.id}`} state={backToRent(lease.clusterId)} className="name">
                 {namesOf(lease.tenants)}
               </Link>
               <span className="soft">{placeWords(lease.place)}</span>
@@ -238,7 +248,7 @@ function LeaseRow({ lease, today, canWrite, onFinish }: LeaseRowProps) {
     <li className="row">
       {lease.isLate && <LitWindow />}
       <span className="grow">
-        <Link to={`/leases/${lease.id}`} state={{ from: 'rent' }} className="name">
+        <Link to={`/leases/${lease.id}`} state={backToRent(lease.clusterId)} className="name">
           {namesOf(lease.tenants)}
         </Link>
         <span className="soft">

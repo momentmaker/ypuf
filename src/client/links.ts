@@ -1,6 +1,7 @@
 import type { CategoryId, DEDUCTIBLE } from '../shared/categories.ts';
 import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
+import type { WayBack } from './ui/places.ts';
 
 const THIS_SITE = 'https://this-site.invalid';
 
@@ -28,6 +29,12 @@ export function placeName(redirect: string | null): string | null {
   if (['localhost', '127.0.0.1', '[::1]'].includes(hostname)) return t`an app on this computer`;
   return protocol === 'https:' ? hostname : t`an app on this device`;
 }
+
+/** For a link's state: the page it leads to goes back here, and not to where it usually does. */
+export const backTo = (to: string, label: string): { back: WayBack } => ({ back: { to, label } });
+
+export const backToRent = (clusterId: string): { back: WayBack } =>
+  backTo(`/rent?${new URLSearchParams({ cluster: clusterId })}`, t`Rent`);
 
 /** Starts a lease for a rental, or for one of its units. */
 export const newLeasePath = (propertyId: string, unitId: string | null): string =>

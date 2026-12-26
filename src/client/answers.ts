@@ -21,6 +21,7 @@ import { needsLook } from './equipment.ts';
 import { statusWords } from './listings.ts';
 import { hasLeft, isRunning, standingWords } from './rent.ts';
 import { isExpired, signingWords } from './signing.ts';
+import { isWorthProtesting, verdictWords } from './tax-words.ts';
 
 /** Who could live at a rental, and who does. */
 export interface Renters {
@@ -59,17 +60,24 @@ function standingOf({ units, leases }: Renters, today: string): Standing {
 const nextIn = (leases: Lease[], today: string): Lease | undefined =>
   leases.find(({ leftOn, renewsId, startsOn }) => leftOn === null && renewsId === null && startsOn > today);
 
-/** Each of them once, also when they have more than one lease. */
+/** Each of them once, also when they have more than one lease. The same name at another rental is somebody else. */
 const peopleIn = (leases: Lease[]): Lease['tenants'] => [
-  ...new Map(leases.flatMap(({ tenants }) => tenants).map((one) => [one.name, one])).values(),
+  ...new Map(
+    leases.flatMap(({ propertyId, tenants }) =>
+      tenants.map((one) => [JSON.stringify([propertyId, one.name]), one]),
+    ),
+  ).values(),
 ];
 const everybodyIn = (leases: Lease[]): string => firstNamesOf(peopleIn(leases));
 const isMany = (leases: Lease[]): boolean => peopleIn(leases).length > 1;
 
 /** More names than this, and nobody reads them. */
 const MOST_NAMES = 3;
-const namesOrCount = (late: Lease[]): string =>
-  peopleIn(late).length > MOST_NAMES ? plural(peopleIn(late).length, 'tenant') : everybodyIn(late);
+const namesOrCount = (late: Lease[]): string => {
+  const names = peopleIn(late).map(({ name }) => name);
+  const canName = names.length <= MOST_NAMES && new Set(names).size === names.length;
+  return canName ? everybodyIn(late) : plural(names.length, 'tenant');
+};
 
 const lateWords = (late: Lease[]): string =>
   isMany(late) ? t`${namesOrCount(late)} are late` : t`${namesOrCount(late)} is late`;
@@ -132,20 +140,27 @@ export function moneySentence(leases: Lease[], today: string): string {
   const [due, paid] = [add('due'), add('paid')];
   const month = monthName(today);
   const late = leases.filter((lease) => lease.isLate && !hasLeft(lease, today));
-  const isIn =
-    due === 0
-      ? t`No rent is due in ${month}.`
-      : paid >= due
-        ? t`All the rent for ${month} is in, ${wholeAmount(fromCents(due))}.`
-        : t`${wholeAmount(fromCents(paid))} of ${wholeAmount(fromCents(due))} is in for ${month}.`;
-  return late.length === 0 ? isIn : [isIn, t`${lateWords(late)}.`].join(isEnglish() ? ' ' : '');
+  const hasMoreToCome = leases.some(({ nextRentOn }) => nextRentOn?.slice(0, 7) === today.slice(0, 7));
+  const isIn = () => {
+    if (due === 0) {
+      return hasMoreToCome ? t`No rent has come due in ${month} yet.` : t`No rent is due in ${month}.`;
+    }
+    const all = wholeAmount(fromCents(due));
+    if (paid < due) return t`${wholeAmount(fromCents(paid))} of ${all} is in for ${month}.`;
+    return hasMoreToCome
+      ? t`All the rent due so far in ${month} is in, ${all}.`
+      : t`All the rent for ${month} is in, ${all}.`;
+  };
+  return late.length === 0 ? isIn() : [isIn(), t`${lateWords(late)}.`].join(isEnglish() ? ' ' : '');
 }
 
+/** Also counts what people who moved out still owe. */
 export function rentAnswer(leases: Lease[], today: string): string {
-  const theirs = leases.filter((lease) => !hasLeft(lease, today));
-  const open = theirs.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0);
-  if (theirs.length === 0) return t`Nobody lives in your rentals yet`;
-  return open > 0 ? t`${roundly(fromCents(open))} still to come` : t`Everybody has paid`;
+  const open = leases.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0);
+  if (open > 0) return t`${roundly(fromCents(open))} still to come`;
+  return leases.every((lease) => hasLeft(lease, today))
+    ? t`Nobody lives in your rentals right now`
+    : t`Everybody has paid`;
 }
 
 function moveInWords(lease: Lease, today: string): string {
@@ -319,8 +334,8 @@ export function outToSignAnswer(signings: Signing[], now: Date): string {
   return out > 0 ? t`${out} out to sign` : t`Leases, notices, and more for Texas`;
 }
 
-export function makesAnswer({ all }: Pick<Earnings, 'all'>): string {
-  if (all === null) return t`Nothing in the books yet`;
+export function makesAnswer({ all, year }: Pick<Earnings, 'all' | 'year'>): string {
+  if (all === null) return t`No rent in ${year} yet`;
   return toCents(all.perMonth) < 0
     ? t`${roundly(all.perMonth)} a month short, after everything`
     : t`${roundly(all.perMonth)} a month, after everything`;
@@ -335,9 +350,14 @@ export function spentAnswer({ properties }: YearSummary, year: number): string {
   return cents === 0 ? t`Nothing in ${year} yet` : t`${roundly(fromCents(cents))} in ${year}`;
 }
 
+export const bankAnswer = (open: number): string =>
+  open === 0 ? t`Nothing to look at` : t`${plural(open, 'line')} to look at`;
+
 export function taxesAnswer(properties: TaxOverview['properties']): string {
-  const verdicts = properties.flatMap(({ case: found }) => found?.verdict ?? []);
-  const worth = verdicts.filter((verdict) => verdict === 'protest').length;
+  const worth = properties.filter(isWorthProtesting).length;
   if (worth > 0) return t`${worth} worth protesting`;
-  return verdicts.length > 0 ? t`Looks fair` : t`Is the county charging too much?`;
+  const [first, ...others] = properties.flatMap(({ case: found }) => found ?? []);
+  if (!first) return t`Is the county charging too much?`;
+  const isSame = first.verdict !== 'protest' && others.every(({ verdict }) => verdict === first.verdict);
+  return isSame ? verdictWords(first).title : t`Nothing worth protesting`;
 }

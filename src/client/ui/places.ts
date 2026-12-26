@@ -1,6 +1,12 @@
 import { t } from '../../shared/translate.ts';
 import type { IconName } from './icon-paths.ts';
 
+export interface WayBack {
+  to: string;
+  label: string;
+  state?: unknown;
+}
+
 interface MenuPlace {
   to: string;
   label: string;
@@ -79,7 +85,7 @@ export function menuPlaceOf(pathname: string): string | null {
 }
 
 /** The way back from a page that one in the menu leads to. Null on that page's own subpages, which know theirs. */
-export function backFrom(pathname: string, clusterId: string | null): { to: string; label: string } | null {
+export function backFrom(pathname: string, clusterId: string | null): WayBack | null {
   const page = pathname.replace(/\/\d{4}$/, '');
   const parent = MENU.find(({ leadsTo }) => leadsTo.includes(page));
   if (!parent) return null;

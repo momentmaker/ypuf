@@ -7,7 +7,7 @@ import { t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
-import { expensesPath } from '../links.ts';
+import { backTo, expensesPath } from '../links.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { addUp, type SpendingRow } from '../spending.ts';
@@ -48,6 +48,8 @@ export function SpendingPage() {
     </Page>
   );
 }
+
+const backToSpending = (year: number) => backTo(`/spending?year=${year}`, t`Spent on each`);
 
 interface Column {
   id: string;
@@ -115,7 +117,12 @@ function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: numb
             {columns.map(({ id, home }) => (
               <td key={id} className={home && !isAsking(home) ? 'off' : ''}>
                 {home && (
-                  <Link to={`/properties/${id}`} tabIndex={-1} aria-hidden="true">
+                  <Link
+                    to={`/properties/${id}`}
+                    state={backToSpending(year)}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  >
                     <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />
                   </Link>
                 )}
@@ -127,7 +134,13 @@ function YearSheet({ columns, year, clusterId }: { columns: Column[]; year: numb
             <th scope="col">{isYours ? t`What for` : t`Schedule E line`}</th>
             {columns.map(({ id, name, home }) => (
               <th key={id} scope="col" className="number">
-                {home ? <Link to={`/properties/${id}`}>{name}</Link> : name}
+                {home ? (
+                  <Link to={`/properties/${id}`} state={backToSpending(year)}>
+                    {name}
+                  </Link>
+                ) : (
+                  name
+                )}
               </th>
             ))}
             {hasTotal && <th scope="col" className="number">{t`All together`}</th>}
@@ -173,7 +186,7 @@ function Totals({ columns, year, clusterId }: { columns: Column[]; year: number;
         return (
           <li key={id} className={home && !isAsking(home) ? 'off' : ''}>
             {home ? (
-              <Link to={`/properties/${id}?year=${year}`}>
+              <Link to={`/properties/${id}?year=${year}`} state={backToSpending(year)}>
                 <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} />
                 {words}
               </Link>

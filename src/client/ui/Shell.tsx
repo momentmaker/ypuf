@@ -10,7 +10,7 @@ import { AddReceipt } from './AddReceipt.tsx';
 import { Gliding } from './Gliding.tsx';
 import { Icon } from './Icon.tsx';
 import { JustDeletedNote } from './JustDeletedNote.tsx';
-import { backFrom, MENU, menuPlaceOf } from './places.ts';
+import { backFrom, MENU, menuPlaceOf, type WayBack } from './places.ts';
 
 export function TopBar({ name }: { name: string }) {
   const here = menuPlaceOf(useLocation().pathname);
@@ -57,7 +57,8 @@ export function Tabs() {
 interface PageProps {
   title: string;
   subtitle?: ReactNode;
-  back?: { to: string; label: string; state?: unknown };
+  /** For somebody who came here in no special way. A link can say another one in its state, see `backTo`. */
+  back?: WayBack;
   /** The property this page is about. Its house stands on the horizon. */
   house?: House;
   /** For the property's own page, where its house comes from the street. */
@@ -71,8 +72,9 @@ interface PageProps {
 export function Page({ title, subtitle, back, house, homeId, isAwake = false, scene, children }: PageProps) {
   const { season } = useSky();
   const ink = useSkyInk();
-  const { pathname, search } = useLocation();
-  const way = back ?? backFrom(pathname, new URLSearchParams(search).get('cluster'));
+  const { pathname, search, state } = useLocation();
+  const cameFrom = (state as { back?: WayBack } | null)?.back;
+  const way = cameFrom ?? back ?? backFrom(pathname, new URLSearchParams(search).get('cluster'));
   useDocumentTitle(title);
   const drawing = house && <HouseOnLot house={house} season={season} />;
   return (
@@ -90,7 +92,7 @@ export function Page({ title, subtitle, back, house, homeId, isAwake = false, sc
           <div className="page-title on-sky">
             {way && (
               <p>
-                <Link to={way.to} state={back?.state} className="back">
+                <Link to={way.to} state={way.state} className="back">
                   <Icon name="back" size={18} />
                   {way.label}
                 </Link>

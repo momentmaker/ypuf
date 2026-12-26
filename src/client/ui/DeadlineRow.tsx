@@ -5,6 +5,7 @@ import { dollars } from '../../shared/money.ts';
 import type { Lease } from '../../shared/records.ts';
 import type { Deadline } from '../../shared/state-rules.ts';
 import { say, t } from '../../shared/translate.ts';
+import { backToRent } from '../links.ts';
 import { namesOf } from '../rent.ts';
 import { LitWindow } from './Icon.tsx';
 
@@ -19,7 +20,7 @@ interface DeadlineRowProps {
   deadline: Deadline;
   lease: Lease;
   today: string;
-  /** On a page about several leases. */
+  /** On the page about rent, with everybody's leases. */
   isNamed?: boolean;
 }
 
@@ -33,7 +34,10 @@ export function DeadlineRow({ deadline: { kind, due, law }, lease, today, isName
         <span className="soft">
           {isNamed && (
             <>
-              <Link to={`/leases/${lease.id}`}>{namesOf(lease.tenants)}</Link>, {placeWords(lease.place)}
+              <Link to={`/leases/${lease.id}`} state={backToRent(lease.clusterId)}>
+                {namesOf(lease.tenants)}
+              </Link>
+              , {placeWords(lease.place)}
               {(law || kind === 'lease_end') && '. '}
             </>
           )}

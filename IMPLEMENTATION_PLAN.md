@@ -151,7 +151,7 @@ The menu has Home, Rentals, and Money. Search, adding an expense, and "More" sta
 - **Every old address still works.** `/properties?year=2025` goes to `/spending?year=2025`. Each page under Rentals or Money has a way back to it, and the menu shows which of the two somebody is in.
 - **The answers** are functions with tests in `src/client/answers.ts`, like in part 3. A row whose answer isn't there yet still leads on.
 - "More" keeps what belongs to neither: the week, the year, what ypuf does, what an AI did, and settings.
-- **Decided along the way:** a row and its page have the same name, so Listings is now "For rent" and Files is "Photos and files". A lease leads back to its rental, or to Rent for somebody who came from there. With more than eight rentals in a group, six show at first, so the rows below stay close.
+- **Decided along the way:** a row and its page have the same name, so Listings is now "For rent" and Files is "Photos and files". A lease leads back to its rental. With more than eight rentals in a group, six show at first, so the rows below stay close. A link can say in its state where its page goes back to (`backTo`), such as Rent for a lease that somebody opened there.
 
 ---
 
