@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CategoryId } from '../../shared/categories.ts';
-import { type Books, type Suggestion, suggestAll } from '../../shared/matching.ts';
+import { type Books, type Suggestion, suggestAll, takesPayments } from '../../shared/matching.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import type { BankLineList } from '../../shared/records.ts';
 import { nextRentDay } from '../../shared/rent.ts';
@@ -123,25 +123,26 @@ async function loadBooks(ctx: ClusterContext, day: string): Promise<Books> {
   ]);
   const payments = (paidAs?.results ?? []) as { leaseId: string; description: string }[];
   const rows = (leases?.results ?? []) as LeaseRow[];
-  const isOwed = (row: LeaseRow) => standing(row, day).balanceCents > 0;
-  // Rent goes to the lease before a renewal for as long as more of it comes due, and then to the renewal.
-  const hasMoreToCome = (row: LeaseRow) => row.renewedOn !== null && nextRentDay(termsOf(row), day) !== null;
-  const isCurrent = (row: LeaseRow) => {
-    if (isOwed(row)) return true;
-    if (row.renewedOn !== null) return hasMoreToCome(row);
-    const before = rows.find(({ id }) => id === row.renewsId);
-    return before === undefined || row.startsOn <= day || !(isOwed(before) || hasMoreToCome(before));
-  };
-  return {
-    leases: rows.filter(isCurrent).map((row) => ({
-      id: row.id,
-      tenants: tenantsOf(row).map(({ name }) => name),
-      rentCents: row.rentCents,
-      balanceCents: standing(row, day).balanceCents,
-      paidAs: payments
-        .filter(({ leaseId }) => leaseId === row.id || leaseId === row.renewsId)
-        .map(({ description }) => description),
+  const payable = takesPayments(
+    rows.map((row) => ({
+      ...row,
+      isOwed: standing(row, day).balanceCents > 0,
+      hasMoreToCome: nextRentDay(termsOf(row), day) !== null,
     })),
+    day,
+  );
+  return {
+    leases: rows
+      .filter(({ id }) => payable.has(id))
+      .map((row) => ({
+        id: row.id,
+        tenants: tenantsOf(row).map(({ name }) => name),
+        rentCents: row.rentCents,
+        balanceCents: standing(row, day).balanceCents,
+        paidAs: payments
+          .filter(({ leaseId }) => leaseId === row.id || leaseId === row.renewsId)
+          .map(({ description }) => description),
+      })),
     bills: (bills?.results ?? []) as Books['bills'],
     expenses: (expenses?.results ?? []) as Books['expenses'],
     past: (past?.results ?? []) as Books['past'],

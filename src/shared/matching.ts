@@ -159,3 +159,41 @@ export function suggestAll(lines: BankLine[], books: Books): (Suggestion | null)
     return suggestion;
   });
 }
+
+/** One lease in the line of leases that the same people had for a home. */
+export interface LeaseInLine {
+  id: string;
+  startsOn: string;
+  renewsId: string | null;
+  /** The day they left the home, on whichever lease that is noted. */
+  leftOn: string | null;
+  isOwed: boolean;
+  /** Another rent comes due on it. Only counts for one that was renewed. */
+  hasMoreToCome: boolean;
+}
+
+/** From the first lease with somebody to the last. */
+function linesOf(leases: readonly LeaseInLine[]): LeaseInLine[][] {
+  const isFirst = ({ renewsId }: LeaseInLine) => !leases.some(({ id }) => id === renewsId);
+  const follow = (one: LeaseInLine): LeaseInLine[] => {
+    const next = leases.find(({ renewsId }) => renewsId === one.id);
+    return next ? [one, ...follow(next)] : [one];
+  };
+  return leases.filter(isFirst).map(follow);
+}
+
+/**
+ * The leases that money from the bank could be for. What is owed comes first. Then the oldest lease in the line that
+ * still has rent to come, so a renewal has its turn once the one before it is done.
+ */
+export function takesPayments(leases: readonly LeaseInLine[], today: string): Set<string> {
+  const chosen = linesOf(leases).flatMap((line) => {
+    const started = line.filter(({ startsOn }) => startsOn <= today);
+    const owed = started.filter(({ isOwed }) => isOwed);
+    if (owed.length > 0) return owed;
+    const real = line.filter(({ startsOn, leftOn }) => leftOn === null || leftOn > startsOn);
+    const next = real.find((one) => one === line.at(-1) || one.startsOn > today || one.hasMoreToCome);
+    return next ?? started.at(-1) ?? line.slice(0, 1);
+  });
+  return new Set(chosen.map(({ id }) => id));
+}

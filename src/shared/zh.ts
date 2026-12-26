@@ -2601,6 +2601,7 @@ export const zh: Dictionary = {
     'Receipts for tax time': '报税要用的收据',
     'Starts {0}': '{0} 开始',
     'Never starts': '不会开始',
+    'Moved out. {0}': '已搬走。{0}',
     'starts {0}': '{0} 开始',
     '. Moving out {0}': '。{0} 搬走',
     '{0} The new lease starts on {1}.': '{0}新租约 {1}开始。',

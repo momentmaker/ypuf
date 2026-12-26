@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
-import type { PropertyWithOwners } from '../../shared/records.ts';
+import { toCents } from '../../shared/money.ts';
+import type { Lease, PropertyWithOwners } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
@@ -8,6 +9,12 @@ import { hasLeft, leavingWords, namesOf, standingWords } from '../rent.ts';
 import { Problem } from './Field.tsx';
 import { LitWindow } from './Icon.tsx';
 import { Section } from './Section.tsx';
+
+/** Whoever left may still owe something. */
+function livingWords(lease: Lease, today: string): string {
+  if (!hasLeft(lease, today)) return standingWords(lease, today);
+  return toCents(lease.balance) > 0 ? t`Moved out. ${standingWords(lease, today)}` : t`Moved out`;
+}
 
 interface RentingProps {
   property: PropertyWithOwners;
@@ -37,7 +44,7 @@ export function Renting({ property, today, canWrite }: RentingProps) {
               </Link>
               <span className="soft">
                 {lease.unit !== null && `${unitWords(lease.unit)}. `}
-                {hasLeft(lease, today) ? t`Moved out` : standingWords(lease, today)}
+                {livingWords(lease, today)}
                 {leavingWords(lease, today)}
               </span>
             </span>

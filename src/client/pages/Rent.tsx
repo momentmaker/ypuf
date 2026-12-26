@@ -11,7 +11,7 @@ import { newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
 import { hasLeft, isRunning, leavingWords, namesOf, standingWords, termWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
-import { FrontDoors } from '../street/scenes.tsx';
+import { FrontDoors, type Porch } from '../street/scenes.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
@@ -67,6 +67,17 @@ function vacanciesIn(properties: Property[], leases: Lease[], today: string): Va
   });
 }
 
+/** One door for each home that somebody lives in. The light is also on for rent from before a renewal. */
+function porchesOf(leases: Lease[], today: string): Porch[] {
+  const isLateAt = ({ propertyId, unitId }: Lease) =>
+    leases.some(
+      (one) => one.isLate && !hasLeft(one, today) && one.propertyId === propertyId && one.unitId === unitId,
+    );
+  return leases
+    .filter((lease) => isRunning(lease, today))
+    .map((lease) => ({ id: lease.id, isLate: isLateAt(lease) }));
+}
+
 const sum = (amounts: string[]) => amounts.reduce((cents, amount) => cents + toCents(amount), 0);
 
 function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) {
@@ -84,7 +95,7 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
   const paid = sum(leases?.map(({ thisMonth }) => thisMonth.paid) ?? []);
   const vacancies = leases && properties ? vacanciesIn(properties, leases, today) : [];
   const deadlines = leases?.flatMap((lease) => lease.deadlines.map((one) => ({ lease, ...one }))) ?? [];
-  const porches = leases?.filter((lease) => isRunning(lease, today)) ?? [];
+  const porches = porchesOf(leases ?? [], today);
   return (
     <Page title={t`Rent`} scene={porches.length > 0 && <FrontDoors porches={porches} />}>
       <div className="toolbar">
