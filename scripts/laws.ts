@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import {
   type ChangeInCode,
   changesIn,
@@ -68,13 +69,24 @@ const fileFor = ({ code, chapter }: Chapter): string => join(KEPT, `${code}.${ch
 const pageFor = ({ code, chapter }: Chapter): string =>
   `https://statutes.capitol.texas.gov/Docs/${code}/htm/${code}.${chapter}.htm`;
 
-async function read(url: string): Promise<Response> {
-  const response = await fetch(url, {
-    headers: { 'user-agent': 'ypuf-law-check' },
-    signal: AbortSignal.timeout(MS_TO_WAIT),
-  });
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
-  return response;
+/** The legislature's server turns some connections away, and takes the next one. */
+const PAUSES_MS = [5_000, 30_000, 120_000];
+
+async function read(url: string, pauses = PAUSES_MS): Promise<Response> {
+  const [pause, ...others] = pauses;
+  try {
+    const response = await fetch(url, {
+      headers: { 'user-agent': 'ypuf-law-check' },
+      signal: AbortSignal.timeout(MS_TO_WAIT),
+    });
+    if (response.ok) return response;
+    throw new Error(`It answered ${response.status}`);
+  } catch (error) {
+    if (pause === undefined) throw new Error(`${url} can't be read`, { cause: error });
+    console.error(`${url} didn't work. Trying again in ${pause / 1000} seconds.`);
+    await setTimeout(pause);
+    return read(url, others);
+  }
 }
 
 async function readChapter(one: Chapter): Promise<Sections> {
@@ -114,11 +126,12 @@ function usersOf(number: string, others: string[] = []): string[] {
   return [...new Set([...naming, ...others])];
 }
 
+/** One after the other, because nobody is waiting, and many at once look like an attack. */
 async function readAll() {
-  const [chapters, rules] = await Promise.all([
-    Promise.all(CHAPTERS.map(async (one) => ({ one, now: await readChapter(one) }))),
-    Promise.all(FEDERAL_RULES.map(async (rule) => ({ rule, now: await lastChangeOf(rule) }))),
-  ]);
+  const chapters: { one: Chapter; now: Sections }[] = [];
+  for (const one of CHAPTERS) chapters.push({ one, now: await readChapter(one) });
+  const rules: { rule: (typeof FEDERAL_RULES)[number]; now: string }[] = [];
+  for (const rule of FEDERAL_RULES) rules.push({ rule, now: await lastChangeOf(rule) });
   return { chapters, rules };
 }
 
