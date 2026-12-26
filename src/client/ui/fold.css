@@ -166,6 +166,10 @@
   color: var(--soft);
 }
 
+.fold-also + .leads {
+  margin-top: 44px;
+}
+
 .now {
   max-width: 1040px;
   margin-bottom: 40px;

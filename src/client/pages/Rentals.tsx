@@ -33,6 +33,7 @@ export function RentalsPage() {
   const [params] = useSearchParams();
   const { homes, error, reload } = useHomes();
   const { clusters } = useAccount();
+  const [mine] = clusters;
   // This address had each rental's year before.
   if (params.has('year')) return <Navigate to={`/spending?${params}`} replace />;
   return (
@@ -41,7 +42,6 @@ export function RentalsPage() {
       {error && !homes && (
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
-      {homes?.length === 0 && <p className="nothing">{t`No rentals here yet.`}</p>}
       {homes &&
         clusters.map((cluster) => (
           <ClusterRentals
@@ -51,12 +51,20 @@ export function RentalsPage() {
             hasTitle={clusters.length > 1}
           />
         ))}
-      <AddRental />
+      {homes?.length === 0 ? (
+        <>
+          <p className="nothing">{t`No rentals here yet.`}</p>
+          <AddRental isFirst />
+          {mine && <Around clusterId={mine.id} />}
+        </>
+      ) : (
+        <AddRental />
+      )}
     </Page>
   );
 }
 
-function AddRental() {
+function AddRental({ isFirst = false }: { isFirst?: boolean }) {
   const account = useAccount();
   const canAdd = useWritableClusters().length > 0;
   if (!canAdd) return null;
@@ -68,7 +76,9 @@ function AddRental() {
           className="button quiet"
         >{t`Ask for room for more`}</a>
       ) : (
-        <Link to="/properties/new" className="button quiet">{t`Add a property`}</Link>
+        <Link to="/properties/new" className={isFirst ? 'button' : 'button quiet'}>
+          {t`Add a property`}
+        </Link>
       )}
     </p>
   );
