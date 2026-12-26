@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError } from '../../src/client/api.ts';
 import { isSaved, startRules, toRules } from '../../src/client/house-rules.ts';
 import type { HouseRules } from '../../src/shared/house-rules.ts';
 
@@ -49,9 +50,10 @@ describe('what an AI may do, as it is typed', () => {
     ['who may come', { vendorIds: [] }],
     ['how much', { limit: 'a lot' }],
     ['more than nothing', { limit: '0' }],
+    ['less than a billion', { limit: '2000000000' }],
   ])('needs to say %s', (_, missing) => {
     const typed = { ...startRules(SOME), ...missing };
-    expect(() => toRules(typed, SOME)).toThrow();
+    expect(() => toRules(typed, SOME)).toThrow(ApiError);
   });
 
   it.each([
@@ -68,6 +70,7 @@ describe('what an AI may do, as it is typed', () => {
   it.each([
     ['another limit', { limit: '300' }],
     ['a limit that makes no sense yet', { limit: '2x' }],
+    ['a limit with far too many digits', { limit: '2000000000' }],
     ['somebody else', { vendorIds: ['w'] }],
     ['no notes', { notes: '' }],
   ])('has something to save with %s', (_, typed) => {

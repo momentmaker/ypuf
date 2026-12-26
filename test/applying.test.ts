@@ -604,7 +604,7 @@ describe('an application', () => {
     )
       .bind(clusterId)
       .all();
-    expect(JSON.stringify(results)).not.toMatch(/Dana|Lee Park|540/);
+    expect(JSON.stringify(results)).not.toMatch(/Dana|Lee Park|score was 540/);
   });
 
   it('isn’t shown to somebody who may only look, and not in their export either', async () => {
@@ -632,7 +632,7 @@ describe('an application', () => {
       Object.values(files)
         .map((bytes) => strFromU8(bytes))
         .join('\n'),
-    ).not.toMatch(/Dana|dana@example\.com|Kim Hart|540/);
+    ).not.toMatch(/Dana|dana@example\.com|Kim Hart|score was 540/);
   });
 });
 

@@ -1,6 +1,6 @@
 import { readAmount } from '../shared/format.ts';
 import type { HouseRules } from '../shared/house-rules.ts';
-import { toCents } from '../shared/money.ts';
+import { AMOUNT_PATTERN, toCents } from '../shared/money.ts';
 import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
@@ -25,7 +25,7 @@ export function startRules({ repairs, notes }: HouseRules): TypedRules {
 
 function toRepairRule({ limit, vendorIds }: TypedRules) {
   const amount = readAmount(limit);
-  if (amount === null || toCents(amount) <= 0) {
+  if (amount === null || !AMOUNT_PATTERN.test(amount) || toCents(amount) <= 0) {
     throw new ApiError('invalid_input', t`Write the most a repair may cost, like 200.`);
   }
   if (vendorIds.length === 0) throw new ApiError('invalid_input', t`Pick who it may book.`);
@@ -48,12 +48,13 @@ export function toRules(typed: TypedRules, before: HouseRules) {
 
 /** Whether these are the rules that are saved, however somebody wrote them. A limit counts only with repairs allowed. */
 export function isSaved(typed: TypedRules, rules: HouseRules): boolean {
-  const centsOf = (limit: string) => {
+  // Runs while somebody types, so it must not throw, whatever that is.
+  const plainLimit = (limit: string) => {
     const amount = readAmount(limit);
-    return amount === null ? limit : toCents(amount);
+    return amount === null ? limit : Number(amount).toFixed(2);
   };
   const plain = ({ books, limit, vendorIds, notes }: TypedRules) =>
-    JSON.stringify([books && [centsOf(limit), vendorIds.toSorted()], notes.trim()]);
+    JSON.stringify([books && [plainLimit(limit), vendorIds.toSorted()], notes.trim()]);
   return plain(typed) === plain(startRules(rules));
 }
 
