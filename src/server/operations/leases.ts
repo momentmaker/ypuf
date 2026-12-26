@@ -291,7 +291,10 @@ function deadlinesFor(row: LeaseRow, day: string): Deadline[] {
   );
 }
 
-type SignedRow = Omit<MoveInFacts['papers'][number], 'isSigned'> & { isSigned: number };
+type SignedRow = Omit<MoveInFacts['papers'][number], 'isSigned' | 'hasBooklet'> & {
+  isSigned: number;
+  hasBooklet: number;
+};
 
 /** The first rent is there when it's paid in full, also before it comes due. */
 function isFirstRentPaid(row: LeaseRow, day: string): boolean {
@@ -319,8 +322,10 @@ const moveInOf = (row: LeaseRow, papers: SignedRow[], day: string) =>
       isRentPaid: isFirstRentPaid(row, day),
       rekeyedOn: row.rekeyedOn,
       ticks: JSON.parse(row.moveInJson),
-      papers: papers.map(({ isSigned, signedOn, ...paper }) => ({
+      papers: papers.map(({ isSigned, signedOn, sentOn, hasBooklet, ...paper }) => ({
         ...paper,
+        sentOn: dayOf(sentOn, HOME_TIME_ZONE),
+        hasBooklet: hasBooklet === 1,
         isSigned: isSigned === 1,
         signedOn: signedOn && dayOf(signedOn, HOME_TIME_ZONE),
       })),
@@ -581,7 +586,9 @@ export const leaseOperations = [
           .bind(row.id),
         ctx.db
           .prepare(
-            `SELECT id, paper, title, status = 'done' AS isSigned, done_at AS signedOn FROM signings
+            `SELECT id, paper, title, created_at AS sentOn, booklet IS NOT NULL AS hasBooklet,
+                    status = 'done' AS isSigned, done_at AS signedOn
+             FROM signings
              WHERE lease_id = ?1 AND (status = 'done' OR (status = 'out' AND expires_at > ?2))
              ORDER BY created_at DESC, rowid DESC`,
           )

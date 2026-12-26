@@ -127,6 +127,7 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
           `${new TextDecoder().decode(bytes)} ${JSON.stringify([marks, end, signatures])}`,
         ),
     },
+    readBooklet: async (edition) => new TextEncoder().encode(`%PDF-1.7 the booklet of ${edition}`),
     readGovernmentRents: async (zip) =>
       zip.startsWith('78') ? { year: 2026, rents: { '78664': [1420, 1510, 1790, 2270, 2670] } } : null,
   };

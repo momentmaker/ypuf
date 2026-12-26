@@ -472,6 +472,8 @@ export const TABLES: Record<TableName, Table> = {
       sent_file_id: maybeId,
       marks_json: maybe(json(marksInput)),
       is_copy_due: flag.default(0),
+      // It becomes part of a web address.
+      booklet: maybe(z.string().regex(/^\d{4}-\d{2}$/)),
     }),
     partOf: { property_id: 'properties' },
     pointsTo: { lease_id: 'leases', file_id: 'files', sent_file_id: 'files' },
@@ -503,10 +505,13 @@ export const TABLES: Record<TableName, Table> = {
       reason: maybeText,
       note: maybeText,
       is_copy_due: flag.default(0),
+      asked_at: maybeMoment,
+      reminded_at: maybeMoment,
+      reminder_hash: maybeText,
     }),
     partOf: { signing_id: 'signings' },
     // Nobody's link comes back.
-    fillIn: (row) => ({ ...row, token_hash: null, is_copy_due: 0 }),
+    fillIn: (row) => ({ ...row, token_hash: null, reminder_hash: null, is_copy_due: 0 }),
   },
   listings: {
     columns: z.strictObject({

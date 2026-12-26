@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CategoryId } from '../../shared/categories.ts';
-import { MS_PER_DAY } from '../../shared/dates.ts';
+import { MS_PER_DAY, monthsAfter } from '../../shared/dates.ts';
 import type { ReceiptRead } from '../../shared/receipt-reading.ts';
 import {
   DAYS_DELETED_FILES_STAY,
@@ -91,6 +91,19 @@ async function findFile(ctx: ClusterContext, fileId: string): Promise<FileRow> {
   const row = await fileIfAny(ctx, fileId);
   if (!row) throw notFound('file');
   return row;
+}
+
+/** The page about lead in a signed lease has to stay for 3 years from the first day. 40 CFR 745.113(c) */
+async function leadPageKeptUntil({ db, now }: ClusterContext, fileId: string): Promise<string | null> {
+  const start = await db
+    .prepare(
+      `SELECT COALESCE(l.starts_on, substr(s.done_at, 1, 10)) AS start
+       FROM signings s LEFT JOIN leases l ON l.id = s.lease_id WHERE s.file_id = ? AND s.booklet IS NOT NULL`,
+    )
+    .bind(fileId)
+    .first<string>('start');
+  const until = start && monthsAfter(start, 3 * 12);
+  return until && until > now.toISOString().slice(0, 10) ? until : null;
 }
 
 /** A file is in one place: at an expense, at a property, or at a repair, which is at its property. */
@@ -363,6 +376,7 @@ export const fileOperations = [
     access: 'approval',
     async change(ctx, { fileId }) {
       const before = await findFile(ctx, fileId);
+      const keepUntil = await leadPageKeptUntil(ctx, fileId);
       return {
         statements: [
           ctx.db
@@ -387,7 +401,7 @@ export const fileOperations = [
         targetId: fileId,
         before,
         afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
-        result: { deleted: true },
+        result: { deleted: true, ...(keepUntil && { keepUntil }) },
       };
     },
   }),

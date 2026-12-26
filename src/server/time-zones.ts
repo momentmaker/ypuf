@@ -1,5 +1,6 @@
 import { daysAfter } from '../shared/dates.ts';
 import { localDate } from '../shared/format.ts';
+import { HOME_TIME_ZONE } from '../shared/report.ts';
 
 const MONDAY = 1;
 const REPORT_HOUR = 7;
@@ -11,6 +12,18 @@ export function isTimeZone(name: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Nobody wants an email from ypuf at three in the morning. */
+const FIRST_HOUR = 9;
+const LAST_HOUR = 18;
+
+/** Whether tenants may hear from ypuf now, when nobody pressed a button for it. */
+export function isDaytime(now: Date): boolean {
+  const hour = Number(
+    now.toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: HOME_TIME_ZONE }),
+  );
+  return hour >= FIRST_HOUR && hour <= LAST_HOUR;
 }
 
 /** How far a zone's clocks are from UTC at one moment, in milliseconds. */

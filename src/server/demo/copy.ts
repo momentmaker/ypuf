@@ -44,6 +44,7 @@ export async function copyCluster({ db, files }: Storage, from: Place, to: Place
       ...('code' in row && { code: newCode() }),
       // A link to sign opens the sample's paper, and no two may be the same.
       ...('token_hash' in row && { token_hash: null }),
+      ...('reminder_hash' in row && { reminder_hash: null }),
     }));
     return insertInParts(db, table, rows);
   });

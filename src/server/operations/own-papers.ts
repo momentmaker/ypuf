@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bookletFor } from '../../shared/lead.ts';
 import {
   type Box,
   filledBoxes,
@@ -284,6 +285,7 @@ export const ownPaperOperations = [
         leaseId: lease?.id ?? null,
         terms: null,
         expiresAt: expiryFrom(ctx.now, SIGNING_LIFETIME_DAYS),
+        booklet: bookletFor({ paper: 'own', title: own.name }, facts),
         own: { bytes: await ctx.ownPdf.fill(await bytesOf(ctx, own.fileId), filled), marks },
       });
     },

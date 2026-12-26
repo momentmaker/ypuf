@@ -1,7 +1,9 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+import { EPA_PAGE } from '../src/shared/lead.ts';
 import {
+  bookletIn,
   type ChangeInCode,
   changesIn,
   issueFor,
@@ -63,6 +65,8 @@ const FEDERAL_RULES = [
 ];
 
 const FEDERAL_FILE = join(KEPT, 'federal.json');
+/** Papers go out with this booklet, and EPA wants people to use the newest one. */
+const BOOKLET = 'EPA’s booklet about lead';
 const MS_TO_WAIT = 60_000;
 
 const fileFor = ({ code, chapter }: Chapter): string => join(KEPT, `${code}.${chapter}.txt`);
@@ -112,6 +116,14 @@ async function lastChangeOf({ title, part, section }: (typeof FEDERAL_RULES)[num
   return last;
 }
 
+/** The name of EPA's file, because it changes with each edition. */
+async function newestBooklet(): Promise<string> {
+  const file = bookletIn(await (await read(EPA_PAGE)).text());
+  // A new layout must not look like the same booklet.
+  if (file === null) throw new Error(`${EPA_PAGE} has no booklet in English`);
+  return file;
+}
+
 /** Every file of ypuf's own, except the Chinese, which repeats the English. */
 const sources: { path: string; text: string }[] = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
   .filter((path) => /\.tsx?$/.test(path) && !path.endsWith('zh.ts'))
@@ -132,15 +144,15 @@ async function readAll() {
   for (const one of CHAPTERS) chapters.push({ one, now: await readChapter(one) });
   const rules: { rule: (typeof FEDERAL_RULES)[number]; now: string }[] = [];
   for (const rule of FEDERAL_RULES) rules.push({ rule, now: await lastChangeOf(rule) });
-  return { chapters, rules };
+  return { chapters, rules, booklet: await newestBooklet() };
 }
 
 async function save(): Promise<void> {
-  const { chapters, rules } = await readAll();
+  const { chapters, rules, booklet } = await readAll();
   mkdirSync(KEPT, { recursive: true });
   for (const { one, now } of chapters) writeFileSync(fileFor(one), writeSections(now));
-  const days = Object.fromEntries(rules.map(({ rule, now }) => [citeOf(rule), now]));
-  writeFileSync(FEDERAL_FILE, `${JSON.stringify(days, null, 2)}\n`);
+  const known = Object.fromEntries(rules.map(({ rule, now }) => [citeOf(rule), now]));
+  writeFileSync(FEDERAL_FILE, `${JSON.stringify({ ...known, [BOOKLET]: booklet }, null, 2)}\n`);
   const count = chapters.reduce((sum, { now }) => sum + now.size, 0);
   console.log(`Kept ${count} sections of Texas law and ${rules.length} federal rules.`);
 }
@@ -153,7 +165,7 @@ const LONGEST_ISSUE = 60_000;
  * it's short enough for GitHub.
  */
 async function check(): Promise<void> {
-  const { chapters, rules } = await readAll();
+  const { chapters, rules, booklet } = await readAll();
   const changes: ChangeInCode[] = chapters.flatMap(({ one, now }) =>
     changesIn(readSections(readFileSync(fileFor(one), 'utf8')), now).map((change) => ({
       ...change,
@@ -166,8 +178,15 @@ async function check(): Promise<void> {
   const versions: NewVersion[] = rules.flatMap(({ rule, now }) => {
     const from = known[citeOf(rule)] ?? 'never';
     const url = `https://www.ecfr.gov/current/title-${rule.title}/section-${rule.section}`;
-    return from === now ? [] : [{ cite: citeOf(rule), url, from, to: now, usedIn: usersOf(rule.section) }];
+    return from === now
+      ? []
+      : [{ cite: citeOf(rule), url, from, to: `on ${now}`, usedIn: usersOf(rule.section) }];
   });
+  const ours = known[BOOKLET] ?? 'none';
+  if (ours !== booklet) {
+    const usedIn = ['src/shared/lead.ts', 'public/lead'];
+    versions.push({ cite: BOOKLET, url: EPA_PAGE, from: ours, to: `to ${booklet}`, usedIn });
+  }
   if (changes.length + versions.length === 0) console.error('Every word is the same.');
   else {
     const longest = process.argv.includes('--for-issue') ? LONGEST_ISSUE : undefined;

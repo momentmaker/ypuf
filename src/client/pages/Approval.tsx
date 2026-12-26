@@ -19,6 +19,7 @@ import { MarkSpots } from '../ui/MarkSpots.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
 import { PdfInk } from '../ui/PdfInk.tsx';
 import { PdfPages } from '../ui/PdfPages.tsx';
+import { WithBooklet } from '../ui/SendToSign.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { Failed } from './Failed.tsx';
 
@@ -169,9 +170,11 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
 }
 
 /** The paper itself, with every answer in its place. */
-function PaperToSend({ toSign: { content, own } }: { toSign: NonNullable<ApprovalDetail['toSign']> }) {
+function PaperToSend({ toSign }: { toSign: NonNullable<ApprovalDetail['toSign']> }) {
+  const { content, own, booklet } = toSign;
   return (
     <>
+      {booklet !== null && <WithBooklet edition={booklet} />}
       {own && (
         <PdfPages url={fileUrl(own.fileId)}>
           {(index, page) => (

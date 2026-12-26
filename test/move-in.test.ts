@@ -26,6 +26,8 @@ const paper = (more: Partial<MoveInFacts['papers'][number]> = {}) => ({
   id: 'p1',
   paper: 'lease' as const,
   title: 'Residential lease',
+  sentOn: '2026-12-21',
+  hasBooklet: false,
   isSigned: true,
   signedOn: '2026-12-22',
   ...more,

@@ -170,8 +170,8 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 | 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql`    |
 | 2. Your own papers   | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once | `0035_own_papers.sql` |
 | 3. The move-in walk  | Both sign the photos and notes of each room on the way in. Not on the way out yet                  | `0038_move_in.sql`    |
-| 4. Lead paint        | EPA's booklet goes along with the lease, and the signed page stays for 3 years                     |                       |
-| 5. Reminders, and AI | A nudge after 3 days, a lit window until it's signed, and "who hasn't signed?" for the owner's AI  |                       |
+| 4. Lead paint        | EPA's booklet goes along with the lease, and ypuf says how long the signed page has to stay        | `0041_signing_reminders.sql` |
+| 5. Reminders         | One after 3 days, and a word on the owner's home screen after 5                                    | `0041_signing_reminders.sql` |
 
 **How it's built**
 
@@ -189,6 +189,17 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - Nothing can be edited once it's sent. Changing it takes it back and starts over.
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
 - The page speaks the tenant's language. The paper itself stays in English, so that there is only one version.
+
+**Reminders and the booklet** (slices 4 and 5). Built 2026-12-26, not live yet.
+
+- **One reminder for each person**, 3 days after their link went out, between 9 in the morning and 6 in the evening in Texas. It has a link of its own, and the first one keeps working, because they may have that page open. When the owner sends the paper to another address, both old links stop, and the new address can get a reminder, too. An email that doesn't go out is tried again every hour for 3 days.
+- After 5 days it's on the owner's home screen ("Mia Torres hasn't signed the lease yet"). A call works better than a second email.
+- `list_signings` says who hasn't signed and whom ypuf reminded, so an owner's AI can answer that.
+- **EPA's booklet** goes along with a lease when the home is from before 1978, or when nobody knows (`src/shared/lead.ts`). That's ypuf's own lease, and a PDF of the owner's that they called a lease. A renewal doesn't need it (40 CFR 745.101(d)). It's attached to the email and opens on the page where they sign. They have to open it there once before they can sign.
+- Why open it: EPA's [fact sheet](https://www.epa.gov/system/files/documents/2024-09/lead-disclosure-rule-fact-sheet.pdf) allows sending it electronically when the tenants know that they can have paper, how to change their mind, and how to keep it, and when they show that they can open it (15 USC 7001). The other points are in what they agree to (`consentPoints`).
+- The signed PDF says on its last page which edition went along. The "Moving in" list ticks the booklet off by itself.
+- The file is the [2026 edition](https://www.epa.gov/lead/protect-your-family-lead-your-home-real-estate-disclosure), exactly as EPA made it. It's in the public domain. The monthly law check looks at EPA's page and opens an issue when there is a new one. Then: add the file to `public/lead`, change `LEAD_BOOKLET`, keep the old file for papers that went out with it, and run `pnpm laws save`.
+- **3 years** (40 CFR 745.113(c)): when somebody deletes a signed lease that needed the booklet, ypuf says until when the law wants it kept. It doesn't stop them, because they may have a copy elsewhere.
 
 **Your own papers** (owner, 2026-12-25: "should we allow them to add their own text on the form like how signudoc does it? and then e-sign it?", and "save like a template setting they use all the time"). Slice 2, `0035_own_papers.sql`:
 

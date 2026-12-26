@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { dayName, deadline, isLate } from '../../shared/format.ts';
-import { EPA_BOOKLET } from '../../shared/lead.ts';
+import { bookletPath, LEAD_BOOKLET } from '../../shared/lead.ts';
 import { dollars } from '../../shared/money.ts';
 import type { MoveInStep, MoveInWhat } from '../../shared/move-in.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
@@ -108,8 +108,8 @@ function About({ step, lease, canWrite }: StepProps & { canWrite: boolean }): Re
   if (what === 'booklet') {
     return line(
       <>
-        {t`Before they sign. For a home built before 1978, or when nobody knows.`}{' '}
-        <a href={EPA_BOOKLET} target="_blank" rel="noreferrer">{t`Get the booklet`}</a>
+        {t`Before they sign, because the home may be from before 1978. It goes along by itself when you send the lease from here.`}{' '}
+        <a href={bookletPath(LEAD_BOOKLET)} target="_blank" rel="noreferrer">{t`See the booklet`}</a>
       </>,
     );
   }

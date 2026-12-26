@@ -1,21 +1,14 @@
-import { HOME_TIME_ZONE } from '../shared/report.ts';
 import { type AccountContext, type ClusterContext, YPUF_NAME } from './context.ts';
 import { AppError } from './errors.ts';
 import { execute } from './execute.ts';
 import { readHouseRules } from './operations/house-rules.ts';
 import { messagesDue } from './operations/usual-messages.ts';
-
-/** Nobody wants a rent reminder at three in the morning. */
-const FIRST_HOUR = 9;
-const LAST_HOUR = 18;
+import { isDaytime } from './time-zones.ts';
 
 interface Follower {
   clusterId: string;
   userId: string | null;
 }
-
-const hourOf = (now: Date): number =>
-  Number(now.toLocaleString('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: HOME_TIME_ZONE }));
 
 /** The same words may be waiting already, because an AI wrote them or an email didn't go out. */
 async function writeOnce(
@@ -40,8 +33,7 @@ async function followRules(ctx: ClusterContext): Promise<void> {
 
 /** Sends what the house rules allow, so that nobody has to, and no AI either. Runs every hour. */
 export async function sendWhatRulesAllow(base: Omit<AccountContext, 'actor'>): Promise<void> {
-  const hour = hourOf(base.now);
-  if (base.settings.isDemo || hour < FIRST_HOUR || hour > LAST_HOUR) return;
+  if (base.settings.isDemo || !isDaytime(base.now)) return;
   const { results } = await base.db
     .prepare(
       `SELECT r.cluster_id AS clusterId, (

@@ -26,6 +26,10 @@ export const PAD_RATIO = 0.3;
 export const MOST_STROKES = 60;
 export const MOST_NUMBERS = 6000;
 export const SIGNING_LIFETIME_DAYS = 30;
+/** Then ypuf reminds whoever hasn't signed, once. */
+export const REMIND_AFTER_DAYS = 3;
+/** By then, it's time for a call from the landlord. */
+export const CALL_AFTER_DAYS = 5;
 
 /** Someone with a line to sign. */
 export interface Signatory {
@@ -46,6 +50,9 @@ export interface Signer {
   reason: string | null;
   /** Everyone signed, and the email with the PDF hasn't reached them yet. */
   isCopyDue: boolean;
+  /** When their link last went out. Null when they have none. */
+  askedAt: string | null;
+  remindedAt: string | null;
 }
 
 export interface Signing {
@@ -63,6 +70,8 @@ export interface Signing {
   doneAt: string | null;
   /** The signed PDF. */
   fileId: string | null;
+  /** Which edition of EPA's booklet about lead went along, as in src/shared/lead.ts. */
+  booklet: string | null;
   signers: Signer[];
 }
 
@@ -100,6 +109,8 @@ export interface PaperToSign {
   me: { name: string; role: SignerRole; signedAt: string | null };
   /** Landlords sign last. */
   isMyTurn: boolean;
+  /** The edition of EPA's booklet about lead that they have to open before they sign. */
+  booklet: string | null;
   /** Before they sign, they can write down what the paper misses. */
   canAdd: boolean;
   signers: SignedLine[];
@@ -177,13 +188,22 @@ export function signersOf({ blocks }: Paper): Signatory[] {
 }
 
 /** Change it with the words below. It says which ones somebody agreed to. */
-export const CONSENT_VERSION = '2026-12-25';
+export const CONSENT_VERSION = '2026-12-26';
+
+interface Asker {
+  from: string;
+  contact: string;
+  hasBooklet: boolean;
+}
 
 /** What someone agrees to before they sign. The federal law on electronic signatures wants these points in it. */
-export const consentPoints = (from: string, contact: string): string[] => [
+export const consentPoints = ({ from, contact, hasBooklet }: Asker): string[] => [
   t`You sign on this screen instead of on paper, and it counts the same.`,
   t`You don’t have to. To sign on paper, or to get a paper copy later for free, write to ${from} at ${contact}.`,
-  t`You can still change your mind until you tap “Sign”.`,
+  ...(hasBooklet
+    ? [t`You got the booklet about lead as a PDF, and you could open it. You can have it on paper, too.`]
+    : []),
+  t`You can change your mind until you tap “Sign”. Just tell ${from}, and you sign on paper instead.`,
   t`You need something that opens websites and PDFs, and your email address. The signed paper comes there, so keep it.`,
   t`This is only for this one paper.`,
 ];

@@ -1,9 +1,12 @@
 import { z } from 'zod';
+import { listOf } from '../../shared/format.ts';
 import type { PageNeed } from '../../shared/home.ts';
+import { bookletFor } from '../../shared/lead.ts';
 import { AMOUNT_PATTERN, fromCents, toCents } from '../../shared/money.ts';
 import { answersFor, writePaper } from '../../shared/papers/index.ts';
 import type { Answers } from '../../shared/papers/paper.ts';
 import {
+  CALL_AFTER_DAYS,
   hasNamesakes,
   openPlaces,
   SIGNABLE,
@@ -79,16 +82,31 @@ interface NeedRow {
   since: string;
   declinedBy: string | null;
   isExpired: number;
+  /** The names of tenants who have had their link for days, as JSON. */
+  slowJson: string;
 }
 
-/** A paper that waits for the landlord, one that somebody said no to, and one that ran out. */
+const SLOW_TENANT = `signing_id = s.id AND role = 'Tenant' AND signed_at IS NULL AND asked_at <= ?3`;
+
+function whatItNeeds({ paper, title, status, declinedBy, isExpired, slowJson }: NeedRow): string {
+  const called = nameFor({ paper, title });
+  if (status === 'declined') return `${declinedBy ?? 'Somebody'} said no to ${called}`;
+  if (isExpired) return `Not everyone signed ${called} in time`;
+  const slow = JSON.parse(slowJson) as string[];
+  if (slow.length === 0) return `Your turn to sign ${called}`;
+  return `${listOf(slow)} ${slow.length === 1 ? 'hasn’t' : 'haven’t'} signed ${called} yet`;
+}
+
+/** A paper that waits for the landlord, or for a tenant who takes long, one that somebody said no to, and one that ran out. */
 export const signingNeeds: NeedSource = {
   statement: (ctx) =>
     ctx.db
       .prepare(
         `SELECT s.id, s.property_id AS propertyId, s.paper, s.title, s.status, s.expires_at <= ?2 AS isExpired,
                 COALESCE((SELECT max(signed_at) FROM signers WHERE signing_id = s.id), s.created_at) AS since,
-                (SELECT name FROM signers WHERE signing_id = s.id AND declined_at IS NOT NULL) AS declinedBy
+                (SELECT name FROM signers WHERE signing_id = s.id AND declined_at IS NOT NULL) AS declinedBy,
+                (SELECT json_group_array(name) FROM (
+                   SELECT name FROM signers WHERE ${SLOW_TENANT} ORDER BY position)) AS slowJson
          FROM signings s
          WHERE s.cluster_id IN (${MINE})
            AND (s.status = 'declined' OR (s.status = 'out' AND (
@@ -96,29 +114,23 @@ export const signingNeeds: NeedSource = {
              EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND role = 'Landlord' AND email IS NULL
                        AND signed_at IS NULL)
              AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND role = 'Tenant'
-                               AND signed_at IS NULL)))))`,
+                               AND signed_at IS NULL))
+             OR EXISTS (SELECT 1 FROM signers WHERE ${SLOW_TENANT}))))`,
       )
-      .bind(ctx.actor.userId, ctx.now.toISOString()),
+      .bind(ctx.actor.userId, ctx.now.toISOString(), expiryFrom(ctx.now, -CALL_AFTER_DAYS)),
   read: (rows) =>
     (rows as NeedRow[]).map(
-      ({ id: signingId, propertyId, paper, title, status, since, declinedBy, isExpired }) => {
-        const what =
-          status === 'declined'
-            ? `${declinedBy ?? 'Somebody'} said no to ${nameFor({ paper, title })}`
-            : isExpired
-              ? `Not everyone signed ${nameFor({ paper, title })} in time`
-              : `Your turn to sign ${nameFor({ paper, title })}`;
-        return {
+      (row) =>
+        ({
           kind: 'signing',
-          id: signingId,
-          recordId: signingId,
-          propertyId,
-          title: what,
+          id: row.id,
+          recordId: row.id,
+          propertyId: row.propertyId,
+          title: whatItNeeds(row),
           amount: null,
           due: null,
-          since,
-        } satisfies PageNeed & { propertyId: string };
-      },
+          since: row.since,
+        }) satisfies PageNeed & { propertyId: string },
     ),
 };
 
@@ -138,7 +150,7 @@ export const signingOperations = [
   clusterChange({
     name: 'send_for_signing',
     description:
-      'Send a paper out to be signed on a screen. It can be a renewal, a pet agreement, or a lease. Each tenant gets a link by email, and the landlord signs last. Once everyone has, each gets the PDF, and a renewal goes into the records by itself. Fill it in with write_paper first, and send the same answers here. Nothing may be left empty.',
+      'Send a paper out to be signed on a screen. It can be a renewal, a pet agreement, or a lease. Each tenant gets a link by email, and the landlord signs last. Once everyone has, each gets the PDF, and a renewal goes into the records by itself. ypuf adds EPA’s booklet about lead when the home may be from before 1978, and reminds whoever hasn’t signed after 3 days, once. Fill it in with write_paper first, and send the same answers here. Nothing may be left empty.',
     input: signingInput,
     role: 'manager',
     findCluster: async (_, input) => input.clusterId,
@@ -194,6 +206,7 @@ export const signingOperations = [
         leaseId: leaseId ?? null,
         terms,
         expiresAt,
+        booklet: bookletFor({ paper, title: content.title }, facts),
       });
     },
   }),
@@ -201,7 +214,7 @@ export const signingOperations = [
   clusterRead({
     name: 'list_signings',
     description:
-      'List papers that went out to be signed. Newest first, with who has signed, who hasn’t, and who said no.',
+      'List papers that went out to be signed. Newest first, with who has signed, who hasn’t, whom ypuf reminded, and who said no.',
     input: z.strictObject({ clusterId: id, leaseId: id.optional() }),
     role: 'viewer',
     findCluster: async (_, input) => input.clusterId,

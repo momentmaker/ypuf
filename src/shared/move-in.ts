@@ -1,5 +1,5 @@
 import { daysAfter } from './dates.ts';
-import { mayHaveLead } from './lead.ts';
+import { isLeasePaper, mayHaveLead } from './lead.ts';
 import type { SignedPaper } from './signing.ts';
 import { type Law, STATE_RULES } from './state-rules.ts';
 
@@ -48,18 +48,21 @@ export interface MoveInFacts {
   rekeyedOn: string | null;
   ticks: MoveInTicks;
   /** Papers of this lease that are out or signed, newest first. */
-  papers: { id: string; paper: SignedPaper; title: string; isSigned: boolean; signedOn: string | null }[];
+  papers: {
+    id: string;
+    paper: SignedPaper;
+    title: string;
+    sentOn: string;
+    /** Whether EPA's booklet went along. */
+    hasBooklet: boolean;
+    isSigned: boolean;
+    signedOn: string | null;
+  }[];
 }
 
 const DAYS_SHOWN = 30;
 /** Somebody who moved in longer ago than this lived there before ypuf did. */
 const DAYS_TO_TYPE_IT_IN = 7;
-
-const isLease = ({ paper, title }: MoveInFacts['papers'][number]): boolean =>
-  paper === 'lease' ||
-  (paper === 'own' &&
-    /\b(lease|rental agreement)\b/i.test(title) &&
-    !/addendum|amendment|renewal|extension|guarant/i.test(title));
 
 const isMovingIn = (facts: MoveInFacts, today: string): boolean =>
   !facts.isRenewal &&
@@ -94,9 +97,11 @@ export function moveInSteps(facts: MoveInFacts, today: string): MoveInStep[] {
     const found = papers.find((one) => isIt(one) && one.isSigned) ?? papers.find(isIt);
     return known(what, found && { isDone: found.isSigned, doneOn: found.signedOn, signingId: found.id });
   };
+  const withBooklet = papers.find(({ hasBooklet }) => hasBooklet);
+  const booklet = withBooklet && { isDone: true, doneOn: withBooklet.sentOn, signingId: withBooklet.id };
   return [
-    ...(mayHaveLead(facts) ? [known('booklet')] : []),
-    signed('lease', isLease),
+    ...(mayHaveLead(facts) ? [known('booklet', booklet)] : []),
+    signed('lease', isLeasePaper),
     ...(depositCents > 0 ? [known('deposit')] : []),
     known('rent', { isDone: isRentPaid }),
     step('locks', {

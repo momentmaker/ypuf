@@ -3,6 +3,7 @@ import { CONSENT_VERSION, consentPoints, type Strokes } from '../../shared/signi
 import { t } from '../../shared/translate.ts';
 import type { ApiError, Signature } from '../api.ts';
 import { Field, Problem } from './Field.tsx';
+import { LeadBooklet } from './LeadBooklet.tsx';
 import { SignaturePad } from './SignaturePad.tsx';
 import './sign-form.css';
 
@@ -11,6 +12,8 @@ interface SignFormProps {
   name: string;
   /** Who to write to for paper instead. Null for the landlord, who sends it. */
   asker: { from: string; contact: string } | null;
+  /** The edition of EPA's booklet about lead that they have to open first. */
+  booklet?: string | null;
   /** Whether they can write down what's missing. */
   canAdd?: boolean;
   isBusy: boolean;
@@ -19,12 +22,15 @@ interface SignFormProps {
   children?: ReactNode;
 }
 
-export function SignForm({ name, asker, canAdd = false, isBusy, error, onSign, children }: SignFormProps) {
+export function SignForm(props: SignFormProps) {
+  const { name, asker, booklet = null, canAdd = false, isBusy, error, onSign, children } = props;
   const [note, setNote] = useState('');
   const [typed, setTyped] = useState('');
   const [strokes, setStrokes] = useState<Strokes>([]);
   const [hasAgreed, setAgreed] = useState(false);
-  const isReady = typed.trim() !== '' && hasAgreed;
+  const [hasOpenedBooklet, setOpenedBooklet] = useState(false);
+  const needsBooklet = booklet !== null && !hasOpenedBooklet;
+  const isReady = typed.trim() !== '' && hasAgreed && !needsBooklet;
   return (
     <form
       className="sign-form"
@@ -35,9 +41,11 @@ export function SignForm({ name, asker, canAdd = false, isBusy, error, onSign, c
           strokes: strokes.length > 0 ? strokes : null,
           consentVersion: CONSENT_VERSION,
           ...(note.trim() !== '' && { note: note.trim() }),
+          ...(hasOpenedBooklet && { hasOpenedBooklet }),
         });
       }}
     >
+      {booklet !== null && <LeadBooklet edition={booklet} onOpen={() => setOpenedBooklet(true)} />}
       {canAdd && (
         <Field
           label={t`Is anything missing?`}
@@ -85,7 +93,7 @@ export function SignForm({ name, asker, canAdd = false, isBusy, error, onSign, c
           <details>
             <summary>{t`What that means`}</summary>
             <ul>
-              {consentPoints(asker.from, asker.contact).map((point) => (
+              {consentPoints({ ...asker, hasBooklet: booklet !== null }).map((point) => (
                 <li key={point}>{point}</li>
               ))}
             </ul>
@@ -98,6 +106,9 @@ export function SignForm({ name, asker, canAdd = false, isBusy, error, onSign, c
         </button>
         {children}
       </div>
+      {needsBooklet && typed.trim() !== '' && hasAgreed && (
+        <p role="status">{t`Open the booklet above first. Then you can sign.`}</p>
+      )}
       <Problem error={error} />
     </form>
   );

@@ -1577,8 +1577,8 @@ export const zh: Dictionary = {
     'Texas tenants have a right to know.': '德州的租客有权知道。',
     'You and the tenants both pay for {0}. Take it out of one of the two.':
       '你和租客都要付 {0}。请从其中一边去掉。',
-    'For a home built before 1978, hand over EPA’s booklet before anyone signs, and keep the signed lead page for 3 years. If an agent helps you rent it out, that page needs their statement, too.':
-      '1978 年以前建的房子，签字前要先给 EPA 的小册子，签过字的含铅告知要保留 3 年。如果有中介帮你出租，那一页还需要中介的声明。',
+    'For a home built before 1978, the tenants need EPA’s booklet before they sign. When you send the lease from here, it goes along by itself. On paper, print it for them. Keep the signed lead page for 3 years. If an agent helps you rent it out, that page needs their statement, too.':
+      '1978 年以前建的房子，租客签字前要先拿到 EPA 的手册。从这里发租约时，手册会自动一起发出；在纸上签的话，请打印一份给他们。签过字的含铅告知要保留 3 年。如果有中介帮你出租，那一页还需要中介的声明。',
     'They get it back like the rest of the deposit. 0 for none.': '跟其他押金一样会退。没有就填 0。',
     'You keep it. 0 for none.': '归你，不退。没有就填 0。',
     '0 for no limit': '没有上限就填 0',
@@ -3028,9 +3028,24 @@ export const zh: Dictionary = {
     'All done': '都办好了',
     'Show the list': '查看清单',
     'It’s out. See who has signed': '已发出，看看谁签了',
-    'Before they sign. For a home built before 1978, or when nobody knows.':
-      '要在签字之前给。1978 年以前建的房子，或者不知道哪年建的，都需要。',
-    'Get the booklet': '下载手册',
+    'Before they sign, because the home may be from before 1978. It goes along by itself when you send the lease from here.':
+      '要在签字之前给，因为房子可能是 1978 年以前建的。从这里发租约时，它会自动一起发出。',
+    'See the booklet': '看看手册',
+    'EPA’s booklet about lead goes along, because the home may be from before 1978.':
+      'EPA 的含铅油漆手册会一起发出，因为房子可能是 1978 年以前建的。',
+    'EPA’s booklet about lead went along.': 'EPA 的含铅油漆手册已经一起发出。',
+    'Whoever hasn’t signed after 3 days gets one reminder.': '3 天后还没签的人，会收到一次提醒。',
+    'ypuf reminded them {0}': 'ypuf {0}提醒过对方',
+    'ypuf reminds them {0}': 'ypuf 会在{0}提醒对方',
+    'Before you sign, open this booklet': '签字之前，请先打开这份手册',
+    'It’s about lead in older homes, and everyone who rents a home from before 1978 gets it. You have it in your email, too.':
+      '它讲的是老房子里的铅。租 1978 年以前的房子，每个人都会拿到这份手册。你的邮件里也有一份。',
+    'Open the booklet': '打开手册',
+    'Close the booklet': '收起手册',
+    'Booklet about lead': '含铅油漆手册',
+    'Open the booklet above first. Then you can sign.': '请先打开上面的手册，然后就可以签字。',
+    'The law wants you to keep a signed page about lead until {0}, so make sure you have a copy.':
+      '法律要求签过字的含铅告知保留到 {0}，请确认你还有一份。',
     'Write it and send it to sign': '填好并发去签字',
     'Send it to them to sign': '发给他们签字',
     'Take a photo of each room': '给每个房间拍照',
@@ -3110,7 +3125,10 @@ export const zh: Dictionary = {
       '你在屏幕上签，而不是在纸上签，效力相同。',
     'You don’t have to. To sign on paper, or to get a paper copy later for free, write to {0} at {1}.':
       '你可以不这样签。想在纸上签，或以后想免费要一份纸质版，请写信给 {0}：{1}。',
-    'You can still change your mind until you tap “Sign”.': '在点“签字”之前，你随时可以改变主意。',
+    'You got the booklet about lead as a PDF, and you could open it. You can have it on paper, too.':
+      '你收到了 PDF 版的含铅油漆手册，并且能打开。你也可以要一份纸质版。',
+    'You can change your mind until you tap “Sign”. Just tell {0}, and you sign on paper instead.':
+      '在点“签字”之前，你随时可以改变主意。告诉 {0} 一声，改在纸上签就行。',
     'You need something that opens websites and PDFs, and your email address. The signed paper comes there, so keep it.':
       '你需要能打开网页和 PDF 的设备，还有你的邮箱。签好的文件会发到那里，请保存好。',
     'This is only for this one paper.': '这只针对这一份文件。',
@@ -3655,6 +3673,9 @@ export const zh: Dictionary = {
     'Your turn to sign “{0}”': '轮到你签“{0}”',
     '{0} said no to “{1}”': '{0} 不同意签“{1}”',
     'Not everyone signed “{0}” in time': '“{0}”没有在期限内签完',
+    '{0} hasn’t signed “{1}” yet': '{0} 还没有签“{1}”',
+    '{0} haven’t signed “{1}” yet': '{0} 还没有签“{1}”',
+    'Remind {0} to sign “{1}”': '提醒 {0} 签“{1}”',
     'Add the paper “{0}”': '添加文件“{0}”',
     'Rename the paper “{0}” to “{1}”': '把文件“{0}”改名为“{1}”',
     'Delete the paper “{0}”': '删除文件“{0}”',
@@ -3693,6 +3714,12 @@ export const zh: Dictionary = {
     'Your turn to sign the {0}': '轮到你签{0*}',
     '{0} said no to the {1}': '{0} 不同意签{1*}',
     'Not everyone signed the {0} in time': '{0*}没有在期限内签完',
+    '{0} hasn’t signed the {1} yet': '{0} 还没有签{1*}',
+    '{0} haven’t signed the {1} yet': '{0} 还没有签{1*}',
+    'Remind {0} to sign the {1}': '提醒 {0} 签{1*}',
+    'Open the booklet about lead first. It’s right above your name.':
+      '请先打开含铅油漆手册，它就在姓名上方。',
+    'They were reminded already.': '已经提醒过对方了。',
     'Tick off {0} for {1}': '给 {1} 的入住清单打勾：{0*}',
     'Untick {0} for {1}': '取消 {1} 入住清单上的勾：{0*}',
     'the lead paint booklet': '含铅油漆手册',

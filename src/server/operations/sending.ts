@@ -66,6 +66,8 @@ interface Outgoing {
   leaseId: string | null;
   terms: RenewalTerms | null;
   expiresAt: string;
+  /** The edition of EPA's booklet about lead that goes along. */
+  booklet: string | null;
   /** The owner's own PDF, filled in, and what each of them puts where. */
   own?: { bytes: Uint8Array; marks: Mark[] };
 }
@@ -77,7 +79,8 @@ interface Sent {
 }
 
 export async function sendOut(ctx: ClusterContext, outgoing: Outgoing): Promise<Change<Sent>> {
-  const { operation, paper, content, signers, propertyId, leaseId, terms, expiresAt, own } = outgoing;
+  const { operation, paper, content, signers, propertyId, leaseId, terms, expiresAt, booklet, own } =
+    outgoing;
   const { db, actor, clusterId, settings } = ctx;
   const signingId = crypto.randomUUID();
   const fileId = own ? crypto.randomUUID() : null;
@@ -108,8 +111,8 @@ export async function sendOut(ctx: ClusterContext, outgoing: Outgoing): Promise<
       db
         .prepare(
           `INSERT INTO signings (id, cluster_id, property_id, lease_id, paper, title, paper_json, terms_json, status,
-                                 created_by, created_at, expires_at)
-           SELECT ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'out', ?1, ?11, ?12
+                                 created_by, created_at, expires_at, booklet)
+           SELECT ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'out', ?1, ?11, ?12, ?13
            WHERE ${SENT_LATELY} < ${SENDS_A_DAY}`,
         )
         .bind(
@@ -125,6 +128,7 @@ export async function sendOut(ctx: ClusterContext, outgoing: Outgoing): Promise<
           terms && JSON.stringify(terms),
           now,
           expiresAt,
+          booklet,
         ),
       ...signers.map(({ role, name, email }, position) =>
         db

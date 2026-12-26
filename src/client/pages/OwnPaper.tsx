@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
+import { bookletFor } from '../../shared/lead.ts';
 import {
   emptyBoxes,
   type FactId,
@@ -172,6 +173,7 @@ function FillIn({ own, about, where }: FillInProps) {
             key={signatories.map((one) => one.name).join()}
             people={signatories}
             tenants={facts.tenants}
+            booklet={bookletFor({ paper: 'own', title: name }, facts)}
             missing={
               where === ''
                 ? t`Pick the tenants above first, so ypuf knows who signs.`

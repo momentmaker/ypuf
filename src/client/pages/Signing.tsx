@@ -1,8 +1,16 @@
 import { useState } from 'react';
 import { useLocation, useParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
+import { daysAfter } from '../../shared/dates.ts';
 import { dayName, dayOf, localDate } from '../../shared/format.ts';
-import { hasEveryone, isTurnOf, type Signer, type SigningDetail } from '../../shared/signing.ts';
+import { bookletPath } from '../../shared/lead.ts';
+import {
+  hasEveryone,
+  isTurnOf,
+  REMIND_AFTER_DAYS,
+  type Signer,
+  type SigningDetail,
+} from '../../shared/signing.ts';
 import { known, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op, type Signature } from '../api.ts';
@@ -79,6 +87,12 @@ function Follow({ signing }: { signing: SigningDetail }) {
             </a>
           </p>
         )}
+        {signing.booklet !== null && status !== 'taken_back' && (
+          <p className="after">
+            {t`EPA’s booklet about lead went along.`}{' '}
+            <a href={bookletPath(signing.booklet)} target="_blank" rel="noreferrer">{t`See the booklet`}</a>
+          </p>
+        )}
         <Section title={t`Who signs`}>
           <ul className="rows">
             {signers.map((signer) => (
@@ -86,7 +100,8 @@ function Follow({ signing }: { signing: SigningDetail }) {
                 key={signer.id}
                 signer={signer}
                 signing={signing}
-                canSendAgain={canWrite && isOut}
+                isOut={isOut}
+                canWrite={canWrite}
                 demoLink={links.find(({ name }) => name === signer.name)?.link}
                 onLinks={setLinks}
               />
@@ -137,13 +152,15 @@ function ToRead({ signing, onOpen }: { signing: SigningDetail; onOpen: () => voi
 interface SignerRowProps {
   signer: Signer;
   signing: SigningDetail;
-  canSendAgain: boolean;
+  /** Whether somebody can still sign it. */
+  isOut: boolean;
+  canWrite: boolean;
   /** In a demo no email goes out, so the page has the tenant's link. */
   demoLink: string | undefined;
   onLinks: (links: DemoLink[]) => void;
 }
 
-function SignerRow({ signer, signing, canSendAgain, demoLink, onLinks }: SignerRowProps) {
+function SignerRow({ signer, signing, isOut, canWrite, demoLink, onLinks }: SignerRowProps) {
   const { id: signerId, name, role, email, signedAt, typedName, declinedAt, reason, isCopyDue } = signer;
   const hasOtherName =
     role === 'Tenant' && typedName !== null && typedName.toLowerCase() !== name.toLowerCase();
@@ -172,7 +189,8 @@ function SignerRow({ signer, signing, canSendAgain, demoLink, onLinks }: SignerR
             <a href={demoLink} target="_blank" rel="noreferrer">{t`Open the link as ${name}`}</a>
           </span>
         )}
-        {canSendAgain && email !== null && isTurnOf(signer, signing.signers) && (
+        {isOut && <Reminder signer={signer} expiresAt={signing.expiresAt} />}
+        {isOut && canWrite && email !== null && isTurnOf(signer, signing.signers) && (
           <SendAgain
             key={email}
             signingId={signing.id}
@@ -186,6 +204,19 @@ function SignerRow({ signer, signing, canSendAgain, demoLink, onLinks }: SignerR
       <span className="soft">{stands}</span>
     </li>
   );
+}
+
+/** When ypuf reminded them, or when it will. */
+function Reminder({ signer, expiresAt }: { signer: Signer; expiresAt: string }) {
+  const { signedAt, askedAt, remindedAt } = signer;
+  const today = localDate(new Date());
+  if (signedAt !== null || askedAt === null) return null;
+  if (remindedAt !== null) {
+    return <span className="soft">{t`ypuf reminded them ${dayName(dayOf(remindedAt), today)}`}</span>;
+  }
+  const day = daysAfter(dayOf(askedAt), REMIND_AFTER_DAYS);
+  if (day < today || day > dayOf(expiresAt)) return null;
+  return <span className="soft">{t`ypuf reminds them ${dayName(day, today)}`}</span>;
 }
 
 interface SendAgainProps {

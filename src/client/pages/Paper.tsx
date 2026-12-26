@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { longDate } from '../../shared/dates.ts';
 import { localDate } from '../../shared/format.ts';
+import { bookletFor } from '../../shared/lead.ts';
 import { dollars } from '../../shared/money.ts';
 import { isWrittenNotice, type WrittenNotice } from '../../shared/notices.ts';
 import { questionsBehind } from '../../shared/papers/blanks.ts';
@@ -197,6 +198,7 @@ function Desk({ id, about, clusterId, facts, start }: DeskProps) {
             people={signersOf(paper)}
             tenants={facts.tenants}
             missing={whatIsMissing(id, paper, params)}
+            booklet={bookletFor({ paper: id, title: paper.title }, facts)}
             onSend={(emails) => {
               const about = {
                 leaseId: params.get('lease') ?? undefined,

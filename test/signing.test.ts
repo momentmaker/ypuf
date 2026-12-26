@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { EmailMessage } from '../src/server/context.ts';
 import { AppError } from '../src/server/errors.ts';
 import {
@@ -10,7 +10,8 @@ import {
   sendLink,
   signByLink,
 } from '../src/server/signing.ts';
-import { isTurnOf, openPlaces, signersOf } from '../src/shared/signing.ts';
+import { remindWhoHasNotSigned } from '../src/server/signing-reminders.ts';
+import { CONSENT_VERSION, isTurnOf, openPlaces, signersOf } from '../src/shared/signing.ts';
 import {
   addMember,
   asAgent,
@@ -27,11 +28,10 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 const WAVE = [[10, 150, 300, 40, 600, 200, 900, 120]];
 const ORIGIN = { ip: '203.0.113.9', browser: 'A phone' };
-const VERSION = '2026-12-25';
 const signature = (name: string, strokes: number[][] | null = WAVE) => ({
   name,
   strokes,
-  consentVersion: VERSION,
+  consentVersion: CONSENT_VERSION,
 });
 
 /** Like the real one, which has no Chinese letters. */
@@ -55,7 +55,7 @@ async function setUp({ now = NOW, tools = {} }: { now?: Date; tools?: object } =
   ];
   const lease = leaseInput(propertyId, { startsOn: '2026-02-01', endsOn: '2027-01-31', tenants });
   const { id: leaseId } = await call('create_lease', lease);
-  await call('agree_to_papers', { version: VERSION });
+  await call('agree_to_papers', { version: '2026-12-25' });
   const input = {
     clusterId,
     paper: 'renewal',
@@ -92,6 +92,8 @@ async function setUp({ now = NOW, tools = {} }: { now?: Date; tools?: object } =
     detail,
   };
 }
+
+type All = Awaited<ReturnType<typeof setUp>>;
 
 describe('who signs when', () => {
   const signer = (role: 'Tenant' | 'Landlord', signedAt: string | null = null) => ({ role, signedAt });
@@ -746,5 +748,263 @@ describe('once everyone has signed', () => {
   it('can’t be taken back', async () => {
     const { call, id } = await finished();
     expect(await errorCode(call('take_back_signing', { signingId: id }))).toBe('conflict');
+  });
+});
+
+describe('a reminder', () => {
+  // Each hour takes only some, and the papers of other tests would be among them.
+  beforeEach(() => env.DB.prepare("UPDATE signings SET status = 'taken_back' WHERE status = 'out'").run());
+
+  const daysOn = (days: number) => new Date(NOW.getTime() + days * DAY);
+  const reminders = (emails: EmailMessage[]) =>
+    emails.filter(({ subject }) => subject.startsWith('A reminder'));
+
+  it('goes out once, after three days', async () => {
+    // #given
+    const { send, base, mailTo, dana } = await setUp();
+    await send();
+    const counts: number[] = [];
+    // #when
+    for (const days of [2.9, 3, 3.1, 8]) {
+      await remindWhoHasNotSigned({ ...base, now: daysOn(days) });
+      counts.push(reminders(mailTo(dana)).length);
+    }
+    // #then
+    expect(counts).toEqual([0, 1, 1, 1]);
+  });
+
+  it('only goes to whoever hasn’t signed', async () => {
+    const { send, sign, base, mailTo, dana, lee } = await setUp();
+    await send();
+    await sign(dana, 'Dana Ruiz');
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    expect([dana, lee].map((to) => reminders(mailTo(to)).length)).toEqual([0, 1]);
+  });
+
+  it('says when the paper came, and until when it works', async () => {
+    const { send, base, mailTo, dana } = await setUp();
+    await send();
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    const [email] = reminders(mailTo(dana));
+    expect(email?.text).toMatch(/Hi Dana,[\s\S]*December 23[\s\S]*January 22, 2027/);
+  });
+
+  it('waits for the morning', async () => {
+    const { send, base, mailTo, dana } = await setUp();
+    await send();
+    await remindWhoHasNotSigned({ ...base, now: new Date('2026-12-28T08:00:00Z') });
+    expect(reminders(mailTo(dana))).toEqual([]);
+  });
+
+  it('leaves the first link working next to its own', async () => {
+    // #given
+    const { send, base, linkOf, dana } = await setUp();
+    await send();
+    const first = linkOf(dana);
+    // #when
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    const second = linkOf(dana);
+    // #then
+    const papers = await Promise.all([first, second].map((link) => readPaperToSign(base, link)));
+    expect([first === second, papers.map(({ me }) => me.name)]).toEqual([false, ['Dana Ruiz', 'Dana Ruiz']]);
+  });
+
+  it('can be signed from, and then nobody can sign from the first link', async () => {
+    const { send, base, linkOf, sign, dana, detail } = await setUp();
+    const { id } = await send();
+    const first = linkOf(dana);
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    await sign(dana, 'Dana Ruiz');
+    const again = signByLink(base, first, signature('Dana Ruiz'), ORIGIN);
+    expect([await errorCode(again), (await detail(id)).signers[0].signedAt !== null]).toEqual([
+      'conflict',
+      true,
+    ]);
+  });
+
+  it('stops working with the first link when the paper goes to another address', async () => {
+    // #given
+    const { send, base, linkOf, call, detail, dana } = await setUp();
+    const { id: signingId } = await send();
+    const first = linkOf(dana);
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    const second = linkOf(dana);
+    // #when
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    await call('send_signing_again', { signingId, signerId, email: `new-${dana}` });
+    // #then
+    const read = (link: string) => errorCode(readPaperToSign(base, link));
+    expect([await read(first), await read(second)]).toEqual(['not_found', 'not_found']);
+  });
+
+  it('goes to a new address once, too, three days after the paper did', async () => {
+    // #given
+    const { sam, send, base, mailTo, detail, dana } = await setUp();
+    const { id: signingId } = await send();
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    const email = `new-${dana}`;
+    await asPerson(sam, { now: daysOn(4) })('send_signing_again', { signingId, signerId, email });
+    // #when
+    await remindWhoHasNotSigned({ ...base, now: daysOn(6) });
+    const early = reminders(mailTo(email)).length;
+    await remindWhoHasNotSigned({ ...base, now: daysOn(7) });
+    // #then
+    expect([early, reminders(mailTo(email)).length]).toEqual([0, 1]);
+  });
+
+  it('doesn’t come twice when the paper goes out again to the same address', async () => {
+    const { sam, send, base, mailTo, detail, dana } = await setUp();
+    const { id: signingId } = await send();
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    await asPerson(sam, { now: daysOn(4) })('send_signing_again', { signingId, signerId });
+    await remindWhoHasNotSigned({ ...base, now: daysOn(8) });
+    expect(reminders(mailTo(dana))).toHaveLength(1);
+  });
+
+  it.each([
+    ['somebody said no', async ({ base, linkOf, lee }: All) => declineByLink(base, linkOf(lee), {})],
+    [
+      'it was taken back',
+      async ({ call }: All, signingId: string) => call('take_back_signing', { signingId }),
+    ],
+  ])('never comes after %s', async (_, end) => {
+    const all = await setUp();
+    const { id } = await all.send();
+    await end(all, id);
+    await remindWhoHasNotSigned({ ...all.base, now: daysOn(3) });
+    expect(reminders(all.mailTo(all.dana))).toEqual([]);
+  });
+
+  it('never comes after the last day', async () => {
+    const { send, base, mailTo, dana } = await setUp();
+    await send({
+      answers: { startsOn: '2027-02-01', endsOn: '2028-01-31', rent: '1950', signBy: '2026-12-25' },
+    });
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    expect(reminders(mailTo(dana))).toEqual([]);
+  });
+
+  it('is on the paper’s page and in the log, as something that ypuf did', async () => {
+    // #given
+    const { send, sign, base, detail, call, clusterId, lee } = await setUp();
+    const { id } = await send();
+    await sign(lee, 'Lee Park');
+    // #when
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    // #then
+    const { signers } = await detail(id);
+    const [last] = await call('list_activity', { clusterId });
+    expect([signers.map(({ remindedAt }: { remindedAt: string | null }) => remindedAt), last]).toEqual([
+      [daysOn(3).toISOString(), null, null],
+      expect.objectContaining({ agent: 'ypuf', summary: 'Remind Dana Ruiz to sign the lease renewal' }),
+    ]);
+  });
+
+  it('is tried again an hour later when the email doesn’t go out, and isn’t in the log until then', async () => {
+    // #given
+    let isDown = false;
+    const sendEmail = async (message: EmailMessage) => {
+      if (isDown) throw new Error('No email today');
+      sentEmails.push(message);
+    };
+    const { send, sign, base, mailTo, call, clusterId, dana, lee } = await setUp({ tools: { sendEmail } });
+    await send();
+    await sign(lee, 'Lee Park');
+    const logged = async () =>
+      (await call('list_activity', { clusterId })).filter(({ summary }: { summary: string }) =>
+        summary.startsWith('Remind'),
+      ).length;
+    // #when
+    isDown = true;
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    const before = [reminders(mailTo(dana)).length, await logged()];
+    isDown = false;
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3 + 1 / 24) });
+    // #then
+    expect([before, [reminders(mailTo(dana)).length, await logged()]]).toEqual([
+      [0, 0],
+      [1, 1],
+    ]);
+  });
+
+  it('keeps its line in the log when a later one to another address doesn’t go out', async () => {
+    // #given
+    let isDown = false;
+    const sendEmail = async (message: EmailMessage) => {
+      if (isDown) throw new Error('No email today');
+      sentEmails.push(message);
+    };
+    const { sam, send, sign, base, detail, call, clusterId, dana, lee } = await setUp({
+      tools: { sendEmail },
+    });
+    const { id: signingId } = await send();
+    await sign(lee, 'Lee Park');
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    const { id: signerId } = (await detail(signingId)).signers[0];
+    const email = `new-${dana}`;
+    await asPerson(sam, { now: daysOn(4) })('send_signing_again', { signingId, signerId, email });
+    // #when
+    isDown = true;
+    await remindWhoHasNotSigned({ ...base, now: daysOn(7) });
+    // #then
+    const log = await call('list_activity', { clusterId });
+    const reminded = log.filter(({ summary }: { summary: string }) => summary.startsWith('Remind'));
+    expect(reminded).toHaveLength(1);
+  });
+
+  it('goes to another landlord three days after the tenants are done', async () => {
+    // #given
+    const kate = `kate-${crypto.randomUUID().slice(0, 8)}@example.com`;
+    const { send, dana, lee, linkOf, base, mailTo } = await setUp();
+    await send({
+      answers: {
+        startsOn: '2027-02-01',
+        endsOn: '2028-01-31',
+        rent: '1950',
+        signBy: '',
+        landlord: 'Sam\nKate',
+      },
+      emails: { 'Dana Ruiz': dana, 'Lee Park': lee, Kate: kate },
+    });
+    const later = { ...base, now: daysOn(2) };
+    await signByLink(later, linkOf(dana), signature('Dana Ruiz'), ORIGIN);
+    await signByLink(later, linkOf(lee), signature('Lee Park'), ORIGIN);
+    // #when
+    await remindWhoHasNotSigned({ ...base, now: daysOn(4) });
+    const early = reminders(mailTo(kate)).length;
+    await remindWhoHasNotSigned({ ...base, now: daysOn(5) });
+    // #then
+    expect([early, reminders(mailTo(kate)).length]).toEqual([0, 1]);
+  });
+
+  it('never goes out from a demo', async () => {
+    const { send, base, detail } = await setUp();
+    const { id } = await send();
+    const settings = { ...base.settings, isDemo: true };
+    await remindWhoHasNotSigned({ ...base, settings, now: daysOn(3) });
+    expect((await detail(id)).signers[0].remindedAt).toBeNull();
+  });
+});
+
+describe('a paper that still isn’t signed after the reminder', () => {
+  const needsOn = async (days: number, who: 'nobody' | 'lee') => {
+    const { sam, send, sign, lee } = await setUp();
+    await send();
+    if (who === 'lee') await sign(lee, 'Lee Park');
+    const now = new Date(NOW.getTime() + days * DAY);
+    const { homes } = await asPerson(sam, { now })('get_home');
+    return homes[0].needs
+      .map(({ title }: { title: string }) => title)
+      .filter((title: string) => title.includes('signed'));
+  };
+
+  it.each([
+    [4.9, 'nobody', []],
+    [5, 'nobody', ['Dana Ruiz and Lee Park haven’t signed the lease renewal yet']],
+    [5, 'lee', ['Dana Ruiz hasn’t signed the lease renewal yet']],
+  ] as const)('is on the home screen after %s days when %s signed: %j', async (days, who, titles) => {
+    expect(await needsOn(days, who)).toEqual(titles);
   });
 });

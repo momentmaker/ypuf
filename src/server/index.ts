@@ -14,6 +14,7 @@ import { forgetUnconfirmed, sendDueReminders } from './reminders.ts';
 import { sendDueReports } from './report-emails.ts';
 import { readSettings } from './settings.ts';
 import { finishWhatIsSigned } from './signing.ts';
+import { remindWhoHasNotSigned } from './signing-reminders.ts';
 import { addTaxBills } from './taxes/bills.ts';
 import { checkTaxes } from './taxes/checks.ts';
 import { createVault } from './vault.ts';
@@ -75,6 +76,7 @@ export default {
       sendDueReports(baseContext(env, dependencies)),
       forgetUnconfirmed(env.DB, now),
       finishWhatIsSigned(baseContext(env, dependencies)),
+      remindWhoHasNotSigned(baseContext(env, dependencies)),
       sendDueReminders(baseContext(env, dependencies)),
       backUpWhoeverIsDue(
         {

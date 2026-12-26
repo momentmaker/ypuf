@@ -1,6 +1,6 @@
 import { longDate, ordinal } from '../dates.ts';
 import { wholeAmount } from '../format.ts';
-import { EPA_BOOKLET, mayHaveLead } from '../lead.ts';
+import { BOOKLET_TITLE, EPA_PAGE, mayHaveLead } from '../lead.ts';
 import { fromCents, toCents } from '../money.ts';
 import { STATE_RULES } from '../state-rules.ts';
 import { t } from '../translate.ts';
@@ -681,7 +681,7 @@ function leadNotice(answers: Answers): Block[] {
     },
     { kind: 'heading', text: 'What Tenant got' },
     text(
-      'Tenant has received the information above, copies of every record and report it lists, and the booklet “Protect Your Family From Lead in Your Home”.',
+      `Tenant has received the information above, copies of every record and report it lists, and the booklet “${BOOKLET_TITLE}”.`,
     ),
     text('Everyone who signs says that what they stated here is true, as far as they know.'),
     signedByBoth(answers),
@@ -701,9 +701,9 @@ export const LEASE: PaperForm = {
     },
     FLOOD_TIP,
     {
-      text: t`For a home built before 1978, hand over EPA’s booklet before anyone signs, and keep the signed lead page for 3 years. If an agent helps you rent it out, that page needs their statement, too.`,
+      text: t`For a home built before 1978, the tenants need EPA’s booklet before they sign. When you send the lease from here, it goes along by itself. On paper, print it for them. Keep the signed lead page for 3 years. If an agent helps you rent it out, that page needs their statement, too.`,
       cite: '40 CFR 745.113',
-      url: EPA_BOOKLET,
+      url: EPA_PAGE,
     },
     {
       text: t`Rekey the outside locks within 7 days after they move in.`,

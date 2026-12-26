@@ -430,6 +430,8 @@ export interface PaperToSend {
   content: Paper;
   emails: Record<string, string>;
   own: { fileId: string; filled: FilledBox[]; marks: Mark[] } | null;
+  /** Which edition of EPA's booklet about lead goes along. */
+  booklet: string | null;
 }
 
 export interface ApprovalDetail extends Approval {

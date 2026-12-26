@@ -79,6 +79,8 @@ export interface AccountContext {
   ) => Promise<Uint8Array>;
   /** Reads and writes a PDF of the owner's own. */
   ownPdf: OwnPdfTools;
+  /** EPA's booklet about lead, by its edition. */
+  readBooklet: (edition: string) => Promise<Uint8Array>;
   /** HUD's rents around a ZIP code. Null when there are none. */
   readGovernmentRents: (zip: string) => Promise<unknown>;
 }

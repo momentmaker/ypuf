@@ -148,6 +148,7 @@ export interface NewVersion {
   cite: string;
   url: string;
   from: string;
+  /** Such as "on 2027-02-01". */
   to: string;
   usedIn: string[];
 }
@@ -176,6 +177,10 @@ function partFor({ name, url, number, heading, kind, diff, usedIn }: ChangeInCod
   ].join('\n\n');
 }
 
+/** The first PDF on EPA's page is the booklet in English, page by page. Null when there is none. */
+export const bookletIn = (page: string): string | null =>
+  /href="[^"]*\/(protectyourfamily_pamphlet_\d{4}\w*\.pdf)"/.exec(page)?.[1] ?? null;
+
 /** What to look at first is first: the wording of what ypuf relies on, and then a list of the rest. */
 export function issueFor(
   changes: readonly ChangeInCode[],
@@ -190,7 +195,7 @@ export function issueFor(
     'The official text isn’t the one that ypuf’s papers and dates were checked against. Read what is new, fix what relies on it, then run `pnpm laws save` and set `PAPERS_CHECKED_ON`.',
     ...versions.map(
       ({ cite, url, from, to, usedIn }) =>
-        `### [${cite}](${url}) changed on ${to}\n\nWe read the version of ${from}. Used in ${filesIn(usedIn)}.`,
+        `### [${cite}](${url}) changed ${to}\n\nWe read the version of ${from}. Used in ${filesIn(usedIn)}.`,
     ),
     ...used.map(partFor),
     ...(others.length === 0

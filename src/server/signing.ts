@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { placeWords, unitWords } from '../shared/buildings.ts';
 import { daysAfter, longDate, MS_PER_DAY } from '../shared/dates.ts';
 import { dayOf } from '../shared/format.ts';
+import { BOOKLET_TITLE, editionWords } from '../shared/lead.ts';
 import { firstNamesOf } from '../shared/letters.ts';
 import { toCents } from '../shared/money.ts';
 import type { Mark } from '../shared/own-papers.ts';
@@ -41,7 +42,7 @@ import { leaseOperations } from './operations/leases.ts';
 import { applyChange, runOperation } from './run.ts';
 import { newToken } from './sticker.ts';
 
-type Base = Omit<AccountContext, 'actor'>;
+export type Base = Omit<AccountContext, 'actor'>;
 
 /** How long a link still shows the paper after nobody can sign it anymore. */
 const SIGNED_SHOWN_DAYS = 30;
@@ -71,6 +72,8 @@ const LONGEST_NOTE = 2000;
 const Signature = z.strictObject({
   ...signatureFields,
   note: z.string().trim().max(LONGEST_NOTE).optional(),
+  /** Only when EPA's booklet went along. */
+  hasOpenedBooklet: z.literal(true).optional(),
 });
 export type Signature = z.infer<typeof Signature>;
 
@@ -93,6 +96,7 @@ export interface SigningRow {
   fileId: string | null;
   sentFileId: string | null;
   marksJson: string | null;
+  booklet: string | null;
   isCopyDue: number;
   street: string;
   nickname: string | null;
@@ -121,6 +125,9 @@ interface SignerRow {
   reason: string | null;
   note: string | null;
   isCopyDue: number;
+  askedAt: string | null;
+  remindedAt: string | null;
+  reminderHash: string | null;
 }
 
 export const SELECT_SIGNING = `
@@ -128,7 +135,7 @@ export const SELECT_SIGNING = `
          s.paper_json AS paperJson, s.terms_json AS termsJson, s.status,
          s.created_at AS createdAt, s.expires_at AS expiresAt, s.landlords_told_at AS landlordsToldAt,
          s.done_at AS doneAt, s.file_id AS fileId,
-         s.sent_file_id AS sentFileId, s.marks_json AS marksJson, s.is_copy_due AS isCopyDue,
+         s.sent_file_id AS sentFileId, s.marks_json AS marksJson, s.booklet, s.is_copy_due AS isCopyDue,
          p.street, p.nickname, un.name AS unit, p.state, p.zip,
          u.id AS senderId, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
   FROM signings s JOIN properties p ON p.id = s.property_id LEFT JOIN leases l ON l.id = s.lease_id
@@ -139,7 +146,7 @@ export const SELECT_SIGNING = `
 export const SELECT_SIGNER = `
   SELECT id, signing_id AS signingId, role, name, email, token_hash AS tokenHash, signed_at AS signedAt,
          typed_name AS typedName, strokes_json AS strokesJson, ip, browser, declined_at AS declinedAt, reason, note,
-         is_copy_due AS isCopyDue
+         is_copy_due AS isCopyDue, asked_at AS askedAt, reminded_at AS remindedAt, reminder_hash AS reminderHash
   FROM signers`;
 
 export interface Loaded {
@@ -158,6 +165,8 @@ const present = ({
   declinedAt,
   reason,
   isCopyDue,
+  askedAt,
+  remindedAt,
 }: SignerRow): Signer => ({
   id,
   name,
@@ -169,6 +178,8 @@ const present = ({
   declinedAt,
   reason,
   isCopyDue: isCopyDue === 1,
+  askedAt,
+  remindedAt,
 });
 
 const placeOf = ({ street, nickname, unit }: SigningRow): string =>
@@ -184,6 +195,10 @@ const contentOf = ({ signing, signers }: Loaded): Paper =>
 
 const canAdd = ({ paper }: SigningRow, { role }: SignerRow): boolean => paper === 'walk' && role === 'Tenant';
 
+/** Landlords don't need it, because it's from them. */
+const bookletOf = ({ booklet }: SigningRow, { role }: SignerRow): string | null =>
+  role === 'Tenant' ? booklet : null;
+
 export const presentSigning = ({ signing, signers }: Loaded): SigningDetail => ({
   id: signing.id,
   clusterId: signing.clusterId,
@@ -197,6 +212,7 @@ export const presentSigning = ({ signing, signers }: Loaded): SigningDetail => (
   expiresAt: signing.expiresAt,
   doneAt: signing.doneAt,
   fileId: signing.fileId,
+  booklet: signing.booklet,
   signers: signers.map(present),
   content: contentOf({ signing, signers }),
   own: signing.sentFileId === null ? null : { fileId: signing.sentFileId, marks: marksOf(signing) ?? [] },
@@ -219,12 +235,12 @@ const noSuchLink = () =>
 async function loadByLink({ db, now }: Base, token: string): Promise<Loaded & { me: SignerRow }> {
   const hash = await hashToken(token);
   const signingId = await db
-    .prepare('SELECT signing_id FROM signers WHERE token_hash = ?')
+    .prepare('SELECT signing_id FROM signers WHERE token_hash = ?1 OR reminder_hash = ?1')
     .bind(hash)
     .first<string>('signing_id');
   if (signingId === null) throw noSuchLink();
   const loaded = await loadSigning(db, signingId);
-  const me = loaded.signers.find(({ tokenHash }) => tokenHash === hash);
+  const me = loaded.signers.find(({ tokenHash, reminderHash }) => [tokenHash, reminderHash].includes(hash));
   const isOver = expiryFrom(new Date(loaded.signing.expiresAt), SIGNED_SHOWN_DAYS) <= now.toISOString();
   if (!me || isOver || loaded.signing.status === 'taken_back') throw noSuchLink();
   return { ...loaded, me };
@@ -247,6 +263,7 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
     expiresAt,
     me: { name: me.name, role: me.role, signedAt: me.signedAt },
     isMyTurn: status === 'out' && !isExpired && isTurnOf(me, signers),
+    booklet: bookletOf(signing, me),
     canAdd: canAdd(signing, me),
     signers: signers.map(present).map(({ name, role, signedAt, typedName, strokes: drawn }) => ({
       name,
@@ -318,7 +335,7 @@ export const nameFor = ({ paper, title }: Pick<SigningRow, 'paper' | 'title'>): 
   paper === 'own' ? `“${title}”` : `the ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
 
 /** What came in through a link counts as done by nobody's AI, in the account of whoever sent it. */
-function actingFor(base: Base, { senderId }: SigningRow, name: string): AccountContext {
+export function actingFor(base: Base, { senderId }: SigningRow, name: string): AccountContext {
   if (senderId === null) throw noSuchLink();
   return { ...base, actor: { userId: senderId, agentName: name, canWrite: true } };
 }
@@ -374,6 +391,9 @@ export async function signByLink(
   const { name, note } = parsed.data;
   if (note && !canAdd(signing, me)) {
     throw new AppError('invalid_input', 'Nothing can be added to this paper. Say no to it, and why.');
+  }
+  if (bookletOf(signing, me) !== null && !parsed.data.hasOpenedBooklet) {
+    throw new AppError('invalid_input', 'Open the booklet about lead first. It’s right above your name.');
   }
   await requireDrawable(base, `${name} ${note ?? ''}`);
   const change = {
@@ -454,7 +474,7 @@ async function askLandlords(base: Base, { signing, signers }: Loaded): Promise<v
 }
 
 /** A signature counts whether or not an email about it goes out. */
-async function quietly(send: () => Promise<unknown>): Promise<boolean> {
+export async function quietly(send: () => Promise<unknown>): Promise<boolean> {
   try {
     await send();
     return true;
@@ -477,44 +497,65 @@ async function tellOwner(
   await quietly(() => base.sendEmail(message));
 }
 
+export async function newLink({ settings }: Base): Promise<{ link: string; hash: string }> {
+  const token = newToken();
+  return { link: new URL(`/sign/${token}`, settings.appUrl).toString(), hash: await hashToken(token) };
+}
+
 /** Makes a new link, because only its hash is kept. The one before stops working, unless the email doesn't go out. */
 export async function sendLink(
   base: Base,
   signing: SigningRow,
-  { id, name, email, tokenHash }: SignerRow,
-  to = email,
+  signer: SignerRow,
+  to = signer.email,
 ): Promise<string> {
-  const token = newToken();
-  const hash = await hashToken(token);
-  const link = new URL(`/sign/${token}`, base.settings.appUrl).toString();
+  const { id, name, email, tokenHash, askedAt, remindedAt, reminderHash } = signer;
+  const { link, hash } = await newLink(base);
   const replaced = await base.db
     .prepare(
-      'UPDATE signers SET token_hash = ?, email = ? WHERE id = ? AND signed_at IS NULL AND token_hash IS ?',
+      `UPDATE signers SET token_hash = ?1, email = ?2, asked_at = ?3, reminder_hash = NULL,
+              reminded_at = CASE WHEN email = ?2 THEN reminded_at END
+       WHERE id = ?4 AND signed_at IS NULL AND token_hash IS ?5`,
     )
-    .bind(hash, to, id, tokenHash)
+    .bind(hash, to, base.now.toISOString(), id, tokenHash)
     .run();
   if (replaced.meta.changes === 0) {
     throw new AppError('conflict', 'This changed just now. Reload the page to see where it stands.');
   }
   try {
-    if (to !== null) await base.sendEmail(askEmail(signing, { name, email: to }, link));
+    if (to !== null) {
+      const booklet = await bookletFile(base, bookletOf(signing, signer));
+      await base.sendEmail(askEmail(signing, { name, email: to }, link, booklet));
+    }
   } catch (error) {
     await base.db
-      .prepare('UPDATE signers SET token_hash = ?, email = ? WHERE id = ? AND token_hash = ?')
-      .bind(tokenHash, email, id, hash)
+      .prepare(
+        `UPDATE signers SET token_hash = ?, email = ?, asked_at = ?, reminded_at = ?, reminder_hash = ?
+         WHERE id = ? AND token_hash = ?`,
+      )
+      .bind(tokenHash, email, askedAt, remindedAt, reminderHash, id, hash)
       .run();
     throw error;
   }
   return link;
 }
 
-const firstNameOf = (name: string): string => firstNamesOf([{ name, email: null, phone: null }]);
+type Attachment = NonNullable<EmailMessage['attachments']>[number];
+
+async function bookletFile({ readBooklet }: Base, edition: string | null): Promise<Attachment | null> {
+  if (edition === null) return null;
+  const content = Buffer.from(await readBooklet(edition)).toString('base64');
+  return { filename: `${BOOKLET_TITLE}.pdf`, content, type: 'application/pdf' };
+}
+
+export const firstNameOf = (name: string): string => firstNamesOf([{ name, email: null, phone: null }]);
 
 /** Like every letter to a tenant, in English. */
 function askEmail(
   { paper, title, street, expiresAt, senderName, senderEmail }: SigningRow,
   { name, email }: { name: string; email: string },
   link: string,
+  booklet: Attachment | null,
 ): EmailMessage {
   const from = senderName ?? senderEmail ?? 'Your landlord';
   return writeIn(null, () => ({
@@ -522,12 +563,18 @@ function askEmail(
     subject: `Please sign: ${title} for ${street}`,
     fromName: from,
     ...(senderEmail && { replyTo: senderEmail }),
+    ...(booklet && { attachments: [booklet] }),
     ...letter(
       [
         `Hi ${firstNameOf(name)},`,
         paper === 'walk'
           ? `${from} asks you to look at the photos and notes of each room at ${street}, and to sign them. If something is missing, write it down before you sign. You don’t need an account.`
           : `${from} asks you to sign ${nameFor({ paper, title })} for ${street}. You can read it first, and you don’t need an account.`,
+        ...(booklet
+          ? [
+              `The booklet “${BOOKLET_TITLE}” is attached. Everyone who rents a home that may be from before 1978 gets it. Please read it before you sign.`,
+            ]
+          : []),
       ],
       { url: link, label: paper === 'walk' ? 'Look at it and sign' : 'Read it and sign' },
       [
@@ -594,7 +641,7 @@ function notRenewedEmail({ settings }: Base, to: string, signing: SigningRow): E
 function copyEmail(
   { paper, title, street, senderName, senderEmail }: SigningRow,
   { name, email }: { name: string; email: string },
-  attachment: NonNullable<EmailMessage['attachments']>[number],
+  attachment: Attachment,
 ): EmailMessage {
   return writeIn(null, () => ({
     to: email,
@@ -652,6 +699,14 @@ async function howItWasSigned(
       rows: [
         ['Paper', `${signing.title}, ${signing.street}`],
         ['Sent on', momentWords(signing.createdAt)],
+        ...(signing.booklet === null
+          ? []
+          : [
+              [
+                'Sent along',
+                `EPA’s booklet “${BOOKLET_TITLE}” (${editionWords(signing.booklet)}), opened by every tenant before signing`,
+              ] satisfies [string, string],
+            ]),
         ['Fingerprint of the paper (SHA-256)', await fingerprintOf(read)],
       ],
     },

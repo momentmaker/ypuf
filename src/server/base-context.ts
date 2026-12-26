@@ -1,3 +1,4 @@
+import { bookletPath } from '../shared/lead.ts';
 import { PAPER_FONT_PATHS } from '../shared/papers/font-paths.ts';
 import type { AccountContext, EmailMessage } from './context.ts';
 import type { DemoBase } from './demo/account.ts';
@@ -72,17 +73,19 @@ async function orSay<Result>(work: () => Promise<Result>): Promise<Result> {
 const loadPdf = () => import('../shared/papers/pdf.ts');
 const loadOwnPdf = () => import('../shared/papers/own-pdf.ts');
 
+/** A file of the website itself, so it has to be there. */
+async function readAsset(env: Env, path: string): Promise<ArrayBuffer> {
+  const response = await env.ASSETS.fetch(new URL(path, env.APP_URL));
+  if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+  return response.arrayBuffer();
+}
+
 function pdfToolsWith(env: Env, isDemo: boolean): Pick<AccountContext, 'drawPaper' | 'ownPdf'> {
   const readFonts = async () => {
-    const readFont = async (path: string) => {
-      const response = await env.ASSETS.fetch(new URL(path, env.APP_URL));
-      if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-      return response.arrayBuffer();
-    };
     const [regular, bold, title] = await Promise.all([
-      readFont(PAPER_FONT_PATHS.regular),
-      readFont(PAPER_FONT_PATHS.bold),
-      readFont(PAPER_FONT_PATHS.title),
+      readAsset(env, PAPER_FONT_PATHS.regular),
+      readAsset(env, PAPER_FONT_PATHS.bold),
+      readAsset(env, PAPER_FONT_PATHS.title),
     ]);
     return { regular, bold, title };
   };
@@ -128,6 +131,7 @@ export function baseContext(
     ...(settings.isDemo && { readLease: async () => OLD_LEASE_READ }),
     askRents: rentKey ? (question) => askRentCast(rentKey, question) : null,
     ...pdfToolsWith(env, settings.isDemo),
+    readBooklet: async (edition) => new Uint8Array(await readAsset(env, bookletPath(edition))),
     async readGovernmentRents(zip) {
       const response = await env.ASSETS.fetch(new URL(areaPath(zip), env.APP_URL));
       return response.ok ? response.json() : null;

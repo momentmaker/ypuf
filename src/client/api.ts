@@ -345,6 +345,8 @@ export interface Signature {
   consentVersion: string;
   /** What the walk-through misses. Only for a tenant. */
   note?: string;
+  /** Only for a tenant, when EPA's booklet about lead came along. */
+  hasOpenedBooklet?: true;
 }
 
 const toSign = (token: string) => `/api/sign/${encodeURIComponent(token)}`;

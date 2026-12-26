@@ -124,6 +124,7 @@ export const walkThroughOperations = [
         leaseId: lease.id,
         terms: null,
         expiresAt: expiryFrom(ctx.now, SIGNING_LIFETIME_DAYS),
+        booklet: null,
       });
     },
   }),

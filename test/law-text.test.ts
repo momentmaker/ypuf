@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bookletIn,
   changesIn,
   issueFor,
   readSections,
@@ -167,11 +168,22 @@ describe('the issue about it', () => {
       cite: '40 CFR 745.113',
       url: 'https://example.com/745.113',
       from: '2024-11-12',
-      to: '2027-02-01',
+      to: 'on 2027-02-01',
     };
     expect(issueFor([], [{ ...rule, usedIn: ['src/shared/papers/lease.ts'] }])).toContain(
       '[40 CFR 745.113](https://example.com/745.113) changed on 2027-02-01',
     );
+  });
+
+  it('knows EPA’s booklet by the first PDF in English on its page', () => {
+    const page = [
+      '<a href="/system/files/documents/2027-03/protectyourfamily_pamphlet_2027.pdf">Portrait Layout</a>',
+      '<a href="/system/files/documents/2027-03/protectyourfamily_pamphletsupplement_2027.pdf">Supplement</a>',
+    ];
+    expect([bookletIn(page.join('\n')), bookletIn(page[1] ?? '')]).toEqual([
+      'protectyourfamily_pamphlet_2027.pdf',
+      null,
+    ]);
   });
 
   it('fits into one issue, however much a session changes', () => {

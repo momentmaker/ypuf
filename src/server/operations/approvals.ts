@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bookletFor } from '../../shared/lead.ts';
 import { writePaper } from '../../shared/papers/index.ts';
 import type { Approval, ApprovalDetail, PaperToSend } from '../../shared/records.ts';
 import { roleAllows } from '../../shared/roles.ts';
@@ -111,18 +112,20 @@ async function writeAgain(
 ): Promise<PaperToSend | null> {
   if (operation === 'send_own_paper') {
     const asked = input as SendOwnInput;
-    const { own, filled, marks, content } = await writeOwn(ctx, asked);
+    const { own, facts, filled, marks, content } = await writeOwn(ctx, asked);
     if (own.fileId === null) return null;
-    return { content, emails: asked.emails, own: { fileId: own.fileId, filled, marks } };
+    const booklet = bookletFor({ paper: 'own', title: own.name }, facts);
+    return { content, emails: asked.emails, own: { fileId: own.fileId, filled, marks }, booklet };
   }
   if (operation === 'send_walk_through') {
     const { content, emails } = await writeWalk(ctx, input as WalkThroughInput);
-    return { content, emails, own: null };
+    return { content, emails, own: null, booklet: null };
   }
   if (operation !== 'send_for_signing') return null;
   const { paper, answers = {}, emails, ...about } = input as SigningInput;
   const facts = await factsAbout(ctx, paper, about, dayFor(ctx, undefined));
-  return { content: writePaper(paper, facts, answers), emails, own: null };
+  const content = writePaper(paper, facts, answers);
+  return { content, emails, own: null, booklet: bookletFor({ paper, title: content.title }, facts) };
 }
 
 /** Null when what it's about is gone. */

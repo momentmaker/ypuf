@@ -206,7 +206,13 @@ async function setUp() {
     consentVersion: CONSENT_VERSION,
   });
   const sign = (to: string, name: string, strokes?: number[][]) =>
-    signByLink(base, linkOf(to), signed(name, strokes), { ip: '203.0.113.9', browser: 'A phone' });
+    signByLink(
+      base,
+      linkOf(to),
+      // Nobody knows how old this home is, so the booklet about lead comes with its lease.
+      { ...signed(name, strokes), hasOpenedBooklet: true },
+      { ip: '203.0.113.9', browser: 'A phone' },
+    );
   return {
     sam,
     call,

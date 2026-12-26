@@ -194,6 +194,7 @@ function Turn({ paper, token, canSign, onDone }: TurnProps) {
     <SignForm
       name={me.name}
       asker={{ from, contact }}
+      booklet={paper.booklet}
       canAdd={paper.canAdd}
       isBusy={sign.isBusy}
       error={sign.error}
