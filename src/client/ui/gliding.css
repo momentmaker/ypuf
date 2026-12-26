@@ -1,11 +1,11 @@
-::view-transition-group(.gliding-house) {
+::view-transition-group(.gliding) {
   z-index: 1;
   animation-duration: 0.55s;
   animation-timing-function: var(--ease-out);
 }
 
-::view-transition-old(.gliding-house),
-::view-transition-new(.gliding-house) {
+::view-transition-old(.gliding),
+::view-transition-new(.gliding) {
   animation-duration: 0.25s;
 }
 

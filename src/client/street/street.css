@@ -117,6 +117,7 @@
 
 .lot.small svg {
   width: calc(130px * var(--scale, 1));
+  height: calc(120px * var(--scale, 1));
 }
 
 .lot.behind {
@@ -472,9 +473,18 @@ a.do:hover {
     max-width: none;
   }
 
-  .home-street.asking .info {
-    padding: 6px 0 0;
+  .home-street .lot svg,
+  .home-street .info dl {
+    margin-inline: auto;
+  }
+
+  .home-street .info {
+    padding-inline: 0;
     text-align: center;
+  }
+
+  .home-street.asking .info {
+    padding-top: 6px;
   }
 }
 

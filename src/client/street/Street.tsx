@@ -29,7 +29,7 @@ import { expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { Gliding } from '../ui/Gliding.tsx';
+import { Gliding, MAILBOX } from '../ui/Gliding.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
@@ -49,7 +49,6 @@ import { isMailEmpty, keepOrder } from './words.ts';
 
 const NAME = 'your property, unf*ed';
 const LONG_NAME = 26;
-const MAIL = 'mail';
 const MOST_HILL_NEWS = 3;
 
 interface Done extends Finished {
@@ -205,7 +204,7 @@ function Street({ home, today }: { home: Home; today: string }) {
   } as CSSProperties;
 
   const askedHomes = new Set(asked?.map((one) => one.home.id));
-  const askedPlace = asked?.[0].home.id ?? (hasMail ? MAIL : front[0]?.id);
+  const askedPlace = asked?.[0].home.id ?? (hasMail ? MAILBOX : front[0]?.id);
   // Until something is answered here, the house that somebody just came back from.
   useInTheMiddle(ref, (hasActed ? undefined : cameFrom?.home) ?? askedPlace, size.width);
 
@@ -238,7 +237,7 @@ function Street({ home, today }: { home: Home; today: string }) {
             style={{ zIndex: front.length + 1 - i }}
           >
             <Link to={`/properties/${one.id}`} state={FROM_STREET} tabIndex={-1} aria-hidden="true">
-              <Gliding homeId={one.id}>
+              <Gliding id={one.id}>
                 <HouseOnLot
                   house={houseOf(one)}
                   season={season}
@@ -262,10 +261,14 @@ function Street({ home, today }: { home: Home; today: string }) {
           </li>
         )}
         <li
-          data-place={MAIL}
+          data-place={MAILBOX}
           className={`lot small ${(hasHomes ? hasMail : !isMailEmpty(mailbox)) ? '' : 'off'} ${hasMail && !asked ? 'is-asked' : ''}`}
         >
-          <MailboxOnLot />
+          <Link to="/mailbox" tabIndex={-1} aria-hidden="true">
+            <Gliding id={MAILBOX}>
+              <MailboxOnLot />
+            </Gliding>
+          </Link>
           <div className="info">
             <MailWords mailbox={mailbox} isShort={hasHomes && !isAsleep} canOpen={!hasHomes} />
           </div>
@@ -287,7 +290,7 @@ function Street({ home, today }: { home: Home; today: string }) {
           today={today}
           takesFocus={hasActed}
           onLater={null}
-          onFinish={finish(MAIL, [])}
+          onFinish={finish(MAILBOX, [])}
         />
       )}
       {hasHomes && hasFoot && (
@@ -423,19 +426,22 @@ interface MailWordsProps {
 }
 
 function MailWords({ mailbox, isShort, canOpen }: MailWordsProps) {
+  const name = (
+    <h2>
+      <Link to="/mailbox">{t`Mailbox`}</Link>
+    </h2>
+  );
   if (isMailEmpty(mailbox)) {
     return (
       <>
-        <h2>{t`Mailbox`}</h2>
+        {name}
         {!isShort && <p className="what">{t`Empty.`}</p>}
       </>
     );
   }
   return (
     <>
-      <h2>
-        <Link to="/mailbox">{t`Mailbox`}</Link>
-      </h2>
+      {name}
       {!isShort && (
         <ul className="what">
           {mailLines(mailbox).map((line) => (

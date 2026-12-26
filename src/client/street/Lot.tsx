@@ -116,7 +116,7 @@ export function MailboxAsleep() {
   );
 }
 
-export function MailboxWithCat() {
+function MailboxWithCat() {
   return (
     <>
       <Mailbox />
@@ -133,7 +133,7 @@ export function MailboxWithCat() {
 
 export function MailboxOnLot() {
   return (
-    <svg viewBox="-65 -230 130 264" aria-hidden="true">
+    <svg viewBox="-65 -86 130 120" aria-hidden="true">
       <MailboxWithCat />
     </svg>
   );

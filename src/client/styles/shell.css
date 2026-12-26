@@ -198,6 +198,20 @@
   overflow: visible;
 }
 
+/* The mailbox stands where the other scenes have their middle, in the frame that it has on the street. */
+.strip-mailbox {
+  position: absolute;
+  right: calc(var(--side) + 12px);
+  bottom: -41px;
+  z-index: 1;
+}
+
+.strip-mailbox svg {
+  display: block;
+  width: 164px;
+  overflow: visible;
+}
+
 .with-scene .skyline {
   left: 38%;
 }
@@ -340,6 +354,15 @@
     right: 14px;
     bottom: -5px;
     width: 156px;
+  }
+
+  .strip-mailbox {
+    right: 20px;
+    bottom: -21px;
+  }
+
+  .strip-mailbox svg {
+    width: 86px;
   }
 
   .with-scene .skyline {

@@ -23,6 +23,7 @@ import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { ExpenseInputs, type InputName, type PropertyChoice, TaxLineInputs } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { MAILBOX } from '../ui/Gliding.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { OfferReading, type Reader, ReadingNote, useReceiptReader } from '../ui/ReceiptReading.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -41,17 +42,20 @@ export function MailboxPage() {
   const mailbox = home?.mailbox;
   const { id: userId } = useAccount().user;
   const waiting = useWaitingReceipts(userId);
+  const isEmpty = mailbox !== undefined && isMailEmpty(mailbox) && waiting.length === 0;
   return (
-    <Page title={t`Mailbox`} back={{ to: '/', label: t`Home` }} scene={<MailboxOnStrip />}>
+    <Page
+      title={t`Mailbox`}
+      back={{ to: '/', label: t`Home`, state: { home: MAILBOX } }}
+      scene={<MailboxOnStrip isEmpty={isEmpty} />}
+    >
       <Problem error={error} />
       {clusters.length > 0 && (
         <div className="toolbar">
           <AddReceipt className="button quiet for-computers" canDrop />
         </div>
       )}
-      {mailbox && isMailEmpty(mailbox) && waiting.length === 0 && (
-        <p className="nothing">{t`Empty. The cat checked.`}</p>
-      )}
+      {isEmpty && <p className="nothing">{t`Empty. The cat checked.`}</p>}
       <WaitingReceipts userId={userId} />
       {mailbox && mailbox.backupProblem !== null && (
         <Section title={t`Your backup`}>

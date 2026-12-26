@@ -6,7 +6,6 @@ import { useWritableClusters } from '../account.tsx';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
-import { SceneOnStrip } from '../street/scenes.tsx';
 import { AddReceipt } from './AddReceipt.tsx';
 import { Gliding } from './Gliding.tsx';
 import { Icon } from './Icon.tsx';
@@ -83,10 +82,10 @@ export function Page({ title, subtitle, back, house, homeId, isAwake = false, sc
           <Sky isStrip />
           {house && (
             <div className={`strip-house ${isAwake ? '' : 'off'}`}>
-              {homeId ? <Gliding homeId={homeId}>{drawing}</Gliding> : drawing}
+              {homeId ? <Gliding id={homeId}>{drawing}</Gliding> : drawing}
             </div>
           )}
-          {scene && <SceneOnStrip>{scene}</SceneOnStrip>}
+          {scene}
           <div className="page-title on-sky">
             {back && (
               <p>
