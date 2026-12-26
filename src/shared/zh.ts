@@ -3318,7 +3318,7 @@ export const zh: Dictionary = {
       '他们为 {0} 写的内容会永久删除。最好留着：它能证明你对每个人一视同仁。两年后 ypuf 会自动删除。',
     'They don’t want it anymore': '他们不想租了',
     'You said yes on {0}, and the ad is off the sign.': '你在 {0} 答应了，招牌上已经不再显示这条广告。',
-    '{0}. It counts once all of them have done their part.': '{0}。每个人都填完才算数。',
+    'It counts once all of them have done their part.': '每个人都填完才算数。',
     'The 7 days are over, so the law takes it as a no. You can still ask them.':
       '7 天已过，法律上视为拒绝。你仍然可以问问他们。',
     'After that, the law takes it as a no.': '过了这天，法律上视为拒绝。',
@@ -3502,6 +3502,8 @@ export const zh: Dictionary = {
     'This is only for this one application.': '这只用于这一份申请。',
     'The rent is {0} a month.': '房租每月 {0}。',
     'The deposit is {0}.': '押金 {0}。',
+    'Who applied': '申请人是谁',
+    'The law took it as a no after 7 days.': '过了 7 天，法律上已视为拒绝。',
     'Say how to reach you.': '写上怎么联系你。',
   },
   fromServer: {

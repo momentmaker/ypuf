@@ -336,12 +336,13 @@ describe('an ad that’s used again', () => {
   /** Dana got a yes, Lee never got an answer, and the ad goes back on the sign that many days later. */
   async function openedAgain(days: number) {
     const place = await setUp();
-    const { sam, listingId, open, list, call } = place;
+    const { sam, listingId, open, list } = place;
     const code = await open();
     await apply(code, listingId, 'Dana Ruiz');
     await apply(code, listingId, 'Lee Park', { now: later(1) });
     const [dana] = await list();
-    await call('answer_application', { applicationId: dana.id, answer: 'yes' });
+    const answer = asPerson(sam, { now: later(2) });
+    await answer('answer_application', { applicationId: dana.id, answer: 'yes' });
     const now = later(24 * days);
     await asPerson(sam, { now })('take_applications', { listingId, isOn: true });
     await apply(code, listingId, 'Priya Shah', { now });
@@ -372,6 +373,29 @@ describe('an ad that’s used again', () => {
     expect(priya.isTaken).toBe(false);
     const yes = call('answer_application', { applicationId: priya.id, answer: 'yes' });
     expect(await errorCode(yes)).toBe('no error');
+  });
+
+  it('still knows that somebody was faster, after the ad went back on the sign', async () => {
+    const { list } = await openedAgain(5);
+    const taken = (await list()).map(({ applicants, isTaken }: Application) => [
+      applicants[0]?.name,
+      isTaken,
+    ]);
+    expect(taken).toEqual([
+      ['Lee Park', true],
+      ['Priya Shah', false],
+      ['Dana Ruiz', false],
+    ]);
+  });
+
+  it('lets people who apply together finish after a pause', async () => {
+    // #given
+    const { sam, call, listingId, finish } = await setUpCouple();
+    await call('take_applications', { listingId, isOn: false });
+    // #when
+    await asPerson(sam, { now: later(24 * 30) })('take_applications', { listingId, isOn: true });
+    // #then
+    expect((await finish(later(24 * 31))).me.name).toBe('Lee Park');
   });
 
   it('gives no yes to somebody from the last time', async () => {
@@ -554,7 +578,7 @@ describe('an application', () => {
     const { sam, clusterId, call, list, finish } = await setUpCouple();
     await finish();
     const [{ id: applicationId, applicants }] = await list();
-    await call('check_applicant', { applicantId: applicants[0].id, what: 'id', on: '2026-12-23' });
+    await asAgent(sam)('check_applicant', { applicantId: applicants[0].id, what: 'id', on: '2026-12-23' });
     const answer = { applicationId, answer: 'no', because: 'credit', words: 'The score was 540.' };
     const { approvalId } = await asAgent(sam)('answer_application', answer);
     await call('decide_approval', { approvalId, approve: true });
@@ -562,7 +586,9 @@ describe('an application', () => {
     await call('delete_application', { applicationId });
     // #then
     const { results } = await env.DB.prepare(
-      'SELECT summary, before_json AS about FROM activity_log WHERE cluster_id = ?1 UNION ALL SELECT summary, input_json FROM approvals WHERE cluster_id = ?1',
+      `SELECT summary, before_json AS about FROM activity_log WHERE cluster_id = ?1
+       UNION ALL SELECT summary, input_json FROM approvals WHERE cluster_id = ?1
+       UNION ALL SELECT table_name, old_json FROM row_changes`,
     )
       .bind(clusterId)
       .all();
@@ -752,7 +778,8 @@ describe('an answer', () => {
 
   it('of no only says that somebody was faster when that’s true', async () => {
     // #given
-    const { call, listingId, open, list } = await setUp();
+    const { sam, listingId, open, list } = await setUp();
+    const call = asPerson(sam, { now: later(3) });
     const code = await open();
     for (const [i, name] of ['Dana Ruiz', 'Lee Park', 'Priya Shah'].entries()) {
       await apply(code, listingId, name, { now: later(i) });
@@ -882,7 +909,42 @@ describe('an answer', () => {
     const viewer = await createUser('Accountant');
     await addMember(clusterId, viewer, 'viewer');
     // #then
-    expect((await asPerson(viewer)('get_approval', { approvalId })).letters).toEqual([]);
+    const seen = await asPerson(viewer)('get_approval', { approvalId });
+    expect([seen.letters, seen.application]).toEqual([[], null]);
+  });
+
+  it('that an AI asks about says who it’s about, also without a letter', async () => {
+    // #given
+    const { sam, call, listingId, open, list } = await setUp();
+    await apply(await open(), listingId, 'Dana Ruiz');
+    const [{ id: applicationId }] = await list();
+    // #when
+    const { approvalId } = await asAgent(sam)('delete_application', { applicationId });
+    // #then
+    const { application } = await call('get_approval', { approvalId });
+    expect(application).toEqual({ id: applicationId, names: 'Dana Ruiz' });
+  });
+
+  it('that went wrong halfway names nobody to somebody who may only look', async () => {
+    // #given
+    const { sam, clusterId, list, finish } = await setUpCouple();
+    await finish();
+    const [{ id: applicationId }] = await list();
+    const { approvalId } = await asAgent(sam)('answer_application', { applicationId, answer: 'yes' });
+    let sent = 0;
+    const sendEmail = async () => {
+      sent += 1;
+      if (sent > 1) throw new Error('No more email today');
+    };
+    const sams = asPerson(sam, { tools: { sendEmail } });
+    // #when
+    await errorCode(sams('decide_approval', { approvalId, approve: true }));
+    // #then
+    const viewer = await createUser('Accountant');
+    await addMember(clusterId, viewer, 'viewer');
+    const [mine] = await sams('list_approvals', { clusterId });
+    const [theirs] = await asPerson(viewer)('list_approvals', { clusterId });
+    expect([mine.failure.includes('Lee Park'), theirs.failure]).toEqual([true, null]);
   });
 });
 

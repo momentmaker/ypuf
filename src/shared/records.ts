@@ -440,6 +440,8 @@ export interface ApprovalDetail extends Approval {
   message: Message | null;
   /** The paper that would go out to be signed, and to which addresses. */
   toSign: PaperToSend | null;
+  /** The people it's about, when it's about an application. Only for who may read those. */
+  application: { id: string; names: string } | null;
   /** The emails that would answer an application. */
   letters: (Letter & { to: string })[];
   /** A house rule can answer the same question next time. */

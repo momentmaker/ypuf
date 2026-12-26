@@ -37,6 +37,8 @@ async function findMine(token: string): Promise<Found> {
     const { own } = keptDraft(token, { own: '' });
     const mine = own === '' ? null : await myApplication.read(own).catch(() => null);
     if (mine === null) throw error;
+    // From here on, only their own link leads to it, also for whoever uses this phone next.
+    dropDraft(token);
     return { token: own, mine };
   }
 }

@@ -624,12 +624,20 @@ function newApplicationEmail(
   };
 }
 
-/** An AI's request to answer has the reason in it, and what a report said. It goes when the application goes. */
-export const forgetWhatWasAsked = (db: D1Database): D1PreparedStatement =>
+/**
+ * What stays behind when an application goes: an AI's request to answer it, with the reason and what a report said, and
+ * the copies that undo keeps of whatever an AI ticked off.
+ */
+export const forgetWhatIsLeft = (db: D1Database): D1PreparedStatement[] => [
   db.prepare(
     `DELETE FROM approvals WHERE operation = 'answer_application'
        AND NOT EXISTS (SELECT 1 FROM applications WHERE id = input_json ->> 'applicationId')`,
-  );
+  ),
+  db.prepare(
+    `DELETE FROM row_changes WHERE table_name = 'applicants' AND NOT EXISTS (
+       SELECT 1 FROM applications WHERE id = COALESCE(old_json, new_json) ->> 'application_id')`,
+  ),
+];
 
 /** Every hour. After that long, nobody needs what somebody once wrote about their income. */
 export async function forgetOldApplications(db: D1Database, now: Date): Promise<void> {
@@ -639,6 +647,6 @@ export async function forgetOldApplications(db: D1Database, now: Date): Promise<
     db
       .prepare('DELETE FROM applications WHERE COALESCE(answered_at, finished_at, created_at) < ?')
       .bind(before.toISOString()),
-    forgetWhatWasAsked(db),
+    ...forgetWhatIsLeft(db),
   ]);
 }

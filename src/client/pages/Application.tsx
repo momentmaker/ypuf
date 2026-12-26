@@ -105,7 +105,7 @@ function OneApplication({ application }: { application: ApplicationDetail }) {
 const CALL = texasLaw('92.353');
 
 function WhereItStands({ application, today }: { application: ApplicationDetail; today: string }) {
-  const { status, finishedAt, answerBy, answeredAt, propertyId, unitId, id } = application;
+  const { status, finishedAt, answerBy, answeredAt, propertyId, unitId, id, isPast } = application;
   const [answering, setAnswering] = useState<'yes' | 'no' | null>(null);
   const left = useAction(() => op('answer_application', { applicationId: id, answer: 'left' }));
   if (answering) {
@@ -132,7 +132,7 @@ function WhereItStands({ application, today }: { application: ApplicationDetail;
       </div>
     );
   }
-  if (status !== 'waiting' || application.isPast) {
+  if (status !== 'waiting') {
     return (
       <div className="application-stands">
         <p>{standingWords(application, today)}.</p>
@@ -142,7 +142,10 @@ function WhereItStands({ application, today }: { application: ApplicationDetail;
   if (finishedAt === null || answerBy === null) {
     return (
       <div className="application-stands">
-        <p>{t`${standingWords(application, today)}. It counts once all of them have done their part.`}</p>
+        <p>
+          {t`${standingWords(application, today)}.`}{' '}
+          {!isPast && t`It counts once all of them have done their part.`}
+        </p>
       </div>
     );
   }
@@ -150,17 +153,21 @@ function WhereItStands({ application, today }: { application: ApplicationDetail;
     <div className="application-stands">
       <p>
         {t`${standingWords(application, today)}.`}{' '}
-        {isTooLate(finishedAt, today)
-          ? t`The 7 days are over, so the law takes it as a no. You can still ask them.`
-          : t`After that, the law takes it as a no.`}{' '}
+        {isPast
+          ? t`The law took it as a no after 7 days.`
+          : isTooLate(finishedAt, today)
+            ? t`The 7 days are over, so the law takes it as a no. You can still ask them.`
+            : t`After that, the law takes it as a no.`}{' '}
         <a href={texasLaw('92.352').url} target="_blank" rel="noreferrer" className="soft">
           {say(texasLaw('92.352').cite ?? '')}
         </a>
       </p>
       <div className="form-actions after">
-        <button type="button" className="button" onClick={() => setAnswering('yes')}>
-          {t`Say yes`}
-        </button>
+        {!isPast && (
+          <button type="button" className="button" onClick={() => setAnswering('yes')}>
+            {t`Say yes`}
+          </button>
+        )}
         <button type="button" className="button quiet" onClick={() => setAnswering('no')}>
           {t`Say no`}
         </button>

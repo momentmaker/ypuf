@@ -3,6 +3,7 @@ import {
   type AboutApplicant,
   type AdTerms,
   APPLICANT_CHECKS,
+  APPLICATION_LINK_DAYS,
   type Applicant,
   type ApplicantCheck,
   type ApplicantChecks,
@@ -11,6 +12,7 @@ import {
   type ApplicationDetail,
   type ApplicationStatus,
   answerBy,
+  applicantNames,
   DAYS_IN_LINE,
   type HomeRules,
   noLetter,
@@ -25,7 +27,7 @@ import type { Letter } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import type { Paper } from '../../shared/papers/paper.ts';
 import { checkWording } from '../../shared/wording.ts';
-import { forgetWhatWasAsked } from '../applying.ts';
+import { forgetWhatIsLeft } from '../applying.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
@@ -79,8 +81,9 @@ const SELECT_APPLICATION = `
          CASE WHEN a.status = 'waiting' AND a.finished_at IS NOT NULL AND a.round = l.round THEN (
            SELECT count(*) FROM applications WHERE listing_id = a.listing_id AND round = a.round AND ${IN_LINE}
              AND (finished_at < a.finished_at OR (finished_at = a.finished_at AND rowid <= a.rowid))) END AS turn,
-         EXISTS (SELECT 1 FROM applications WHERE listing_id = a.listing_id AND round = a.round AND status = 'yes'
-                   AND id <> a.id AND finished_at <= a.finished_at) AS isTaken,
+         -- While they waited. The one who got it the last time came before all of them.
+         EXISTS (SELECT 1 FROM applications WHERE listing_id = a.listing_id AND status = 'yes' AND id <> a.id
+                   AND finished_at <= a.finished_at AND answered_at >= a.created_at) AS isTaken,
          (SELECT json_group_array(json_object(
             'id', id, 'name', name, 'email', email, 'phone', phone, 'signedAt', signed_at, 'typedName', typed_name,
             'aboutJson', about_json, 'paperJson', paper_json, 'checksJson', checks_json))
@@ -134,6 +137,18 @@ async function findApplication(ctx: ClusterContext, applicationId: string): Prom
   return presentDetail(row);
 }
 
+/** Who it's about, for somebody who has to say yes to an AI. Null when it's gone. */
+export async function applicantsIn(
+  ctx: ClusterContext,
+  applicationId: string,
+): Promise<{ id: string; names: string } | null> {
+  const { results } = await ctx.db
+    .prepare('SELECT name FROM applicants WHERE application_id = ? AND cluster_id = ? ORDER BY position')
+    .bind(applicationId, ctx.clusterId)
+    .all<{ name: string }>();
+  return results.length === 0 ? null : { id: applicationId, names: applicantNames(results) };
+}
+
 /** Null when it's gone. */
 export function propertyOfApplication(ctx: ClusterContext, applicationId: string): Promise<string | null> {
   return ctx.db
@@ -149,6 +164,10 @@ type NeedRow = Pick<PageNeed, 'id'> & { propertyId: string; names: string; finis
 
 /** From when somebody who still waits has a place in line. */
 const stillInLine = (now: Date): string => new Date(now.getTime() - DAYS_IN_LINE * MS_PER_DAY).toISOString();
+
+/** From when the others in a group can still do their part. */
+const stillLinked = (now: Date): string =>
+  new Date(now.getTime() - APPLICATION_LINK_DAYS * MS_PER_DAY).toISOString();
 
 /** People who wait for an answer. Only for who may read what they wrote. */
 export const applicationNeeds: NeedSource = {
@@ -399,9 +418,10 @@ export const applicationOperations = [
           db
             .prepare(
               `UPDATE applications SET round = (SELECT round FROM listings WHERE id = ?1)
-               WHERE listing_id = ?1 AND status = 'waiting' AND COALESCE(finished_at, created_at) > ?2`,
+               WHERE listing_id = ?1 AND status = 'waiting'
+                 AND (finished_at > ?2 OR (finished_at IS NULL AND created_at > ?3))`,
             )
-            .bind(listingId, stillInLine(ctx.now)),
+            .bind(listingId, stillInLine(ctx.now), stillLinked(ctx.now)),
           closeOthers(ctx, propertyId, unitId, listingId),
           db
             .prepare(
@@ -564,7 +584,7 @@ export const applicationOperations = [
           ctx.db
             .prepare('DELETE FROM applications WHERE id = ? AND cluster_id = ?')
             .bind(applicationId, ctx.clusterId),
-          forgetWhatWasAsked(ctx.db),
+          ...forgetWhatIsLeft(ctx.db),
         ],
         refused: notFound('application'),
         summary: `Delete an application for ${place}`,

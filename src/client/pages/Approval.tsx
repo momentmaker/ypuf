@@ -195,7 +195,7 @@ interface AboutProps {
 
 /** The record itself, so nobody has to say yes to a summary. */
 function About({ approval, propertyName, today }: AboutProps) {
-  const { clusterId, propertyId, expense, bill, file, message, repair, toSign } = approval;
+  const { clusterId, propertyId, expense, bill, file, message, repair, toSign, application } = approval;
   const facts: [string, ReactNode][] = [];
   if (file) {
     facts.push([
@@ -239,6 +239,14 @@ function About({ approval, propertyName, today }: AboutProps) {
   if (toSign) {
     const to = Object.entries(toSign.emails).filter(([, email]) => email);
     facts.push([t`To`, listOf(to.map(([name, email]) => `${name}, ${email}`))]);
+  }
+  if (application) {
+    facts.push([
+      t`Who applied`,
+      <Link key="application" to={`/applications/${application.id}`}>
+        {application.names}
+      </Link>,
+    ]);
   }
   if (bill) {
     facts.push(

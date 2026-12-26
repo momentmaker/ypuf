@@ -6,7 +6,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { type ClusterOperation, clusterRead, type Operation } from '../operation.ts';
 import { requireRole, runOperation } from '../run.ts';
-import { answerInputOf, lettersFor, propertyOfApplication } from './applications.ts';
+import { answerInputOf, applicantsIn, lettersFor, propertyOfApplication } from './applications.ts';
 import { billIfAny } from './bills.ts';
 import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
@@ -78,6 +78,12 @@ const SELECT_APPROVAL = `
          a.failure, a.created_at AS createdAt, a.expires_at AS expiresAt, a.decided_at AS decidedAt
   FROM approvals a JOIN "user" u ON u.id = a.requested_by`;
 
+/** Why an answer to an application didn't work can say who is still waiting for it. */
+const asSeenBy = ({ role }: ClusterContext, approval: Approval): Approval =>
+  approval.operation === 'answer_application' && !roleAllows(role, 'manager')
+    ? { ...approval, failure: null }
+    : approval;
+
 export const listApprovals = clusterRead({
   name: 'list_approvals',
   description: 'List what agents asked to do that needs a person to approve it, newest first.',
@@ -91,7 +97,7 @@ export const listApprovals = clusterRead({
       )
       .bind(ctx.now.toISOString(), ctx.clusterId)
       .all<Approval>();
-    return results;
+    return results.map((approval) => asSeenBy(ctx, approval));
   },
 });
 
@@ -153,13 +159,15 @@ export const getApproval = clusterRead({
       message !== null &&
       (await isUsual(ctx, message));
     const isText = approval.operation === 'text_message' && message !== null;
+    const { applicationId } = asked as Named;
     const isWaiting = approval.status === 'pending';
-    // What people wrote to apply is only for managers, and so is what a report said about them.
-    const answersThem =
-      isWaiting && approval.operation === 'answer_application' && roleAllows(ctx.role, 'manager');
+    // What people wrote to apply is only for managers, and so is who they are.
+    const isManager = roleAllows(ctx.role, 'manager');
+    const answersThem = isWaiting && isManager && approval.operation === 'answer_application';
     return {
-      ...approval,
+      ...asSeenBy(ctx, approval),
       ...records,
+      application: isManager && applicationId ? await applicantsIn(ctx, applicationId) : null,
       toSign: isWaiting ? await ifPossible(writeAgain(ctx, approval.operation, asked)) : null,
       letters: (answersThem && (await ifPossible(lettersFor(ctx, answerInputOf(asked))))) || [],
       couldBeRule: approval.operation === 'book_repair' || isUsualMessage,
