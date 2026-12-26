@@ -90,7 +90,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
   const [chosen, setChosen] = useState<Picked>({ propertyId: startAt, unitId: startUnit });
   /** The rental that the lease is for, until the owner picks one themselves. */
   const [leaseHomeId, setLeaseHomeId] = useState<string | null>(null);
-  /** Picked after the lease was read. */
+  /** Picked after the lease was read, so it counts more than the one that the lease names. */
   const [laterUnitId, setLaterUnitId] = useState<string | null>(null);
   const [start] = useState(emptyLease);
   const [typed, setTyped] = useState(start);
@@ -123,6 +123,10 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
     setChosen({ propertyId: id, unitId: null });
     setLeaseHomeId(null);
     setLaterUnitId(null);
+  };
+  const pickUnit = (id: string | null) => {
+    setChosen({ propertyId, unitId: id });
+    setLaterUnitId(id);
   };
   const isOtherUnit = chosen.unitId !== null && unit !== undefined && unit.id !== chosen.unitId;
   const hasSwitched = propertyId !== chosen.propertyId || (isOtherUnit && laterUnitId === null);
@@ -202,7 +206,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
             )}
           </Field>
         )}
-        <UnitSelect units={units} value={unit?.id ?? null} onChange={setLaterUnitId} />
+        <UnitSelect units={units} value={unit?.id ?? null} onChange={pickUnit} />
       </LeaseForm>
     </Page>
   );
