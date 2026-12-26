@@ -1,9 +1,13 @@
-import type { AboutApplicant, AboutGroup, Application } from '../../shared/applying.ts';
+import {
+  type AboutApplicant,
+  type AboutGroup,
+  APPLICANT_CONSENT_VERSION,
+  type Application,
+} from '../../shared/applying.ts';
 import { monthsAfter } from '../../shared/dates.ts';
 import { type FactId, type Goes, PAGE_PARTS, type Place } from '../../shared/own-papers.ts';
 import { PAPER_TERMS_VERSION } from '../../shared/papers/index.ts';
-import type { ExpenseList } from '../../shared/records.ts';
-import { CONSENT_VERSION } from '../../shared/signing.ts';
+import type { ExpenseList, Listing } from '../../shared/records.ts';
 import { newToken } from '../sticker.ts';
 import { buyHomes, type Homes, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
 import { PAINT } from './paint-receipt.ts';
@@ -375,6 +379,7 @@ async function advertise(
     availableOn: day(9),
     isGuess: true,
     leaseMonths: 12,
+    contact: 'Text Sam at (512) 555-0100',
     parking: 'One covered spot, one open',
     laundry: 'Hookups in the unit',
     photoIds,
@@ -413,16 +418,18 @@ async function peopleApply(stage: Stage, listingId: string): Promise<void> {
     },
   });
   const { url } = await landlord(8)<{ url: string }>('take_applications', { listingId, isOn: true });
+  const { rules, rent, deposit } = await landlord(8)<Listing>('get_listing', { listingId });
+  const seen = { ...rules, rent, deposit };
   const person = (name: string, email: string, phone: string, about: Partial<AboutApplicant>) => ({
     name,
     email,
     phone,
     about: { leaving: null, before: null, more: null, rentNow: null, landlord: null, ...about },
     signature: name,
-    consentVersion: CONSENT_VERSION,
+    consentVersion: APPLICANT_CONSENT_VERSION,
   });
   const apply = (me: ReturnType<typeof person>, others: string[], group: AboutGroup, daysAgo: number) =>
-    applyFromSign(url, listingId, { token: newToken(), me, others, group }, daysAgo);
+    applyFromSign(url, listingId, { token: newToken(), me, seen, others, group }, daysAgo);
   await apply(
     person('Mia Torres', 'mia@example.com', '(512) 555-0143', {
       address: '1406 Mays Crossing, Apt 212, Round Rock, TX 78664',
@@ -454,16 +461,19 @@ async function peopleApply(stage: Stage, listingId: string): Promise<void> {
   );
   await finishPart(
     jonah.others[0]?.link ?? '',
-    person('Ruth Adler', 'ruth@example.com', '(512) 555-0138', {
-      address: '77 Llano Ct, Pflugerville, TX 78660',
-      livedThere: 'under_2',
-      rentNow: '1490.00',
-      landlord: 'Bev Turner, (512) 555-0106',
-      before: { address: '3 Hill St, Waco, TX 76701', landlord: null },
-      income: '2900.00',
-      incomeFrom: 'Teacher’s aide at Llano Elementary',
-      more: 'We paid two weeks late once, in March, when Jonah was between jobs. Bev knows about it.',
-    }),
+    {
+      token: newToken(),
+      me: person('Ruth Adler', 'ruth@example.com', '(512) 555-0138', {
+        address: '77 Llano Ct, Pflugerville, TX 78660',
+        livedThere: 'under_2',
+        rentNow: '1490.00',
+        landlord: 'Bev Turner, (512) 555-0106',
+        before: { address: '3 Hill St, Waco, TX 76701', landlord: null },
+        income: '2900.00',
+        incomeFrom: 'Teacher’s aide at Llano Elementary',
+        more: 'We paid two weeks late once, in March, when Jonah was between jobs. Bev knows about it.',
+      }),
+    },
     1,
   );
   await apply(

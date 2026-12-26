@@ -18,10 +18,11 @@ export function incomeWords({ income, terms }: Pick<Application, 'income' | 'ter
 }
 
 export function standingWords(application: Application, today: string): string {
-  const { status, turn, answerBy, applicants } = application;
+  const { status, turn, answerBy, applicants, isPast } = application;
   if (status === 'yes') return t`You said yes`;
   if (status === 'no') return t`You said no`;
   if (status === 'taken_back') return t`They took it back`;
+  if (isPast) return t`From the last time, and never answered`;
   if (turn === null || answerBy === null) {
     const missing = applicants.filter(({ signedAt }) => signedAt === null);
     return t`Waiting for ${applicantNames(missing)}`;

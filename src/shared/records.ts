@@ -635,6 +635,8 @@ export interface Listing {
   /** In the order to show them. */
   photos: ListingPhoto[];
   posts: ListingPost[];
+  /** Goes up when a closed listing is used again. */
+  round: number;
   /** The sign in the yard shows it, and people can apply. */
   isOpen: boolean;
   /** How the owner chooses, once they said so. The same for everyone who applies. */

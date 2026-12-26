@@ -149,6 +149,26 @@ describe('taking back', () => {
 });
 
 describe('undo', () => {
+  it('takes back changes from before and after a table got a new column', async () => {
+    // #given
+    const { claude, call, propertyId, clusterId, undo } = await setUp();
+    const ads = [];
+    for (const rent of ['1.00', '2.00']) ads.push(await call('create_listing', { propertyId, rent }));
+    const before = await recordsIn(clusterId);
+    await claude('update_listing', { listingId: ads[0].id, rent: '900.00' });
+    await env.DB.prepare(
+      `UPDATE row_changes SET old_json = json_remove(old_json, '$.is_guess', '$.is_open', '$.round'),
+         new_json = json_remove(new_json, '$.is_guess', '$.is_open', '$.round')`,
+    ).run();
+    await claude('update_listing', { listingId: ads[1].id, rent: '900.00' });
+    // #when
+    await undo(2);
+    // #then
+    const rents = (records: Awaited<ReturnType<typeof recordsIn>>) =>
+      records.listings?.map((row) => JSON.parse(row).rent_cents);
+    expect(rents(await recordsIn(clusterId))).toEqual(rents(before));
+  });
+
   it('opens a repair again, without the expense that finished it', async () => {
     // #given
     const { claude, call, propertyId, clusterId, undo } = await setUp();

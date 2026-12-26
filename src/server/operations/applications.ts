@@ -30,8 +30,8 @@ import { clusterChange, clusterRead } from '../operation.ts';
 import { newCode, signUrl } from '../yard-sign.ts';
 import { date, id, paragraph } from './fields.ts';
 import { dayFor, senderOf } from './leases.ts';
-import { findListing, listingLabel, requireFit } from './listings.ts';
-import { MINE, type NeedSource } from './needs.ts';
+import { closeOthers, findListing, listingLabel, requireFit } from './listings.ts';
+import type { NeedSource } from './needs.ts';
 import { factsAbout, requireAgreement } from './papers.ts';
 import { clusterOf } from './sql.ts';
 
@@ -62,6 +62,7 @@ interface Row {
   answerJson: string | null;
   turn: number | null;
   isTaken: number;
+  isPast: number;
   applicantsJson: string;
 }
 
@@ -72,11 +73,12 @@ const SELECT_APPLICATION = `
          p.street, p.nickname, u.name AS unit, a.status, a.terms_json AS termsJson, a.move_in_on AS moveInOn, a.people,
          a.pets, a.created_at AS createdAt, a.finished_at AS finishedAt, a.answered_at AS answeredAt,
          a.answer_json AS answerJson,
-         CASE WHEN a.status = 'waiting' AND a.finished_at IS NOT NULL THEN (
-           SELECT count(*) FROM applications WHERE listing_id = a.listing_id AND ${IN_LINE}
+         a.round < l.round AS isPast,
+         CASE WHEN a.status = 'waiting' AND a.finished_at IS NOT NULL AND a.round = l.round THEN (
+           SELECT count(*) FROM applications WHERE listing_id = a.listing_id AND round = a.round AND ${IN_LINE}
              AND (finished_at < a.finished_at OR (finished_at = a.finished_at AND rowid <= a.rowid))) END AS turn,
-         EXISTS (SELECT 1 FROM applications WHERE listing_id = a.listing_id AND status = 'yes' AND id <> a.id
-                   AND finished_at <= a.finished_at) AS isTaken,
+         EXISTS (SELECT 1 FROM applications WHERE listing_id = a.listing_id AND round = a.round AND status = 'yes'
+                   AND id <> a.id AND finished_at <= a.finished_at) AS isTaken,
          (SELECT json_group_array(json_object(
             'id', id, 'name', name, 'email', email, 'phone', phone, 'signedAt', signed_at, 'typedName', typed_name,
             'aboutJson', about_json, 'paperJson', paper_json, 'checksJson', checks_json))
@@ -90,12 +92,14 @@ const aboutOf = ({ aboutJson }: ApplicantRow): AboutApplicant | null =>
 function presentDetail(row: Row): ApplicationDetail {
   const { street, nickname, unit, termsJson, moveInOn, people, pets, answerJson, applicantsJson, ...rest } =
     row;
-  const { finishedAt, isTaken } = rest;
+  const { isPast, isTaken, ...own } = rest;
+  const { finishedAt } = own;
   const applicants = JSON.parse(applicantsJson) as ApplicantRow[];
   const income = applicants.reduce((sum, one) => sum + toCents(aboutOf(one)?.income ?? '0'), 0);
   return {
-    ...rest,
+    ...own,
     isTaken: isTaken === 1,
+    isPast: isPast === 1,
     place: [nickname ?? street, ...(unit === null ? [] : [unitWords(unit)])].join(', '),
     terms: JSON.parse(termsJson) as AdTerms,
     group: { moveInOn, people, pets },
@@ -141,7 +145,7 @@ export function propertyOfApplication(ctx: ClusterContext, applicationId: string
 
 type NeedRow = Pick<PageNeed, 'id'> & { propertyId: string; names: string; finishedAt: string };
 
-/** People who wait for an answer. */
+/** People who wait for an answer. Only for who may read what they wrote. */
 export const applicationNeeds: NeedSource = {
   statement: (ctx) =>
     ctx.db
@@ -150,7 +154,8 @@ export const applicationNeeds: NeedSource = {
                 (SELECT json_group_array(name) FROM (
                    SELECT name FROM applicants WHERE application_id = a.id ORDER BY position)) AS names
          FROM applications a JOIN listings l ON l.id = a.listing_id
-         WHERE a.cluster_id IN (${MINE}) AND a.status = 'waiting' AND a.finished_at IS NOT NULL`,
+         JOIN memberships m ON m.cluster_id = a.cluster_id AND m.user_id = ?1 AND m.role IN ('manager', 'admin')
+         WHERE a.status = 'waiting' AND a.finished_at IS NOT NULL AND a.round = l.round AND l.status <> 'closed'`,
       )
       .bind(ctx.actor.userId),
   read: (rows) =>
@@ -165,6 +170,13 @@ export const applicationNeeds: NeedSource = {
       since: null,
     })),
 };
+
+function requireFairWords(typed: string | undefined): void {
+  const [against] = checkWording(typed ?? '').filter(({ level }) => level === 'change');
+  if (against) {
+    throw new AppError('invalid_input', `Take “${against.words}” out. It can break fair housing rules.`);
+  }
+}
 
 const RULES = ['fee', 'income', 'rentalHistory', 'credit', 'criminal'] as const;
 
@@ -183,6 +195,7 @@ async function rulesFor(ctx: ClusterContext, propertyId: string): Promise<HomeRu
     );
   }
   const missing = RULES.some((rule) => !saved[rule]?.trim());
+  for (const rule of RULES) requireFairWords(saved[rule]);
   if (missing) {
     throw new AppError(
       'invalid_input',
@@ -240,11 +253,14 @@ type AnswerInput = z.infer<typeof answerInput>;
 /** What an AI asked for, to show its letters before a person says yes. */
 export const answerInputOf = (asked: unknown): AnswerInput => answerInput.parse(asked);
 
+/** A letter for one of them. */
+type Addressed = Letter & { to: string; name: string };
+
 /** What each of them would get. A no goes to each one alone, because of what it can say about a report. */
 export async function lettersFor(
   ctx: ClusterContext,
   { applicationId, answer, because, words, reports: used = [] }: AnswerInput,
-): Promise<(Letter & { to: string })[]> {
+): Promise<Addressed[]> {
   const { terms, applicants, isTaken } = await findApplication(ctx, applicationId);
   if (answer === 'left') return [];
   if (answer === 'no' && because === undefined) {
@@ -258,10 +274,7 @@ export async function lettersFor(
   }
   const stranger = used.some(({ applicantId }) => !applicants.some((one) => one.id === applicantId));
   if (stranger) throw notFound('applicant');
-  const [against] = checkWording(words ?? '').filter(({ level }) => level === 'change');
-  if (against) {
-    throw new AppError('invalid_input', `Take “${against.words}” out. It can break fair housing rules.`);
-  }
+  requireFairWords(words);
   const about = { terms, sender: await senderOf(ctx) };
   return applicants.flatMap((one) => {
     if (one.email === null) return [];
@@ -269,25 +282,26 @@ export async function lettersFor(
       answer === 'yes'
         ? yesLetter(about, [one], words)
         : noLetter(about, one, { because: because ?? 'other', words, reports: used });
-    return [{ ...letter, to: one.email }];
+    return [{ ...letter, to: one.email, name: one.name }];
   });
 }
 
+/** `wasOpen` is whether the sign showed the ad before the answer. */
 async function deliver(
   ctx: ClusterContext,
   { id: applicationId, listingId }: Application,
-  { answer }: AnswerInput,
-  letters: (Letter & { to: string })[],
+  letters: Addressed[],
+  wasOpen: boolean,
 ): Promise<void> {
   const [sender, replyTo] = await Promise.all([
     senderOf(ctx),
     ctx.db.prepare('SELECT email FROM "user" WHERE id = ?').bind(ctx.actor.userId).first<string>('email'),
   ]);
-  const sent: string[] = [];
+  let sent = 0;
   try {
     for (const { to, subject, body } of letters) {
       await ctx.sendEmail({ to, subject, text: body, fromName: sender, ...(replyTo && { replyTo }) });
-      sent.push(to);
+      sent += 1;
     }
   } catch (error) {
     console.error(
@@ -295,8 +309,8 @@ async function deliver(
       error instanceof Error ? error.name : 'unknown',
     );
     // Somebody has their answer by now, so it counts, and the owner calls the others.
-    if (sent.length > 0) {
-      const missed = letters.filter(({ to }) => !sent.includes(to)).map(({ to }) => to);
+    if (sent > 0) {
+      const missed = letters.slice(sent).map(({ name }) => name);
       throw new AppError(
         'unavailable',
         `Not every email went out. Call or write to ${missed.join(' and ')} yourself.`,
@@ -308,9 +322,7 @@ async function deliver(
           "UPDATE applications SET status = 'waiting', answered_at = NULL, answer_json = NULL WHERE id = ?",
         )
         .bind(applicationId),
-      ctx.db
-        .prepare('UPDATE listings SET is_open = 1 WHERE id = ? AND ?')
-        .bind(listingId, Number(answer === 'yes')),
+      ctx.db.prepare('UPDATE listings SET is_open = 1 WHERE id = ? AND ?').bind(listingId, Number(wasOpen)),
     ]);
     throw new AppError(
       'unavailable',
@@ -374,12 +386,7 @@ export const applicationOperations = [
               'UPDATE listings SET is_open = 1, rules_json = ?, updated_at = ? WHERE id = ? AND cluster_id = ?',
             )
             .bind(JSON.stringify(rules), now, listingId, clusterId),
-          // One ad for each place, so that nobody applies with an old one.
-          db
-            .prepare(
-              'UPDATE listings SET is_open = 0 WHERE property_id = ? AND unit_id IS ? AND id <> ? AND is_open = 1',
-            )
-            .bind(propertyId, unitId, listingId),
+          closeOthers(ctx, propertyId, unitId, listingId),
           db
             .prepare(
               `INSERT INTO yard_signs (property_id, cluster_id, code, created_at) VALUES (?, ?, ?, ?)
@@ -406,7 +413,7 @@ export const applicationOperations = [
       const { results } = await ctx.db
         .prepare(
           `${SELECT_APPLICATION} WHERE a.cluster_id = ?1 AND (?2 IS NULL OR a.listing_id = ?2)
-           ORDER BY a.status <> 'waiting', a.finished_at IS NULL, a.finished_at, a.created_at, a.rowid`,
+           ORDER BY a.round < l.round, a.status <> 'waiting', a.finished_at IS NULL, a.finished_at, a.created_at, a.rowid`,
         )
         .bind(ctx.clusterId, listingId ?? null)
         .all<Row>();
@@ -475,6 +482,8 @@ export const applicationOperations = [
       const { db, clusterId } = ctx;
       const application = await findApplication(ctx, applicationId);
       const letters = await lettersFor(ctx, input);
+      const { isOpen: wasOpen } = await findListing(ctx, application.listingId);
+      const answeredAt = ctx.now.toISOString();
       const kept = answer === 'yes' ? { answer, words } : { answer, because, words, reports: used };
       const from = answer === 'left' ? "('waiting', 'yes')" : "('waiting')";
       const isMissing = answer !== 'left' && application.finishedAt === null;
@@ -487,18 +496,23 @@ export const applicationOperations = [
                WHERE id = ?4 AND cluster_id = ?5 AND status IN ${from} AND (?1 = 'taken_back' OR finished_at IS NOT NULL)
                  AND (?1 <> 'yes' OR NOT EXISTS (
                    SELECT 1 FROM applications other WHERE other.listing_id = applications.listing_id
-                     AND other.status = 'yes'))`,
+                     AND other.round = applications.round AND other.status = 'yes'))`,
             )
             .bind(
               STATUS[answer],
-              ctx.now.toISOString(),
+              answeredAt,
               answer === 'left' ? null : JSON.stringify(kept),
               applicationId,
               clusterId,
             ),
+          // Only once the yes counts. It's refused after all of this ran.
           db
-            .prepare('UPDATE listings SET is_open = 0 WHERE id = ? AND ?')
-            .bind(application.listingId, Number(answer === 'yes')),
+            .prepare(
+              `UPDATE listings SET is_open = 0 WHERE id = ?1 AND EXISTS (
+                 SELECT 1 FROM applications a
+                 WHERE a.id = ?2 AND a.status = 'yes' AND a.answered_at = ?3 AND a.round = listings.round)`,
+            )
+            .bind(application.listingId, applicationId, answeredAt),
         ],
         refused: new AppError(
           'conflict',
@@ -511,7 +525,7 @@ export const applicationOperations = [
         summary: summaryFor(answer, names, application.place),
         targetId: applicationId,
         before: { status: application.status },
-        afterwards: () => deliver(ctx, application, input, letters),
+        afterwards: () => deliver(ctx, application, letters, answer === 'yes' && wasOpen),
         result: { id: applicationId, sentTo: letters.map(({ to }) => to) },
       };
     },

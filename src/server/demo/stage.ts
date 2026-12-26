@@ -44,7 +44,7 @@ export interface Stage {
   /** Applies the way a stranger does: by scanning the sign in the yard. */
   applyFromSign: (signUrl: string, listingId: string, form: Input, daysAgo: number) => Promise<MyApplication>;
   /** The part of somebody who applies together with them. */
-  finishPart: (link: string, part: Input, daysAgo: number) => Promise<void>;
+  finishPart: (link: string, form: Input, daysAgo: number) => Promise<void>;
   /** Reports a repair the way a tenant does: by scanning the sticker. */
   reportFromSticker: (token: string, report: Input, pictures: string[], daysAgo: number) => Promise<void>;
 }
@@ -103,8 +103,8 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
     },
     applyFromSign: (signUrl, listingId, form, daysAgo) =>
       applyFor(baseAt(daysAgo), lastPart(signUrl), listingId, form, ON_A_PHONE),
-    async finishPart(link, part, daysAgo) {
-      await finishPart(baseAt(daysAgo), lastPart(link), part, ON_A_PHONE);
+    async finishPart(link, form, daysAgo) {
+      await finishPart(baseAt(daysAgo), lastPart(link), form, ON_A_PHONE);
     },
     async reportFromSticker(token, report, pictures, daysAgo) {
       const body = new Response(JSON.stringify({ ...report, photos: pictures.length })).body;

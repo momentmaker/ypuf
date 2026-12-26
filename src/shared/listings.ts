@@ -117,14 +117,16 @@ export function listingGaps(listing: Listing): ListingGap[] {
 }
 
 /** What the sign can't do without. Photos and a description can come later, because somebody may still live there. */
-export function gapsForSign(listing: Listing): string[] {
-  const { rent, availableOn } = listing;
+export function gapsForSign(listing: Listing): Pick<ListingGap, 'field' | 'text'>[] {
+  const { rent, availableOn, contact } = listing;
   const against = wordsToChange(listing);
-  return [
-    ...(rent === null ? [t`Set the rent.`] : []),
-    ...(availableOn === null ? [t`Say when it’s available.`] : []),
-    ...(against.length > 0 ? [t`Change ${quoted(against.map(({ words }) => words))}.`] : []),
+  const gaps: [boolean, string, string][] = [
+    [rent === null, 'rent', t`Set the rent.`],
+    [availableOn === null, 'availableOn', t`Say when it’s available.`],
+    [contact === null, 'contact', t`Say how to reach you.`],
+    [against.length > 0, against[0]?.field ?? '', t`Change ${quoted(against.map(({ words }) => words))}.`],
   ];
+  return gaps.flatMap(([isGap, field, text]) => (isGap ? [{ field, text }] : []));
 }
 
 function stillUp({ posts }: Listing): ListingGap[] {

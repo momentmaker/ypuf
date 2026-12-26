@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { writePaper } from '../../shared/papers/index.ts';
 import type { Approval, ApprovalDetail, PaperToSend } from '../../shared/records.ts';
+import { roleAllows } from '../../shared/roles.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { type ClusterOperation, clusterRead, type Operation } from '../operation.ts';
@@ -153,7 +154,9 @@ export const getApproval = clusterRead({
       (await isUsual(ctx, message));
     const isText = approval.operation === 'text_message' && message !== null;
     const isWaiting = approval.status === 'pending';
-    const answersThem = isWaiting && approval.operation === 'answer_application';
+    // What people wrote to apply is only for managers, and so is what a report said about them.
+    const answersThem =
+      isWaiting && approval.operation === 'answer_application' && roleAllows(ctx.role, 'manager');
     return {
       ...approval,
       ...records,

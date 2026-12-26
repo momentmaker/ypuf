@@ -109,9 +109,13 @@ function statementsFor(
   { remove, put }: UndoPlan,
   undoId: string,
 ): D1PreparedStatement[] {
+  // A row noted before its table got another column doesn't have it, and keeps what is there now.
   const byTable = (rows: UndoPlan['put']) =>
-    [...Map.groupBy(rows, ({ table }) => table)].flatMap(([table, all]) =>
-      inParts(all.map(({ row }) => row)).map((part) => ({ table, rows: part })),
+    [...Map.groupBy(rows, ({ table, row }) => `${table} ${Object.keys(row).join()}`).values()].flatMap(
+      (all) =>
+        inParts(all.map(({ row }) => row)).flatMap((part) =>
+          all[0] ? [{ table: all[0].table, rows: part }] : [],
+        ),
     );
   const isOneOf = (table: NotedTable) => {
     const isIt = keyColumns(table).map((column) => `${table}.${column} = value ->> '$.${column}'`);

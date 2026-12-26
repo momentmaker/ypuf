@@ -16,6 +16,10 @@
   text-wrap: balance;
 }
 
+.for-rent-ad .facts {
+  margin-top: 18px;
+}
+
 .for-rent-words {
   max-width: 66ch;
   margin: 18px 0;

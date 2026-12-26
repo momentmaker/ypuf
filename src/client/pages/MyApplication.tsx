@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import type { MyApplication } from '../../shared/applying.ts';
 import { longDate } from '../../shared/dates.ts';
 import { firstNamesOf } from '../../shared/letters.ts';
 import { t } from '../../shared/translate.ts';
 import { myApplication } from '../api.ts';
-import { dropDraft, emptyPart, keepDraft, keptDraft, partToSend } from '../applicant-draft.ts';
+import { dropDraft, emptyPart, keepDraft, keptDraft, newLink, partToSend } from '../applicant-draft.ts';
 import { tx } from '../rich.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { ApplicantForm } from '../ui/ApplicantForm.tsx';
@@ -45,7 +45,7 @@ export function MyApplicationPage() {
   return (
     <PublicPage title={titleFor(mine)} subtitle={mine.terms.address}>
       {canFillIn ? (
-        <MyPart mine={mine} token={token} onDone={show} />
+        <MyPart mine={mine} token={token} />
       ) : (
         <WhereItStands mine={mine} token={token} onChange={show} />
       )}
@@ -65,15 +65,18 @@ function titleFor({ me, others, status, isOpen }: MyApplication): string {
 interface PartProps {
   mine: MyApplication;
   token: string;
-  onDone: (mine: MyApplication) => void;
 }
 
-function MyPart({ mine, token, onDone }: PartProps) {
+function MyPart({ mine, token }: PartProps) {
+  const navigate = useNavigate();
   const { me, others, terms, contact } = mine;
-  const [part, setPart] = useState(() => keptDraft(token, emptyPart(me.name)));
+  const [{ own, part }, setDraft] = useState(() =>
+    keptDraft(token, { own: newLink(), part: emptyPart(me.name) }),
+  );
   const change = (next: typeof part) => {
-    setPart(next);
-    keepDraft(token, next);
+    const draft = { own, part: next };
+    setDraft(draft);
+    keepDraft(token, draft);
   };
   const starter = others.find(({ isDone }) => isDone) ?? others[0];
   return (
@@ -90,9 +93,9 @@ function MyPart({ mine, token, onDone }: PartProps) {
         onPart={change}
         group={null}
         onSend={async (signature) => {
-          const after = await myApplication.finish(token, partToSend(part, signature));
+          await myApplication.finish(token, own, partToSend(part, signature));
           dropDraft(token);
-          onDone(after);
+          navigate(`/application/${own}`, { replace: true });
         }}
       />
     </>

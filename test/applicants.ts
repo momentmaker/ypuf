@@ -1,7 +1,6 @@
 import { applyFor } from '../src/server/applying.ts';
-import type { MyApplication } from '../src/shared/applying.ts';
+import { APPLICANT_CONSENT_VERSION, type MyApplication } from '../src/shared/applying.ts';
 import { PAPER_TERMS_VERSION } from '../src/shared/papers/index.ts';
-import { CONSENT_VERSION } from '../src/shared/signing.ts';
 import { type Caller, contextFor, NOW } from './support.ts';
 
 /** How the owner in these tests chooses. */
@@ -41,7 +40,7 @@ export const part = (name: string, about: Record<string, unknown> = {}) => ({
     ...about,
   },
   signature: name,
-  consentVersion: CONSENT_VERSION,
+  consentVersion: APPLICANT_CONSENT_VERSION,
 });
 
 interface Applying {
@@ -50,6 +49,8 @@ interface Applying {
   group?: Record<string, unknown>;
   about?: Record<string, unknown>;
   now?: Date;
+  /** What the ad said when they opened the form, where that's something else. */
+  seen?: Record<string, unknown>;
 }
 
 /** Agrees to the papers, writes down the rules, and puts the ad on the sign. Resolves to the code. */
@@ -64,10 +65,11 @@ export function apply(
   code: string,
   listingId: string,
   name: string,
-  { token = newLink(), others = [], group = {}, about = {}, now = NOW }: Applying = {},
+  { token = newLink(), others = [], group = {}, about = {}, now = NOW, seen = {} }: Applying = {},
 ): Promise<MyApplication> {
   const body = {
     token,
+    seen: { rent: '1850.00', deposit: '1850.00', landlord: 'Sam', ...RULES, ...seen },
     me: part(name, about),
     group: { moveInOn: '2027-02-01', people: 1 + others.length, pets: null, ...group },
     others,

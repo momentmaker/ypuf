@@ -1,7 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import {
   type AboutGroup,
   type AdTerms,
+  APPLICANT_CONSENT_VERSION,
+  APPLICATION_LINK_DAYS,
   type ApplicationStatus,
   answerBy,
   applicantNames,
@@ -12,6 +15,7 @@ import {
   type MyApplication,
   type PublicAd,
   type ScannedSign,
+  type SeenAd,
 } from '../shared/applying.ts';
 import { placeWords, unitWords } from '../shared/buildings.ts';
 import { longDate, MS_PER_DAY, MS_PER_HOUR } from '../shared/dates.ts';
@@ -21,7 +25,6 @@ import { listingAddress } from '../shared/listings.ts';
 import { appliedPaper } from '../shared/papers/applied.ts';
 import type { Paper } from '../shared/papers/paper.ts';
 import type { Listing } from '../shared/records.ts';
-import { CONSENT_VERSION } from '../shared/signing.ts';
 import { t, writeIn } from '../shared/translate.ts';
 import { type AccountContext, APPLICANT_NAME, type EmailMessage } from './context.ts';
 import { letter } from './email.ts';
@@ -40,9 +43,6 @@ const MOST_AN_HOUR = 10;
 const MOST_A_DAY = 25;
 /** Somebody can still sue over a no after 2 years, 42 USC 3613(a). Until then, both sides may need what was said. */
 const YEARS_KEPT = 2;
-/** What somebody wrote about their life doesn't stay behind a link for years. */
-const LINK_DAYS = 90;
-
 /** The same answer for a code that never existed and an ad that isn't up, so that nobody learns that a home is empty. */
 const notForRent = () => new AppError('not_found', 'This home isn’t for rent right now.');
 
@@ -72,13 +72,31 @@ const Part = z.strictObject({
   about: About,
   /** Typed under the words that they agree to. */
   signature: line(100),
-  consentVersion: z.literal(CONSENT_VERSION),
+  consentVersion: z.literal(APPLICANT_CONSENT_VERSION),
 });
 
+/** Made by their own browser, so that sending it twice over a bad connection still makes one application. */
+const ownToken = z.string().regex(/^[\w-]{22,64}$/);
+
+const Seen = z.strictObject({
+  landlord: z.string(),
+  fee: z.string(),
+  income: z.string(),
+  rentalHistory: z.string(),
+  credit: z.string(),
+  criminal: z.string(),
+  rent: z.string(),
+  deposit: maybe(z.string()),
+}) satisfies z.ZodType<SeenAd>;
+
+/** From somebody who applies together with whoever started it. */
+const Other = z.strictObject({ token: ownToken, me: Part });
+
 const Application = z.strictObject({
-  /** Made by their own browser, so that sending it twice over a bad connection still makes one application. */
-  token: z.string().regex(/^[\w-]{22,64}$/),
+  token: ownToken,
   me: Part,
+  /** The owner may change the ad while somebody types. */
+  seen: Seen,
   group: z.strictObject({
     moveInOn: maybe(date),
     people: z.number().int().min(1).max(MOST_PEOPLE),
@@ -215,7 +233,7 @@ async function load(db: D1Database, applicationId: string): Promise<Loaded> {
       .prepare(
         `SELECT a.id, a.cluster_id AS clusterId, a.listing_id AS listingId, a.status, a.terms_json AS termsJson,
                 a.move_in_on AS moveInOn, a.people, a.pets, a.created_at AS createdAt, a.finished_at AS finishedAt,
-                l.is_open AS isOpen, l.contact, p.state, p.zip, COALESCE(p.nickname, p.street) AS place,
+                l.is_open = 1 AND l.round = a.round AS isOpen, l.contact, p.state, p.zip, COALESCE(p.nickname, p.street) AS place,
                 un.name AS unit, u.id AS senderId, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
          FROM applications a JOIN listings l ON l.id = a.listing_id JOIN properties p ON p.id = l.property_id
            LEFT JOIN units un ON un.id = l.unit_id LEFT JOIN "user" u ON u.id = ${LANDLORD}
@@ -248,7 +266,8 @@ async function loadByToken(base: Base, token: string): Promise<Loaded & { me: Ap
   const loaded = await load(base.db, applicationId);
   const hash = await hashToken(token);
   const me = loaded.applicants.find(({ tokenHash }) => tokenHash === hash);
-  const isOver = Date.parse(loaded.application.createdAt) + LINK_DAYS * MS_PER_DAY <= base.now.getTime();
+  const isOver =
+    Date.parse(loaded.application.createdAt) + APPLICATION_LINK_DAYS * MS_PER_DAY <= base.now.getTime();
   if (!me || isOver) throw noSuchLink();
   return { ...loaded, me };
 }
@@ -347,11 +366,13 @@ export async function applyFor(
   body: unknown,
   origin: Origin,
 ): Promise<MyApplication> {
-  const { token, me, group, others } = parse(Application, body);
+  const { token, me, seen, group, others } = parse(Application, body);
   // Their first try went through, and only the answer got lost on the way.
   if ((await findByToken(base, token)) !== null) return readMyApplication(base, token);
   const ad = (await openAds(base, code)).find((one) => one.id === listingId);
   if (!ad || ad.rent === null) throw notForRent();
+  const current: SeenAd = { ...ad.rules, rent: ad.rent, deposit: ad.deposit };
+  if (!isDeepStrictEqual(seen, current)) throw adChanged();
   const everyone = [me.name, ...others];
   if (new Set(everyone.map((name) => name.toLowerCase())).size < everyone.length) {
     throw new AppError(
@@ -366,7 +387,7 @@ export async function applyFor(
     );
   }
   const { db, now } = base;
-  const terms: AdTerms = { ...ad.rules, address: listingAddress(ad), rent: ad.rent, deposit: ad.deposit };
+  const terms: AdTerms = { ...seen, address: listingAddress(ad) };
   const applicationId = crypto.randomUUID();
   const createdAt = now.toISOString();
   const ago = (hours: number) => new Date(now.getTime() - hours * MS_PER_HOUR).toISOString();
@@ -395,9 +416,9 @@ export async function applyFor(
       statements: [
         db
           .prepare(
-            `INSERT INTO applications (id, cluster_id, listing_id, terms_json, move_in_on, people, pets, created_at,
+            `INSERT INTO applications (id, cluster_id, listing_id, round, terms_json, move_in_on, people, pets, created_at,
                                        finished_at)
-             SELECT ?1, cluster_id, id, ?2, ?3, ?4, ?5, ?6, ?7 FROM listings
+             SELECT ?1, cluster_id, id, round, ?2, ?3, ?4, ?5, ?6, ?7 FROM listings
              WHERE id = ?8 AND is_open = 1
                AND (SELECT count(*) FROM applications WHERE listing_id = ?8 AND created_at > ?9) < ${MOST_AN_HOUR}
                AND (SELECT count(*) FROM applications WHERE listing_id = ?8 AND created_at > ?10) < ${MOST_A_DAY}`,
@@ -435,19 +456,28 @@ export async function applyFor(
   return readMyApplication(base, token);
 }
 
+const adChanged = () =>
+  new AppError(
+    'conflict',
+    'The ad changed while you were typing. Read again what it costs and how they choose, then send it.',
+  );
+
 const tooLate = () =>
   new AppError('conflict', 'This can’t be changed anymore. Reload the page to see where it stands.');
 
-/** One of the other adults, with the link that the first one passed on. */
+/**
+ * One of the other adults, with the link that the first one passed on. The first one still has that link, so from here
+ * on it takes another one to read what they wrote.
+ */
 export async function finishPart(
   base: Base,
   token: string,
   body: unknown,
   origin: Origin,
 ): Promise<MyApplication> {
-  const part = parse(Part, body);
+  const { token: own, me: part } = parse(Other, body);
+  if ((await findByToken(base, own)) !== null) return readMyApplication(base, own);
   const { application, applicants, me } = await loadByToken(base, token);
-  if (me.signedAt !== null) return readMyApplication(base, token);
   if (application.senderId === null) throw noSuchLink();
   const others = applicants.filter(({ id: other }) => other !== me.id).map(({ name }) => name);
   if (others.some((name) => same(name, part.name))) {
@@ -458,7 +488,7 @@ export async function finishPart(
   }
   const { db, now } = base;
   const paper = appliedPaper({ terms: termsOf(application), me: part, group: null, others });
-  const row = signedColumns(part, paper, origin, now);
+  const row = { ...signedColumns(part, paper, origin, now), token_hash: await hashToken(own) };
   const columns = Object.keys(row);
   await applyChange(
     actingFor(base, application.senderId),
@@ -470,7 +500,7 @@ export async function finishPart(
             `UPDATE applicants SET ${columns.map((column) => `${column} = ?`).join(', ')}
              WHERE id = ? AND signed_at IS NULL AND EXISTS (
                SELECT 1 FROM applications a JOIN listings l ON l.id = a.listing_id
-               WHERE a.id = application_id AND a.status = 'waiting' AND l.is_open = 1)`,
+               WHERE a.id = application_id AND a.status = 'waiting' AND l.is_open = 1 AND l.round = a.round)`,
           )
           .bind(...Object.values(row), me.id),
         db
@@ -483,12 +513,13 @@ export async function finishPart(
       refused: tooLate(),
       summary: `Add the application of ${part.name} for ${termsOf(application).address}`,
       targetId: application.id,
-      afterwards: () => tellEveryone(base, application.id, { name: part.name, email: part.email, token }),
+      afterwards: () =>
+        tellEveryone(base, application.id, { name: part.name, email: part.email, token: own }),
       result: null,
     },
     application.clusterId,
   );
-  return readMyApplication(base, token);
+  return readMyApplication(base, own);
 }
 
 /** For all of them, because the others can't afford it alone or don't want to. */

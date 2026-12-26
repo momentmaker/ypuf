@@ -6,6 +6,7 @@ import type {
   ApplicationDetail,
   MyApplication,
   ScannedSign,
+  SeenAd,
 } from '../shared/applying.ts';
 import type { BillComparison } from '../shared/bill-changes.ts';
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
@@ -320,7 +321,7 @@ export const yardSign = {
   apply: (
     code: string,
     listingId: string,
-    application: { token: string; me: MyPart; group: AboutGroup; others: string[] },
+    application: { token: string; me: MyPart; seen: SeenAd; group: AboutGroup; others: string[] },
   ) => postJson<MyApplication>(`${signAt(code)}/${encodeURIComponent(listingId)}`, application),
 };
 
@@ -329,7 +330,9 @@ const applied = (token: string) => `/api/application/${encodeURIComponent(token)
 /** For whoever applied, or applies together with somebody. */
 export const myApplication = {
   read: (token: string) => send<MyApplication>(applied(token), {}),
-  finish: (token: string, part: MyPart) => postJson<MyApplication>(applied(token), part),
+  /** `own` is their link afterwards, because whoever passed this one on still has it. */
+  finish: (token: string, own: string, me: MyPart) =>
+    postJson<MyApplication>(applied(token), { token: own, me }),
   takeBack: (token: string) => send<MyApplication>(applied(token), { method: 'DELETE' }),
 };
 

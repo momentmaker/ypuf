@@ -1,9 +1,16 @@
 import { type ReactNode, useState } from 'react';
-import { HOW_LONG, type HomeRules, type HowLong, MOST_ADULTS, MOST_PEOPLE } from '../../shared/applying.ts';
+import {
+  applicantPoints,
+  HOW_LONG,
+  type HomeRules,
+  type HowLong,
+  MOST_ADULTS,
+  MOST_PEOPLE,
+  type SeenAd,
+} from '../../shared/applying.ts';
 import { wholeAmount } from '../../shared/format.ts';
 import { ACKNOWLEDGMENT, FAIR_HOUSING, okayWords } from '../../shared/papers/before.ts';
 import { isNone } from '../../shared/papers/common.ts';
-import { consentPoints } from '../../shared/signing.ts';
 import { isEnglish, say, t } from '../../shared/translate.ts';
 import { asksBefore, type TypedGroup, type TypedPart } from '../applicant-draft.ts';
 import { useAction } from '../data.ts';
@@ -20,7 +27,8 @@ const LIVED_THERE: Record<HowLong, string> = {
 };
 
 interface ApplicantFormProps {
-  rules: HomeRules;
+  /** The rent and the rules, word for word as on the paper that they sign. */
+  rules: SeenAd;
   /** How to reach the owner, from the ad. */
   contact: string | null;
   part: TypedPart;
@@ -164,7 +172,11 @@ export function ApplicantForm({ rules, contact, part, onPart, group, onGroup, on
       </Section>
       <Section title={t`Before you send it`}>
         <div className="form">
-          <details className="more">
+          <p>
+            {t`The rent is ${wholeAmount(rules.rent)} a month.`}{' '}
+            {rules.deposit !== null && t`The deposit is ${wholeAmount(rules.deposit)}.`}
+          </p>
+          <details className="more" open={send.error?.code === 'conflict' || undefined}>
             <summary>{t`How ${rules.landlord} chooses`}</summary>
             <Rules rules={rules} />
           </details>
@@ -196,16 +208,14 @@ export function ApplicantForm({ rules, contact, part, onPart, group, onGroup, on
               />
               {t`I agree to sign this on a screen`}
             </label>
-            {contact && (
-              <details className="more">
-                <summary>{t`What that means`}</summary>
-                <ul>
-                  {consentPoints(rules.landlord, contact).map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
+            <details className="more">
+              <summary>{t`What that means`}</summary>
+              <ul>
+                {applicantPoints(rules.landlord, contact).map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            </details>
           </div>
           <div className="form-actions">
             <button type="submit" className="button" disabled={send.isBusy}>
@@ -240,7 +250,10 @@ export function Rules({ rules }: { rules: HomeRules }) {
     [t`Credit history`, credit],
     [t`Criminal history`, criminal],
     [t`Your answers`, t`They have to be true and complete.`],
-    [t`What it costs to apply`, isNone(fee) ? t`Nothing.` : wholeAmount(fee)],
+    [
+      t`What it costs to apply`,
+      isNone(fee) ? t`Nothing.` : t`${wholeAmount(fee)}. ${rules.landlord} tells you how to pay it.`,
+    ],
   ];
   return (
     <div className="applicant-rules">

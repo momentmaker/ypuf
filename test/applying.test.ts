@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import {
   finishPart,
@@ -8,6 +9,7 @@ import {
   readSignPhoto,
   takeBackApplication,
 } from '../src/server/applying.ts';
+import { exportEverything } from '../src/server/export.ts';
 import { answerBy, isTooLate, noLetter, SMARTMOVE, timesTheRent, yesLetter } from '../src/shared/applying.ts';
 import type { Home } from '../src/shared/home.ts';
 import { ACKNOWLEDGMENT } from '../src/shared/papers/before.ts';
@@ -16,8 +18,10 @@ import { apply, newLink, openForAll, PHONE, part, RULES, strangerAt } from './ap
 import { browser } from './browser.ts';
 import { JPEG } from './samples.ts';
 import {
+  addMember,
   asAgent,
   asPerson,
+  contextFor,
   createUser,
   errorCode,
   errorMessage,
@@ -58,8 +62,10 @@ async function setUpCouple() {
   const token = newLink();
   const mine = await apply(code, place.listingId, 'Dana Ruiz', { token, others: ['Lee Park'] });
   const leesToken = mine.others[0]?.link?.split('/').at(-1) ?? '';
-  const finish = (now = NOW) => finishPart(strangerAt(now), leesToken, part('Lee Park'), PHONE);
-  return { ...place, code, token, leesToken, finish };
+  const leesOwn = newLink();
+  const finish = (now = NOW) =>
+    finishPart(strangerAt(now), leesToken, { token: leesOwn, me: part('Lee Park') }, PHONE);
+  return { ...place, code, token, leesToken, leesOwn, finish };
 }
 
 const lastEmailTo = (to: string) => sentEmails.findLast((email) => email.to === to);
@@ -196,6 +202,7 @@ describe('taking applications', () => {
     ['without a rent', { rent: null }, /Set the rent/],
     ['that nobody knows a day for', { availableOn: null }, /available/],
     ['that breaks fair housing rules', { description: 'Perfect for a young couple.' }, /Change “/],
+    ['without a way to reach the owner', { contact: null }, /reach you/],
   ])('refuses an ad %s', async (_what, fields, reason) => {
     const { call, listingId, open } = await setUp();
     await call('update_listing', { listingId, ...fields });
@@ -236,7 +243,105 @@ describe('taking applications', () => {
     // #when
     await call('update_listing_post', { postId: post.id, takenDownOn: '2026-12-23' });
     // #then
-    expect(await call('get_listing', { listingId })).toMatchObject({ isOpen: true, status: 'posted' });
+    expect(await call('get_listing', { listingId })).toMatchObject({ isOpen: true, status: 'draft' });
+  });
+});
+
+describe('what an applicant agrees to', () => {
+  it('is what they read, and not what the owner changed in the meantime', async () => {
+    // #given
+    const { call, listingId, open, list } = await setUp();
+    const code = await open();
+    // #when
+    await call('update_listing', { listingId, rent: '1950.00' });
+    // #then
+    const old = apply(code, listingId, 'Dana Ruiz');
+    expect(await errorMessage(old)).toMatch(/^The ad changed while you were typing/);
+    await apply(code, listingId, 'Dana Ruiz', { seen: { rent: '1950.00' } });
+    expect((await list()).map(({ terms }: { terms: { rent: string } }) => terms.rent)).toEqual(['1950.00']);
+  });
+
+  it('can’t be a rule that breaks fair housing rules', async () => {
+    const { call, clusterId, listingId, open } = await setUp();
+    await open();
+    const answers = { ...RULES, rentalHistory: 'No unpaid rent in 5 years. Adults only.' };
+    await call('save_usual_answers', { clusterId, paper: 'application', answers });
+    const again = call('take_applications', { listingId, isOn: true });
+    expect(await errorMessage(again)).toBe('Take “Adults only” out. It can break fair housing rules.');
+  });
+});
+
+describe('an ad that changes while it’s on the sign', () => {
+  async function setUpDuplex() {
+    const place = await setUp({ building: 'duplex', kind: 'multi_family' });
+    const { call, propertyId, clusterId } = place;
+    const { units } = await call('set_units', { propertyId, units: [{ name: 'A' }, { name: 'B' }] });
+    const [unitA, unitB] = units.map(({ id }: { id: string }) => id);
+    const adFor = async (unitId: string) => {
+      const { id } = await call('create_listing', { propertyId, unitId, ...AD });
+      return { id: id as string, code: await openForAll(call, clusterId, id) };
+    };
+    return { ...place, unitA, unitB, adFor };
+  }
+
+  it('doesn’t turn into one for the whole place when its unit is deleted', async () => {
+    const { call, unitB, adFor } = await setUpDuplex();
+    const { code } = await adFor(unitB);
+    await call('delete_unit', { unitId: unitB });
+    expect(await errorCode(readSign(strangerAt(), code))).toBe('not_found');
+  });
+
+  it('takes the place of the one for the unit that it moves to', async () => {
+    // #given
+    const { call, unitA, unitB, adFor } = await setUpDuplex();
+    const { id: listingId, code } = await adFor(unitA);
+    await adFor(unitB);
+    // #when
+    await call('update_listing', { listingId, unitId: unitB });
+    // #then
+    expect((await readSign(strangerAt(), code)).ads.map(({ id }) => id)).toEqual([listingId]);
+  });
+});
+
+describe('an ad that’s used again for the next tenants', () => {
+  /** Dana got a yes the last time, and nobody ever answered Lee. */
+  async function nextTime() {
+    const place = await setUp();
+    const { call, listingId, open, list } = place;
+    const code = await open();
+    await apply(code, listingId, 'Dana Ruiz');
+    await apply(code, listingId, 'Lee Park', { now: later(1) });
+    const [dana] = await list();
+    await call('answer_application', { applicationId: dana.id, answer: 'yes' });
+    await call('update_listing', { listingId, status: 'closed' });
+    await call('update_listing', { listingId, status: 'draft' });
+    await open();
+    await apply(code, listingId, 'Priya Shah', { now: later(24 * 300) });
+    return place;
+  }
+
+  it('starts a line of its own', async () => {
+    const { list } = await nextTime();
+    const line = (await list()).map(
+      (one: { applicants: { name: string }[]; turn: number; isPast: boolean }) => [
+        one.applicants[0]?.name,
+        one.turn,
+        one.isPast,
+      ],
+    );
+    expect(line).toEqual([
+      ['Priya Shah', 1, false],
+      ['Lee Park', null, true],
+      ['Dana Ruiz', null, true],
+    ]);
+  });
+
+  it('can give somebody else a yes', async () => {
+    const { call, list } = await nextTime();
+    const [priya] = await list();
+    expect(priya.isTaken).toBe(false);
+    const yes = call('answer_application', { applicationId: priya.id, answer: 'yes' });
+    expect(await errorCode(yes)).toBe('no error');
   });
 });
 
@@ -251,6 +356,20 @@ describe('when it will be ready', () => {
     expect(await call('get_listing', { listingId })).toMatchObject({
       availableOn: '2027-02-14',
       isGuess: true,
+    });
+  });
+
+  it('isn’t a guess anymore once the owner says another day', async () => {
+    // #given
+    const { call, propertyId } = await setUp();
+    await call('create_lease', leaseInput(propertyId, { endsOn: '2027-01-31' }));
+    const { id: listingId } = await call('create_listing', { propertyId });
+    // #when
+    await call('update_listing', { listingId, availableOn: '2027-03-01' });
+    // #then
+    expect(await call('get_listing', { listingId })).toMatchObject({
+      availableOn: '2027-03-01',
+      isGuess: false,
     });
   });
 
@@ -369,16 +488,28 @@ describe('an application', () => {
     expect(await needs()).toEqual([]);
   });
 
-  it('isn’t shown to somebody who may only look', async () => {
+  it('isn’t shown to somebody who may only look, and not in their export either', async () => {
+    // #given
     const { clusterId, listingId, open } = await setUp();
     await apply(await open(), listingId, 'Dana Ruiz');
     const viewer = await createUser('Accountant');
-    await env.DB.prepare(
-      "INSERT INTO memberships (cluster_id, user_id, role, created_at) VALUES (?, ?, 'viewer', ?)",
-    )
-      .bind(clusterId, viewer.id, NOW.toISOString())
-      .run();
-    expect(await errorCode(asPerson(viewer)('list_applications', { clusterId }))).toBe('forbidden');
+    await addMember(clusterId, viewer, 'viewer');
+    const call = asPerson(viewer);
+    // #then
+    expect(await errorCode(call('list_applications', { clusterId }))).toBe('forbidden');
+    const { homes } = await call('get_home', { today: '2026-12-23' });
+    expect(homes.flatMap(({ needs }: Home['homes'][number]) => needs)).toEqual([]);
+    const { actor: _, ...base } = contextFor({ userId: '', agentName: null, canWrite: false });
+    const zip = await exportEverything({
+      ...base,
+      actor: { userId: viewer.id, agentName: null, canWrite: true },
+    });
+    const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+    expect(
+      Object.values(files)
+        .map((bytes) => strFromU8(bytes))
+        .join('\n'),
+    ).not.toMatch(/dana@example\.com|Kim Hart/);
   });
 });
 
@@ -421,15 +552,32 @@ describe('adults who apply together', () => {
     expect(await errorCode(finish())).toBe('conflict');
   });
 
+  it('can’t be read by the first one through the link that they passed on', async () => {
+    // #given
+    const { leesToken, leesOwn, finish } = await setUpCouple();
+    // #when
+    await finish();
+    // #then
+    expect(await errorCode(readMyApplication(strangerAt(), leesToken))).toBe('not_found');
+    expect(await readMyApplication(strangerAt(), leesOwn)).toMatchObject({ me: { name: 'Lee Park' } });
+    expect(lastEmailTo('lee@example.com')?.text).toContain(`/application/${leesOwn}`);
+  });
+
+  it('are done once when the phone of one of them sends it twice', async () => {
+    const { finish } = await setUpCouple();
+    await finish();
+    expect((await finish()).me.signedAt).toBe(NOW.toISOString());
+  });
+
   it('take it back together', async () => {
     // #given
-    const { list, leesToken, finish } = await setUpCouple();
+    const { list, leesOwn, finish } = await setUpCouple();
     await finish();
     // #when
-    await takeBackApplication(strangerAt(), leesToken);
+    await takeBackApplication(strangerAt(), leesOwn);
     // #then
     expect((await list())[0]).toMatchObject({ status: 'taken_back', turn: null });
-    expect(await errorCode(takeBackApplication(strangerAt(), leesToken))).toBe('conflict');
+    expect(await errorCode(takeBackApplication(strangerAt(), leesOwn))).toBe('conflict');
   });
 });
 
@@ -499,12 +647,13 @@ describe('an answer', () => {
     expect(await errorCode(yesToSecond())).toBe('no error');
   });
 
-  it('waits until all of them are done', async () => {
-    const { call, list } = await setUpCouple();
+  it('waits until all of them are done, and leaves the ad on the sign until then', async () => {
+    const { call, list, code } = await setUpCouple();
     const [{ id: applicationId }] = await list();
     expect(await errorMessage(call('answer_application', { applicationId, answer: 'yes' }))).toBe(
       'Not all of them have done their part yet.',
     );
+    expect((await readSign(strangerAt(), code)).ads).toHaveLength(1);
   });
 
   it('of no has to say why', async () => {
@@ -586,6 +735,44 @@ describe('an answer', () => {
     expect((await readSign(strangerAt(), code)).ads).toHaveLength(1);
   });
 
+  it('doesn’t put an ad back on the sign that the owner had taken off', async () => {
+    // #given
+    const { sam, call, listingId, open, list } = await setUp();
+    const code = await open();
+    await apply(code, listingId, 'Dana Ruiz');
+    await call('take_applications', { listingId, isOn: false });
+    const [{ id: applicationId }] = await list();
+    const sendEmail = async () => {
+      throw new Error('No email today');
+    };
+    // #when
+    await errorCode(
+      asPerson(sam, { tools: { sendEmail } })('answer_application', { applicationId, answer: 'yes' }),
+    );
+    // #then
+    expect(await errorCode(readSign(strangerAt(), code))).toBe('not_found');
+  });
+
+  it('says who didn’t get theirs, also when two of them share an address', async () => {
+    // #given
+    const { sam, list, finish } = await setUpCouple();
+    await finish();
+    await env.DB.prepare("UPDATE applicants SET email = 'home@example.com'").run();
+    const [{ id: applicationId }] = await list();
+    let sent = 0;
+    const sendEmail = async () => {
+      sent += 1;
+      if (sent > 1) throw new Error('No more email today');
+    };
+    // #when
+    const attempt = asPerson(sam, { tools: { sendEmail } })('answer_application', {
+      applicationId,
+      answer: 'yes',
+    });
+    // #then
+    expect(await errorMessage(attempt)).toBe('Not every email went out. Call or write to Lee Park yourself.');
+  });
+
   it('waits for a person when an AI wants to send it, with every word to read', async () => {
     // #given
     const { sam, call, listingId, open, list } = await setUp();
@@ -599,6 +786,18 @@ describe('an answer', () => {
       letters: [{ to: 'dana@example.com', subject: expect.stringMatching(/^Yes to/) }],
     });
     expect((await list())[0].status).toBe('waiting');
+  });
+
+  it('isn’t shown word for word to somebody who may only look', async () => {
+    // #given
+    const { sam, clusterId, listingId, open, list } = await setUp();
+    await apply(await open(), listingId, 'Dana Ruiz');
+    const [{ id: applicationId }] = await list();
+    const { approvalId } = await asAgent(sam)('answer_application', { applicationId, answer: 'yes' });
+    const viewer = await createUser('Accountant');
+    await addMember(clusterId, viewer, 'viewer');
+    // #then
+    expect((await asPerson(viewer)('get_approval', { approvalId })).letters).toEqual([]);
   });
 });
 

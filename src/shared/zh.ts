@@ -3451,6 +3451,7 @@ export const zh: Dictionary = {
     'Your answers': '你的回答',
     'They have to be true and complete.': '必须真实、完整。',
     'What it costs to apply': '申请费用',
+    '{0}. {1} tells you how to pay it.': '{0}。{1} 会告诉你怎么付。',
     'Nothing.': '不收费。',
     '{0} looks at these things for everyone who applies, and can say no because of any one of them.':
       '{0} 对每位申请人都看这几点，任何一点不符合都可以拒绝。',
@@ -3491,6 +3492,17 @@ export const zh: Dictionary = {
     'Somebody who applied before them gets it': '房子给了排在他们前面的人',
     'Who applied for Unit C?': '谁申请了 C 单元？',
     '{0} application': '{0} 份申请',
+    'From the last time, and never answered': '上一次的申请，没有答复过',
+    'You don’t have to. To apply on paper, or to get a paper copy later for free, ask {0}.':
+      '这不是必须的。想用纸质申请，或以后免费要一份纸质副本，请找 {0}。',
+    'You can change your mind until you send it, and take it back after that.':
+      '发送之前可以改变主意，之后也可以撤回。',
+    'You need something that opens websites and PDFs, and your email address. A link to your application comes there and works for {0} days. Save the PDF from it, so you have a copy for good.':
+      '你需要能打开网站和 PDF 的设备，以及一个邮箱。申请的链接会发到那里，{0} 天内有效。请从那里保存 PDF，这样你就一直有一份。',
+    'This is only for this one application.': '这只用于这一份申请。',
+    'The rent is {0} a month.': '房租每月 {0}。',
+    'The deposit is {0}.': '押金 {0}。',
+    'Say how to reach you.': '写上怎么联系你。',
   },
   fromServer: {
     'One of your papers needs this PDF. Delete the paper instead.':
@@ -4421,5 +4433,7 @@ export const zh: Dictionary = {
     'Looked at who applied, first in line first': '按先后顺序看了谁提交了申请',
     'Read the first application': '读了第一份申请',
     'Read it': '看看',
+    'The ad changed while you were typing. Read again what it costs and how they choose, then send it.':
+      '你填写的时候广告有了变化。请再看一遍价格和挑选条件，然后再发送。',
   },
 };

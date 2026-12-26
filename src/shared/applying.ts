@@ -27,6 +27,9 @@ export interface AdTerms extends HomeRules {
   deposit: string | null;
 }
 
+/** What somebody read before they typed their name under it. */
+export type SeenAd = Omit<AdTerms, 'address'>;
+
 /** What an ad shows to a stranger who scans the sign. */
 export type PublicAd = Pick<
   Listing,
@@ -174,6 +177,8 @@ export interface Application {
   finishedAt: string | null;
   /** Their place in line, from 1, among those who still wait for an answer. */
   turn: number | null;
+  /** From before the ad was used again for somebody new. */
+  isPast: boolean;
   /** Somebody who finished before them has a yes. */
   isTaken: boolean;
   /** The last day to answer. */
@@ -189,6 +194,21 @@ export interface ApplicationDetail extends Application {
   })[];
   answer: ApplicationAnswer | null;
 }
+
+/** Change it with the words below. It says which ones somebody agreed to. */
+export const APPLICANT_CONSENT_VERSION = 'application 2026-12-25';
+
+/** How long the link in their email shows it. */
+export const APPLICATION_LINK_DAYS = 90;
+
+/** What someone agrees to before they sign it on a screen. The federal law on electronic signatures wants these points. */
+export const applicantPoints = (landlord: string, contact: string | null): string[] => [
+  t`You sign on this screen instead of on paper, and it counts the same.`,
+  t`You don’t have to. To apply on paper, or to get a paper copy later for free, ask ${contact === null ? landlord : `${landlord} (${contact})`}.`,
+  t`You can change your mind until you send it, and take it back after that.`,
+  t`You need something that opens websites and PDFs, and your email address. A link to your application comes there and works for ${APPLICATION_LINK_DAYS} days. Save the PDF from it, so you have a copy for good.`,
+  t`This is only for this one application.`,
+];
 
 /** Texas Property Code 92.352: after 7 days without an answer, it counts as a no. */
 const DAYS_TO_ANSWER = 7;

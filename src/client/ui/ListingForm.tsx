@@ -126,11 +126,13 @@ export function ListingForm({ typed, onType, units }: ListingFormProps) {
       <Field label={t`Anything else good to know`}>
         {(ids) => <textarea {...ids} {...typeInto('otherFacts')} maxLength={5000} rows={3} />}
       </Field>
-      <Field label={t`How to reach you`} hint={t`Sites ask for this in a box of its own.`}>
-        {(ids) => (
-          <input {...ids} {...typeInto('contact')} maxLength={200} placeholder={t`Text 512-555-0100`} />
-        )}
-      </Field>
+      <div id="listing-contact">
+        <Field label={t`How to reach you`} hint={t`Sites ask for this in a box of its own.`}>
+          {(ids) => (
+            <input {...ids} {...typeInto('contact')} maxLength={200} placeholder={t`Text 512-555-0100`} />
+          )}
+        </Field>
+      </div>
     </div>
   );
 }

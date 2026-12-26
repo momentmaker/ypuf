@@ -145,9 +145,19 @@ export const unitOperations = [
         .bind(unitId, ctx.clusterId)
         .first<{ name: string; street: string; city: string }>();
       if (!unit) throw notFound('unit');
+      const { results: ads } = await ctx.db
+        .prepare('SELECT id FROM listings WHERE unit_id = ? AND is_open = 1')
+        .bind(unitId)
+        .all<{ id: string }>();
       return {
         statements: [
           ctx.db.prepare('DELETE FROM units WHERE id = ? AND cluster_id = ?').bind(unitId, ctx.clusterId),
+          // Otherwise the sign would offer the whole place for the rent of the unit.
+          ctx.db
+            .prepare(
+              'UPDATE listings SET is_open = 0 WHERE unit_id IS NULL AND id IN (SELECT value FROM json_each(?))',
+            )
+            .bind(JSON.stringify(ads.map(({ id: listingId }) => listingId))),
         ],
         refused: notFound('unit'),
         summary: `Delete unit ${unit.name} at ${unit.street}, ${unit.city}`,

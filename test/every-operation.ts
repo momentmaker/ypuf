@@ -518,8 +518,10 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     unitId: units[1].id,
     rent: '1400.00',
     availableOn: '2027-02-01',
+    contact: 'Text me',
   });
-  await apply(await openForAll(call, clusterId, ad.id), ad.id, 'Jordan Lee');
+  const seen = { rent: '1400.00', deposit: null, landlord: admin.name };
+  await apply(await openForAll(call, clusterId, ad.id), ad.id, 'Jordan Lee', { seen });
   const [application] = await call('list_applications', { clusterId });
   const forRoom = { clusterId, kind: 'photo', name: 'Garage.jpg', moment: 'in', room: 'Garage' };
   const { uploadUrl: roomUrl } = await call('create_upload', { ...forRoom, leaseId: lease.id });

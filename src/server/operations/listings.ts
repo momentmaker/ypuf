@@ -96,7 +96,7 @@ export type ListingRow = OwnColumns &
 export const SELECT_LISTING = `
   SELECT l.id, l.cluster_id AS clusterId, l.property_id AS propertyId, l.unit_id AS unitId, u.name AS unit, l.status,
          l.headline, l.description, l.rent_cents AS rentCents, l.deposit_cents AS depositCents,
-         l.available_on AS availableOn, l.is_guess AS isGuess, l.is_open AS isOpen, l.rules_json AS rulesJson,
+         l.round, l.available_on AS availableOn, l.is_guess AS isGuess, l.is_open AS isOpen, l.rules_json AS rulesJson,
          (SELECT code FROM yard_signs WHERE property_id = p.id) AS code, l.lease_months AS leaseMonths, l.pets, l.parking, l.laundry,
          l.utilities_included AS utilitiesIncluded, l.other_facts AS otherFacts, l.contact,
          l.created_at AS createdAt, l.updated_at AS updatedAt,
@@ -115,6 +115,12 @@ export const SELECT_LISTING = `
                 ORDER BY taken_down_on IS NOT NULL, posted_on DESC, rowid DESC)) AS postsJson
   FROM listings l JOIN properties p ON p.id = l.property_id LEFT JOIN units u ON u.id = l.unit_id`;
 
+/** Another day without a word about it is the day itself. */
+function guessOf({ isGuess, availableOn }: ListingFields): number | undefined {
+  if (isGuess !== undefined) return Number(isGuess);
+  return availableOn === undefined ? undefined : 0;
+}
+
 function toColumns(fields: ListingFields): Row {
   return withoutUndefined({
     unit_id: fields.unitId,
@@ -124,7 +130,7 @@ function toColumns(fields: ListingFields): Row {
     rent_cents: typeof fields.rent === 'string' ? toCents(fields.rent) : fields.rent,
     deposit_cents: typeof fields.deposit === 'string' ? toCents(fields.deposit) : fields.deposit,
     available_on: fields.availableOn,
-    is_guess: fields.isGuess === undefined ? undefined : Number(fields.isGuess),
+    is_guess: guessOf(fields),
     lease_months: fields.leaseMonths,
     pets: fields.pets,
     parking: fields.parking,
@@ -177,6 +183,19 @@ export function presentListing({ settings }: Pick<ClusterContext, 'settings'>, r
   };
 }
 
+/** One ad for each place, so that nobody applies with an old one. */
+export const closeOthers = (
+  { db }: ClusterContext,
+  propertyId: string,
+  unitId: string | null,
+  listingId: string,
+): D1PreparedStatement =>
+  db
+    .prepare(
+      'UPDATE listings SET is_open = 0 WHERE property_id = ? AND unit_id IS ? AND id <> ? AND is_open = 1',
+    )
+    .bind(propertyId, unitId, listingId);
+
 const sentIn = (fields: ListingFields): Partial<Listing> =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
@@ -184,7 +203,7 @@ const sentIn = (fields: ListingFields): Partial<Listing> =>
 export function requireFit(listing: Listing): void {
   const [gap] = gapsForSign(listing);
   if (gap !== undefined) {
-    throw new AppError('invalid_input', `The sign can’t show this ad like that. ${gap}`);
+    throw new AppError('invalid_input', `The sign can’t show this ad like that. ${gap.text}`);
   }
 }
 
@@ -411,6 +430,7 @@ export const listingOperations = [
       const { set, values } = assignments({
         ...columns,
         ...(fields.status === 'closed' && { is_open: 0 }),
+        ...(before.status === 'closed' && fields.status === 'draft' && { round: before.round + 1 }),
         updated_at: ctx.now.toISOString(),
       });
       return {
@@ -419,6 +439,9 @@ export const listingOperations = [
             .prepare(`UPDATE listings SET ${set} WHERE id = ? AND cluster_id = ?`)
             .bind(...values, listingId, ctx.clusterId),
           ...(photos ? setPhotos(ctx, listingId, photos) : []),
+          ...(before.isOpen && fields.unitId !== undefined
+            ? [closeOthers(ctx, before.propertyId, fields.unitId, listingId)]
+            : []),
         ],
         refused: notFound('listing'),
         summary: `Edit listing for ${listingLabel(before)}`,
@@ -529,7 +552,8 @@ export const listingOperations = [
             .bind(...values, postId, ctx.clusterId),
           ctx.db
             .prepare(
-              `UPDATE listings SET status = 'closed', updated_at = ?1 WHERE id = ?2 AND status = 'posted' AND is_open = 0
+              `UPDATE listings SET status = CASE is_open WHEN 1 THEN 'draft' ELSE 'closed' END, updated_at = ?1
+               WHERE id = ?2 AND status = 'posted'
                  AND NOT EXISTS (SELECT 1 FROM listing_posts WHERE listing_id = ?2 AND taken_down_on IS NULL)`,
             )
             .bind(ctx.now.toISOString(), listingId),

@@ -1,12 +1,14 @@
 import {
   type AboutGroup,
   type AdTerms,
+  APPLICANT_CONSENT_VERSION,
   type ApplicationDetail,
   HOW_LONG,
   type HowLong,
+  type PublicAd,
+  type SeenAd,
 } from '../shared/applying.ts';
 import { readAmount } from '../shared/format.ts';
-import { CONSENT_VERSION } from '../shared/signing.ts';
 import { t } from '../shared/translate.ts';
 import { ApiError, type MyPart } from './api.ts';
 import { emptyLease, newTenant, type TypedLease } from './lease-draft.ts';
@@ -92,9 +94,16 @@ export function partToSend(typed: TypedPart, signature: string): MyPart {
       more: orNull(typed.more),
     },
     signature: signature.trim(),
-    consentVersion: CONSENT_VERSION,
+    consentVersion: APPLICANT_CONSENT_VERSION,
   };
 }
+
+/** The rent and the rules that they read, so that nobody signs under other ones. */
+export const seenIn = ({ rules, rent, deposit }: PublicAd): SeenAd => ({
+  ...rules,
+  rent: rent ?? '',
+  deposit,
+});
 
 const namesOf = ({ others }: TypedGroup): string[] =>
   others.map(({ name }) => name.trim()).filter((name) => name !== '');

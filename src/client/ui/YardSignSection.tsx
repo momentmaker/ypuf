@@ -4,7 +4,7 @@ import { gapsForSign } from '../../shared/listings.ts';
 import { questionsFor } from '../../shared/papers/index.ts';
 import type { Answers, PaperFacts } from '../../shared/papers/paper.ts';
 import type { ListingDetail } from '../../shared/records.ts';
-import { t } from '../../shared/translate.ts';
+import { say, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { BeforeTheFirst } from '../pages/Papers.tsx';
@@ -54,8 +54,10 @@ export function YardSignSection({ listing }: { listing: ListingDetail }) {
       <p>{t`Put up one sign with a code. People scan it, see this ad, and apply on their phone. You read it all here, and nobody has to type a Social Security number.`}</p>
       {gaps.length > 0 ? (
         <ul className="gaps after">
-          {gaps.map((gap) => (
-            <li key={gap}>{gap}</li>
+          {gaps.map(({ field, text }) => (
+            <li key={text}>
+              <a href={`#listing-${field}`}>{say(text)}</a>
+            </li>
           ))}
         </ul>
       ) : (

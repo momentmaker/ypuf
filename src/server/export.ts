@@ -6,6 +6,7 @@ import { fromCents } from '../shared/money.ts';
 import type { Tenant } from '../shared/records.ts';
 import type { RentEntryKind } from '../shared/rent.ts';
 import { JOBS, type JobId } from '../shared/repairs.ts';
+import { type Role, roleAllows } from '../shared/roles.ts';
 import type { AccountContext } from './context.ts';
 import { toCsv } from './csv.ts';
 import { type ContentType, FILE_TYPES } from './files.ts';
@@ -133,6 +134,9 @@ Settings, then Restore a backup.
 Schedule E line numbers come from the 2026 form. This is a summary for your tax preparer, not tax advice.
 `;
 
+/** What strangers wrote about their lives. Whoever may only look can't read it on the website either. */
+const FOR_MANAGERS = ['applications', 'applicants'];
+
 type Source = Pick<AccountContext, 'db' | 'now' | 'vault'>;
 
 /** Proves later that a printed code was this person's, so that their stickers and signs work again after a restore. */
@@ -161,7 +165,11 @@ async function loadCluster(
       ctx.db.prepare(`SELECT * FROM ${table} WHERE cluster_id = ? ORDER BY rowid`).bind(cluster.id),
     ),
   ]);
-  const rows = Object.fromEntries(CLUSTER_TABLES.map((table, i) => [table, tables[i]?.results ?? []]));
+  const isHidden = (table: string) =>
+    FOR_MANAGERS.includes(table) && !roleAllows(cluster.role as Role, 'manager');
+  const rows = Object.fromEntries(
+    CLUSTER_TABLES.map((table, i) => [table, isHidden(table) ? [] : (tables[i]?.results ?? [])]),
+  );
   return {
     ...cluster,
     memberships: memberships?.results ?? [],
