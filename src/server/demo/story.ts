@@ -5,6 +5,7 @@ import {
   type Application,
 } from '../../shared/applying.ts';
 import { monthsAfter } from '../../shared/dates.ts';
+import { listingAddress } from '../../shared/listings.ts';
 import { type FactId, type Goes, PAGE_PARTS, type Place } from '../../shared/own-papers.ts';
 import { PAPER_TERMS_VERSION } from '../../shared/papers/index.ts';
 import type { ExpenseList, Listing } from '../../shared/records.ts';
@@ -418,8 +419,8 @@ async function peopleApply(stage: Stage, listingId: string): Promise<void> {
     },
   });
   const { url } = await landlord(8)<{ url: string }>('take_applications', { listingId, isOn: true });
-  const { rules, rent, deposit } = await landlord(8)<Listing>('get_listing', { listingId });
-  const seen = { ...rules, rent, deposit };
+  const ad = await landlord(8)<Listing>('get_listing', { listingId });
+  const seen = { ...ad.rules, address: listingAddress(ad), rent: ad.rent, deposit: ad.deposit };
   const person = (name: string, email: string, phone: string, about: Partial<AboutApplicant>) => ({
     name,
     email,

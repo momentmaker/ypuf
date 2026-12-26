@@ -27,9 +27,6 @@ export interface AdTerms extends HomeRules {
   deposit: string | null;
 }
 
-/** What somebody read before they typed their name under it. */
-export type SeenAd = Omit<AdTerms, 'address'>;
-
 /** What an ad shows to a stranger who scans the sign. */
 export type PublicAd = Pick<
   Listing,
@@ -209,6 +206,9 @@ export const applicantPoints = (landlord: string, contact: string | null): strin
   t`You need something that opens websites and PDFs, and your email address. A link to your application comes there and works for ${APPLICATION_LINK_DAYS} days. Save the PDF from it, so you have a copy for good.`,
   t`This is only for this one application.`,
 ];
+
+/** Twice what the law gives the owner to answer. Somebody who waited longer than that has moved on. */
+export const DAYS_IN_LINE = 14;
 
 /** Texas Property Code 92.352: after 7 days without an answer, it counts as a no. */
 const DAYS_TO_ANSWER = 7;

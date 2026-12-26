@@ -149,6 +149,25 @@ describe('taking back', () => {
 });
 
 describe('undo', () => {
+  it('takes back an old change and a new one to the same row, with the column that came in between', async () => {
+    // #given
+    const { claude, call, propertyId, undo } = await setUp();
+    const start = { propertyId, rent: '1.00', availableOn: '2027-02-14', isGuess: true };
+    const { id: listingId } = await call('create_listing', start);
+    const before = await call('get_listing', { listingId });
+    await claude('update_listing', { listingId, rent: '900.00' });
+    await env.DB.prepare(
+      `UPDATE row_changes SET old_json = json_remove(old_json, '$.is_guess'),
+         new_json = json_remove(new_json, '$.is_guess')`,
+    ).run();
+    await claude('update_listing', { listingId, availableOn: '2027-03-01' });
+    // #when
+    await undo(2);
+    // #then
+    const { rent, availableOn, isGuess } = await call('get_listing', { listingId });
+    expect([rent, availableOn, isGuess]).toEqual([before.rent, before.availableOn, true]);
+  });
+
   it('takes back changes from before and after a table got a new column', async () => {
     // #given
     const { claude, call, propertyId, clusterId, undo } = await setUp();

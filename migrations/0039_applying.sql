@@ -15,7 +15,8 @@ ALTER TABLE listings ADD COLUMN is_guess INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE listings ADD COLUMN is_open INTEGER NOT NULL DEFAULT 0;
 -- How the owner chooses, the same for everyone who applies. As HomeRules in src/shared/applying.ts.
 ALTER TABLE listings ADD COLUMN rules_json TEXT;
--- Goes up when a closed ad is used again, because the next tenants stand in a line of their own.
+-- Goes up each time the ad goes back on the sign. Whoever applied before that isn't in line anymore, except for the
+-- ones who came lately and still wait.
 ALTER TABLE listings ADD COLUMN round INTEGER NOT NULL DEFAULT 1;
 
 -- Adults who want to live there together. They get one answer.

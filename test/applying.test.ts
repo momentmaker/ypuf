@@ -10,6 +10,7 @@ import {
   takeBackApplication,
 } from '../src/server/applying.ts';
 import { exportEverything } from '../src/server/export.ts';
+import type { Application } from '../src/shared/applying.ts';
 import { answerBy, isTooLate, noLetter, SMARTMOVE, timesTheRent, yesLetter } from '../src/shared/applying.ts';
 import type { Home } from '../src/shared/home.ts';
 import { ACKNOWLEDGMENT } from '../src/shared/papers/before.ts';
@@ -261,6 +262,12 @@ describe('what an applicant agrees to', () => {
     expect((await list()).map(({ terms }: { terms: { rent: string } }) => terms.rent)).toEqual(['1950.00']);
   });
 
+  it('is about the unit that they read about', async () => {
+    const { listingId, open } = await setUp();
+    const seen = { address: '100 Test Creek Dr, Unit A, Round Rock, TX 78664' };
+    expect(await errorCode(apply(await open(), listingId, 'Dana Ruiz', { seen }))).toBe('conflict');
+  });
+
   it('can’t be a rule that breaks fair housing rules', async () => {
     const { call, clusterId, listingId, open } = await setUp();
     await open();
@@ -303,45 +310,81 @@ describe('an ad that changes while it’s on the sign', () => {
   });
 });
 
-describe('an ad that’s used again for the next tenants', () => {
-  /** Dana got a yes the last time, and nobody ever answered Lee. */
-  async function nextTime() {
+describe('an ad that closes and moves to another unit at once', () => {
+  it('leaves the ad of that unit alone', async () => {
+    // #given
+    const { call, clusterId, propertyId } = await setUp({ building: 'duplex', kind: 'multi_family' });
+    const { units } = await call('set_units', { propertyId, units: [{ name: 'A' }, { name: 'B' }] });
+    const ads = [];
+    let code = '';
+    for (const { id: unitId } of units) {
+      const { id } = await call('create_listing', { propertyId, unitId, ...AD });
+      code = await openForAll(call, clusterId, id);
+      ads.push(id);
+    }
+    // #when
+    await call('update_listing', { listingId: ads[0], status: 'closed', unitId: units[1].id });
+    // #then
+    expect((await readSign(strangerAt(), code)).ads.map(({ id }) => id)).toEqual([ads[1]]);
+  });
+});
+
+describe('an ad that’s used again', () => {
+  const lineOf = async (list: () => Promise<Application[]>) =>
+    (await list()).map(({ applicants, turn, isPast }) => [applicants[0]?.name, turn, isPast]);
+
+  /** Dana got a yes, Lee never got an answer, and the ad goes back on the sign that many days later. */
+  async function openedAgain(days: number) {
     const place = await setUp();
-    const { call, listingId, open, list } = place;
+    const { sam, listingId, open, list, call } = place;
     const code = await open();
     await apply(code, listingId, 'Dana Ruiz');
     await apply(code, listingId, 'Lee Park', { now: later(1) });
     const [dana] = await list();
     await call('answer_application', { applicationId: dana.id, answer: 'yes' });
-    await call('update_listing', { listingId, status: 'closed' });
-    await call('update_listing', { listingId, status: 'draft' });
-    await open();
-    await apply(code, listingId, 'Priya Shah', { now: later(24 * 300) });
+    const now = later(24 * days);
+    await asPerson(sam, { now })('take_applications', { listingId, isOn: true });
+    await apply(code, listingId, 'Priya Shah', { now });
     return place;
   }
 
-  it('starts a line of its own', async () => {
-    const { list } = await nextTime();
-    const line = (await list()).map(
-      (one: { applicants: { name: string }[]; turn: number; isPast: boolean }) => [
-        one.applicants[0]?.name,
-        one.turn,
-        one.isPast,
-      ],
-    );
-    expect(line).toEqual([
+  it('starts a line of its own, also when nobody closed the listing', async () => {
+    const { list } = await openedAgain(300);
+    expect(await lineOf(list)).toEqual([
       ['Priya Shah', 1, false],
       ['Lee Park', null, true],
       ['Dana Ruiz', null, true],
     ]);
   });
 
-  it('can give somebody else a yes', async () => {
-    const { call, list } = await nextTime();
+  it('keeps the place of whoever applied a few days ago and still waits', async () => {
+    const { list } = await openedAgain(5);
+    expect(await lineOf(list)).toEqual([
+      ['Lee Park', 1, false],
+      ['Priya Shah', 2, false],
+      ['Dana Ruiz', null, true],
+    ]);
+  });
+
+  it('can give somebody a yes, although somebody had one the last time', async () => {
+    const { call, list } = await openedAgain(300);
     const [priya] = await list();
     expect(priya.isTaken).toBe(false);
     const yes = call('answer_application', { applicationId: priya.id, answer: 'yes' });
     expect(await errorCode(yes)).toBe('no error');
+  });
+
+  it('gives no yes to somebody from the last time', async () => {
+    // #given
+    const { sam, call, listingId, open, list } = await setUp();
+    await apply(await open(), listingId, 'Lee Park');
+    const [{ id: applicationId }] = await list();
+    // #when
+    await call('take_applications', { listingId, isOn: false });
+    await asPerson(sam, { now: later(24 * 300) })('take_applications', { listingId, isOn: true });
+    // #then
+    const yes = call('answer_application', { applicationId, answer: 'yes' });
+    expect(await errorMessage(yes)).toBe('They applied the last time. Ask them to apply again.');
   });
 });
 
@@ -488,17 +531,59 @@ describe('an application', () => {
     expect(await needs()).toEqual([]);
   });
 
+  it('goes on lighting the window after the home is rented to somebody else', async () => {
+    // #given
+    const { sam, call, listingId, open, list } = await setUp();
+    const code = await open();
+    await apply(code, listingId, 'Dana Ruiz');
+    await apply(code, listingId, 'Lee Park', { now: later(1) });
+    const [dana] = await list();
+    // #when
+    await call('answer_application', { applicationId: dana.id, answer: 'yes' });
+    await call('update_listing', { listingId, status: 'closed' });
+    // #then
+    const needsAfter = async (days: number) => {
+      const home: Home = await asPerson(sam, { now: later(24 * days) })('get_home', { today: '2026-12-23' });
+      return home.homes[0]?.needs.map(({ title }) => title);
+    };
+    expect([await needsAfter(1), await needsAfter(20)]).toEqual([['Lee Park applied'], []]);
+  });
+
+  it('leaves nobody’s name in the log, which stays for good', async () => {
+    // #given
+    const { sam, clusterId, call, list, finish } = await setUpCouple();
+    await finish();
+    const [{ id: applicationId, applicants }] = await list();
+    await call('check_applicant', { applicantId: applicants[0].id, what: 'id', on: '2026-12-23' });
+    const answer = { applicationId, answer: 'no', because: 'credit', words: 'The score was 540.' };
+    const { approvalId } = await asAgent(sam)('answer_application', answer);
+    await call('decide_approval', { approvalId, approve: true });
+    // #when
+    await call('delete_application', { applicationId });
+    // #then
+    const { results } = await env.DB.prepare(
+      'SELECT summary, before_json AS about FROM activity_log WHERE cluster_id = ?1 UNION ALL SELECT summary, input_json FROM approvals WHERE cluster_id = ?1',
+    )
+      .bind(clusterId)
+      .all();
+    expect(JSON.stringify(results)).not.toMatch(/Dana|Lee Park|540/);
+  });
+
   it('isn’t shown to somebody who may only look, and not in their export either', async () => {
     // #given
-    const { clusterId, listingId, open } = await setUp();
+    const { sam, clusterId, listingId, open, list } = await setUp();
     await apply(await open(), listingId, 'Dana Ruiz');
+    const [{ id: applicationId }] = await list();
+    const words = 'The score was 540.';
+    await asAgent(sam)('answer_application', { applicationId, answer: 'no', because: 'credit', words });
     const viewer = await createUser('Accountant');
     await addMember(clusterId, viewer, 'viewer');
     const call = asPerson(viewer);
     // #then
     expect(await errorCode(call('list_applications', { clusterId }))).toBe('forbidden');
     const { homes } = await call('get_home', { today: '2026-12-23' });
-    expect(homes.flatMap(({ needs }: Home['homes'][number]) => needs)).toEqual([]);
+    const kinds = homes.flatMap(({ needs }: Home['homes'][number]) => needs.map(({ kind }) => kind));
+    expect(kinds).not.toContain('application');
     const { actor: _, ...base } = contextFor({ userId: '', agentName: null, canWrite: false });
     const zip = await exportEverything({
       ...base,
@@ -509,7 +594,7 @@ describe('an application', () => {
       Object.values(files)
         .map((bytes) => strFromU8(bytes))
         .join('\n'),
-    ).not.toMatch(/dana@example\.com|Kim Hart/);
+    ).not.toMatch(/Dana|dana@example\.com|Kim Hart|540/);
   });
 });
 
@@ -782,7 +867,7 @@ describe('an answer', () => {
     const { approvalId } = await asAgent(sam)('answer_application', { applicationId, answer: 'yes' });
     // #then
     expect(await call('get_approval', { approvalId })).toMatchObject({
-      summary: 'Say yes to Dana Ruiz for 100 Test Creek Dr',
+      summary: 'Say yes to an application for 100 Test Creek Dr',
       letters: [{ to: 'dana@example.com', subject: expect.stringMatching(/^Yes to/) }],
     });
     expect((await list())[0].status).toBe('waiting');

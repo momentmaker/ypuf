@@ -15,7 +15,6 @@ import {
   type MyApplication,
   type PublicAd,
   type ScannedSign,
-  type SeenAd,
 } from '../shared/applying.ts';
 import { placeWords, unitWords } from '../shared/buildings.ts';
 import { longDate, MS_PER_DAY, MS_PER_HOUR } from '../shared/dates.ts';
@@ -79,6 +78,7 @@ const Part = z.strictObject({
 const ownToken = z.string().regex(/^[\w-]{22,64}$/);
 
 const Seen = z.strictObject({
+  address: z.string(),
   landlord: z.string(),
   fee: z.string(),
   income: z.string(),
@@ -87,7 +87,7 @@ const Seen = z.strictObject({
   criminal: z.string(),
   rent: z.string(),
   deposit: maybe(z.string()),
-}) satisfies z.ZodType<SeenAd>;
+}) satisfies z.ZodType<AdTerms>;
 
 /** From somebody who applies together with whoever started it. */
 const Other = z.strictObject({ token: ownToken, me: Part });
@@ -371,8 +371,8 @@ export async function applyFor(
   if ((await findByToken(base, token)) !== null) return readMyApplication(base, token);
   const ad = (await openAds(base, code)).find((one) => one.id === listingId);
   if (!ad || ad.rent === null) throw notForRent();
-  const current: SeenAd = { ...ad.rules, rent: ad.rent, deposit: ad.deposit };
-  if (!isDeepStrictEqual(seen, current)) throw adChanged();
+  const terms: AdTerms = { ...ad.rules, address: listingAddress(ad), rent: ad.rent, deposit: ad.deposit };
+  if (!isDeepStrictEqual(seen, terms)) throw adChanged();
   const everyone = [me.name, ...others];
   if (new Set(everyone.map((name) => name.toLowerCase())).size < everyone.length) {
     throw new AppError(
@@ -387,7 +387,6 @@ export async function applyFor(
     );
   }
   const { db, now } = base;
-  const terms: AdTerms = { ...seen, address: listingAddress(ad) };
   const applicationId = crypto.randomUUID();
   const createdAt = now.toISOString();
   const ago = (hours: number) => new Date(now.getTime() - hours * MS_PER_HOUR).toISOString();
@@ -446,7 +445,7 @@ export async function applyFor(
         'limit_reached',
         'Many people are applying for this home right now. Wait an hour, then send it again.',
       ),
-      summary: `Add the application of ${me.name} for ${listingAddress(ad)}`,
+      summary: `Add an application for ${terms.address}`,
       targetId: applicationId,
       afterwards: () => tellEveryone(base, applicationId, { name: me.name, email: me.email, token }),
       result: null,
@@ -511,7 +510,7 @@ export async function finishPart(
           .bind(now.toISOString(), application.id),
       ],
       refused: tooLate(),
-      summary: `Add the application of ${part.name} for ${termsOf(application).address}`,
+      summary: `Add to an application for ${termsOf(application).address}`,
       targetId: application.id,
       afterwards: () =>
         tellEveryone(base, application.id, { name: part.name, email: part.email, token: own }),
@@ -524,7 +523,7 @@ export async function finishPart(
 
 /** For all of them, because the others can't afford it alone or don't want to. */
 export async function takeBackApplication(base: Base, token: string): Promise<MyApplication> {
-  const { application, me } = await loadByToken(base, token);
+  const { application } = await loadByToken(base, token);
   if (application.senderId === null) throw noSuchLink();
   await applyChange(
     actingFor(base, application.senderId),
@@ -538,7 +537,7 @@ export async function takeBackApplication(base: Base, token: string): Promise<My
           .bind(base.now.toISOString(), application.id),
       ],
       refused: tooLate(),
-      summary: `Take back the application of ${me.name} for ${termsOf(application).address}`,
+      summary: `Take back an application for ${termsOf(application).address}`,
       targetId: application.id,
       result: null,
     },
@@ -625,12 +624,21 @@ function newApplicationEmail(
   };
 }
 
+/** An AI's request to answer has the reason in it, and what a report said. It goes when the application goes. */
+export const forgetWhatWasAsked = (db: D1Database): D1PreparedStatement =>
+  db.prepare(
+    `DELETE FROM approvals WHERE operation = 'answer_application'
+       AND NOT EXISTS (SELECT 1 FROM applications WHERE id = input_json ->> 'applicationId')`,
+  );
+
 /** Every hour. After that long, nobody needs what somebody once wrote about their income. */
 export async function forgetOldApplications(db: D1Database, now: Date): Promise<void> {
   const before = new Date(now);
   before.setUTCFullYear(before.getUTCFullYear() - YEARS_KEPT);
-  await db
-    .prepare('DELETE FROM applications WHERE COALESCE(answered_at, finished_at, created_at) < ?')
-    .bind(before.toISOString())
-    .run();
+  await db.batch([
+    db
+      .prepare('DELETE FROM applications WHERE COALESCE(answered_at, finished_at, created_at) < ?')
+      .bind(before.toISOString()),
+    forgetWhatWasAsked(db),
+  ]);
 }

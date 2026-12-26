@@ -48,7 +48,6 @@ const listing = (overrides: Partial<Listing> = {}): Listing => ({
   deposit: '1850.00',
   availableOn: '2027-01-15',
   isGuess: false,
-  round: 1,
   isOpen: false,
   rules: null,
   signUrl: null,

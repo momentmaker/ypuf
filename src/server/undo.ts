@@ -169,7 +169,8 @@ function takeBack(state: State, change: NotedChange): WhyKept | null {
   }
   if (steps.some((step) => !isSame(isNow(step), step.after))) return 'changed';
   const now = steps.map((step) => isNow(step) ?? null);
-  for (const step of steps) take(state, step, step.before);
+  // A note from before the table got another column doesn't know what was in it, so that stays the way it is by then.
+  for (const [i, step] of steps.entries()) take(state, step, step.before && { ...now[i], ...step.before });
   const isInUse = steps.some((step) => isMissed(state, step) || isOrphan(state, step));
   if (!isInUse && !steps.some((step) => isPlaceTaken(state, step))) return null;
   for (const [i, step] of steps.entries()) take(state, step, now[i] ?? null);

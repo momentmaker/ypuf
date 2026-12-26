@@ -6,9 +6,9 @@ import {
   HOW_LONG,
   type HowLong,
   type PublicAd,
-  type SeenAd,
 } from '../shared/applying.ts';
 import { readAmount } from '../shared/format.ts';
+import { listingAddress } from '../shared/listings.ts';
 import { t } from '../shared/translate.ts';
 import { ApiError, type MyPart } from './api.ts';
 import { emptyLease, newTenant, type TypedLease } from './lease-draft.ts';
@@ -98,9 +98,10 @@ export function partToSend(typed: TypedPart, signature: string): MyPart {
   };
 }
 
-/** The rent and the rules that they read, so that nobody signs under other ones. */
-export const seenIn = ({ rules, rent, deposit }: PublicAd): SeenAd => ({
+/** The home, the rent, and the rules that they read, so that nobody signs under other ones. */
+export const seenIn = ({ rules, rent, deposit, ...ad }: PublicAd): AdTerms => ({
   ...rules,
+  address: listingAddress(ad),
   rent: rent ?? '',
   deposit,
 });

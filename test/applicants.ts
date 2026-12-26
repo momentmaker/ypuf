@@ -69,7 +69,14 @@ export function apply(
 ): Promise<MyApplication> {
   const body = {
     token,
-    seen: { rent: '1850.00', deposit: '1850.00', landlord: 'Sam', ...RULES, ...seen },
+    seen: {
+      address: '100 Test Creek Dr, Round Rock, TX 78664',
+      rent: '1850.00',
+      deposit: '1850.00',
+      landlord: 'Sam',
+      ...RULES,
+      ...seen,
+    },
     me: part(name, about),
     group: { moveInOn: '2027-02-01', people: 1 + others.length, pets: null, ...group },
     others,

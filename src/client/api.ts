@@ -2,11 +2,11 @@ import type { AiChange } from '../shared/ai-changes.ts';
 import type {
   AboutApplicant,
   AboutGroup,
+  AdTerms,
   Application,
   ApplicationDetail,
   MyApplication,
   ScannedSign,
-  SeenAd,
 } from '../shared/applying.ts';
 import type { BillComparison } from '../shared/bill-changes.ts';
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
@@ -321,7 +321,7 @@ export const yardSign = {
   apply: (
     code: string,
     listingId: string,
-    application: { token: string; me: MyPart; seen: SeenAd; group: AboutGroup; others: string[] },
+    application: { token: string; me: MyPart; seen: AdTerms; group: AboutGroup; others: string[] },
   ) => postJson<MyApplication>(`${signAt(code)}/${encodeURIComponent(listingId)}`, application),
 };
 

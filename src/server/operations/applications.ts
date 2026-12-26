@@ -11,19 +11,21 @@ import {
   type ApplicationDetail,
   type ApplicationStatus,
   answerBy,
-  applicantNames,
+  DAYS_IN_LINE,
   type HomeRules,
   noLetter,
   REASONS,
   yesLetter,
 } from '../../shared/applying.ts';
 import { unitWords } from '../../shared/buildings.ts';
+import { MS_PER_DAY } from '../../shared/dates.ts';
 import { listOf } from '../../shared/format.ts';
 import type { PageNeed } from '../../shared/home.ts';
 import type { Letter } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import type { Paper } from '../../shared/papers/paper.ts';
 import { checkWording } from '../../shared/wording.ts';
+import { forgetWhatWasAsked } from '../applying.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
@@ -145,6 +147,9 @@ export function propertyOfApplication(ctx: ClusterContext, applicationId: string
 
 type NeedRow = Pick<PageNeed, 'id'> & { propertyId: string; names: string; finishedAt: string };
 
+/** From when somebody who still waits has a place in line. */
+const stillInLine = (now: Date): string => new Date(now.getTime() - DAYS_IN_LINE * MS_PER_DAY).toISOString();
+
 /** People who wait for an answer. Only for who may read what they wrote. */
 export const applicationNeeds: NeedSource = {
   statement: (ctx) =>
@@ -155,9 +160,10 @@ export const applicationNeeds: NeedSource = {
                    SELECT name FROM applicants WHERE application_id = a.id ORDER BY position)) AS names
          FROM applications a JOIN listings l ON l.id = a.listing_id
          JOIN memberships m ON m.cluster_id = a.cluster_id AND m.user_id = ?1 AND m.role IN ('manager', 'admin')
-         WHERE a.status = 'waiting' AND a.finished_at IS NOT NULL AND a.round = l.round AND l.status <> 'closed'`,
+         WHERE a.status = 'waiting' AND a.finished_at IS NOT NULL AND a.round = l.round
+           AND a.finished_at > ?2`,
       )
-      .bind(ctx.actor.userId),
+      .bind(ctx.actor.userId, stillInLine(ctx.now)),
   read: (rows) =>
     (rows as NeedRow[]).map(({ id: applicationId, propertyId, names, finishedAt }) => ({
       kind: 'application',
@@ -340,8 +346,11 @@ const CHECKED: Record<ApplicantCheck, string> = {
 
 const STATUS: Record<AnswerInput['answer'], ApplicationStatus> = { yes: 'yes', no: 'no', left: 'taken_back' };
 
-const summaryFor = (answer: AnswerInput['answer'], names: string, place: string): string =>
-  answer === 'left' ? `Note that ${names} no longer want ${place}` : `Say ${answer} to ${names} for ${place}`;
+/** Without a name, because the log stays for good and the application doesn't. */
+const summaryFor = (answer: AnswerInput['answer'], place: string): string =>
+  answer === 'left'
+    ? `Note that somebody no longer wants ${place}`
+    : `Say ${answer} to an application for ${place}`;
 
 export const applicationOperations = [
   clusterChange({
@@ -383,9 +392,16 @@ export const applicationOperations = [
         statements: [
           db
             .prepare(
-              'UPDATE listings SET is_open = 1, rules_json = ?, updated_at = ? WHERE id = ? AND cluster_id = ?',
+              `UPDATE listings SET is_open = 1, rules_json = ?, round = round + (is_open = 0), updated_at = ?
+               WHERE id = ? AND cluster_id = ?`,
             )
             .bind(JSON.stringify(rules), now, listingId, clusterId),
+          db
+            .prepare(
+              `UPDATE applications SET round = (SELECT round FROM listings WHERE id = ?1)
+               WHERE listing_id = ?1 AND status = 'waiting' AND COALESCE(finished_at, created_at) > ?2`,
+            )
+            .bind(listingId, stillInLine(ctx.now)),
           closeOthers(ctx, propertyId, unitId, listingId),
           db
             .prepare(
@@ -445,9 +461,9 @@ export const applicationOperations = [
     access: 'write',
     async change(ctx, { applicantId, what, on }) {
       const applicant = await ctx.db
-        .prepare('SELECT name, checks_json AS checksJson FROM applicants WHERE id = ? AND cluster_id = ?')
+        .prepare('SELECT checks_json AS checksJson FROM applicants WHERE id = ? AND cluster_id = ?')
         .bind(applicantId, ctx.clusterId)
-        .first<{ name: string; checksJson: string }>();
+        .first<{ checksJson: string }>();
       if (!applicant) throw notFound('applicant');
       const before = JSON.parse(applicant.checksJson) as ApplicantChecks;
       const { [what]: _, ...others } = before;
@@ -461,7 +477,7 @@ export const applicationOperations = [
             .bind(JSON.stringify(checks), applicantId, ctx.clusterId, applicant.checksJson),
         ],
         refused: new AppError('conflict', 'This changed just now. Reload the page to see where it stands.'),
-        summary: `Mark ${CHECKED[what]} as ${on === null ? 'not done' : 'done'} for ${applicant.name}`,
+        summary: `Mark ${CHECKED[what]} as ${on === null ? 'not done' : 'done'} for an applicant`,
         targetId: applicantId,
         before,
         result: { id: applicantId },
@@ -487,13 +503,13 @@ export const applicationOperations = [
       const kept = answer === 'yes' ? { answer, words } : { answer, because, words, reports: used };
       const from = answer === 'left' ? "('waiting', 'yes')" : "('waiting')";
       const isMissing = answer !== 'left' && application.finishedAt === null;
-      const names = applicantNames(application.applicants);
       return {
         statements: [
           db
             .prepare(
               `UPDATE applications SET status = ?1, answered_at = ?2, answer_json = ?3
                WHERE id = ?4 AND cluster_id = ?5 AND status IN ${from} AND (?1 = 'taken_back' OR finished_at IS NOT NULL)
+                 AND (?1 <> 'yes' OR round = (SELECT round FROM listings WHERE id = listing_id))
                  AND (?1 <> 'yes' OR NOT EXISTS (
                    SELECT 1 FROM applications other WHERE other.listing_id = applications.listing_id
                      AND other.round = applications.round AND other.status = 'yes'))`,
@@ -510,7 +526,7 @@ export const applicationOperations = [
             .prepare(
               `UPDATE listings SET is_open = 0 WHERE id = ?1 AND EXISTS (
                  SELECT 1 FROM applications a
-                 WHERE a.id = ?2 AND a.status = 'yes' AND a.answered_at = ?3 AND a.round = listings.round)`,
+                 WHERE a.id = ?2 AND a.status = 'yes' AND a.answered_at = ?3)`,
             )
             .bind(application.listingId, applicationId, answeredAt),
         ],
@@ -518,11 +534,13 @@ export const applicationOperations = [
           'conflict',
           isMissing
             ? 'Not all of them have done their part yet.'
-            : application.status === 'waiting'
-              ? 'Somebody else has a yes for this home already.'
-              : 'They have an answer already.',
+            : application.isPast
+              ? 'They applied the last time. Ask them to apply again.'
+              : application.status === 'waiting'
+                ? 'Somebody else has a yes for this home already.'
+                : 'They have an answer already.',
         ),
-        summary: summaryFor(answer, names, application.place),
+        summary: summaryFor(answer, application.place),
         targetId: applicationId,
         before: { status: application.status },
         afterwards: () => deliver(ctx, application, letters, answer === 'yes' && wasOpen),
@@ -540,15 +558,16 @@ export const applicationOperations = [
     findCluster: (db, input) => clusterOf(db, 'applications', input.applicationId),
     access: 'approval',
     async change(ctx, { applicationId }) {
-      const { applicants, place } = await findApplication(ctx, applicationId);
+      const { place } = await findApplication(ctx, applicationId);
       return {
         statements: [
           ctx.db
             .prepare('DELETE FROM applications WHERE id = ? AND cluster_id = ?')
             .bind(applicationId, ctx.clusterId),
+          forgetWhatWasAsked(ctx.db),
         ],
         refused: notFound('application'),
-        summary: `Delete the application of ${applicantNames(applicants)} for ${place}`,
+        summary: `Delete an application for ${place}`,
         targetId: applicationId,
         result: { deleted: true },
       };

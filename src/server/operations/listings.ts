@@ -96,7 +96,7 @@ export type ListingRow = OwnColumns &
 export const SELECT_LISTING = `
   SELECT l.id, l.cluster_id AS clusterId, l.property_id AS propertyId, l.unit_id AS unitId, u.name AS unit, l.status,
          l.headline, l.description, l.rent_cents AS rentCents, l.deposit_cents AS depositCents,
-         l.round, l.available_on AS availableOn, l.is_guess AS isGuess, l.is_open AS isOpen, l.rules_json AS rulesJson,
+         l.available_on AS availableOn, l.is_guess AS isGuess, l.is_open AS isOpen, l.rules_json AS rulesJson,
          (SELECT code FROM yard_signs WHERE property_id = p.id) AS code, l.lease_months AS leaseMonths, l.pets, l.parking, l.laundry,
          l.utilities_included AS utilitiesIncluded, l.other_facts AS otherFacts, l.contact,
          l.created_at AS createdAt, l.updated_at AS updatedAt,
@@ -430,7 +430,6 @@ export const listingOperations = [
       const { set, values } = assignments({
         ...columns,
         ...(fields.status === 'closed' && { is_open: 0 }),
-        ...(before.status === 'closed' && fields.status === 'draft' && { round: before.round + 1 }),
         updated_at: ctx.now.toISOString(),
       });
       return {
@@ -439,7 +438,7 @@ export const listingOperations = [
             .prepare(`UPDATE listings SET ${set} WHERE id = ? AND cluster_id = ?`)
             .bind(...values, listingId, ctx.clusterId),
           ...(photos ? setPhotos(ctx, listingId, photos) : []),
-          ...(before.isOpen && fields.unitId !== undefined
+          ...(before.isOpen && fields.status !== 'closed' && fields.unitId !== undefined
             ? [closeOthers(ctx, before.propertyId, fields.unitId, listingId)]
             : []),
         ],

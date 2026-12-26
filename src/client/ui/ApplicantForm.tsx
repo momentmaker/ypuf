@@ -1,12 +1,12 @@
 import { type ReactNode, useState } from 'react';
 import {
+  type AdTerms,
   applicantPoints,
   HOW_LONG,
   type HomeRules,
   type HowLong,
   MOST_ADULTS,
   MOST_PEOPLE,
-  type SeenAd,
 } from '../../shared/applying.ts';
 import { wholeAmount } from '../../shared/format.ts';
 import { ACKNOWLEDGMENT, FAIR_HOUSING, okayWords } from '../../shared/papers/before.ts';
@@ -28,7 +28,7 @@ const LIVED_THERE: Record<HowLong, string> = {
 
 interface ApplicantFormProps {
   /** The rent and the rules, word for word as on the paper that they sign. */
-  rules: SeenAd;
+  rules: AdTerms;
   /** How to reach the owner, from the ad. */
   contact: string | null;
   part: TypedPart;

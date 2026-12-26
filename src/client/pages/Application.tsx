@@ -132,7 +132,7 @@ function WhereItStands({ application, today }: { application: ApplicationDetail;
       </div>
     );
   }
-  if (status !== 'waiting') {
+  if (status !== 'waiting' || application.isPast) {
     return (
       <div className="application-stands">
         <p>{standingWords(application, today)}.</p>

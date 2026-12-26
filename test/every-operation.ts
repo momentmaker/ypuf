@@ -520,7 +520,8 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     availableOn: '2027-02-01',
     contact: 'Text me',
   });
-  const seen = { rent: '1400.00', deposit: null, landlord: admin.name };
+  const address = '100 Test Creek Dr, Unit B, Round Rock, TX 78664';
+  const seen = { address, rent: '1400.00', deposit: null, landlord: admin.name };
   await apply(await openForAll(call, clusterId, ad.id), ad.id, 'Jordan Lee', { seen });
   const [application] = await call('list_applications', { clusterId });
   const forRoom = { clusterId, kind: 'photo', name: 'Garage.jpg', moment: 'in', room: 'Garage' };

@@ -165,8 +165,8 @@ async function loadCluster(
       ctx.db.prepare(`SELECT * FROM ${table} WHERE cluster_id = ? ORDER BY rowid`).bind(cluster.id),
     ),
   ]);
-  const isHidden = (table: string) =>
-    FOR_MANAGERS.includes(table) && !roleAllows(cluster.role as Role, 'manager');
+  const isManager = roleAllows(cluster.role as Role, 'manager');
+  const isHidden = (table: string) => FOR_MANAGERS.includes(table) && !isManager;
   const rows = Object.fromEntries(
     CLUSTER_TABLES.map((table, i) => [table, isHidden(table) ? [] : (tables[i]?.results ?? [])]),
   );
@@ -174,6 +174,10 @@ async function loadCluster(
     ...cluster,
     memberships: memberships?.results ?? [],
     ...rows,
+    // An AI that asks to say no says why, and what a report said.
+    approvals: (rows.approvals ?? []).filter(
+      ({ operation }) => isManager || operation !== 'answer_application',
+    ),
     stickers: await sealed(rows.stickers, 'token', ctx, email),
     yard_signs: await sealed(rows.yard_signs, 'code', ctx, email),
     coming: coming?.results ?? [],

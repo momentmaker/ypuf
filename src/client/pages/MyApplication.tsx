@@ -21,11 +21,37 @@ import { useLoaded } from '../ui/useLoaded.ts';
 
 const firstName = (name: string): string => firstNamesOf([{ name, email: null, phone: null }]);
 
+interface Found {
+  token: string;
+  mine: MyApplication;
+}
+
+/**
+ * Once their part went through, only their own link works. When the answer to that got lost on the way, this tab still
+ * knows it.
+ */
+async function findMine(token: string): Promise<Found> {
+  try {
+    return { token, mine: await myApplication.read(token) };
+  } catch (error) {
+    const { own } = keptDraft(token, { own: '' });
+    const mine = own === '' ? null : await myApplication.read(own).catch(() => null);
+    if (mine === null) throw error;
+    return { token: own, mine };
+  }
+}
+
 /** What the link in their email opens: their part to fill in, or where it stands. */
 export function MyApplicationPage() {
   const { token = '' } = useParams();
   const { standAt } = useSky();
-  const { value: mine, problem, setValue } = useLoaded(token, myApplication.read);
+  const navigate = useNavigate();
+  const { value, problem, setValue } = useLoaded(token, findMine);
+  const mine = value?.mine;
+  const now = value?.token;
+  useEffect(() => {
+    if (now !== undefined && now !== token) navigate(`/application/${now}`, { replace: true });
+  }, [now, token, navigate]);
   useEffect(() => {
     if (mine) standAt(mine.state, mine.zip);
   }, [mine, standAt]);
@@ -38,7 +64,7 @@ export function MyApplicationPage() {
   }
   if (!mine) return <PublicPage title={t`One moment`}>{null}</PublicPage>;
   const show = (after: MyApplication) => {
-    setValue(after);
+    setValue({ token, mine: after });
     window.scrollTo({ top: 0 });
   };
   const canFillIn = mine.me.signedAt === null && mine.status === 'waiting' && mine.isOpen;
