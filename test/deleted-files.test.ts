@@ -212,3 +212,17 @@ describe('a deleted file', () => {
     expect(await errorCode(asAgent(sam)('list_deleted_files', { clusterId }))).toBe('forbidden');
   });
 });
+
+describe('cleaning up after many deleted files', () => {
+  it('never asks storage to delete more than 1,000 things at once', async () => {
+    // #given
+    const add = env.DB.prepare('INSERT INTO deleted_files (id) VALUES (?)');
+    await env.DB.batch(Array.from({ length: 600 }, () => add.bind(crypto.randomUUID())));
+    const asked: number[] = [];
+    const files = { delete: async (keys: string[]) => void asked.push(keys.length) } as unknown as R2Bucket;
+    // #when
+    await sweepDeletedFiles(env.DB, files, NOW);
+    // #then
+    expect([asked.length > 1, Math.max(...asked) <= 1000]).toEqual([true, true]);
+  });
+});

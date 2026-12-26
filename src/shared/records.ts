@@ -338,6 +338,8 @@ export interface LeaseDetail extends Lease {
   keys: { on: string; note: string | null } | null;
   /** What to do before and when they move in. Empty when nobody is moving in. */
   moveIn: MoveInStep[];
+  /** Where each tenant wrote that they want the deposit, on the paper they signed when they left. */
+  newAddresses: { name: string; address: string }[];
   condition: { notes: ConditionNote[]; photos: (FileRecord & { moment: Moment; room: string })[] };
   /** What the law allows for a late fee now. Null when nothing is late, or when the state's rules aren't in ypuf. */
   lateFee: { allowedFrom: string; most: string; cite: string; url: string } | null;

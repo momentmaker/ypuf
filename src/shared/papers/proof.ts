@@ -248,9 +248,7 @@ export const depositPaper = (proof: Proof): Paper =>
       blocks: [
         facts([
           ...depositRows(proof),
-          deposit !== null &&
-            // Court papers are public, and the tenants may not know where the others went.
-            deposit.forwardingAddress !== null && ['Their new address', 'The landlord has it'],
+          deposit?.hasNewAddress === true && ['Their new address', 'The landlord has it'],
         ]),
         ...(deposit === null || deposit.deductions.length === 0
           ? []

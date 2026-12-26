@@ -48,7 +48,7 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
   const first = tenancy[0] ?? lease;
   const { landlords, owners, address } = await factsAbout(ctx, null, { leaseId }, today);
   const inTenancy = 'lease_id IN (SELECT value FROM json_each(?1))';
-  const [entries, notices, messages, notes, photos, files, repairs] = await ctx.db.batch([
+  const [entries, notices, messages, notes, photos, files, repairs, addresses] = await ctx.db.batch([
     ctx.db
       .prepare(
         `SELECT lease_id AS leaseId, kind, happened_on AS "on", amount_cents AS cents, note FROM rent_entries
@@ -81,6 +81,12 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
          ORDER BY r.created_at, r.rowid`,
       )
       .bind(lease.propertyId, lease.unitId, first.startsOn, lease.movedOutOn),
+    ctx.db
+      .prepare(
+        `SELECT 1 FROM signers signer JOIN signings s ON s.id = signer.signing_id
+         WHERE s.${inTenancy} AND signer.new_address IS NOT NULL LIMIT 1`,
+      )
+      .bind(ids),
   ]);
   const booked = (entries?.results ?? []) as EntryRow[];
   const books = tenancy.map((one) => ({
@@ -122,7 +128,7 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
             deductions: (JSON.parse(lease.deductionsJson) as { what: string; cents: number }[]).map(
               ({ what, cents }) => ({ what, amount: fromCents(cents) }),
             ),
-            forwardingAddress: lease.forwardingAddress,
+            hasNewAddress: lease.forwardingAddress !== null || (addresses?.results.length ?? 0) > 0,
           },
     repairs: ((repairs?.results ?? []) as (Omit<ProofRepair, 'reportedOn'> & { createdAt: string })[]).map(
       ({ createdAt, ...repair }) => ({ ...repair, reportedOn: dayOf(createdAt, HOME_TIME_ZONE) }),

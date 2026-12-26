@@ -19,8 +19,8 @@ export const FILE_TYPES = {
 export type ContentType = keyof typeof FILE_TYPES;
 
 const HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1'];
-/** Each photo has two smaller versions with it, and storage deletes up to 1,000 things at once. */
-const SWEEP_BATCH = 300;
+/** Storage deletes up to 1,000 things at once, and each photo can have three smaller versions with it. */
+const SWEEP_BATCH = 1000 / 4;
 
 /** Where the small version of a photo is stored. */
 export const smallOf = (fileId: string): string => `small/${fileId}`;

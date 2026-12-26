@@ -71,7 +71,8 @@ export interface Proof {
     amount: string;
     settledOn: string | null;
     deductions: Deduction[];
-    forwardingAddress: string | null;
+    /** The PDF never says which one, because the other side gets a copy of it. */
+    hasNewAddress: boolean;
   } | null;
   /** Reported while they lived there, oldest first. */
   repairs: ProofRepair[];

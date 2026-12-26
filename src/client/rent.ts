@@ -17,6 +17,18 @@ export function leaseAt<T extends Pick<Lease, 'unitId' | 'movedOutOn'>>(
   return current.find((lease) => lease.unitId === unitId || lease.unitId === null);
 }
 
+/** Where the deposit goes, one line for each place. Without a name only when it's for all of them. */
+export function newAddressWords({
+  forwardingAddress,
+  newAddresses,
+  tenants,
+}: Pick<LeaseDetail, 'forwardingAddress' | 'newAddresses' | 'tenants'>): string[] {
+  if (forwardingAddress !== null) return [forwardingAddress];
+  const places = [...new Set(newAddresses.map(({ address }) => address))];
+  if (places.length < 2 && newAddresses.length >= tenants.length) return places;
+  return newAddresses.map(({ name, address }) => `${name}: ${address}`);
+}
+
 /** Where the tenants stand today, in a few words. */
 export function standingWords(
   { balance, openSince, isLate, nextRentOn }: Pick<Lease, 'balance' | 'openSince' | 'isLate' | 'nextRentOn'>,

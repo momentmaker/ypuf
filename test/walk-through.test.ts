@@ -536,17 +536,43 @@ describe('the walk-through on the way out', () => {
     expect(stored.map((one) => one !== null)).toEqual([true, true]);
   });
 
-  it('asks where the deposit goes, and puts it on the lease', async () => {
+  it('asks each tenant where the deposit goes, and shows the owner whose address is whose', async () => {
     // #given
     const { call, leaseId, sendOut, signOut, base, linkOf, lee } = await movedOut();
     await sendOut();
-    const { asksAddress } = await readPaperToSign(base, linkOf());
+    const asks = async (to?: string) => (await readPaperToSign(base, linkOf(to))).asksAddress;
+    const asksDana = await asks();
     // #when
     await signOut('Dana Ruiz', { newAddress: NEW_ADDRESS });
+    const asksLee = await asks(lee);
+    await signOut('Lee Park', { newAddress: '4 Oak Ln, Waco' }, lee);
     // #then
-    const { forwardingAddress } = await call('get_lease', { leaseId });
-    const forLee = await readPaperToSign(base, linkOf(lee));
-    expect([asksAddress, forwardingAddress, forLee.asksAddress]).toEqual([true, NEW_ADDRESS, true]);
+    const { forwardingAddress, newAddresses }: LeaseDetail = await call('get_lease', { leaseId });
+    expect([asksDana, asksLee, forwardingAddress, newAddresses]).toEqual([
+      true,
+      true,
+      null,
+      [
+        { name: 'Dana Ruiz', address: NEW_ADDRESS },
+        { name: 'Lee Park', address: '4 Oak Ln, Waco' },
+      ],
+    ]);
+  });
+
+  it('asks again on a new paper, and the last answer counts', async () => {
+    // #given
+    const { call, leaseId, sendOut, signOut, base, linkOf } = await movedOut();
+    const { id: signingId } = await sendOut();
+    await signOut('Dana Ruiz', { newAddress: NEW_ADDRESS });
+    await call('take_back_signing', { signingId });
+    // #when
+    const later = { ...base, now: new Date(NOW.getTime() + 60_000) };
+    await sendOut();
+    const { asksAddress } = await readPaperToSign(base, linkOf());
+    await signByLink(later, linkOf(), { ...signed('Dana Ruiz'), newAddress: '4 Oak Ln, Waco' }, ORIGIN);
+    // #then
+    const { newAddresses }: LeaseDetail = await call('get_lease', { leaseId });
+    expect([asksAddress, newAddresses]).toEqual([true, [{ name: 'Dana Ruiz', address: '4 Oak Ln, Waco' }]]);
   });
 
   it('never shows one tenant’s new address to another one, also not in the PDF', async () => {
@@ -562,17 +588,6 @@ describe('the walk-through on the way out', () => {
     const pdf = await (await env.FILES.get(fileId))?.text();
     // #then
     expect([JSON.stringify(forLee).includes('9 New St'), pdf?.includes('9 New St')]).toEqual([false, false]);
-  });
-
-  it.each([
-    ['4 Oak Ln, Waco', 'Dana Ruiz: 9 New St, Austin, TX 78701. Lee Park: 4 Oak Ln, Waco'],
-    [NEW_ADDRESS, NEW_ADDRESS],
-  ])('says whose address is whose on the lease when Lee goes to %s', async (other, words) => {
-    const { call, leaseId, sendOut, signOut, lee } = await movedOut();
-    await sendOut();
-    await signOut('Dana Ruiz', { newAddress: NEW_ADDRESS });
-    await signOut('Lee Park', { newAddress: other }, lee);
-    expect((await call('get_lease', { leaseId })).forwardingAddress).toBe(words);
   });
 
   it('keeps each tenant’s address for the owner', async () => {
@@ -644,17 +659,6 @@ describe('the walk-through on the way out', () => {
     expect((await readPaperToSign(base, linkOf())).asksAddress).toBe(false);
   });
 
-  it('never changes an address that the owner typed', async () => {
-    // #given
-    const { call, leaseId, sendOut, signOut } = await movedOut();
-    await sendOut();
-    await call('end_lease', { leaseId, movedOutOn: '2026-12-22', forwardingAddress: '1 Elm St, Austin' });
-    // #when
-    await signOut('Dana Ruiz', { newAddress: '9 New St, Austin' });
-    // #then
-    expect((await call('get_lease', { leaseId })).forwardingAddress).toBe('1 Elm St, Austin');
-  });
-
   it('takes no address from a signature that came too late', async () => {
     // #given
     const { call, leaseId, sendOut, base, linkOf } = await movedOut();
@@ -664,8 +668,8 @@ describe('the walk-through on the way out', () => {
     const signature = { ...signed('Dana Ruiz'), newAddress: NEW_ADDRESS };
     const code = await errorCode(signByLink(late, linkOf(), signature, ORIGIN));
     // #then
-    const { forwardingAddress } = await call('get_lease', { leaseId });
-    expect([code, forwardingAddress]).toEqual(['conflict', null]);
+    const { newAddresses }: LeaseDetail = await call('get_lease', { leaseId });
+    expect([code, newAddresses]).toEqual(['conflict', []]);
   });
 
   it('takes no address on the way in', async () => {
@@ -680,13 +684,17 @@ describe('the walk-through on the way out', () => {
     // #given
     const { call, leaseId, sendOut, signOut, signAsOwner, lee } = await movedOut();
     const { id: signingId } = await sendOut();
-    await signOut('Dana Ruiz');
+    await signOut('Dana Ruiz', { newAddress: NEW_ADDRESS });
     await signOut('Lee Park', {}, lee);
     // #when
     await signAsOwner(signingId);
     // #then
     const { proof } = await call('get_proof', { leaseId, about: 'deposit' });
-    expect(proof.files.map(({ signed: paper }: { signed: string }) => paper)).toEqual(['walk_out']);
+    expect([
+      proof.files.map(({ signed: paper }: { signed: string }) => paper),
+      proof.deposit.hasNewAddress,
+      JSON.stringify(proof).includes(NEW_ADDRESS),
+    ]).toEqual([['walk_out'], true, false]);
   });
 });
 

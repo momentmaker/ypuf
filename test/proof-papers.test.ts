@@ -82,7 +82,7 @@ const proof = (fields: Partial<Proof> = {}): Proof => ({
   notices: [NOTICE],
   messages: [MESSAGE],
   rooms: [],
-  deposit: { amount: '1850.00', settledOn: null, deductions: [], forwardingAddress: null },
+  deposit: { amount: '1850.00', settledOn: null, deductions: [], hasNewAddress: false },
   repairs: [],
   files: [],
   ...fields,
@@ -148,7 +148,7 @@ describe('the first page', () => {
       amount: '1850.00',
       settledOn: '2026-12-20',
       deductions: [{ what: 'A broken door', amount: '300.00' }],
-      forwardingAddress: null,
+      hasNewAddress: false,
     };
     expect(cover('deposit', { deposit, movedOutOn: '2026-11-30' })).toEqual(
       expect.arrayContaining([
@@ -248,7 +248,7 @@ describe('the parts', () => {
         { what: 'A broken door', amount: '300.00' },
         { what: 'Paint', amount: '120.50' },
       ],
-      forwardingAddress: '9 New St',
+      hasNewAddress: true,
     };
     expect(linesOf(depositPaper(proof({ deposit })))).toEqual(
       expect.arrayContaining([

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { decisionFor, NO_ANSWER, suggestedAnswer } from '../../src/client/bank.ts';
-import { leaseAt, standingWords, statementOf } from '../../src/client/rent.ts';
+import { leaseAt, newAddressWords, standingWords, statementOf } from '../../src/client/rent.ts';
 import { depositLetter, repairLetter, writeLetter } from '../../src/shared/letters.ts';
 import type { BankLineRecord } from '../../src/shared/records.ts';
 
 const TODAY = '2026-12-24';
+const person = (name: string) => ({ name, email: null, phone: null });
 
 describe('where the tenants stand', () => {
   it.each([
@@ -158,5 +159,25 @@ describe('answers about bank lines', () => {
 
   it('wait for the property and the kind of an expense', () => {
     expect(decisionFor('line', { ...NO_ANSWER, what: 'expense', category: 'repairs' })).toBeNull();
+  });
+});
+
+describe('where the deposit goes', () => {
+  const lease = { forwardingAddress: null, tenants: ['Dana Ruiz', 'Lee Park'].map(person), newAddresses: [] };
+  const dana = { name: 'Dana Ruiz', address: '9 New St' };
+
+  it.each([
+    ['nobody said', {}, []],
+    ['the owner typed it', { forwardingAddress: '1 Elm St', newAddresses: [dana] }, ['1 Elm St']],
+    ['one of two said', { newAddresses: [dana] }, ['Dana Ruiz: 9 New St']],
+    ['both go to the same place', { newAddresses: [dana, { ...dana, name: 'Lee Park' }] }, ['9 New St']],
+    [
+      'each goes somewhere else',
+      { newAddresses: [dana, { name: 'Lee Park', address: '4 Oak Ln' }] },
+      ['Dana Ruiz: 9 New St', 'Lee Park: 4 Oak Ln'],
+    ],
+    ['there is only one tenant', { tenants: [person('Dana Ruiz')], newAddresses: [dana] }, ['9 New St']],
+  ])('says it when %s', (_, more, words) => {
+    expect(newAddressWords({ ...lease, ...more })).toEqual(words);
   });
 });

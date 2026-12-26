@@ -11,7 +11,7 @@ import { op } from '../api.ts';
 
 import { useAction, useRead } from '../data.ts';
 import { houseOf, useHomes } from '../properties.ts';
-import { namesOf, standingWords, statementOf, termWords } from '../rent.ts';
+import { namesOf, newAddressWords, standingWords, statementOf, termWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
@@ -197,6 +197,7 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
   const close = () => setOpen(null);
   const { tenants, movedOutOn, renewedById, renewsId, depositSettledOn, deductions, keys, moveIn } = lease;
   const isLiving = movedOutOn === null && renewedById === null;
+  const goesTo = newAddressWords(lease);
   const owesDeposit = movedOutOn !== null && depositSettledOn === null && toCents(lease.deposit) > 0;
   const facts: [string, ReactNode][] = [
     ...tenants.map(({ name, email, phone }): [string, ReactNode] => [
@@ -216,7 +217,16 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
       moveIn.length === 0 && keys && <Keys key="keys" leaseId={lease.id} keys={keys} canWrite={canWrite} />,
     ],
     [t`Moved out`, movedOutOn && dayName(movedOutOn, today)],
-    [t`New address`, lease.forwardingAddress],
+    [
+      t`New address`,
+      goesTo.length > 0 && (
+        <span key="address" className="contact">
+          {goesTo.map((words) => (
+            <span key={words}>{words}</span>
+          ))}
+        </span>
+      ),
+    ],
     [
       t`Deposit settled`,
       depositSettledOn &&

@@ -316,6 +316,13 @@ function isFirstRentPaid(row: LeaseRow, day: string): boolean {
   return first ? first.paidCents >= first.cents : -balanceCents >= row.rentCents;
 }
 
+/** Somebody can sign a second paper, and then the newer address counts. */
+const lastOfEach = (said: LeaseDetail['newAddresses']): LeaseDetail['newAddresses'] =>
+  [...new Map(said.map(({ name, address }) => [name, address]))].map(([name, address]) => ({
+    name,
+    address,
+  }));
+
 function keysOf({ moveInJson }: LeaseRow): LeaseDetail['keys'] {
   const { keys } = JSON.parse(moveInJson) as MoveInTicks;
   return keys ? { on: keys.on, note: keys.note ?? null } : null;
@@ -576,7 +583,7 @@ export const leaseOperations = [
     async read(ctx, input): Promise<LeaseDetail> {
       const row = await findLease(ctx, input.leaseId);
       const day = dayFor(ctx, input.today);
-      const [entries, messages, notes, photos, papers, notices] = await ctx.db.batch([
+      const [entries, messages, notes, photos, papers, notices, addresses] = await ctx.db.batch([
         ctx.db
           .prepare(
             `SELECT id, kind, happened_on AS "on", amount_cents AS cents, note FROM rent_entries
@@ -614,6 +621,13 @@ export const leaseOperations = [
         ctx.db
           .prepare(`${SELECT_NOTICE} WHERE n.lease_id = ? ORDER BY n.given_on DESC, n.rowid DESC`)
           .bind(row.id),
+        ctx.db
+          .prepare(
+            `SELECT signer.name, signer.new_address AS address FROM signers signer
+             JOIN signings s ON s.id = signer.signing_id
+             WHERE s.lease_id = ? AND signer.new_address IS NOT NULL ORDER BY signer.signed_at`,
+          )
+          .bind(row.id),
       ]);
       const { owed, openSince } = standing(row, day);
       const booked = (entries?.results ?? []) as EntryRow[];
@@ -639,6 +653,7 @@ export const leaseOperations = [
           notes: (notes?.results ?? []) as ConditionNote[],
           photos: (photos?.results ?? []) as ConditionPhoto[],
         },
+        newAddresses: lastOfEach((addresses?.results ?? []) as LeaseDetail['newAddresses']),
         keys: keysOf(row),
         moveIn: moveInOf(row, (papers?.results ?? []) as SignedRow[], day),
         lateFee:
