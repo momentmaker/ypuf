@@ -17,7 +17,7 @@ import type { TaxOverview } from '../src/shared/taxes.ts';
 import { connectAgent } from './agent.ts';
 import { browser, sentEmails } from './browser.ts';
 import { JPEG, pictureOf } from './samples.ts';
-import { contextFor, createUser, PAINT_READ } from './support.ts';
+import { contextFor, createUser, NOW, PAINT_READ } from './support.ts';
 
 const DEMO = { DEMO: 'on' } as const;
 const nobody = { userId: '', agentName: null, canWrite: false };
@@ -428,7 +428,7 @@ describe('the hourly chores of a demo', () => {
     const { body: files } = await visitor.op('list_files', { clusterId });
     // #when
     await removeOldGuests(env.DB, inHours(25));
-    await sweepDeletedFiles(env.DB, env.FILES);
+    await sweepDeletedFiles(env.DB, env.FILES, NOW);
     // #then
     expect(await exists(account.user.id)).toBeNull();
     expect(Object.values(await rowCounts(clusterId)).every((count) => count === 0)).toBe(true);

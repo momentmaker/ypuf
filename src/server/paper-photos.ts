@@ -18,42 +18,43 @@ async function originalOf({ FILES }: PhotoEnv, fileId: string): Promise<Uint8Arr
   return ['image/jpeg', 'image/png'].includes(detectType(bytes) ?? '') ? bytes : null;
 }
 
-interface Needed {
-  isDemo: boolean;
-  /** Before a paper goes out. Once everyone has signed, it has to be finished, whatever is gone by then. */
-  needsAll?: boolean;
-}
-
-/** Every photo on a paper, by its id. Leaves out the ones that are gone or damaged. */
+/** Every photo on a paper, by its id. Leaves out the ones that are gone or can't be read. */
 export async function photosFor(
   env: PhotoEnv,
   paper: Paper,
-  { isDemo, needsAll = false }: Needed,
+  { isDemo }: { isDemo: boolean },
 ): Promise<Map<string, Uint8Array>> {
   const photos = new Map<string, Uint8Array>();
   const ids = photosIn(paper);
   let total = 0;
+  let isAsSmallAsCanBe = true;
+  const smaller = (id: string) => printPhoto(env, id);
+  const asItIs = async (id: string) => {
+    const bytes = await originalOf(env, id);
+    if (bytes) isAsSmallAsCanBe = false;
+    return bytes;
+  };
   for (let i = 0; i < ids.length; i += AT_ONCE) {
     await Promise.all(
       ids.slice(i, i + AT_ONCE).map(async (id) => {
         // The demo's pictures are small already.
-        const bytes = (isDemo ? null : await printPhoto(env, id)) ?? (await originalOf(env, id));
+        const bytes = isDemo
+          ? ((await asItIs(id)) ?? (await smaller(id)))
+          : ((await smaller(id)) ?? (await asItIs(id)));
         if (!bytes) return;
         photos.set(id, bytes);
         total += bytes.length;
       }),
     );
-    if (total > MOST_BYTES) {
-      throw new AppError('unavailable', 'These photos are too big for one PDF right now. Try again later.');
-    }
+    if (total > MOST_BYTES) throw tooBig(isAsSmallAsCanBe);
   }
-  if (needsAll && photos.size < ids.length) throw cannotOpen(paper, photos);
   return photos;
 }
 
-function cannotOpen({ blocks }: Paper, found: ReadonlyMap<string, unknown>): AppError {
-  const room = blocks.flatMap((block) =>
-    block.kind === 'photos' && block.photos.some(({ id }) => !found.has(id)) ? [block.room] : [],
-  )[0];
-  return new AppError('invalid_input', `A photo of “${room}” can’t be opened. Delete it, or take it again.`);
-}
+const tooBig = (isAsSmallAsCanBe: boolean) =>
+  isAsSmallAsCanBe
+    ? new AppError(
+        'invalid_input',
+        'Together, these photos are too big for one PDF. Delete the ones that show the same thing.',
+      )
+    : new AppError('unavailable', 'These photos are too big for one PDF right now. Try again later.');

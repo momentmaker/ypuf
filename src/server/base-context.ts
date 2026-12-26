@@ -47,13 +47,19 @@ function readersWith(claudeKey: string | undefined, images: ImagesBinding): Read
   };
 }
 
-/** Letters that the fonts lack and PDFs that nobody can read are for the person to fix. */
+/** Letters that the fonts lack, and PDFs and photos that nobody can read, are for the person to fix. */
 async function orSay<Result>(work: () => Promise<Result>): Promise<Result> {
-  const [{ LettersMissing }, { PdfProblem }] = await Promise.all([loadPdf(), loadOwnPdf()]);
+  const [{ LettersMissing, PhotoMissing }, { PdfProblem }] = await Promise.all([loadPdf(), loadOwnPdf()]);
   try {
     return await work();
   } catch (error) {
     if (error instanceof PdfProblem) throw new AppError('invalid_input', error.message);
+    if (error instanceof PhotoMissing) {
+      throw new AppError(
+        'invalid_input',
+        `A photo of “${error.room}” can’t be opened right now. Try again later. If that doesn’t help, take it again.`,
+      );
+    }
     if (!(error instanceof LettersMissing)) throw error;
     throw new AppError(
       'invalid_input',
@@ -86,9 +92,9 @@ function pdfToolsWith(env: Env, isDemo: boolean): Pick<AccountContext, 'drawPape
         const [{ paperPdf }, fonts, photos] = await Promise.all([
           loadPdf(),
           readFonts(),
-          photosFor(env, paper, { isDemo, needsAll: options?.needsPhotos ?? false }),
+          photosFor(env, paper, { isDemo }),
         ]);
-        return paperPdf(paper, fonts, signatures, { photos });
+        return paperPdf(paper, fonts, signatures, { photos, ...options });
       }),
     ownPdf: {
       check: (bytes) => orSay(async () => (await loadOwnPdf()).checkPdf(bytes)),

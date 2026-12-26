@@ -1,9 +1,9 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 import type { Paper } from '../src/shared/papers/paper.ts';
-import { LettersMissing, paperPdf } from '../src/shared/papers/pdf.ts';
+import { LettersMissing, PhotoMissing, paperPdf } from '../src/shared/papers/pdf.ts';
 import { boxesIn, FONTS as fonts, linesIn } from './own-pdfs.ts';
-import { photoOf } from './samples.ts';
+import { JPEG, photoOf } from './samples.ts';
 
 const paper = (...blocks: Paper['blocks']): Paper => ({ title: 'Lease renewal', blocks });
 const pagesOf = async (one: Paper) => (await PDFDocument.load(await paperPdf(one, fonts))).getPageCount();
@@ -75,6 +75,16 @@ describe('a paper as a PDF', () => {
     ]);
     // #then
     expect([six, seven, gone].map((pdf) => pdf.getPageCount())).toEqual([1, 2, 1]);
+  });
+
+  it('isn’t drawn for sending with a photo that can’t be opened, and names the room', async () => {
+    // #given
+    const wall = paper({ kind: 'photos', room: 'Kitchen', photos: [{ id: 'sink', words: '' }] });
+    const cutOff = new Map([['sink', JPEG]]);
+    // #when
+    const attempt = paperPdf(wall, fonts, [], { photos: cutOff, needsPhotos: true });
+    // #then
+    await expect(attempt).rejects.toEqual(new PhotoMissing('Kitchen'));
   });
 
   it('has room for a long name under its line', async () => {

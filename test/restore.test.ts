@@ -642,7 +642,7 @@ describe('the files of a backup', () => {
     });
     // #when
     await receiveFileToCome(ctx, photo.id, JPEG);
-    await sweepDeletedFiles(env.DB, env.FILES);
+    await sweepDeletedFiles(env.DB, env.FILES, NOW);
     // #then
     expect(await env.FILES.head(photo.id)).not.toBeNull();
   });

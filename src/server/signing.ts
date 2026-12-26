@@ -259,13 +259,21 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
 }
 
 /** A photo on the paper, and no other one. It's there even when the owner deleted it in the meantime. */
-export async function readPhotoToSign(base: Base, token: string, photoId: string): Promise<FileContent> {
-  const { signing } = await loadByLink(base, token);
-  const isOnIt = photosIn(JSON.parse(signing.paperJson) as Paper).includes(photoId);
-  const photo = isOnIt ? await base.files.get(photoId) : null;
+export async function readPhotoOn(
+  { files }: Pick<Base, 'files'>,
+  { paperJson }: SigningRow,
+  photoId: string,
+): Promise<FileContent> {
+  const isOnIt = photosIn(JSON.parse(paperJson) as Paper).includes(photoId);
+  const photo = isOnIt ? await files.get(photoId) : null;
   if (!photo) throw notFound('photo');
   const contentType = (photo.httpMetadata?.contentType ?? 'image/jpeg') as StoredFile['contentType'];
   return new FileContent({ id: photoId, name: 'Photo', contentType, sizeBytes: photo.size }, photo);
+}
+
+export async function readPhotoToSign(base: Base, token: string, photoId: string): Promise<FileContent> {
+  const { signing } = await loadByLink(base, token);
+  return readPhotoOn(base, signing, photoId);
 }
 
 /** The owner's own PDF as it went out, for whoever got a link. */

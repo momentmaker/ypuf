@@ -19,6 +19,7 @@ import type { SigningInput } from './signing.ts';
 import { clusterOf } from './sql.ts';
 import { stickerPlace } from './stickers.ts';
 import { isUsual } from './usual-messages.ts';
+import { type WalkThroughInput, writeWalk } from './walk-through.ts';
 
 const PAGE_SIZE = 200;
 
@@ -100,6 +101,10 @@ async function writeAgain(
     const { own, filled, marks, content } = await writeOwn(ctx, asked);
     if (own.fileId === null) return null;
     return { content, emails: asked.emails, own: { fileId: own.fileId, filled, marks } };
+  }
+  if (operation === 'send_walk_through') {
+    const { content, emails } = await writeWalk(ctx, input as WalkThroughInput);
+    return { content, emails, own: null };
   }
   if (operation !== 'send_for_signing') return null;
   const { paper, answers = {}, emails, ...about } = input as SigningInput;

@@ -95,22 +95,34 @@ function OnTheLine({ name, typedName, strokes }: SignedLine) {
   );
 }
 
+interface PaperPhotosProps {
+  room: string;
+  photos: PaperPhoto[];
+  urls: PhotoUrls;
+}
+
 /** Small beside the others, and as wide as the paper after a tap. */
-function PaperPhotos({ room, photos, urls }: { room: string; photos: PaperPhoto[]; urls: PhotoUrls }) {
+function PaperPhotos({ room, photos, urls }: PaperPhotosProps) {
   const [largeId, setLargeId] = useState<string | null>(null);
+  const [gone, setGone] = useState<string[]>([]);
   return (
     <ul className="paper-photos">
       {photos.map(({ id, words }, i) => {
         const isLarge = id === largeId;
         return (
           <li key={id} className={isLarge ? 'is-large' : ''}>
-            <button type="button" aria-expanded={isLarge} onClick={() => setLargeId(isLarge ? null : id)}>
-              <img
-                src={isLarge ? urls.large(id) : urls.small(id)}
-                alt={`${room}, ${i + 1} of ${photos.length}`}
-                loading="lazy"
-              />
-            </button>
+            {gone.includes(id) ? (
+              <span>This photo is gone. </span>
+            ) : (
+              <button type="button" aria-expanded={isLarge} onClick={() => setLargeId(isLarge ? null : id)}>
+                <img
+                  src={isLarge ? urls.large(id) : urls.small(id)}
+                  alt={`${room}, ${i + 1} of ${photos.length}`}
+                  loading="lazy"
+                  onError={() => setGone((all) => [...all, id])}
+                />
+              </button>
+            )}
             {words !== '' && <span>{words}</span>}
           </li>
         );

@@ -484,7 +484,7 @@ export const expenseOperations = [
         summary: `Delete ${what}${alongWith([before.fileCount - receiptsKept, 'file'])}`,
         targetId: expenseId,
         before: parts.length === 1 ? presentExpense(before) : { parts: parts.map(presentExpense) },
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: true, receiptsKept },
       };
     },

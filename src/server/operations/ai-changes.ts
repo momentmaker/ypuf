@@ -213,7 +213,7 @@ export const aiChangeOperations = [
             ? `Undo “${only.summary}”`
             : `Undo ${countOf(plan.undone.length, 'change')} by ${newest.agent}`,
         targetId: newest.id,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: {
           undone: plan.undone.length,
           kept: plan.kept.map((one) => ({

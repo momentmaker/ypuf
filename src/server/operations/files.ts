@@ -386,7 +386,7 @@ export const fileOperations = [
         summary: `Delete ${before.kind} ${before.name}`,
         targetId: fileId,
         before,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: true },
       };
     },
@@ -490,7 +490,7 @@ export const fileOperations = [
         refused: notFound('file'),
         summary: `Delete ${filesNamed(names)} for good`,
         targetId: ctx.clusterId,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: names.length },
       };
     },

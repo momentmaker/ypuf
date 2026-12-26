@@ -61,7 +61,7 @@ export default {
     const now = new Date();
     const chores = await Promise.allSettled([
       ...demoChores(env, now),
-      forgetOldDeletedFiles(env.DB, now).then(() => sweepDeletedFiles(env.DB, env.FILES)),
+      forgetOldDeletedFiles(env.DB, now).then(() => sweepDeletedFiles(env.DB, env.FILES, now)),
       removeExpiredUploadLinks(env.DB, now),
       forgetOldVisits(env.DB, now),
       forgetOldNotes(env.DB, now),

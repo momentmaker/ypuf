@@ -327,6 +327,8 @@ export interface LeaseDetail extends Lease {
   /** Payments, fees, charges, and credits, newest first. */
   entries: RentEntry[];
   messages: Message[];
+  /** What was handed over when they moved in, for the day it comes back. */
+  keys: { on: string; note: string | null } | null;
   /** What to do before and when they move in. Empty when nobody is moving in. */
   moveIn: MoveInStep[];
   condition: { notes: ConditionNote[]; photos: (FileRecord & { moment: Moment; room: string })[] };

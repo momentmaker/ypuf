@@ -91,7 +91,7 @@ describe('a deleted file', () => {
 
     // #when
     await forgetOldDeletedFiles(env.DB, new Date(NOW.getTime() + DAYS_DELETED_FILES_STAY * DAY));
-    await sweepDeletedFiles(env.DB, env.FILES);
+    await sweepDeletedFiles(env.DB, env.FILES, NOW);
 
     // #then
     expect([await deleted(), await isStored(id)]).toEqual([[], false]);
@@ -137,7 +137,7 @@ describe('a deleted file', () => {
 
     // #when
     await forgetOldDeletedFiles(env.DB, new Date(NOW.getTime() + 2 * DAYS_DELETED_FILES_STAY * DAY));
-    await sweepDeletedFiles(env.DB, env.FILES);
+    await sweepDeletedFiles(env.DB, env.FILES, NOW);
 
     // #then
     expect(await isStored(id)).toBe(true);

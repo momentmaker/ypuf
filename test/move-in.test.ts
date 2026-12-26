@@ -143,6 +143,17 @@ describe('ticking off a step', () => {
     expect(doneIn(await steps())).toEqual(['deposit']);
   });
 
+  it('remembers the keys for as long as the tenants stay, also after a renewal', async () => {
+    // #given
+    const { call, leaseId } = await setUp();
+    await call('check_move_in', { leaseId, what: 'keys', on: '2027-01-03', note: '2 keys' });
+    // #when
+    const { id: renewalId } = await call('renew_lease', { leaseId, startsOn: '2028-01-03', endsOn: null });
+    const { keys, moveIn } = await call('get_lease', { leaseId: renewalId, today: '2028-06-01' });
+    // #then
+    expect([keys, moveIn]).toEqual([{ on: '2027-01-03', note: '2 keys' }, []]);
+  });
+
   it('puts the day of new locks where the lease already has it', async () => {
     // #given
     const { call, leaseId } = await setUp();

@@ -261,7 +261,7 @@ export const equipmentOperations = [
         summary: `Edit ${equipmentName(before)} in the house book`,
         targetId: equipmentId,
         before,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { id: equipmentId },
       };
     },
@@ -287,7 +287,7 @@ export const equipmentOperations = [
         summary: `Delete ${equipmentName(before)} from the house book`,
         targetId: equipmentId,
         before,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: true },
       };
     },

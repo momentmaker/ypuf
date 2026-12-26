@@ -111,7 +111,9 @@ function Follow({ signing }: { signing: SigningDetail }) {
 
 /** The owner's own PDF with who signed where, and once everyone has, the PDF that everybody keeps. */
 function ToRead({ signing, onOpen }: { signing: SigningDetail; onOpen: () => void }) {
-  const { paper, own, content, signers, fileId } = signing;
+  const { id, paper, own, content, signers, fileId } = signing;
+  const large = (photoId: string) => `/api/signings/${id}/photos/${photoId}`;
+  const photoUrls = { large, small: (photoId: string) => `${large(photoId)}?small` };
   if (paper === 'own' && fileId) return <PdfPages url={fileUrl(fileId)} />;
   return (
     <>
@@ -125,7 +127,9 @@ function ToRead({ signing, onOpen }: { signing: SigningDetail; onOpen: () => voi
           )}
         </PdfPages>
       )}
-      {(paper !== 'own' || content.blocks.length > 0) && <PaperSheet paper={content} signers={signers} />}
+      {(paper !== 'own' || content.blocks.length > 0) && (
+        <PaperSheet paper={content} signers={signers} photoUrls={photoUrls} />
+      )}
     </>
   );
 }

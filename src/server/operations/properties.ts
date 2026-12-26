@@ -380,7 +380,7 @@ export const propertyOperations = [
         summary: `Delete ${propertyLabel(property)}${contents}`,
         targetId: propertyId,
         before: present(property),
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: true },
       };
     },

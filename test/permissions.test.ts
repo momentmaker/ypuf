@@ -63,6 +63,7 @@ const PERSON_ONLY = [
   'read_deleted_file',
   'read_label',
   'read_receipt',
+  'read_signing_photo',
   'restore_backup',
   'save_own_paper',
   'set_house_rules',

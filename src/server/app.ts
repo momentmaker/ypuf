@@ -165,6 +165,26 @@ export function createApp(dependencies: AppDependencies) {
     return sendFile((await smallPhoto(c.env, content)) ?? (await readIt()));
   }
 
+  /** Small beside the others, or as large as in the PDF, which every browser can show. */
+  async function sendPaperPhoto(
+    c: Context<{ Bindings: Env }>,
+    isDemo: boolean,
+    read: () => Promise<FileContent>,
+  ): Promise<Response> {
+    const photo = await read();
+    // The demo's pictures are small already.
+    if (isDemo) return sendFile(photo);
+    if (c.req.query('small') !== undefined) {
+      return sendFile((await smallPhoto(c.env, photo)) ?? (await read()));
+    }
+    const print = await printPhoto(c.env, photo.file.id);
+    if (!print) return sendFile(photo);
+    await photo.body.body.cancel();
+    return new Response(print, {
+      headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' },
+    });
+  }
+
   app.get('/api/files/:id/small', (c) => sendSmall(c, 'read_file', c.req.param('id')));
 
   /** To see what it is before putting it back. */
@@ -389,19 +409,19 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/sign/:token/photos/:id', async (c) => {
     const base = baseContext(c.env, dependencies);
-    const [token, photoId] = [c.req.param('token'), c.req.param('id')];
-    const photo = await readPhotoToSign(base, token, photoId);
-    // The demo's pictures are small already.
-    if (base.settings.isDemo) return sendFile(photo);
-    if (c.req.query('small') !== undefined) {
-      const small = await smallPhoto(c.env, photo);
-      return sendFile(small ?? (await readPhotoToSign(base, token, photoId)));
-    }
-    const print = await printPhoto(c.env, photoId);
-    if (!print) return sendFile(photo);
-    await photo.body.body.cancel();
-    return new Response(print, {
-      headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' },
+    return sendPaperPhoto(c, base.settings.isDemo, () =>
+      readPhotoToSign(base, c.req.param('token'), c.req.param('id')),
+    );
+  });
+
+  /** The same for the owner, also when the photo isn't in their files anymore. */
+  app.get('/api/signings/:id/photos/:photoId', async (c) => {
+    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const asked = { signingId: c.req.param('id'), photoId: c.req.param('photoId') };
+    return sendPaperPhoto(c, ctx.settings.isDemo, async () => {
+      const photo = await execute(ctx, 'read_signing_photo', asked);
+      if (!(photo instanceof FileContent)) throw new Error('read_signing_photo did not return a file');
+      return photo;
     });
   });
 

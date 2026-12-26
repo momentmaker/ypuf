@@ -1078,6 +1078,8 @@ export const zh: Dictionary = {
     Deposit: '押金',
     Locks: '门锁',
     'Changed {0}': '{0}换过',
+    Keys: '钥匙',
+    'Handed over {0}': '{0}已交',
     'Moved out': '搬走日期',
     'New address': '新地址',
     'Deposit settled': '押金结清',
@@ -3384,8 +3386,11 @@ export const zh: Dictionary = {
     'This lease renews another one, so nobody is moving in.': '这份租约是续租，没有人要搬进来。',
     'Up to {0} photos fit on one paper. Delete the ones that show the same thing.':
       '一份文件最多放 {0} 张照片。请删掉拍重复的。',
-    'A photo of “{0}” can’t be opened. Delete it, or take it again.':
-      '“{0*}”有一张照片打不开。请删掉，或者重新拍一张。',
+    'A photo of “{0}” can’t be opened right now. Try again later. If that doesn’t help, take it again.':
+      '“{0*}”有一张照片现在打不开。过一会儿再试。还是不行的话，请重新拍一张。',
+    '“{0}” isn’t on this lease. Use the full name from the lease.': '这份租约上没有“{0}”。请用租约上的全名。',
+    'Together, these photos are too big for one PDF. Delete the ones that show the same thing.':
+      '这些照片加起来太大，放不进一份 PDF。请删掉拍重复的。',
     'These photos are too big for one PDF right now. Try again later.':
       '这些照片现在太大，放不进一份 PDF。过一会儿再试。',
     'Nothing can be added to this paper. Say no to it, and why.':

@@ -339,7 +339,7 @@ describe('deleting', () => {
     const { id } = await upload();
     await env.DB.prepare('DELETE FROM files WHERE id = ?').bind(id).run();
     expect(await stored(id)).toBe(true);
-    await sweepDeletedFiles(env.DB, env.FILES);
+    await sweepDeletedFiles(env.DB, env.FILES, NOW);
     expect(await stored(id)).toBe(false);
   });
 });

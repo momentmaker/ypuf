@@ -14,6 +14,16 @@ export class LettersMissing extends Error {
   }
 }
 
+/** A photo on the paper is gone, or can't be opened. */
+export class PhotoMissing extends Error {
+  readonly room: string;
+
+  constructor(room: string) {
+    super(`A photo of ${room} can't be opened`);
+    this.room = room;
+  }
+}
+
 /** US Letter, in points. */
 const PAGE = { width: 612, height: 792 };
 const MARGIN = { side: 60, top: 58, bottom: 64 };
@@ -365,6 +375,16 @@ interface PdfOptions {
   isNumbered?: boolean;
   /** Each photo on the paper by its id, as a JPEG or a PNG. */
   photos?: ReadonlyMap<string, Uint8Array>;
+  /** Before a paper goes out. Once everyone has signed, it has to be finished, whatever is gone by then. */
+  needsPhotos?: boolean;
+}
+
+function requirePhotos({ blocks }: Paper, images: Images): void {
+  for (const block of blocks) {
+    if (block.kind === 'photos' && block.photos.some(({ id }) => !images.has(id))) {
+      throw new PhotoMissing(block.room);
+    }
+  }
 }
 
 /** A clean file, without the date and address that a browser prints around a page. */
@@ -372,7 +392,7 @@ export async function paperPdf(
   paper: Paper,
   files: PaperFonts,
   signatures: readonly SignedAs[] = [],
-  { isNumbered = true, photos = new Map() }: PdfOptions = {},
+  { isNumbered = true, photos = new Map(), needsPhotos = false }: PdfOptions = {},
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
@@ -383,7 +403,9 @@ export async function paperPdf(
   pdf.setCreator('ypuf');
   pdf.setProducer('ypuf');
 
-  const pieces = piecesFor(fonts, signatures, await embedPhotos(pdf, photos))(paper);
+  const images = await embedPhotos(pdf, photos);
+  if (needsPhotos) requirePhotos(paper, images);
+  const pieces = piecesFor(fonts, signatures, images)(paper);
   const top = PAGE.height - MARGIN.top;
   let page = pdf.addPage([PAGE.width, PAGE.height]);
   let y = top;

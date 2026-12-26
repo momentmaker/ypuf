@@ -49,6 +49,9 @@ export interface Fixture {
   pdfId: string;
   /** Nobody has signed it yet. */
   signingId: string;
+  /** The walk-through, with one photo. */
+  walkId: string;
+  roomPhotoId: string;
   tenantSignerId: string;
   /** The tenants have signed this one. */
   readySigningId: string;
@@ -268,6 +271,10 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   },
   list_signings: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
   get_signing: { role: 'viewer', input: (f) => ({ signingId: f.signingId }) },
+  read_signing_photo: {
+    role: 'viewer',
+    input: (f) => ({ signingId: f.walkId, photoId: f.roomPhotoId }),
+  },
   sign_paper: {
     role: 'manager',
     input: (f) => ({
@@ -491,6 +498,10 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   await call('settle_bank_lines', { clusterId, decisions: [{ lineId: lineIds[1], as: 'ignore' }] });
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
   await call('agree_to_papers', { version: PAPER_TERMS_VERSION });
+  const forRoom = { clusterId, kind: 'photo', name: 'Garage.jpg', moment: 'in', room: 'Garage' };
+  const { uploadUrl: roomUrl } = await call('create_upload', { ...forRoom, leaseId: lease.id });
+  const roomPhoto = await sendFile(roomUrl, JPEG);
+  const walk = await call('send_walk_through', { leaseId: lease.id });
   const sendPets = () => call('send_for_signing', { clusterId, ...petAgreement(lease.id) });
   const [signing, ready] = [await sendPets(), await sendPets()];
   await env.DB.prepare("UPDATE signers SET signed_at = ? WHERE signing_id = ? AND role = 'Tenant'")
@@ -537,6 +548,8 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     pastLeaseId: pastLease.id,
     endingLeaseId: endingLease.id,
     signingId: signing.id,
+    walkId: walk.id,
+    roomPhotoId: roomPhoto.id,
     ownPaperId: ownPaper.id,
     pdfId: otherPdf.id,
     tenantSignerId: tenantSigner.id,

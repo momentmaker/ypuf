@@ -64,7 +64,7 @@ const termsOf = (paper: SignablePaper, typed: Answers): RenewalTerms | null => {
 const isRent = (typed: Answers): boolean =>
   AMOUNT_PATTERN.test(typed.rent ?? '') && toCents(typed.rent ?? '0') > 0;
 
-async function requireSigning(ctx: ClusterContext, signingId: string) {
+export async function requireSigning(ctx: ClusterContext, signingId: string) {
   const loaded = await loadSigning(ctx.db, signingId);
   if (loaded.signing.clusterId !== ctx.clusterId) throw notFound('paper');
   return loaded;

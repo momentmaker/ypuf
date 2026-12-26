@@ -220,12 +220,21 @@ export async function readUpTo(
   return bytes;
 }
 
-/** The database forgets a file first, then this removes its bytes. Safe to run again if it is interrupted. */
-export async function sweepDeletedFiles(db: D1Database, files: R2Bucket): Promise<void> {
+/** On a paper that somebody can still sign, or that everyone signed and that isn't finished yet. ?1 is the current time. */
+const IS_ON_OPEN_PAPER = `EXISTS (
+  SELECT 1 FROM signings s
+  WHERE s.paper = 'walk' AND s.status = 'out' AND instr(s.paper_json, deleted_files.id) > 0
+    AND (s.expires_at > ?1 OR NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL)))`;
+
+/**
+ * The database forgets a file first, then this removes its bytes. Safe to run again if it is interrupted. A photo that
+ * the tenants are signing for stays until that paper is over, or the signed PDF would have a hole in it.
+ */
+export async function sweepDeletedFiles(db: D1Database, files: R2Bucket, now: Date): Promise<void> {
   while (true) {
     const { results } = await db
-      .prepare('SELECT id FROM deleted_files LIMIT ?')
-      .bind(SWEEP_BATCH)
+      .prepare(`SELECT id FROM deleted_files WHERE NOT ${IS_ON_OPEN_PAPER} LIMIT ?2`)
+      .bind(now.toISOString(), SWEEP_BATCH)
       .all<{ id: string }>();
     if (results.length === 0) return;
     const ids = results.map((row) => row.id);

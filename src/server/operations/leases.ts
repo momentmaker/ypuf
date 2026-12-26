@@ -5,7 +5,7 @@ import { dayOf } from '../../shared/format.ts';
 import type { PageNeed, ReadyReminder } from '../../shared/home.ts';
 import { REMINDER_SUBJECT, rentReminder } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
-import { type MoveInFacts, moveInSteps } from '../../shared/move-in.ts';
+import { type MoveInFacts, type MoveInTicks, moveInSteps } from '../../shared/move-in.ts';
 import type {
   ConditionNote,
   FileRecord,
@@ -235,6 +235,11 @@ function isFirstRentPaid(row: LeaseRow, day: string): boolean {
   const { owed, balanceCents } = standing(row, day);
   const first = owed.find(({ kind }) => kind === 'rent');
   return first ? first.paidCents >= first.cents : -balanceCents >= row.rentCents;
+}
+
+function keysOf({ moveInJson }: LeaseRow): LeaseDetail['keys'] {
+  const { keys } = JSON.parse(moveInJson) as MoveInTicks;
+  return keys ? { on: keys.on, note: keys.note ?? null } : null;
 }
 
 const moveInOf = (row: LeaseRow, papers: SignedRow[], day: string) =>
@@ -536,6 +541,7 @@ export const leaseOperations = [
           notes: (notes?.results ?? []) as ConditionNote[],
           photos: (photos?.results ?? []) as ConditionPhoto[],
         },
+        keys: keysOf(row),
         moveIn: moveInOf(row, (papers?.results ?? []) as SignedRow[], day),
         lateFee:
           rules && openSince !== null && rentIsOpenSince
@@ -660,9 +666,10 @@ export const leaseOperations = [
             .prepare(
               `INSERT INTO leases
                  (id, cluster_id, property_id, unit_id, tenants_json, starts_on, ends_on, rent_cents, due_day,
-                  count_from, grace_days, deposit_cents, renews_id, rekeyed_on, notes, created_at, updated_at)
+                  count_from, grace_days, deposit_cents, renews_id, rekeyed_on, move_in_json, notes, created_at,
+                  updated_at)
                SELECT ?1, cluster_id, property_id, unit_id, tenants_json, ?2, ?3, COALESCE(?4, rent_cents), due_day,
-                      ?2, grace_days, deposit_cents, id, rekeyed_on, notes, ?5, ?5
+                      ?2, grace_days, deposit_cents, id, rekeyed_on, move_in_json, notes, ?5, ?5
                FROM leases l WHERE id = ?6 AND cluster_id = ?7 AND moved_out_on IS NULL
                  AND NOT EXISTS (SELECT 1 FROM leases WHERE renews_id = l.id)`,
             )

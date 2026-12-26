@@ -41,6 +41,7 @@ const ACTS: Record<string, string> = {
   send_message: t`Email it`,
   send_own_paper: t`Send it to sign`,
   send_signing_again: t`Send it again`,
+  send_walk_through: t`Send it to sign`,
   set_how_to_pay: t`Change it`,
   text_message: t`Let it text them`,
   transfer_property: t`Transfer it`,
@@ -51,6 +52,7 @@ const WARNINGS: Record<string, string> = {
   replace_sticker: t`The one you printed stops working for good. You print the new one and put it up.`,
   send_for_signing: t`You still sign last yourself, and nothing counts before that.`,
   send_own_paper: t`You still sign last yourself, and nothing counts before that.`,
+  send_walk_through: t`You still sign last yourself, and nothing counts before that.`,
   text_message: t`It gets their numbers and these exact words, and sends them from its own phone.`,
   set_how_to_pay: t`Tenants send their rent where this says. Check every letter and number first.`,
 };

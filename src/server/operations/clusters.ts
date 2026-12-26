@@ -84,7 +84,7 @@ export const clusterOperations = [
         summary: `Delete cluster ${name}${alongWith([properties?.count ?? 0, 'property', 'properties'])} and all records and files`,
         targetId: ctx.clusterId,
         logClusterId: null,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: true },
       };
     },

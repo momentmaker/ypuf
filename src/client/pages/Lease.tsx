@@ -192,7 +192,7 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
   const newRent = params.get('rent');
   const [open, setOpen] = useState<'renew' | 'leave' | 'deposit' | null>(newRent === null ? null : 'renew');
   const close = () => setOpen(null);
-  const { tenants, movedOutOn, renewedById, renewsId, depositSettledOn, deductions } = lease;
+  const { tenants, movedOutOn, renewedById, renewsId, depositSettledOn, deductions, keys, moveIn } = lease;
   const isLiving = movedOutOn === null && renewedById === null;
   const owesDeposit = movedOutOn !== null && depositSettledOn === null && toCents(lease.deposit) > 0;
   const facts: [string, ReactNode][] = [
@@ -207,6 +207,8 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
     [t`Term`, termWords(lease, today)],
     [t`Deposit`, toCents(lease.deposit) > 0 && dollars(lease.deposit)],
     [t`Locks`, lease.rekeyedOn && t`Changed ${dayName(lease.rekeyedOn, today)}`],
+    // While they move in, the list has them.
+    [t`Keys`, moveIn.length === 0 && keys && (keys.note ?? t`Handed over ${dayName(keys.on, today)}`)],
     [t`Moved out`, movedOutOn && dayName(movedOutOn, today)],
     [t`New address`, lease.forwardingAddress],
     [

@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/server/errors.ts';
+import { sweepDeletedFiles } from '../src/server/files.ts';
 import { photosFor } from '../src/server/paper-photos.ts';
 import { readPaperToSign, readPhotoToSign, signByLink } from '../src/server/signing.ts';
 import { printPhoto } from '../src/server/small-photos.ts';
@@ -8,8 +9,9 @@ import type { Block } from '../src/shared/papers/paper.ts';
 import { photosIn, walkPaper } from '../src/shared/papers/walk.ts';
 import type { LeaseDetail } from '../src/shared/records.ts';
 import { CONSENT_VERSION } from '../src/shared/signing.ts';
-import { HEIC, JPEG, photoOf } from './samples.ts';
+import { JPEG, photoOf } from './samples.ts';
 import {
+  asAgent,
   asPerson,
   contextFor,
   createUser,
@@ -132,6 +134,35 @@ describe('sending the walk-through to sign', () => {
     expect(names).toEqual(['Dana Ruiz', 'Lee Park']);
   });
 
+  it.each([
+    ['dana ruiz', 'no error'],
+    ['Dana', 'invalid_input'],
+  ])('takes a new address for “%s” on a lease with Dana Ruiz: %s', async (name, outcome) => {
+    // #given
+    const { call, walk, leaseId, linkOf } = await setUp();
+    await walk();
+    const newAddress = `new-${crypto.randomUUID().slice(0, 8)}@example.com`;
+    // #when
+    const said = await errorCode(call('send_walk_through', { leaseId, emails: { [name]: newAddress } }));
+    // #then
+    expect([said, linkOf(newAddress) !== '']).toEqual([outcome, outcome === 'no error']);
+  });
+
+  it('shows the owner the paper and the addresses before an AI’s goes out', async () => {
+    // #given
+    const { sam, call, walk, leaseId, lee } = await setUp();
+    const photoId = await walk();
+    const emails = { 'Dana Ruiz': 'dana-new@example.com' };
+    // #when
+    const { approvalId } = await asAgent(sam)('send_walk_through', { leaseId, emails });
+    const { toSign } = await call('get_approval', { approvalId });
+    // #then
+    expect([photosIn(toSign.content), toSign.emails]).toEqual([
+      [photoId],
+      { 'Dana Ruiz': 'dana-new@example.com', 'Lee Park': lee },
+    ]);
+  });
+
   it('needs something to show first', async () => {
     const { send } = await setUp();
     expect(await errorMessage(send())).toBe('Add a photo or a note of at least one room first.');
@@ -173,6 +204,23 @@ describe('looking at it with a link', () => {
     const shown = await readPhotoToSign(base, linkOf(), photoId);
     // #then
     expect(shown.file.id).toBe(photoId);
+  });
+
+  it('keeps a photo for the paper when the owner deletes it for good, until the paper is done', async () => {
+    // #given
+    const { sam, call, walk, send, base, linkOf } = await setUp();
+    const photoId = await walk();
+    const { id: signingId } = await send();
+    await call('delete_file', { fileId: photoId });
+    await call('delete_files_for_good', { clusterId: sam.clusterId, fileIds: [photoId] });
+    const isStored = async () => (await env.FILES.head(photoId)) !== null;
+    const forTenant = (await readPhotoToSign(base, linkOf(), photoId)).file.id;
+    const forOwner = (await call('read_signing_photo', { signingId, photoId })).file.id;
+    // #when
+    await call('take_back_signing', { signingId });
+    await sweepDeletedFiles(env.DB, env.FILES, NOW);
+    // #then
+    expect([forTenant, forOwner, await isStored()]).toEqual([photoId, photoId, false]);
   });
 
   it('puts what a tenant adds above the signatures, for whoever signs next', async () => {
@@ -253,14 +301,27 @@ describe('the photos for a PDF', () => {
     return id;
   };
 
-  it('have to be complete before the paper goes out', async () => {
+  it('turns into a JPEG in the demo, too, when a PDF can’t hold it as it is', async () => {
     // #given
-    const paper = kitchen(await stored(await photoOf(80, 60)), await stored(HEIC));
+    const png = await photoOf(80, 60);
+    const webp = await env.IMAGES.input(new Blob([png]).stream()).output({ format: 'image/webp' });
+    const id = await stored(new Uint8Array(await webp.response().arrayBuffer()));
     // #when
-    const attempt = photosFor(env, paper, { isDemo: false, needsAll: true });
+    const photo = (await photosFor(env, kitchen(id), { isDemo: true })).get(id);
+    // #then
+    expect([...(photo ?? []).slice(0, 2)]).toEqual([0xff, 0xd8]);
+  });
+
+  it('are too many when even the smaller ones don’t fit, and says what helps', async () => {
+    // #given
+    const big = new Uint8Array(8 * 1024 * 1024);
+    const ids = await Promise.all([0, 1].map(() => stored(JPEG)));
+    await Promise.all(ids.map((id) => env.FILES.put(`print/${id}`, big)));
+    // #when
+    const attempt = photosFor(env, kitchen(...ids), { isDemo: false });
     // #then
     expect(await errorMessage(attempt)).toBe(
-      'A photo of “Kitchen” can’t be opened. Delete it, or take it again.',
+      'Together, these photos are too big for one PDF. Delete the ones that show the same thing.',
     );
   });
 

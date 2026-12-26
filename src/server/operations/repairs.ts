@@ -494,7 +494,7 @@ export const repairOperations = [
         summary: `Delete repair ${before.title}${alongWith([before.photoCount, 'photo'])}`,
         targetId: repairId,
         before,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: true },
       };
     },

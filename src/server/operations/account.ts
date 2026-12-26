@@ -207,7 +207,7 @@ export const accountOperations = [
         ),
         summary: 'Delete account',
         targetId: userId,
-        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { deleted: true },
       };
     },
