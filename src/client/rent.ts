@@ -1,3 +1,4 @@
+import { placeWords } from '../shared/buildings.ts';
 import { dayName, listOf, readAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Lease, LeaseDetail, Tenant } from '../shared/records.ts';
@@ -7,13 +8,29 @@ import { ApiError } from './api.ts';
 
 export const namesOf = (tenants: Tenant[]): string => listOf(tenants.map(({ name }) => name));
 
-type Running = Pick<Lease, 'startsOn' | 'movedOutOn' | 'renewedOn'>;
+type Running = Pick<Lease, 'startsOn' | 'leftOn' | 'renewedOn'>;
+
+/** Whether its tenants moved out of the home. They can say so weeks before. */
+export const hasLeft = ({ leftOn }: Pick<Lease, 'leftOn'>, today: string): boolean =>
+  leftOn !== null && leftOn <= today;
 
 /** Whether somebody lives there under it. A renewal takes over on the day it starts. */
-export const isRunning = ({ startsOn, movedOutOn, renewedOn }: Running, today: string): boolean =>
-  startsOn <= today &&
-  (movedOutOn === null || movedOutOn > today) &&
-  (renewedOn === null || renewedOn > today);
+export const isRunning = (lease: Running, today: string): boolean =>
+  lease.startsOn <= today && !hasLeft(lease, today) && (lease.renewedOn === null || lease.renewedOn > today);
+
+/** For the end of a line, once somebody said that they will leave. */
+export const leavingWords = ({ leftOn }: Pick<Lease, 'leftOn'>, today: string): string =>
+  leftOn !== null && leftOn > today ? t`. Moving out ${dayName(leftOn, today)}` : '';
+
+/** Tells a renewal that hasn't started from the lease that still runs. The same people have both. */
+export const leaseLabel = (
+  { place, startsOn }: Pick<Lease, 'place' | 'startsOn'>,
+  names: string,
+  today: string,
+): string =>
+  [names, placeWords(place), startsOn > today && t`starts ${dayName(startsOn, today)}`]
+    .filter((words) => words !== false)
+    .join(t`, `);
 
 /** The lease of whoever lives in a unit now. For a whole building, only when one lease covers it. */
 export function leaseAt<T extends Running & Pick<Lease, 'unitId'>>(
@@ -38,11 +55,11 @@ export function newAddressWords({
   return newAddresses.map(({ name, address }) => `${name}: ${address}`);
 }
 
-type Standing = Pick<Lease, 'balance' | 'openSince' | 'isLate' | 'nextRentOn' | 'startsOn'>;
+type Standing = Pick<Lease, 'balance' | 'openSince' | 'isLate' | 'nextRentOn' | 'startsOn' | 'leftOn'>;
 
 /** Where the tenants stand today, in a few words. */
 export function standingWords(
-  { balance, openSince, isLate, nextRentOn, startsOn }: Standing,
+  { balance, openSince, isLate, nextRentOn, startsOn, leftOn }: Standing,
   today: string,
 ): string {
   const cents = toCents(balance);
@@ -50,7 +67,10 @@ export function standingWords(
     const since = dayName(openSince, today);
     return isLate ? t`${dollars(balance)} late since ${since}` : t`${dollars(balance)} open since ${since}`;
   }
-  if (cents === 0 && startsOn > today) return t`Starts ${dayName(startsOn, today)}`;
+  if (cents === 0 && startsOn > today) {
+    const isOff = leftOn !== null && leftOn <= startsOn;
+    return isOff ? t`Never starts` : t`Starts ${dayName(startsOn, today)}`;
+  }
   const next = nextRentOn === null ? '' : t`. Next rent ${dayName(nextRentOn, today)}`;
   return cents < 0 ? t`${dollars(fromCents(-cents))} ahead${next}` : t`Paid${next}`;
 }

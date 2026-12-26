@@ -8,7 +8,7 @@ import type { Repair } from '../shared/repairs.ts';
 import { isTurnOf, type Signing } from '../shared/signing.ts';
 import { isEnglish, known, plural, t } from '../shared/translate.ts';
 import { needsLook } from './equipment.ts';
-import { isRunning, standingWords } from './rent.ts';
+import { hasLeft, isRunning, standingWords } from './rent.ts';
 import { isExpired, signingWords } from './signing.ts';
 
 /** Who could live at a rental, and who does. */
@@ -20,10 +20,9 @@ export interface Renters {
 interface Standing {
   /** The leases that run today. */
   here: Lease[];
-  /** Ones that a renewal took over, with something still open. The same people live there. */
-  earlier: Lease[];
+  /** Whatever these people haven't paid, also on a lease before this one or on the next. */
+  owed: Lease[];
   late: Lease[];
-  isOpen: boolean;
   /** Units that nobody has. */
   empty: number;
   /** How many could be rented. */
@@ -32,16 +31,14 @@ interface Standing {
 
 function standingOf({ units, leases }: Renters, today: string): Standing {
   const here = leases.filter((lease) => isRunning(lease, today));
-  const earlier = leases.filter(
-    ({ movedOutOn, renewedOn }) => movedOutOn === null && renewedOn !== null && renewedOn <= today,
-  );
-  const all = [...here, ...earlier];
+  const isTheirs = (lease: Lease) =>
+    !hasLeft(lease, today) && (lease.startsOn <= today || lease.renewsId !== null);
+  const owed = leases.filter((lease) => isTheirs(lease) && toCents(lease.balance) > 0);
   const isTaken = (unit: string) => here.some(({ unitId }) => unitId === null || unitId === unit);
   return {
     here,
-    earlier,
-    late: all.filter(({ isLate }) => isLate),
-    isOpen: all.some(({ balance }) => toCents(balance) > 0),
+    owed,
+    late: owed.filter(({ isLate }) => isLate),
     empty: units.filter(({ id }) => !isTaken(id)).length,
     total: Math.max(1, units.length),
   };
@@ -49,9 +46,7 @@ function standingOf({ units, leases }: Renters, today: string): Standing {
 
 /** New people, and not a renewal. */
 const nextIn = (leases: Lease[], today: string): Lease | undefined =>
-  leases.find(
-    ({ movedOutOn, renewsId, startsOn }) => movedOutOn === null && renewsId === null && startsOn > today,
-  );
+  leases.find(({ leftOn, renewsId, startsOn }) => leftOn === null && renewsId === null && startsOn > today);
 
 /** Each of them once, also when they have more than one lease. */
 const peopleIn = (leases: Lease[]): Lease['tenants'] => [
@@ -68,7 +63,8 @@ const emptyWords = (empty: number): string =>
 
 /** The whole page in one sentence: who lives there, and whether the rent is in. */
 export function rentalSentence(renters: Renters, today: string): string {
-  const { here, late, isOpen, empty, total } = standingOf(renters, today);
+  const { here, owed, late, empty, total } = standingOf(renters, today);
+  const isOpen = owed.length > 0;
   if (here.length === 0) {
     const next = nextIn(renters.leases, today);
     if (!next) return t`Nobody lives here right now.`;
@@ -95,13 +91,20 @@ function moveInWords(lease: Lease, today: string): string {
   return isMany([lease]) ? t`${who} move in on ${day}` : t`${who} moves in on ${day}`;
 }
 
+/** One line for everything that somebody owes, when it's on more than one lease. */
+const together = (only: Lease, owed: Lease[]): Lease => ({
+  ...only,
+  balance: fromCents(owed.reduce((sum, { balance }) => sum + toCents(balance), 0)),
+  openSince: owed.flatMap(({ openSince }) => openSince ?? []).toSorted()[0] ?? null,
+  isLate: owed.some(({ isLate }) => isLate),
+});
+
 export function tenantsAnswer(renters: Renters, today: string): string {
-  const { here, earlier, late, empty, total } = standingOf(renters, today);
+  const { here, owed, late, empty, total } = standingOf(renters, today);
   const [only] = here;
-  const [owed] = earlier;
   const next = nextIn(renters.leases, today);
   if (!only) return next ? moveInWords(next, today) : t`No lease yet`;
-  if (total === 1) return standingWords(owed ?? only, today);
+  if (total === 1) return standingWords(owed.length === 0 ? only : together(only, owed), today);
   const rented = t`${total - empty} of ${total} units rented`;
   return late.length > 0 ? t`${rented}. ${lateWords(late)}` : rented;
 }
@@ -176,20 +179,21 @@ export function papersAnswer(files: Pick<FileRecord, 'kind'>[], signings: Signin
 
 /** Where one lease stands. */
 export function leaseSentence(lease: Lease, today: string): string {
-  const { movedOutOn, startsOn, renewsId, renewedOn, balance, openSince, isLate, nextRentOn } = lease;
+  const { movedOutOn, leftOn, startsOn, renewsId, renewedOn, balance, openSince, isLate, nextRentOn } = lease;
   const [who, isSeveral] = [everybodyIn([lease]), isMany([lease])];
   const isOpen = toCents(balance) > 0 && openSince !== null;
   const still = isSeveral
     ? t`${who} still owe ${dollars(balance)}.`
     : t`${who} still owes ${dollars(balance)}.`;
   const andOpen = (words: string) => (isOpen ? [words, still].join(isEnglish() ? ' ' : '') : words);
-  if (movedOutOn !== null && movedOutOn <= today) {
-    const out = andOpen(t`${who} moved out on ${longDay(movedOutOn, today)}.`);
-    const isSettled = lease.depositSettledOn !== null || toCents(lease.deposit) === 0;
+  if (leftOn !== null && leftOn <= today) {
+    const out = andOpen(t`${who} moved out on ${longDay(leftOn, today)}.`);
+    // A renewal took the deposit along.
+    const isSettled = movedOutOn === null || lease.depositSettledOn !== null || toCents(lease.deposit) === 0;
     return isSettled ? out : t`${out} The ${dollars(lease.deposit)} deposit isn’t settled yet.`;
   }
-  if (movedOutOn !== null) {
-    const day = longDay(movedOutOn, today);
+  if (leftOn !== null) {
+    const day = longDay(leftOn, today);
     return andOpen(isSeveral ? t`${who} move out on ${day}.` : t`${who} moves out on ${day}.`);
   }
   if (renewedOn !== null && renewedOn <= today) return andOpen(t`A new lease follows this one.`);

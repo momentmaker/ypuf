@@ -118,6 +118,21 @@ describe('leases', () => {
     });
   });
 
+  describe('leaving after a renewal, before it starts', () => {
+    it('is over for the old lease, too', async () => {
+      // #given
+      const { call, leaseId, listed } = await setUp({ endsOn: '2027-01-31', deposit: '0.00' });
+      const { id: nextId } = await call('renew_lease', { leaseId, startsOn: '2027-02-01', endsOn: null });
+      await call('record_payment', { leaseId, paidOn: '2026-12-01', amount: '7400.00' });
+      // #when
+      await call('end_lease', { leaseId: nextId, movedOutOn: '2027-01-10', forwardingAddress: null });
+      // #then
+      const [before, after] = [await listed({ today: '2027-01-09' }), await listed({ today: '2027-01-10' })];
+      expect(before.find(({ id }) => id === leaseId)?.leftOn).toBe('2027-01-10');
+      expect(after.map(({ id }) => id)).not.toContain(leaseId);
+    });
+  });
+
   describe('moving out', () => {
     it('keeps them in the list until the day they leave', async () => {
       // #given

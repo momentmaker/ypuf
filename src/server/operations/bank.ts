@@ -3,6 +3,7 @@ import type { CategoryId } from '../../shared/categories.ts';
 import { type Books, type Suggestion, suggestAll } from '../../shared/matching.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import type { BankLineList } from '../../shared/records.ts';
+import { nextRentDay } from '../../shared/rent.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
@@ -17,7 +18,7 @@ import {
   withCategories,
 } from './expenses.ts';
 import { amount, date, id, line } from './fields.ts';
-import { dayFor, type LeaseRow, SELECT_LEASE, standing, tenantNames, tenantsOf } from './leases.ts';
+import { dayFor, type LeaseRow, SELECT_LEASE, standing, tenantNames, tenantsOf, termsOf } from './leases.ts';
 import { checkParts, columnsOf, MOST_PARTS, namesIn, part } from './payments.ts';
 import { countOf, insertMany, type Row } from './sql.ts';
 
@@ -121,12 +122,18 @@ async function loadBooks(ctx: ClusterContext, day: string): Promise<Books> {
       .bind(ctx.clusterId),
   ]);
   const payments = (paidAs?.results ?? []) as { leaseId: string; description: string }[];
-  // Until a renewal starts, rent is for the lease before it.
-  const isCurrent = (row: LeaseRow) =>
-    (row.renewsId === null || row.startsOn <= day) &&
-    (row.renewedOn === null || row.renewedOn > day || standing(row, day).balanceCents > 0);
+  const rows = (leases?.results ?? []) as LeaseRow[];
+  const isOwed = (row: LeaseRow) => standing(row, day).balanceCents > 0;
+  // Rent goes to the lease before a renewal for as long as more of it comes due, and then to the renewal.
+  const hasMoreToCome = (row: LeaseRow) => row.renewedOn !== null && nextRentDay(termsOf(row), day) !== null;
+  const isCurrent = (row: LeaseRow) => {
+    if (isOwed(row)) return true;
+    if (row.renewedOn !== null) return hasMoreToCome(row);
+    const before = rows.find(({ id }) => id === row.renewsId);
+    return before === undefined || row.startsOn <= day || !(isOwed(before) || hasMoreToCome(before));
+  };
   return {
-    leases: ((leases?.results ?? []) as LeaseRow[]).filter(isCurrent).map((row) => ({
+    leases: rows.filter(isCurrent).map((row) => ({
       id: row.id,
       tenants: tenantsOf(row).map(({ name }) => name),
       rentCents: row.rentCents,

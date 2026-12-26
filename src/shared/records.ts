@@ -260,6 +260,8 @@ export interface Lease {
   renewedById: string | null;
   /** The day the renewal starts, and takes over from this one. */
   renewedOn: string | null;
+  /** The day they left the home, noted here or on a lease that renewed this one. */
+  leftOn: string | null;
   rekeyedOn: string | null;
   movedOutOn: string | null;
   forwardingAddress: string | null;

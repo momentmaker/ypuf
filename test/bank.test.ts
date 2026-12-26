@@ -41,6 +41,21 @@ describe('bank lines', () => {
     });
   });
 
+  it('takes rent for the renewal once nothing more comes due on the lease before it', async () => {
+    // #given
+    const { call, clusterId, leaseId } = await setUp();
+    const { id: nextId } = await call('renew_lease', { leaseId, startsOn: '2027-02-01', endsOn: null });
+    await call('import_bank_lines', { clusterId, lines: [RENT] });
+    const suggestedOn = async (today: string) => {
+      const { lines }: BankLineList = await call('list_bank_lines', { clusterId, status: 'open', today });
+      return (lines[0]?.suggestion as { leaseId?: string } | null)?.leaseId;
+    };
+    // #when
+    await call('record_payment', { leaseId, paidOn: '2026-12-01', amount: '3700.00' });
+    // #then
+    expect([await suggestedOn('2026-12-24'), await suggestedOn('2027-01-31')]).toEqual([leaseId, nextId]);
+  });
+
   it('records rent on the lease', async () => {
     // #given
     const { call, settle, lineIds, leaseId, list } = await setUp([RENT]);

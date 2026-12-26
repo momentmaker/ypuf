@@ -14,12 +14,17 @@ describe('where the tenants stand', () => {
     ['paid', { balance: '0.00', openSince: null, isLate: false }, 'Paid. Next rent Jan 1, 2027'],
     ['ahead', { balance: '-150.00', openSince: null, isLate: false }, '$150.00 ahead. Next rent Jan 1, 2027'],
   ])('says it when rent is %s', (_, lease, words) => {
-    expect(standingWords({ startsOn: '2026-01-01', ...lease, nextRentOn: '2027-01-01' }, TODAY)).toBe(words);
+    expect(
+      standingWords({ startsOn: '2026-01-01', leftOn: null, ...lease, nextRentOn: '2027-01-01' }, TODAY),
+    ).toBe(words);
   });
 
-  it('say when a lease starts that hasn’t yet', () => {
+  it('says when a lease starts that hasn’t yet, or that they leave before', () => {
     const lease = { balance: '0.00', openSince: null, isLate: false, nextRentOn: '2027-02-01' };
-    expect(standingWords({ ...lease, startsOn: '2027-02-01' }, TODAY)).toBe('Starts Feb 1, 2027');
+    const words = [null, '2027-01-07'].map((leftOn) =>
+      standingWords({ ...lease, startsOn: '2027-02-01', leftOn }, TODAY),
+    );
+    expect(words).toEqual(['Starts Feb 1, 2027', 'Never starts']);
   });
 });
 
@@ -118,7 +123,7 @@ describe('the lease for a unit', () => {
   const lease = (id: string, unitId: string | null, movedOutOn: string | null = null) => ({
     id,
     unitId,
-    movedOutOn,
+    leftOn: movedOutOn,
     startsOn: '2026-01-01',
     renewedOn: null as string | null,
   });

@@ -114,6 +114,7 @@ export interface LeaseRow {
   renewsId: string | null;
   renewedById: string | null;
   renewedOn: string | null;
+  leftOn: string | null;
   rekeyedOn: string | null;
   movedOutOn: string | null;
   forwardingAddress: string | null;
@@ -147,6 +148,10 @@ export const SELECT_LEASE = `
          l.due_day AS dueDay, l.count_from AS countFrom, l.grace_days AS graceDays, l.deposit_cents AS depositCents,
          l.renews_id AS renewsId, (SELECT id FROM leases WHERE renews_id = l.id) AS renewedById,
          (SELECT starts_on FROM leases WHERE renews_id = l.id) AS renewedOn,
+         (WITH RECURSIVE line (id, left_on) AS (
+            SELECT l.id, l.moved_out_on
+            UNION SELECT later.id, later.moved_out_on FROM leases later JOIN line ON later.renews_id = line.id)
+          SELECT max(left_on) FROM line) AS leftOn,
          (SELECT moved_out_on FROM leases WHERE renews_id = l.id) AS renewalLeftOn,
          l.rekeyed_on AS rekeyedOn, l.moved_out_on AS movedOutOn, l.forwarding_address AS forwardingAddress,
          l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson,
@@ -594,7 +599,7 @@ export const leaseOperations = [
       const isOver = (on: string | null) => on !== null && on <= day;
       // Until then, somebody lives there under this one.
       const isDone = (lease: Lease) =>
-        (isOver(lease.renewedOn) || isOver(lease.movedOutOn)) &&
+        (isOver(lease.renewedOn) || isOver(lease.leftOn)) &&
         toCents(lease.balance) <= 0 &&
         lease.deadlines.length === 0;
       return input.includePast ? leases : leases.filter((lease) => !isDone(lease));

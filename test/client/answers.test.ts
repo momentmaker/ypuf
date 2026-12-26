@@ -22,6 +22,7 @@ const TODAY = '2026-12-26';
 let last = 0;
 const lease = (names: string[], more: Partial<Lease> = {}): Lease =>
   ({
+    leftOn: more.movedOutOn ?? null,
     id: `l${++last}`,
     tenants: names.map((name) => ({ name, email: null, phone: null })),
     unitId: null,
@@ -117,6 +118,39 @@ describe('the sentence at the top of a rental', () => {
         ],
       },
     ],
+    // They left on the renewal, before it started.
+    [
+      'Nobody lives here right now.',
+      {
+        units: [],
+        leases: [
+          lease(['Dana Ruiz'], { ...TO_RENEW, leftOn: '2026-12-10' }),
+          lease(['Dana Ruiz'], { ...RENEWAL, startsOn: '2027-02-01', movedOutOn: '2026-12-10' }),
+        ],
+      },
+    ],
+    // What people before them still owe is none of theirs.
+    [
+      'Marcus lives here, and the rent is in.',
+      {
+        units: [],
+        leases: [
+          lease(['Marcus Bell']),
+          lease(['Dana Ruiz'], { ...TAKEN_OVER, ...LATE, leftOn: '2026-12-10' }),
+        ],
+      },
+    ],
+    // A charge on the lease that hasn't started.
+    [
+      'Dana is late with the rent.',
+      {
+        units: [],
+        leases: [
+          lease(['Dana Ruiz'], TO_RENEW),
+          lease(['Dana Ruiz'], { ...RENEWAL, startsOn: '2027-02-01', ...LATE }),
+        ],
+      },
+    ],
     // Renewed before the first lease even starts.
     [
       'Nobody lives here yet. Dana moves in on January 15.',
@@ -197,6 +231,24 @@ describe('what a closed part of the page says', () => {
     ['$745.00 late since Dec 14', { units: [], leases: [lease(['Dana Ruiz'], LATE)] }],
     ['3 of 4 units rented. Marcus and Priya are late', FOURTH],
     ['No lease yet', { units: [], leases: [] }],
+    // The old one is only there because of its locks.
+    [
+      '$745.00 late since Dec 14',
+      {
+        units: [],
+        leases: [lease(['Dana Ruiz'], { ...RENEWAL, ...LATE }), lease(['Dana Ruiz'], TAKEN_OVER)],
+      },
+    ],
+    [
+      '$765.00 late since Dec 10',
+      {
+        units: [],
+        leases: [
+          lease(['Dana Ruiz'], { ...RENEWAL, ...LATE }),
+          lease(['Dana Ruiz'], { ...TAKEN_OVER, balance: '20.00', openSince: '2026-12-10' }),
+        ],
+      },
+    ],
     [
       '$745.00 late since Dec 14',
       {

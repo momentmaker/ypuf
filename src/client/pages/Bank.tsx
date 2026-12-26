@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { placeWords } from '../../shared/buildings.ts';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, localDate } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
@@ -12,7 +11,7 @@ import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer } from '../bank.ts
 import { useAction, useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
 import { usePropertyNames } from '../properties.ts';
-import { namesOf } from '../rent.ts';
+import { leaseLabel, namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { readStatement } from '../statement.ts';
 import { SayToAi } from '../ui/CopyText.tsx';
@@ -219,9 +218,9 @@ function BankLine({ clusterId, line, today, answer, onAnswer }: BankLineProps) {
         >
           <option value="">{t`Skip for now`}</option>
           {cameIn &&
-            leases?.map(({ id, tenants, place }) => (
-              <option key={id} value={`rent ${id}`}>
-                {tx`Rent from ${namesOf(tenants)}, ${placeWords(place)}`}
+            leases?.map((lease) => (
+              <option key={lease.id} value={`rent ${lease.id}`}>
+                {t`Rent from ${leaseLabel(lease, namesOf(lease.tenants), today)}`}
               </option>
             ))}
           {!cameIn &&

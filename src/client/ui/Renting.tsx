@@ -4,7 +4,7 @@ import type { PropertyWithOwners } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
-import { namesOf, standingWords } from '../rent.ts';
+import { hasLeft, leavingWords, namesOf, standingWords } from '../rent.ts';
 import { Problem } from './Field.tsx';
 import { LitWindow } from './Icon.tsx';
 import { Section } from './Section.tsx';
@@ -21,9 +21,8 @@ export function Renting({ property, today, canWrite }: RentingProps) {
   const { data: leases, error } = useRead('list_leases', { clusterId, propertyId, today });
   if (kind === 'land') return null;
   const isTaken = (unitId: string | null) =>
-    leases?.some(
-      (lease) => lease.movedOutOn === null && (lease.unitId === null || lease.unitId === unitId),
-    ) ?? true;
+    leases?.some((lease) => !hasLeft(lease, today) && (lease.unitId === null || lease.unitId === unitId)) ??
+    true;
   const empty = (units.length === 0 ? [null] : units).filter((unit) => !isTaken(unit?.id ?? null));
   return (
     <Section title={t`Renting`}>
@@ -38,7 +37,8 @@ export function Renting({ property, today, canWrite }: RentingProps) {
               </Link>
               <span className="soft">
                 {lease.unit !== null && `${unitWords(lease.unit)}. `}
-                {lease.movedOutOn === null ? standingWords(lease, today) : t`Moved out`}
+                {hasLeft(lease, today) ? t`Moved out` : standingWords(lease, today)}
+                {leavingWords(lease, today)}
               </span>
             </span>
           </li>

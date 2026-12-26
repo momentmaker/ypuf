@@ -9,7 +9,7 @@ import { useAccount, useRole } from '../account.tsx';
 import { useAction, useRead } from '../data.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
-import { namesOf, standingWords, termWords } from '../rent.ts';
+import { hasLeft, isRunning, leavingWords, namesOf, standingWords, termWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { FrontDoors } from '../street/scenes.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
@@ -44,12 +44,12 @@ interface Vacancy {
 }
 
 /** Rentals that nobody has a lease for now. */
-function vacanciesIn(properties: Property[], leases: Lease[]): Vacancy[] {
+function vacanciesIn(properties: Property[], leases: Lease[], today: string): Vacancy[] {
   const isTaken = (propertyId: string, unitId: string | null) =>
     leases.some(
       (lease) =>
         lease.propertyId === propertyId &&
-        lease.movedOutOn === null &&
+        !hasLeft(lease, today) &&
         (lease.unitId === null || lease.unitId === unitId),
     );
   return properties.flatMap((property) => {
@@ -82,10 +82,9 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
   });
   const due = sum(leases?.map(({ thisMonth }) => thisMonth.due) ?? []);
   const paid = sum(leases?.map(({ thisMonth }) => thisMonth.paid) ?? []);
-  const vacancies = leases && properties ? vacanciesIn(properties, leases) : [];
+  const vacancies = leases && properties ? vacanciesIn(properties, leases, today) : [];
   const deadlines = leases?.flatMap((lease) => lease.deadlines.map((one) => ({ lease, ...one }))) ?? [];
-  const porches =
-    leases?.filter(({ movedOutOn, startsOn }) => movedOutOn === null && startsOn <= today) ?? [];
+  const porches = leases?.filter((lease) => isRunning(lease, today)) ?? [];
   return (
     <Page title={t`Rent`} scene={porches.length > 0 && <FrontDoors porches={porches} />}>
       <div className="toolbar">
@@ -233,7 +232,8 @@ function LeaseRow({ lease, today, canWrite, onFinish }: LeaseRowProps) {
         </Link>
         <span className="soft">
           {placeWords(lease.place)}
-          {lease.movedOutOn !== null && t`, moved out`}
+          {hasLeft(lease, today) && t`, moved out`}
+          {leavingWords(lease, today)}
         </span>
       </span>
       <span className={lease.isLate ? 'late' : 'soft'}>{standingWords(lease, today)}</span>
