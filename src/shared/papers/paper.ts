@@ -52,6 +52,8 @@ export interface Paper {
 /** Two columns, to compare them. Only in a PDF. */
 export interface Sides {
   kind: 'sides';
+  /** Such as "Kitchen", to say it again on the next page. */
+  about: string;
   sides: [Side, Side];
 }
 

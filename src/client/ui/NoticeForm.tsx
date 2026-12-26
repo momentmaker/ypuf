@@ -38,12 +38,22 @@ interface NoticeFormProps {
   what: What;
   givenOn: string;
   givenBy: string;
+  /** For the paper beside it, which counts from that day. */
+  onGivenOn?: (day: string) => void;
   onDone: () => void;
   onClose: () => void;
 }
 
 /** When and how they got it. A court asks for both. */
-export function NoticeForm({ clusterId, leaseId, what, onDone, onClose, ...start }: NoticeFormProps) {
+export function NoticeForm({
+  clusterId,
+  leaseId,
+  what,
+  onGivenOn,
+  onDone,
+  onClose,
+  ...start
+}: NoticeFormProps) {
   const before = what && 'notice' in what ? what.notice : null;
   const [kind, setKind] = useState<NoticeKind>('pay_or_vacate');
   const [title, setTitle] = useState('');
@@ -129,7 +139,10 @@ export function NoticeForm({ clusterId, leaseId, what, onDone, onClose, ...start
             type="date"
             required
             value={givenOn}
-            onChange={(event) => setGivenOn(event.target.value)}
+            onChange={(event) => {
+              setGivenOn(event.target.value);
+              onGivenOn?.(event.target.value);
+            }}
           />
         )}
       </Field>

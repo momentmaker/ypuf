@@ -79,6 +79,7 @@ describe('a paper as a PDF', () => {
     });
     const both = {
       kind: 'sides' as const,
+      about: 'Kitchen',
       sides: [side('In', ['a']), side('Out', ['b', 'c'])] as [Side, Side],
     };
     // #when
@@ -91,6 +92,40 @@ describe('a paper as a PDF', () => {
     ];
     const [a, b, c] = moves.map(([, x, y]) => ({ x: Number(x), y: Number(y) }));
     expect([a?.y === b?.y, c?.x === b?.x, (a?.x ?? 0) < (b?.x ?? 0)]).toEqual([true, true, true]);
+  });
+
+  it('says again on the next page which photos are from before', async () => {
+    // #given
+    const photo = await photoOf(30, 40);
+    const wall = async (count: number) => {
+      const ids = Array.from({ length: count }, (_, i) => String(i));
+      const side = (title: string): Side => ({
+        title,
+        text: '',
+        photos: ids.map((id) => ({ id, words: '' })),
+      });
+      const both = {
+        kind: 'sides' as const,
+        about: 'Kitchen',
+        sides: [side('In'), side('Out')] as [Side, Side],
+      };
+      const photos = new Map(ids.map((id) => [id, photo]));
+      return paperPdf({ title: 'Rooms', blocks: [both] }, fonts, [], { photos, isNumbered: false });
+    };
+    // #when
+    const words = async (count: number) => {
+      const file = await wall(count);
+      const captions = 2 * count;
+      return {
+        pages: (await PDFDocument.load(file)).getPageCount(),
+        said: (await writingsIn(file)) - captions,
+      };
+    };
+    // #then
+    expect([await words(1), await words(3)]).toEqual([
+      { pages: 1, said: 1 + 2 },
+      { pages: 2, said: 1 + 2 + 2 },
+    ]);
   });
 
   it('puts two photos beside each other, and says so when one is gone', async () => {

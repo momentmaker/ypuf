@@ -55,6 +55,12 @@ export interface Notice {
   files: Pick<FileRecord, 'id' | 'name' | 'contentType'>[];
 }
 
+/** A notice to pay is over once they paid the rent that was open then, also when more rent is open by now. */
+export const isSettled = (
+  { kind, givenOn }: Pick<Notice, 'kind' | 'givenOn'>,
+  unpaidSince: string | null,
+): boolean => kind === 'pay_or_vacate' && (unpaidSince === null || unpaidSince > givenOn);
+
 /** Property Code 24.005(a), unless the lease says something else. */
 export const FEWEST_NOTICE_DAYS = 3;
 

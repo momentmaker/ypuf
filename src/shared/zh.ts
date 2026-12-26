@@ -3616,6 +3616,17 @@ export const zh: Dictionary = {
     'There are no photos from the day they moved in.': '没有他们入住那天的照片。',
     'There are no photos from the day they left. You have to show why you kept something.':
       '没有他们搬走那天的照片。扣押金的理由要由你来证明。',
+    'The PDF wasn’t saved. Make it again.': 'PDF 没有保存，请重新生成。',
+    'ypuf keeps the paper below, word for word. It asks for {0} by {1}. If theirs says something else, change it here first.':
+      'ypuf 会一字不差地保存下面这份通知：要求在 {1}之前付清 {0}。如果他们手里那份写的不一样，请先在这里改好。',
+    'ypuf keeps the paper below, word for word. It gives them until {0}. If theirs says something else, change it here first.':
+      'ypuf 会一字不差地保存下面这份通知：期限到 {0}。如果他们手里那份写的不一样，请先在这里改好。',
+    'Nobody is on record as the owner, so the PDF says that {0} is the landlord. If that’s wrong, add the owner first.':
+      '没有登记业主，所以 PDF 上的房东写的是 {0}。如果不对，请先添加业主。',
+    'They paid after the last notice, so that one is over. This calls for a new one.':
+      '上一份通知之后他们已经付清，那份通知就作废了。这次需要一份新的通知。',
+    'ypuf doesn’t know how many days the notice gives them. Look at the paper before you file.':
+      'ypuf 不知道通知给了他们几天。起诉之前请看一下那份通知。',
   },
   fromServer: {
     'One of your papers needs this PDF. Delete the paper instead.':
@@ -4596,5 +4607,13 @@ export const zh: Dictionary = {
       '没有他们搬走那天的照片。扣押金的理由要由你来证明。',
     'Notice to pay rent or vacate': '付租或搬离通知',
     'Notice to vacate': '搬离通知',
+    'Send what the paper says, also when ypuf filled it in by itself. Missing: {0}.':
+      '请按通知上写的内容填写，包括 ypuf 自动填好的部分。缺少：{0}。',
+    'Nobody is on record as the owner, so the PDF says that {0} is the landlord. If that’s wrong, add the owner first.':
+      '没有登记业主，所以 PDF 上的房东写的是 {0}。如果不对，请先添加业主。',
+    'They paid after the last notice, so that one is over. This calls for a new one.':
+      '上一份通知之后他们已经付清，那份通知就作废了。这次需要一份新的通知。',
+    'ypuf doesn’t know how many days the notice gives them. Look at the paper before you file.':
+      'ypuf 不知道通知给了他们几天。起诉之前请看一下那份通知。',
   },
 };

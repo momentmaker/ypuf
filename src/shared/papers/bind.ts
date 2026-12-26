@@ -123,6 +123,17 @@ function stamp(page: PDFPage, [left, right]: [string, string], isOurs: boolean, 
   const tall = isTurned ? width : height;
   const share = (FOOT.height * scale * PAGE_PARTS) / tall;
   const spot = spotOn(page, { page: 0, x: 0, y: PAGE_PARTS - share, w: PAGE_PARTS, h: share });
+  if (!isOurs) {
+    // Whatever was cut off there would show again.
+    const [one, other] = [spot.at(0, 0), spot.at(spot.width, spot.height)];
+    page.drawRectangle({
+      x: Math.min(one.x, other.x),
+      y: Math.min(one.y, other.y),
+      width: Math.abs(one.x - other.x),
+      height: Math.abs(one.y - other.y),
+      color: rgb(1, 1, 1),
+    });
+  }
   const size = FOOT.size * scale;
   const down = spot.height - FOOT.up * scale;
   const write = (words: string, x: number) =>

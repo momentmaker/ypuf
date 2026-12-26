@@ -110,7 +110,8 @@ export const coverPaper = (
 ): Paper =>
   writeIn(null, () => {
     const [first] = proof.leases;
-    const last = proof.leases.at(-1);
+    // A renewal can be signed before it starts.
+    const last = proof.leases.findLast(({ startsOn }) => startsOn <= proof.today) ?? first;
     const said = caseFacts(proof, about);
     return {
       title: 'Records of a tenancy',
@@ -246,6 +247,7 @@ export const roomsPaper = ({ rooms }: Proof): PdfPaper => ({
     heading(room),
     {
       kind: 'sides' as const,
+      about: room,
       sides: [sideOf('When they moved in', before), sideOf('When they moved out', after)],
     },
   ]),

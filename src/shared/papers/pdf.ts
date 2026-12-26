@@ -323,15 +323,18 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
         }),
     }));
 
-  const beside = ({ sides }: Sides): Piece[] => {
+  const beside = ({ about, sides }: Sides): Piece[] => {
     const rows = Math.max(...sides.map(({ photos }) => photos.length));
-    return [
-      ...inTwo(
-        sides.map(({ title }) => title),
+    const titles = (before: string) =>
+      inTwo(
+        sides.map(({ title }) => `${before}${title}`),
         strong,
         8,
         true,
-      ),
+      );
+    const [again] = titles(`${about}: `);
+    return [
+      ...titles(''),
       ...(sides.some(({ text }) => text !== '')
         ? inTwo(
             sides.map(({ text }) => text),
@@ -340,7 +343,13 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
             rows > 0,
           )
         : []),
-      ...Array.from({ length: rows }, (_, i) => photoRow(sides.map(({ photos }) => photos[i] ?? null))),
+      ...Array.from(
+        { length: rows },
+        (_, i): Piece => ({
+          ...photoRow(sides.map(({ photos }) => photos[i] ?? null)),
+          ...(again && { head: again }),
+        }),
+      ),
     ];
   };
 

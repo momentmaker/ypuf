@@ -1,6 +1,6 @@
 import { longDate } from './dates.ts';
 import { fromCents, toCents } from './money.ts';
-import { canFileFrom, type Notice, noticeProblems } from './notices.ts';
+import { canFileFrom, isSettled, type Notice, noticeProblems } from './notices.ts';
 import type { PaperPhoto } from './papers/paper.ts';
 import type { Deduction, FileRecord, Message, Tenant } from './records.ts';
 import { lateBefore, type RentHistory } from './rent-history.ts';
@@ -43,13 +43,17 @@ export interface ProofRepair {
 
 /** Everything in the records about one tenancy, from the first lease to the last renewal. */
 export interface Proof {
+  /** The newest one. */
   leaseId: string;
   clusterId: string;
+  propertyId: string;
   state: string;
   /** Such as "Fourth Street, Unit B". */
   place: string;
   address: string;
   landlords: string[];
+  /** When nobody is on record as the owner, the landlord is whoever is signed in. */
+  hasOwners: boolean;
   tenants: Tenant[];
   /** Oldest first. */
   leases: { startsOn: string; endsOn: string | null; rent: string }[];
@@ -82,11 +86,15 @@ export const noticeFor = (
   { notices, history }: Pick<Proof, 'notices' | 'history'>,
   about: ProofCase,
 ): Notice | undefined =>
-  notices.find(({ givenOn }) => about !== 'rent' || givenOn >= (history.unpaidSince ?? ''));
+  notices.find(
+    (notice) =>
+      !isSettled(notice, history.unpaidSince) &&
+      (about !== 'rent' || notice.givenOn >= (history.unpaidSince ?? '')),
+  );
 
 /** Something to look at before going to court. `part` is where it's fixed. */
 export interface ProofGap {
-  part: ProofPart;
+  part: ProofPart | 'owners';
   text: string;
 }
 
@@ -94,24 +102,39 @@ export interface ProofGap {
 export const isInTexas = ({ state }: Pick<Proof, 'state'>): boolean => state === 'TX';
 
 export function proofGaps(proof: Proof, about: ProofCase): ProofGap[] {
-  const { files, notices, history, rooms, deposit, movedOutOn, today } = proof;
+  const { files, notices, history, rooms, deposit, movedOutOn, today, hasOwners } = proof;
   const inTexas = isInTexas(proof);
   const notice = noticeFor(proof, about);
-  const gaps: [boolean, ProofPart, string][] = [
+  const gaps: [boolean, ProofGap['part'], string][] = [
+    [
+      !hasOwners,
+      'owners',
+      t`Nobody is on record as the owner, so the PDF says that ${proof.landlords.join(t`, `)} is the landlord. If that’s wrong, add the owner first.`,
+    ],
     [files.length === 0, 'lease', t`There’s no lease here. Add the signed one to the lease page.`],
   ];
   if (about !== 'deposit') {
     gaps.push(
       [notices.length === 0, 'notices', t`No notice is noted. The court asks when and how they got it.`],
       [
-        notices.length > 0 && notice === undefined,
+        about === 'rent' && notices.length > 0 && notice === undefined && history.unpaidSince !== null,
         'notices',
         t`They got the last notice before the rent that’s open now was due. That calls for a new one.`,
+      ],
+      [
+        about === 'leaving' && notices.length > 0 && notice === undefined,
+        'notices',
+        t`They paid after the last notice, so that one is over. This calls for a new one.`,
       ],
     );
     if (notice) {
       const from = canFileFrom(notice);
       gaps.push(
+        [
+          notice.leaveBy === null,
+          'notices',
+          t`ypuf doesn’t know how many days the notice gives them. Look at the paper before you file.`,
+        ],
         [
           inTexas && today < from,
           'notices',
@@ -130,7 +153,11 @@ export function proofGaps(proof: Proof, about: ProofCase): ProofGap[] {
           'notices',
           t`They were never late before, as far as these books know. Then the law wants a notice to pay rent or vacate, and this one doesn’t let them pay.`,
         ],
-        ...noticeProblems(notice).map((text): [boolean, ProofPart, string] => [inTexas, 'notices', text]),
+        ...noticeProblems(notice).map((text): [boolean, ProofGap['part'], string] => [
+          inTexas,
+          'notices',
+          text,
+        ]),
       );
     }
   }

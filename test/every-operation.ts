@@ -404,7 +404,13 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   get_proof: { role: 'viewer', input: (f) => ({ leaseId: f.leaseId }) },
   record_notice: {
     role: 'manager',
-    input: (f) => ({ leaseId: f.leaseId, kind: 'vacate', givenOn: '2026-12-20', how: 'hand', answers: {} }),
+    input: (f) => ({
+      leaseId: f.leaseId,
+      kind: 'vacate',
+      givenOn: '2026-12-20',
+      how: 'hand',
+      answers: { days: '3' },
+    }),
   },
   update_notice: { role: 'manager', input: (f) => ({ noticeId: f.noticeId, details: 'To Dana' }) },
   delete_notice: { role: 'manager', input: (f) => ({ noticeId: f.noticeId }) },

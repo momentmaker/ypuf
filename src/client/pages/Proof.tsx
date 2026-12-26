@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { dayName, listOf, localDate } from '../../shared/format.ts';
@@ -12,11 +12,13 @@ import {
   PROOF_PARTS,
   type Proof,
   type ProofCase,
+  type ProofGap,
   type ProofPart,
   proofGaps,
   USUAL_PARTS,
 } from '../../shared/proof.ts';
 import { plural, t } from '../../shared/translate.ts';
+import { ApiError } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import type { MadeProof } from '../proof.ts';
 import { namesOf } from '../rent.ts';
@@ -41,6 +43,7 @@ export function ProofPage() {
   const [params] = useSearchParams();
   const asked = params.get('about');
   const about = isCase(asked) ? asked : 'rent';
+  const [isMaking, setMaking] = useState(false);
   const { data, error, reload } = useRead('get_proof', { leaseId, today: localDate(new Date()) });
   if (error && !data) return <Failed error={error} onRetry={reload} />;
   const back = { to: `/leases/${leaseId}`, label: t`The lease` };
@@ -60,7 +63,16 @@ export function ProofPage() {
       <p className="proof-lead">{t`One PDF for the judge, with only what your records say. What is it about?`}</p>
       <nav className="proof-cases" aria-label={t`What it is about`}>
         {PROOF_CASES.map((one) => (
-          <Link key={one} to={`?about=${one}`} replace aria-current={one === about || undefined}>
+          <Link
+            key={one}
+            to={`?about=${one}`}
+            replace
+            aria-current={one === about || undefined}
+            aria-disabled={isMaking || undefined}
+            onClick={(event) => {
+              if (isMaking) event.preventDefault();
+            }}
+          >
             {CASES[one]}
           </Link>
         ))}
@@ -68,7 +80,7 @@ export function ProofPage() {
       <div className="columns">
         <div>
           <Gaps proof={proof} about={about} />
-          <Folder key={about} proof={proof} about={about} />
+          <Folder key={about} proof={proof} about={about} onMaking={setMaking} />
         </div>
         <div>
           <ForTheForm proof={proof} about={about} />
@@ -85,8 +97,9 @@ interface PartProps {
 }
 
 /** Where on the website each part is filled in. */
-const placeOfPart = (part: ProofPart, leaseId: string): string =>
+const placeOfPart = (part: ProofGap['part'], { leaseId, propertyId }: Proof): string =>
   ({
+    owners: `/properties/${propertyId}/edit`,
     lease: `/leases/${leaseId}#papers`,
     rent: `/leases/${leaseId}`,
     notices: `/leases/${leaseId}#notices`,
@@ -107,7 +120,7 @@ function Gaps({ proof, about }: PartProps) {
           {gaps.map(({ part, text }) => (
             <li key={text} className="row">
               <span className="grow">{text}</span>
-              <Link to={placeOfPart(part, proof.leaseId)}>{t`Look`}</Link>
+              <Link to={placeOfPart(part, proof)}>{t`Look`}</Link>
             </li>
           ))}
         </ul>
@@ -154,21 +167,35 @@ function inPart(part: Exclude<ProofPart, 'lease'>, proof: Proof): string | null 
 const usualFiles = ({ files }: Proof, about: ProofCase): string[] =>
   files.filter(({ signed }) => about === 'deposit' || signed !== 'walk').map(({ id }) => id);
 
-function Folder({ proof, about }: PartProps) {
+function Folder({ proof, about, onMaking }: PartProps & { onMaking: (isMaking: boolean) => void }) {
   const [parts, setParts] = useState<ReadonlySet<ProofPart>>(() => new Set(USUAL_PARTS[about]));
   const [fileIds, setFileIds] = useState<ReadonlySet<string>>(() => new Set(usualFiles(proof, about)));
   const [step, setStep] = useState(0);
   const [made, setMade] = useState<Omit<MadeProof, 'bytes'> | null>(null);
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
   const exhibits = exhibitsFor(proof, parts, fileIds);
   const save = useAction(
     async () => {
       setMade(null);
-      await savePdf(pdfNameFor('Records of a tenancy', proof.address), async (fonts) => {
-        const { makeProof } = await import('../proof.ts');
-        const { bytes, ...result } = await makeProof(proof, about, exhibits, fonts, setStep);
-        setMade(result);
-        return bytes;
-      });
+      onMaking(true);
+      try {
+        await savePdf(pdfNameFor('Records of a tenancy', proof.address), async (fonts) => {
+          const { makeProof } = await import('../proof.ts');
+          const { bytes, ...result } = await makeProof(proof, about, exhibits, fonts, setStep);
+          // Without this page, nobody would hear what isn't in it.
+          if (!isOpen.current) throw new ApiError('unavailable', t`The PDF wasn’t saved. Make it again.`);
+          setMade(result);
+          return bytes;
+        });
+      } finally {
+        onMaking(false);
+      }
     },
     async () => {},
   );

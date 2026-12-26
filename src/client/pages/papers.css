@@ -98,3 +98,7 @@
   gap: 8px 18px;
   margin-bottom: 14px;
 }
+
+.desk-kept {
+  max-width: 62ch;
+}

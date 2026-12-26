@@ -60,10 +60,12 @@ const MESSAGE = {
 const proof = (fields: Partial<Proof> = {}): Proof => ({
   leaseId: 'l1',
   clusterId: 'c1',
+  propertyId: 'p1',
   state: 'TX',
   place: 'Oakline',
   address: '2210 Oakline Ave, Austin, TX 78704',
   landlords: ['Sam Fox'],
+  hasOwners: true,
   tenants: [
     { name: 'Dana Ruiz', email: null, phone: null },
     { name: 'Lee Park', email: null, phone: null },
@@ -146,6 +148,16 @@ describe('the first page', () => {
         'Returned: $1,550.00',
         'Settled on: December 20, 2026, 20 days after they moved out',
       ]),
+    );
+  });
+
+  it('has the rent and the last day of now, and not of a renewal that starts later', () => {
+    const leases = [
+      { startsOn: '2026-01-01', endsOn: '2026-12-31', rent: '1850.00' },
+      { startsOn: '2027-01-01', endsOn: '2027-12-31', rent: '1950.00' },
+    ];
+    expect(cover('leaving', { leases })).toEqual(
+      expect.arrayContaining(['It ends on: December 31, 2026', 'Rent a month: $1,850.00']),
     );
   });
 

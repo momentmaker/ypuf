@@ -11,11 +11,12 @@ import {
 import { answersFor, writePaper } from '../../shared/papers/index.ts';
 import type { Answers, Paper } from '../../shared/papers/paper.ts';
 import { lastDayOfNotice } from '../../shared/papers/texas-days.ts';
+import { isInTexas } from '../../shared/proof.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange } from '../operation.ts';
 import { date, id, line } from './fields.ts';
-import { dayFor, findLease, leaseClusterOf, tenantNames, tenantsOf } from './leases.ts';
+import { findLease, leaseClusterOf, tenantNames, tenantsOf } from './leases.ts';
 import { type NoticeRow, presentNotice, SELECT_NOTICE } from './notice-rows.ts';
 import { answers, factsAbout, requireAgreement } from './papers.ts';
 import { assignments, clusterOf, insertValues, withoutUndefined } from './sql.ts';
@@ -83,27 +84,51 @@ async function requireFiles(ctx: ClusterContext, leaseId: string, fileIds: strin
   }
 }
 
+/** What nobody may guess afterwards, because a judge compares it with the paper itself. */
+const HAS_TO_SAY: Record<WrittenNotice, string[]> = { pay_or_vacate: ['owed', 'days'], vacate: ['days'] };
+
 /** The paper as they got it, with the answers that the owner filled in. */
 async function written(
   ctx: ClusterContext,
-  leaseId: string,
-  kind: WrittenNotice,
-  typed: Answers,
+  {
+    leaseId,
+    kind,
+    typed,
+    givenOn,
+  }: { leaseId: string; kind: WrittenNotice; typed: Answers; givenOn: string },
 ): Promise<{ paper: Paper; leaveBy: string | null }> {
   await requireAgreement(ctx);
-  const facts = await factsAbout(ctx, kind, { leaseId }, dayFor(ctx, undefined));
+  const missing = HAS_TO_SAY[kind].filter((question) => typed[question] === undefined);
+  if (missing.length > 0) {
+    throw new AppError(
+      'invalid_input',
+      `Send what the paper says, also when ypuf filled it in by itself. Missing: ${missing.join(', ')}.`,
+    );
+  }
+  const facts = await factsAbout(ctx, kind, { leaseId }, givenOn);
   const { receivedOn, days } = answersFor(kind, facts, typed);
   return {
     paper: writePaper(kind, facts, typed),
-    leaveBy: receivedOn && days ? lastDayOfNotice(receivedOn, Number(days)) : null,
+    // They may have left the day open, to write it on the paper by hand.
+    leaveBy: days ? lastDayOfNotice(receivedOn || givenOn, Number(days)) : null,
   };
+}
+
+/** Photos that are in the trash, or somewhere else for now. They stay on the notice for when they come back. */
+async function hiddenFiles(ctx: ClusterContext, { id: noticeId, files }: Notice): Promise<string[]> {
+  const all = await ctx.db
+    .prepare('SELECT files_json FROM notices WHERE id = ? AND cluster_id = ?')
+    .bind(noticeId, ctx.clusterId)
+    .first<string>('files_json');
+  const shown = files.map((file) => file.id);
+  return (JSON.parse(all ?? '[]') as string[]).filter((fileId) => !shown.includes(fileId));
 }
 
 export const noticeOperations = [
   clusterChange({
     name: 'record_notice',
     description:
-      'Note that the tenants got a notice to leave. A court asks when and how. This gives them nothing: call it once the owner says they have it. A letter about anything else isn’t a notice. For a notice that write_paper filled in, send the same answers, so that ypuf keeps every word.',
+      'Note that the tenants got a notice to leave. A court asks when and how. This gives them nothing: call it once the owner says they have it. A letter about anything else isn’t a notice. For a notice that write_paper filled in, send the answers that are on their paper, so that ypuf keeps every word.',
     input: z.strictObject({
       leaseId: id,
       kind: z.enum(NOTICE_KINDS),
@@ -121,7 +146,10 @@ export const noticeOperations = [
       if (typed && !isWrittenNotice(kind)) {
         throw new AppError('invalid_input', 'ypuf didn’t write this one. Leave out the answers.');
       }
-      const own = typed && isWrittenNotice(kind) ? await written(ctx, leaseId, kind, typed) : null;
+      const own =
+        typed && isWrittenNotice(kind)
+          ? await written(ctx, { leaseId, kind, typed, givenOn: given.givenOn })
+          : null;
       const noticeId = crypto.randomUUID();
       const now = ctx.now.toISOString();
       const last = own ? own.leaveBy : until;
@@ -154,7 +182,9 @@ export const noticeOperations = [
         result: {
           id: noticeId,
           leaveBy: last,
-          problems: noticeProblems({ leaveBy: last, givenOn: given.givenOn, how: given.how }),
+          problems: isInTexas(lease)
+            ? noticeProblems({ leaveBy: last, givenOn: given.givenOn, how: given.how })
+            : [],
         },
       };
     },
@@ -182,7 +212,7 @@ export const noticeOperations = [
         how: fields.how,
         details: fields.details,
         given_by: fields.givenBy,
-        files_json: fileIds && JSON.stringify(fileIds),
+        files_json: fileIds && JSON.stringify([...fileIds, ...(await hiddenFiles(ctx, before))]),
       });
       if (Object.keys(changed).length === 0) throw new AppError('invalid_input', 'Say what to change.');
       const { set, values } = assignments({ ...changed, updated_at: ctx.now.toISOString() });

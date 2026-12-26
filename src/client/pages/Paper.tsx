@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { longDate } from '../../shared/dates.ts';
 import { localDate } from '../../shared/format.ts';
+import { dollars } from '../../shared/money.ts';
 import { isWrittenNotice, type WrittenNotice } from '../../shared/notices.ts';
 import { questionsBehind } from '../../shared/papers/blanks.ts';
 import {
@@ -13,6 +15,7 @@ import {
 } from '../../shared/papers/index.ts';
 import {
   type Answers,
+  BLANK,
   PAPER_IDS,
   type Paper,
   type PaperFacts,
@@ -20,6 +23,7 @@ import {
   type Question,
   type Tip,
 } from '../../shared/papers/paper.ts';
+import { lastDayOfNotice } from '../../shared/papers/texas-days.ts';
 import { isSignable, openPlaces, signersOf } from '../../shared/signing.ts';
 import { say, t } from '../../shared/translate.ts';
 import { useAccount, useRole } from '../account.tsx';
@@ -124,13 +128,16 @@ function Desk({ id, about, clusterId, facts, start }: DeskProps) {
   const { user } = useAccount();
   const { canWrite } = useRole(clusterId);
   const key = `${user.id} ${id} ${about}`;
-  const [typed, setTyped] = useState<Answers>(() => ({ ...start, ...answersBefore(key) }));
+  const [written, setTyped] = useState<Answers>(() => ({ ...start, ...answersBefore(key) }));
+  const [gotOn, setGotOn] = useState<string | null>(null);
+  // While the owner notes when they got it, the paper counts from that day, unless they typed another one.
+  const typed: Answers = gotOn === null ? written : { receivedOn: gotOn, ...written };
   const sheet = useRef<HTMLElement>(null);
   const form = useRef<HTMLDivElement>(null);
   const paper = writePaper(id, facts, typed);
   const questions = questionsFor(id, facts, typed);
   const type = (questionId: string, answer: string) => {
-    const next = { ...typed, [questionId]: answer };
+    const next = { ...written, [questionId]: answer };
     setTyped(next);
     keepAnswers(key, next);
   };
@@ -206,6 +213,8 @@ function Desk({ id, about, clusterId, facts, start }: DeskProps) {
             clusterId={clusterId}
             leaseId={params.get('lease') ?? ''}
             answers={answersFor(id, facts, typed)}
+            gotOn={gotOn}
+            onGotOn={setGotOn}
           />
         )}
         <div role="status" className="no-print">
@@ -227,17 +236,32 @@ interface TheyGotItProps {
   clusterId: string;
   leaseId: string;
   answers: Answers;
+  /** Null while nobody notes it. */
+  gotOn: string | null;
+  onGotOn: (day: string | null) => void;
+}
+
+/** What a judge compares with the paper itself. */
+function keptWords(kind: WrittenNotice, { owed, days, receivedOn }: Answers, gotOn: string): string {
+  const until =
+    days && (receivedOn || gotOn) ? longDate(lastDayOfNotice(receivedOn || gotOn, Number(days))) : BLANK;
+  return kind === 'pay_or_vacate'
+    ? t`ypuf keeps the paper below, word for word. It asks for ${owed ? dollars(owed) : BLANK} by ${until}. If theirs says something else, change it here first.`
+    : t`ypuf keeps the paper below, word for word. It gives them until ${until}. If theirs says something else, change it here first.`;
 }
 
 /** Once the paper has changed hands, ypuf keeps it word for word with how they got it. */
-function TheyGotIt({ kind, clusterId, leaseId, answers }: TheyGotItProps) {
-  const [isOpen, setOpen] = useState(false);
+function TheyGotIt({ kind, clusterId, leaseId, answers, gotOn, onGotOn }: TheyGotItProps) {
   const { user } = useAccount();
   const navigate = useNavigate();
-  if (!isOpen) {
+  if (gotOn === null) {
     return (
       <div className="no-print desk-given">
-        <button type="button" className="button quiet" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className="button quiet"
+          onClick={() => onGotOn(answers.receivedOn || localDate(new Date()))}
+        >
           {t`They got it`}
         </button>
         <p className="hint">{t`Once they have it, note the day and how. A court asks for both.`}</p>
@@ -246,14 +270,16 @@ function TheyGotIt({ kind, clusterId, leaseId, answers }: TheyGotItProps) {
   }
   return (
     <div className="no-print">
+      <p className="desk-kept">{keptWords(kind, answers, gotOn)}</p>
       <NoticeForm
         clusterId={clusterId}
         leaseId={leaseId}
         what={{ kind, answers }}
-        givenOn={answers.receivedOn || localDate(new Date())}
+        givenOn={gotOn}
+        onGivenOn={onGotOn}
         givenBy={user.name}
         onDone={() => navigate(`/leases/${leaseId}#notices`)}
-        onClose={() => setOpen(false)}
+        onClose={() => onGotOn(null)}
       />
     </div>
   );

@@ -74,6 +74,14 @@ describe('one PDF out of many', () => {
     },
   );
 
+  it('covers what was cut off where the number goes', async () => {
+    const whites = async (crop: [number, number, number, number]) => {
+      const { bytes } = await bind([{ title: 'The lease', files: [await theirs({ crop, pages: 1 })] }]);
+      return (await drawnIn(bytes)).match(/^1 1 1 rg$/gm)?.length ?? 0;
+    };
+    expect(await whites([0, 100, 612, 692])).toBe(1);
+  });
+
   it('leaves its own pages as they are', async () => {
     const { pdf } = await bind([{ title: 'Rent', files: [await ours()] }]);
     expect(pdf.getPage(1).getSize()).toEqual({ width: 612, height: 792 });

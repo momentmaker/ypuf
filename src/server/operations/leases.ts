@@ -6,7 +6,7 @@ import type { PageNeed, ReadyReminder } from '../../shared/home.ts';
 import { REMINDER_SUBJECT, rentReminder } from '../../shared/letters.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import { type MoveInFacts, type MoveInTicks, moveInSteps } from '../../shared/move-in.ts';
-import type { NoticeKind } from '../../shared/notices.ts';
+import { isSettled, type NoticeKind } from '../../shared/notices.ts';
 import type {
   ConditionNote,
   FileRecord,
@@ -122,7 +122,7 @@ export interface LeaseRow {
   moveInJson: string;
   yearBuilt: number | null;
   notes: string | null;
-  /** The last one that says when their time is over. */
+  /** The last one that says when their time is over. None once the owner renewed the lease after it. */
   noticeJson: string | null;
   createdAt: string;
   updatedAt: string;
@@ -139,8 +139,10 @@ export const SELECT_LEASE = `
          l.rekeyed_on AS rekeyedOn, l.moved_out_on AS movedOutOn, l.forwarding_address AS forwardingAddress,
          l.deposit_settled_on AS depositSettledOn, l.deductions_json AS deductionsJson,
          l.move_in_json AS moveInJson, p.year_built AS yearBuilt, l.notes,
-         (SELECT json_object('kind', kind, 'leaveBy', leave_by) FROM notices
-          WHERE lease_id = l.id AND leave_by IS NOT NULL ORDER BY given_on DESC, rowid DESC LIMIT 1) AS noticeJson,
+         (SELECT json_object('kind', n.kind, 'givenOn', n.given_on, 'leaveBy', n.leave_by) FROM notices n
+          WHERE n.lease_id = l.id AND n.leave_by IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM leases WHERE renews_id = l.id AND created_at >= n.created_at)
+          ORDER BY n.given_on DESC, n.rowid DESC LIMIT 1) AS noticeJson,
          l.created_at AS createdAt, l.updated_at AS updatedAt,
          (SELECT json_group_array(json_object('kind', kind, 'on', happened_on, 'cents', amount_cents))
           FROM rent_entries WHERE lease_id = l.id) AS entriesJson
@@ -217,14 +219,12 @@ export function termsOf(row: LeaseRow): RentTerms {
 export const standing = (row: LeaseRow, day: string): Standing =>
   standingOf(termsOf(row), JSON.parse(row.entriesJson) as LedgerEntry[], day);
 
-/** Once the rent is paid, a notice to pay it is over. */
 function noticeOf(row: LeaseRow, day: string): { leaveBy: string } | null {
   if (row.noticeJson === null) return null;
-  const { kind, leaveBy } = JSON.parse(row.noticeJson) as { kind: NoticeKind; leaveBy: string };
+  const notice = JSON.parse(row.noticeJson) as { kind: NoticeKind; givenOn: string; leaveBy: string };
   const entries = (JSON.parse(row.entriesJson) as LedgerEntry[]).map((entry) => ({ ...entry, note: null }));
-  const isPaid =
-    kind === 'pay_or_vacate' && rentHistory([{ terms: termsOf(row), entries }], day).unpaidCents === 0;
-  return isPaid ? null : { leaveBy };
+  const { unpaidSince } = rentHistory([{ terms: termsOf(row), entries }], day);
+  return isSettled(notice, unpaidSince) ? null : notice;
 }
 
 function deadlinesFor(row: LeaseRow, day: string): Deadline[] {

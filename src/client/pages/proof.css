@@ -29,6 +29,11 @@
   font-weight: 600;
 }
 
+.proof-cases [aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .proof-pick {
   display: flex;
   gap: 14px;

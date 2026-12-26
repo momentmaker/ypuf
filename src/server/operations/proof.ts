@@ -38,12 +38,16 @@ import { factsAbout } from './papers.ts';
 
 const MOST_RENEWALS = 50;
 
-/** The lease and the ones before it, oldest first. A judge wants to see the whole time that they lived there. */
+/** Every lease with these tenants, oldest first. A judge wants to see the whole time that they lived there. */
 async function tenancyOf(ctx: ClusterContext, leaseId: string): Promise<LeaseRow[]> {
   const { results } = await ctx.db
     .prepare(
-      `WITH RECURSIVE tenancy (id, step) AS (
+      `WITH RECURSIVE later (id, step) AS (
          SELECT ?1, 0
+         UNION ALL
+         SELECT l.id, step + 1 FROM later JOIN leases l ON l.renews_id = later.id WHERE step < ${MOST_RENEWALS}),
+       tenancy (id, step) AS (
+         SELECT id, 0 FROM (SELECT id FROM later ORDER BY step DESC LIMIT 1)
          UNION ALL
          SELECT l.renews_id, step + 1 FROM tenancy JOIN leases l ON l.id = tenancy.id
          WHERE l.renews_id IS NOT NULL AND step < ${MOST_RENEWALS})
@@ -90,11 +94,12 @@ function roomsOf(notes: ConditionNote[], photos: PhotoRow[]): ProofRoom[] {
 }
 
 export async function gatherProof(ctx: ClusterContext, leaseId: string, today: string): Promise<Proof> {
-  const lease = await findLease(ctx, leaseId);
+  const asked = await findLease(ctx, leaseId);
   const tenancy = await tenancyOf(ctx, leaseId);
+  const lease = tenancy.at(-1) ?? asked;
   const ids = JSON.stringify(tenancy.map((one) => one.id));
   const first = tenancy[0] ?? lease;
-  const { landlords, address } = await factsAbout(ctx, null, { leaseId }, today);
+  const { landlords, owners, address } = await factsAbout(ctx, null, { leaseId }, today);
   const inTenancy = 'lease_id IN (SELECT value FROM json_each(?1))';
   const [entries, notices, messages, notes, photos, files, repairs] = await ctx.db.batch([
     ctx.db
@@ -140,12 +145,14 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
   ]);
   const booked = (entries?.results ?? []) as EntryRow[];
   return {
-    leaseId,
+    leaseId: lease.id,
     clusterId: ctx.clusterId,
+    propertyId: lease.propertyId,
     state: lease.state,
     place: placeOf(lease),
     address,
     landlords,
+    hasOwners: owners.length > 0,
     tenants: tenantsOf(lease),
     leases: tenancy.map(({ startsOn, endsOn, rentCents }) => ({
       startsOn,
