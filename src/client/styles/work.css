@@ -1790,6 +1790,11 @@ form + .section,
     padding: 8px 0;
   }
 
+  /* One from another year has the year in it, and that goes below the day. */
+  .statement .date {
+    white-space: normal;
+  }
+
   .sheet.statement td.number {
     grid-column: 3;
     grid-row: 1;
