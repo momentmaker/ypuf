@@ -1,7 +1,10 @@
+import type { AboutApplicant, AboutGroup, Application } from '../../shared/applying.ts';
 import { monthsAfter } from '../../shared/dates.ts';
 import { type FactId, type Goes, PAGE_PARTS, type Place } from '../../shared/own-papers.ts';
 import { PAPER_TERMS_VERSION } from '../../shared/papers/index.ts';
 import type { ExpenseList } from '../../shared/records.ts';
+import { CONSENT_VERSION } from '../../shared/signing.ts';
+import { newToken } from '../sticker.ts';
 import { buyHomes, type Homes, type Leases, moveTenantsIn, TOM_LEFT_DAYS_AGO } from './homes.ts';
 import { PAINT } from './paint-receipt.ts';
 import { GRACE } from './signature.ts';
@@ -19,13 +22,14 @@ export async function tellStory(stage: Stage): Promise<void> {
   await fixThings(stage, homes);
   await fillHouseBook(stage, homes);
   await sortTheBank(stage, homes, leases);
+  await stage.landlord(9)('agree_to_papers', { version: PAPER_TERMS_VERSION });
   await Promise.all([
     answerOnce(stage),
     keepReceipts(stage),
     billsComeIn(stage, homes),
     taxBillsComeIn(stage, homes),
     walkThrough(stage, leases),
-    advertise(stage, homes),
+    advertise(stage, homes).then((listingId) => peopleApply(stage, listingId)),
     bringInOldRecords(stage),
     askForRent(stage, leases),
     sendPetPaper(stage, leases),
@@ -124,7 +128,6 @@ async function answerOnce({ clusterId, landlord }: Stage): Promise<void> {
 
 /** Grace signed for the dog yesterday. Now it's the visitor's turn. */
 async function sendPetPaper({ clusterId, landlord, signByLink }: Stage, { grace }: Leases): Promise<void> {
-  await landlord(2)('agree_to_papers', { version: PAPER_TERMS_VERSION });
   const { links } = await landlord(2)<{ links: { link: string }[] }>('send_for_signing', {
     clusterId,
     paper: 'pets',
@@ -352,20 +355,25 @@ const PHOTOS = [
   ['bath.jpg', 'Bath'],
 ] as const;
 
-async function advertise({ day, landlord, addPicture }: Stage, { properties, units }: Homes): Promise<void> {
+/** Resolves to the ad for the empty unit. */
+async function advertise(
+  { day, landlord, addPicture }: Stage,
+  { properties, units }: Homes,
+): Promise<string> {
   const photoIds: string[] = [];
   for (const [picture, name] of PHOTOS) {
     photoIds.push(await addPicture(picture, 'photo', name, { propertyId: properties.fourth }, 9));
   }
-  await landlord(9)('create_listing', {
+  const { id: listingId } = await landlord(9)('create_listing', {
     propertyId: properties.fourth,
     unitId: units.c,
     headline: 'Bright two bedroom near downtown Round Rock',
     description:
-      'Upstairs two bedroom, one bath, with a new range and blinds. The living room gets the morning sun. Perfect for a young couple.',
+      'Upstairs two bedroom, one bath, with a new range and blinds. The living room gets the morning sun. Perfect for a young family.',
     rent: '1525.00',
     deposit: '1525.00',
     availableOn: day(9),
+    isGuess: true,
     leaseMonths: 12,
     parking: 'One covered spot, one open',
     laundry: 'Hookups in the unit',
@@ -386,6 +394,95 @@ async function advertise({ day, landlord, addPicture }: Stage, { properties, uni
     postedOn: day(-230),
   });
   await landlord(216)('update_listing_post', { postId: post.id, takenDownOn: day(-216) });
+  return listingId;
+}
+
+/** One is first in line, a couple comes second, and somebody still waits for her brother. */
+async function peopleApply(stage: Stage, listingId: string): Promise<void> {
+  const { clusterId, day, landlord, applyFromSign, finishPart } = stage;
+  await landlord(8)('save_usual_answers', {
+    clusterId,
+    paper: 'application',
+    answers: {
+      fee: '0',
+      income: 'Income before taxes of at least 3 times the rent, for everyone applying together.',
+      rentalHistory: 'No eviction and no unpaid rent owed to an earlier landlord in the last 5 years.',
+      credit: 'No unpaid debt to a landlord or a utility. A low score alone isn’t a no.',
+      criminal:
+        'Convictions are looked at one by one: what it was, how long ago, and what has happened since. An arrest without a conviction doesn’t count.',
+    },
+  });
+  const { url } = await landlord(8)<{ url: string }>('take_applications', { listingId, isOn: true });
+  const person = (name: string, email: string, phone: string, about: Partial<AboutApplicant>) => ({
+    name,
+    email,
+    phone,
+    about: { leaving: null, before: null, more: null, rentNow: null, landlord: null, ...about },
+    signature: name,
+    consentVersion: CONSENT_VERSION,
+  });
+  const apply = (me: ReturnType<typeof person>, others: string[], group: AboutGroup, daysAgo: number) =>
+    applyFromSign(url, listingId, { token: newToken(), me, others, group }, daysAgo);
+  await apply(
+    person('Mia Torres', 'mia@example.com', '(512) 555-0143', {
+      address: '1406 Mays Crossing, Apt 212, Round Rock, TX 78664',
+      livedThere: 'over_2',
+      rentNow: '1380.00',
+      landlord: 'Mays Crossing office, (512) 555-0190',
+      leaving: 'Closer to work, and fewer stairs',
+      income: '5400.00',
+      incomeFrom: 'Dental hygienist at Round Rock Smiles since 2021',
+    }),
+    [],
+    { moveInOn: day(12), people: 1, pets: 'One cat, 9 pounds' },
+    2,
+  );
+  const jonah = await apply(
+    person('Jonah Adler', 'jonah@example.com', '(512) 555-0172', {
+      address: '77 Llano Ct, Pflugerville, TX 78660',
+      livedThere: 'under_2',
+      rentNow: '1490.00',
+      landlord: 'Bev Turner, (512) 555-0106',
+      leaving: 'The house is being sold',
+      before: { address: '3 Hill St, Waco, TX 76701', landlord: 'My parents' },
+      income: '3650.00',
+      incomeFrom: 'Line cook at Copper Kettle, and weekends at the farmers’ market',
+    }),
+    ['Ruth Adler'],
+    { moveInOn: null, people: 3, pets: null },
+    1.5,
+  );
+  await finishPart(
+    jonah.others[0]?.link ?? '',
+    person('Ruth Adler', 'ruth@example.com', '(512) 555-0138', {
+      address: '77 Llano Ct, Pflugerville, TX 78660',
+      livedThere: 'under_2',
+      rentNow: '1490.00',
+      landlord: 'Bev Turner, (512) 555-0106',
+      before: { address: '3 Hill St, Waco, TX 76701', landlord: null },
+      income: '2900.00',
+      incomeFrom: 'Teacher’s aide at Llano Elementary',
+      more: 'We paid two weeks late once, in March, when Jonah was between jobs. Bev knows about it.',
+    }),
+    1,
+  );
+  await apply(
+    person('Sofia Marin', 'sofia@example.com', '(512) 555-0121', {
+      address: '2015 Greenlawn Blvd, Apt 9, Round Rock, TX 78664',
+      livedThere: 'over_2',
+      rentNow: '1210.00',
+      landlord: 'Greenlawn Flats, (512) 555-0155',
+      income: '3100.00',
+      incomeFrom: 'Vet tech at Brushy Creek Animal Clinic',
+    }),
+    ['Luis Marin'],
+    { moveInOn: day(30), people: 2, pets: null },
+    0.3,
+  );
+  const [first] = await landlord()<Application[]>('list_applications', { clusterId, listingId });
+  for (const what of ['id', 'income'] as const) {
+    await landlord(1)('check_applicant', { applicantId: first?.applicants[0]?.id, what, on: day(-1) });
+  }
 }
 
 /** What the AI found in last year's shoebox. Nothing counts until the visitor says so. */

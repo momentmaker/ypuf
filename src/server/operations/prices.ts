@@ -73,7 +73,7 @@ async function rangeFor(ctx: AccountContext, job: string, area: string): Promise
 export const priceOperations = [
   accountRead({
     name: 'look_up_price',
-    description: `What landlords nearby paid for a kind of repair in the last two years, from what they chose to share without their names. Give a quote to hear whether it is low, fair, or high. The range is null until at least ${FEWEST_LANDLORDS} landlords in the area shared one: then say that there isn't enough to go on yet, and don't guess.`,
+    description: `What landlords nearby paid for a kind of repair. It covers the last two years, from what they chose to share without their names. Give a quote to hear whether it is low, fair, or high. The range is null until at least ${FEWEST_LANDLORDS} landlords in the area shared one: then say that there isn't enough to go on yet, and don't guess.`,
     input: z.strictObject({
       job: z.enum(JOB_IDS),
       zip: z.string().regex(/^\d{5}(-\d{4})?$/, 'Use a ZIP code such as 78664'),
@@ -89,7 +89,7 @@ export const priceOperations = [
   accountChange({
     name: 'set_price_sharing',
     description:
-      'Start or stop letting other landlords compare with what finished repairs cost at the properties in this account.',
+      'Start or stop sharing what repairs cost. Other landlords can then compare with what finished ones cost at the properties in this account.',
     input: z.strictObject({ isSharing: z.boolean() }),
     access: 'person',
     async change(ctx, { isSharing }) {

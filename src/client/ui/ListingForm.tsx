@@ -12,7 +12,7 @@ interface ListingFormProps {
 }
 
 export function ListingForm({ typed, onType, units }: ListingFormProps) {
-  const typeInto = (field: Exclude<keyof TypedListing, 'unitId'>) => ({
+  const typeInto = (field: Exclude<keyof TypedListing, 'unitId' | 'isGuess'>) => ({
     value: typed[field],
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       onType({ ...typed, [field]: event.target.value }),
@@ -66,6 +66,14 @@ export function ListingForm({ typed, onType, units }: ListingFormProps) {
           <Field label={t`Available on`}>
             {(ids) => <input {...ids} {...typeInto('availableOn')} type="date" />}
           </Field>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={typed.isGuess}
+              onChange={(event) => onType({ ...typed, isGuess: event.target.checked })}
+            />
+            {t`Only a guess, so say “around”`}
+          </label>
         </div>
         <div id="listing-leaseMonths">
           <Field label={t`Lease, in months`} hint={t`1 is month to month.`}>

@@ -1,0 +1,68 @@
+.for-rent {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 40px 72px;
+}
+
+.for-rent-price {
+  font-size: 1.625rem;
+  font-weight: 600;
+}
+
+.for-rent-ad h2 {
+  margin-top: 2px;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.for-rent-words {
+  max-width: 66ch;
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.for-rent-photos {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.for-rent-photos li {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+
+/* The edge of the next one says that there are more. */
+.for-rent-photos li:not(:only-child) {
+  flex-basis: 88%;
+}
+
+.for-rent-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 10px;
+  background: var(--panel);
+  object-fit: cover;
+}
+
+.for-rent-apply {
+  margin-bottom: 28px;
+}
+
+@media (max-width: 900px) {
+  .for-rent {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .for-rent-apply .button {
+    width: 100%;
+    justify-content: center;
+  }
+}

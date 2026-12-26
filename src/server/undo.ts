@@ -16,6 +16,7 @@ const KEYS: Partial<Record<NotedTable, string[]>> = {
   tax_settings: ['property_id'],
   usual_answers: ['cluster_id', 'paper'],
   listing_photos: ['listing_id', 'file_id'],
+  yard_signs: ['property_id'],
   house_rules: ['cluster_id'],
   house_rule_vendors: ['cluster_id', 'vendor_id'],
 };
@@ -103,6 +104,8 @@ export const UNIQUE: Partial<Record<NotedTable, string[][]>> = {
   protests: [['property_id', 'tax_year']],
   drafts: [['cluster_id', 'kind', 'source']],
   signers: [['token_hash']],
+  yard_signs: [['code']],
+  applicants: [['token_hash']],
 };
 
 /** The names of expenses are the same however they are capitalized. */

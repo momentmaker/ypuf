@@ -1,6 +1,8 @@
+import type { MyApplication } from '../../shared/applying.ts';
 import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
 import type { ReceiptRead } from '../../shared/receipt-reading.ts';
 import { CONSENT_VERSION } from '../../shared/signing.ts';
+import { applyFor, finishPart } from '../applying.ts';
 import { execute } from '../execute.ts';
 import { receiveUpload } from '../files.ts';
 import { UNLIMITED } from '../settings.ts';
@@ -39,9 +41,17 @@ export interface Stage {
   haveAsked: (leaseId: string, answer: unknown, daysAgo: number) => Promise<void>;
   /** Signs the way a tenant does: with the link from the email. */
   signByLink: (link: string, signature: Input, daysAgo: number) => Promise<void>;
+  /** Applies the way a stranger does: by scanning the sign in the yard. */
+  applyFromSign: (signUrl: string, listingId: string, form: Input, daysAgo: number) => Promise<MyApplication>;
+  /** The part of somebody who applies together with them. */
+  finishPart: (link: string, part: Input, daysAgo: number) => Promise<void>;
   /** Reports a repair the way a tenant does: by scanning the sticker. */
   reportFromSticker: (token: string, report: Input, pictures: string[], daysAgo: number) => Promise<void>;
 }
+
+const ON_A_PHONE = { ip: '203.0.113.24', browser: 'Safari on an iPhone' };
+
+const lastPart = (url: string): string => url.split('/').at(-1) ?? '';
 
 export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
   const today = base.now.toISOString().slice(0, 10);
@@ -60,7 +70,7 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
       ) as Promise<never>;
   const landlord = act(null);
   const send = async (uploadUrl: string, picture: string, daysAgo: number) => {
-    const token = uploadUrl.split('/').at(-1) ?? '';
+    const token = lastPart(uploadUrl);
     const { id } = await receiveUpload(baseAt(daysAgo), token, await base.readPicture(picture));
     return id;
   };
@@ -88,9 +98,13 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
       await execute(ctx, 'look_up_rents', { leaseId });
     },
     async signByLink(link, signature, daysAgo) {
-      const token = link.split('/').at(-1) ?? '';
-      const origin = { ip: '203.0.113.24', browser: 'Safari on an iPhone' };
-      await signByLink(baseAt(daysAgo), token, { ...signature, consentVersion: CONSENT_VERSION }, origin);
+      const form = { ...signature, consentVersion: CONSENT_VERSION };
+      await signByLink(baseAt(daysAgo), lastPart(link), form, ON_A_PHONE);
+    },
+    applyFromSign: (signUrl, listingId, form, daysAgo) =>
+      applyFor(baseAt(daysAgo), lastPart(signUrl), listingId, form, ON_A_PHONE),
+    async finishPart(link, part, daysAgo) {
+      await finishPart(baseAt(daysAgo), lastPart(link), part, ON_A_PHONE);
     },
     async reportFromSticker(token, report, pictures, daysAgo) {
       const body = new Response(JSON.stringify({ ...report, photos: pictures.length })).body;

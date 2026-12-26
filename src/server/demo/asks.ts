@@ -1,3 +1,4 @@
+import { APPLICANT_CHECKS, type Application, applicantNames, timesTheRent } from '../../shared/applying.ts';
 import { CATEGORIES } from '../../shared/categories.ts';
 import { daysAfter, monthsAfter } from '../../shared/dates.ts';
 import type { DemoAnswer, DemoAskId, DemoStep } from '../../shared/demo.ts';
@@ -247,7 +248,7 @@ const BETTER_AD =
 const listing: Script = async (use, { clusterId }) => {
   const listings = await use<ListingDetail[]>('Read the draft', 'list_listings', { clusterId });
   const draft = listings.find(({ status }) => status === 'draft');
-  if (!draft?.description?.includes('young couple')) return done(ALREADY, '/listings', 'See your listings');
+  if (!draft?.description?.includes('young family')) return done(ALREADY, '/listings', 'See your listings');
   await use('Checked the wording against fair housing rules', 'check_wording', { text: draft.description });
   await use('Rewrote one sentence, and added what renters ask about', 'update_listing', {
     listingId: draft.id,
@@ -257,9 +258,37 @@ const listing: Script = async (use, { clusterId }) => {
   });
   await use('Put the words and photos in order for Zillow', 'get_posting_package', { listingId: draft.id });
   return done(
-    'It’s ready. I took out “perfect for a young couple”: an ad can’t say who should live there. If you say so, I can fill in the form on Zillow with you, and you press the last button.',
+    'It’s ready. I took out “perfect for a young family”: an ad is about the place, not about who should live there. If you say so, I can fill in the form on Zillow with you, and you press the last button.',
     `/listings/${draft.id}`,
     'See how it reads',
+  );
+};
+
+const applied: Script = async (use, { clusterId }) => {
+  const all = await use<Application[]>('Looked at who applied, first in line first', 'list_applications', {
+    clusterId,
+  });
+  const here = all.filter(({ place, status }) => place.includes('Unit C') && status === 'waiting');
+  const [first, ...others] = here.filter(({ finishedAt }) => finishedAt !== null);
+  if (!first?.income || !first.answerBy) return done(ALREADY, '/listings', 'See your listings');
+  await use('Read the first application', 'get_application', { applicationId: first.id });
+  const names = applicantNames(first.applicants);
+  const left = first.applicants.flatMap(({ checks }) => APPLICANT_CHECKS.filter((what) => !checks[what]));
+  const open = here.filter(({ finishedAt }) => finishedAt === null);
+  return done(
+    inLines(
+      `${names} is first in line. An answer is due by ${spokenDay(first.answerBy)}: after 7 days, Texas law takes it as a no.`,
+      `• Income: ${wholeDollars(first.income)} a month, ${timesTheRent(first.income, first.terms.rent)} times the rent. You ask for 3.`,
+      left.includes('landlord') && '• Left to do: talk to the landlord they have now.',
+      left.includes('report') &&
+        '• Left to do: read a screening report. The service asks them for their Social Security number itself, so you never see it.',
+      others.length > 0 &&
+        `Next in line: ${listOf(others.map(({ applicants }) => applicantNames(applicants)))}.`,
+      open.length > 0 && `Not done yet: ${listOf(open.map(({ applicants }) => applicantNames(applicants)))}.`,
+      'Whoever comes first and meets what you wrote down gets the home. That’s for you to say, not for me. Once you do, I write the email, and you approve it.',
+    ),
+    `/applications/${first.id}`,
+    'Read it',
   );
 };
 
@@ -398,6 +427,7 @@ const SCRIPTS: Record<DemoAskId, Script> = {
   receipt,
   deposit,
   move_in: moveIn,
+  applied,
   listing,
   quote,
   renewal,

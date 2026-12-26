@@ -1,4 +1,12 @@
 import type { AiChange } from '../shared/ai-changes.ts';
+import type {
+  AboutApplicant,
+  AboutGroup,
+  Application,
+  ApplicationDetail,
+  MyApplication,
+  ScannedSign,
+} from '../shared/applying.ts';
 import type { BillComparison } from '../shared/bill-changes.ts';
 import type { DemoAnswer, DemoAskId, Site } from '../shared/demo.ts';
 import type { Earnings } from '../shared/earnings.ts';
@@ -123,6 +131,8 @@ export interface Reads {
   get_listing: ListingDetail;
   get_posting_package: PostingPackage;
   list_playbooks: PlaybookListing[];
+  list_applications: Application[];
+  get_application: ApplicationDetail;
   get_inbox: Inbox;
   get_receipt_reading: { reading: ReceiptReading | null };
 }
@@ -288,6 +298,39 @@ export const sticker = {
     );
     return sent.filter(({ status }) => status === 'rejected').length;
   },
+};
+
+/** What one adult sends. */
+export interface MyPart {
+  name: string;
+  email: string;
+  phone: string;
+  about: AboutApplicant;
+  signature: string;
+  consentVersion: string;
+}
+
+const signAt = (code: string) => `/api/home/${encodeURIComponent(code)}`;
+
+/** For whoever scans the sign in the yard. They don't sign in. */
+export const yardSign = {
+  read: (code: string) => send<ScannedSign>(signAt(code), {}),
+  photo: (code: string, photoId: string) => `${signAt(code)}/photos/${photoId}`,
+  /** `token` is their link afterwards. It comes from here, so that sending twice makes one application. */
+  apply: (
+    code: string,
+    listingId: string,
+    application: { token: string; me: MyPart; group: AboutGroup; others: string[] },
+  ) => postJson<MyApplication>(`${signAt(code)}/${encodeURIComponent(listingId)}`, application),
+};
+
+const applied = (token: string) => `/api/application/${encodeURIComponent(token)}`;
+
+/** For whoever applied, or applies together with somebody. */
+export const myApplication = {
+  read: (token: string) => send<MyApplication>(applied(token), {}),
+  finish: (token: string, part: MyPart) => postJson<MyApplication>(applied(token), part),
+  takeBack: (token: string) => send<MyApplication>(applied(token), { method: 'DELETE' }),
 };
 
 export interface Signature {

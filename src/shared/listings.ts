@@ -51,10 +51,13 @@ export function listingWording(listing: Pick<Listing, WrittenField>): ListingWor
 const quoted = (words: string[]) =>
   new Intl.ListFormat('en-US').format([...new Set(words)].map((one) => `“${one}”`));
 
+const wordsToChange = (listing: Listing): ListingWording[] =>
+  listingWording(listing).filter(({ level }) => level === 'change');
+
 export function listingGaps(listing: Listing): ListingGap[] {
   if (listing.status === 'closed') return stillUp(listing);
   const { place, photos } = listing;
-  const against = listingWording(listing).filter(({ level }) => level === 'change');
+  const against = wordsToChange(listing);
   const wrongType = photos.filter(({ contentType }) => !ZILLOW_PHOTO_TYPES.includes(contentType));
   const tooBig = photos.filter(({ sizeBytes }) => sizeBytes >= ZILLOW_PHOTO_BYTES);
   const written = [listing.headline, listing.description].join(' ');
@@ -113,6 +116,17 @@ export function listingGaps(listing: Listing): ListingGap[] {
   return [...those(needed, true), ...those(better, false)];
 }
 
+/** What the sign can't do without. Photos and a description can come later, because somebody may still live there. */
+export function gapsForSign(listing: Listing): string[] {
+  const { rent, availableOn } = listing;
+  const against = wordsToChange(listing);
+  return [
+    ...(rent === null ? [t`Set the rent.`] : []),
+    ...(availableOn === null ? [t`Say when it’s available.`] : []),
+    ...(against.length > 0 ? [t`Change ${quoted(against.map(({ words }) => words))}.`] : []),
+  ];
+}
+
 function stillUp({ posts }: Listing): ListingGap[] {
   return posts
     .filter(({ takenDownOn }) => takenDownOn === null)
@@ -129,15 +143,37 @@ function leaseWords(months: number): string {
   return months === 1 ? 'Month to month' : `${months} months`;
 }
 
+/** Cleaning and repairs take the time they take, so a guess never looks like a promise. */
+function readyWords(day: string, isGuess: boolean, today: string): string {
+  if (isGuess) return day <= today ? 'Soon' : `Around ${dayWords(day)}`;
+  return day <= today ? 'Now' : dayWords(day);
+}
+
+type Described = Pick<
+  Listing,
+  | 'place'
+  | 'rent'
+  | 'deposit'
+  | 'availableOn'
+  | 'isGuess'
+  | 'leaseMonths'
+  | 'pets'
+  | 'parking'
+  | 'laundry'
+  | 'utilitiesIncluded'
+  | 'otherFacts'
+  | 'contact'
+>;
+
 /** What a renter wants to know, in the order they ask. Leaves out what nobody filled in. */
-export function listingFacts(listing: Listing, today: string): { label: string; value: string }[] {
+export function listingFacts(listing: Described, today: string): { label: string; value: string }[] {
   const { place } = listing;
   const some = <Value>(value: Value | null, words: (value: Value) => string) =>
     value === null ? null : words(value);
   const facts: [string, string | null][] = [
     ['Rent', some(listing.rent, (rent) => `${wholeDollars(rent)} a month`)],
     ['Deposit', some(listing.deposit, wholeDollars)],
-    ['Available', some(listing.availableOn, (day) => (day <= today ? 'Now' : dayWords(day)))],
+    ['Available', some(listing.availableOn, (day) => readyWords(day, listing.isGuess, today))],
     ['Lease', some(listing.leaseMonths, leaseWords)],
     ['Kind of home', place.type],
     ['Bedrooms', some(place.bedrooms, (count) => (count === 0 ? 'Studio' : String(count)))],

@@ -11,6 +11,7 @@ const IN_ORDER: DemoAskId[] = [
   'year',
   'receipt',
   'deposit',
+  'applied',
   'move_in',
   'quote',
   'renewal',
@@ -31,7 +32,8 @@ const ABOUT: Record<string, DemoAskId[]> = {
   files: ['receipt'],
   taxes: ['county'],
   'tax-time': ['taxes', 'receipt'],
-  listings: ['listing'],
+  listings: ['applied', 'listing'],
+  applications: ['applied', 'move_in'],
 };
 
 /** What to ask next. What fits the page the visitor is on comes first. */

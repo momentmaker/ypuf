@@ -40,6 +40,9 @@ export const CLUSTER_TABLES = [
   'listings',
   'listing_photos',
   'listing_posts',
+  'yard_signs',
+  'applications',
+  'applicants',
   'house_rules',
   'house_rule_vendors',
   'approvals',
@@ -118,6 +121,7 @@ One folder per cluster:
   House book.csv                              what is in each rental, how old it is, and its warranty
   Stickers.csv                                what the sticker in each rental says
   Listings.csv                                what you wrote to rent a place out, and where it was posted
+  Applications.csv                            who applied for a place, and what you answered
   Leases.csv, Rent.csv                        who lives where, and what they paid
   Schedule E summary.csv                      each year's expenses by property and tax form line
   Activity.csv                                who changed what, and when
@@ -131,10 +135,14 @@ Schedule E line numbers come from the 2026 form. This is a summary for your tax 
 
 type Source = Pick<AccountContext, 'db' | 'now' | 'vault'>;
 
-/** Proves later that a sticker's code was this person's, so that the stickers they printed work again after a restore. */
-async function sealed(sticker: Row, { vault }: Source, email: string): Promise<Row> {
-  return { ...sticker, seal: await vault.seal(String(sticker.token), email) };
-}
+/** Proves later that a printed code was this person's, so that their stickers and signs work again after a restore. */
+const sealed = (
+  rows: Row[] = [],
+  column: 'token' | 'code',
+  { vault }: Source,
+  email: string,
+): Promise<Row[]> =>
+  Promise.all(rows.map(async (row) => ({ ...row, seal: await vault.seal(String(row[column]), email) })));
 
 async function loadCluster(
   ctx: Source,
@@ -154,12 +162,12 @@ async function loadCluster(
     ),
   ]);
   const rows = Object.fromEntries(CLUSTER_TABLES.map((table, i) => [table, tables[i]?.results ?? []]));
-  const stickers = await Promise.all((rows.stickers ?? []).map((sticker) => sealed(sticker, ctx, email)));
   return {
     ...cluster,
     memberships: memberships?.results ?? [],
     ...rows,
-    stickers,
+    stickers: await sealed(rows.stickers, 'token', ctx, email),
+    yard_signs: await sealed(rows.yard_signs, 'code', ctx, email),
     coming: coming?.results ?? [],
   } as ClusterData;
 }
@@ -278,6 +286,7 @@ class ClusterExport {
       { name: `${this.folder}/Vendors.csv`, input: this.#vendorsCsv() },
       { name: `${this.folder}/Stickers.csv`, input: this.#stickersCsv() },
       { name: `${this.folder}/Listings.csv`, input: this.#listingsCsv() },
+      { name: `${this.folder}/Applications.csv`, input: this.#applicationsCsv() },
       { name: `${this.folder}/Leases.csv`, input: this.#leasesCsv() },
       { name: `${this.folder}/Rent.csv`, input: this.#rentCsv() },
       { name: `${this.folder}/Schedule E summary.csv`, input: this.#scheduleECsv() },
@@ -531,6 +540,51 @@ class ClusterExport {
         sticker.parking,
         sticker.how_to_pay,
       ]),
+    );
+  }
+
+  #applicationsCsv(): string {
+    const { listings, applications, applicants } = this.#data;
+    const answers: Record<string, string> = {
+      waiting: 'Not answered',
+      yes: 'Yes',
+      no: 'No',
+      taken_back: 'Taken back',
+    };
+    return toCsv(
+      [
+        'Property',
+        'Unit',
+        'Applied together',
+        'Name',
+        'Email',
+        'Phone',
+        'Signed on',
+        'All of them done',
+        'Answer',
+        'Answered on',
+        'Why',
+      ],
+      applications.flatMap((application) => {
+        const listing = listings.find(({ id }) => id === application.listing_id);
+        const people = applicants
+          .filter((one) => one.application_id === application.id)
+          .toSorted((a, b) => Number(a.position) - Number(b.position));
+        const answer = application.answer_json === null ? null : JSON.parse(String(application.answer_json));
+        return people.map((one) => [
+          this.#propertyName(listing?.property_id),
+          this.#unitName(listing?.unit_id),
+          people.map(({ name }) => name).join('; '),
+          one.name,
+          one.email,
+          one.phone,
+          one.signed_at,
+          application.finished_at,
+          answers[String(application.status)],
+          application.answered_at,
+          answer?.because,
+        ]);
+      }),
     );
   }
 

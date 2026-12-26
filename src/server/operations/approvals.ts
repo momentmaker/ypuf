@@ -5,6 +5,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { type ClusterOperation, clusterRead, type Operation } from '../operation.ts';
 import { requireRole, runOperation } from '../run.ts';
+import { answerInputOf, lettersFor, propertyOfApplication } from './applications.ts';
 import { billIfAny } from './bills.ts';
 import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
@@ -43,6 +44,7 @@ interface Named {
   leaseId?: string;
   entryId?: string;
   messageId?: string;
+  applicationId?: string;
 }
 
 /** Records that are already gone come back as null. */
@@ -62,6 +64,7 @@ async function recordsIn(ctx: ClusterContext, named: Named) {
     repair?.propertyId ??
     (named.stickerId ? await stickerPlace(ctx, named.stickerId) : null) ??
     listed ??
+    (named.applicationId ? await propertyOfApplication(ctx, named.applicationId) : null) ??
     (await propertyOfLease(ctx, { ...named, leaseId: named.leaseId ?? message?.leaseId }));
   return { clusterId: ctx.clusterId, propertyId, expense, bill, file, message, repair };
 }
@@ -112,10 +115,10 @@ async function writeAgain(
   return { content: writePaper(paper, facts, answers), emails, own: null };
 }
 
-/** The paper as it would go out now. Null when what it's about is gone. */
-async function paperIn(ctx: ClusterContext, operation: string, input: unknown): Promise<PaperToSend | null> {
+/** Null when what it's about is gone. */
+async function ifPossible<Written>(write: Promise<Written>): Promise<Written | null> {
   try {
-    return await writeAgain(ctx, operation, input);
+    return await write;
   } catch (thrown) {
     if (thrown instanceof AppError) return null;
     throw thrown;
@@ -141,18 +144,21 @@ export const getApproval = clusterRead({
         .first<string>('input_json'),
     ]);
     if (!approval || input === null) throw notFound('request');
-    const records = await recordsIn(ctx, JSON.parse(input));
+    const asked: unknown = JSON.parse(input);
+    const records = await recordsIn(ctx, asked as Named);
     const { message } = records;
     const isUsualMessage =
       ['send_message', 'text_message'].includes(approval.operation) &&
       message !== null &&
       (await isUsual(ctx, message));
     const isText = approval.operation === 'text_message' && message !== null;
+    const isWaiting = approval.status === 'pending';
+    const answersThem = isWaiting && approval.operation === 'answer_application';
     return {
       ...approval,
       ...records,
-      toSign:
-        approval.status === 'pending' ? await paperIn(ctx, approval.operation, JSON.parse(input)) : null,
+      toSign: isWaiting ? await ifPossible(writeAgain(ctx, approval.operation, asked)) : null,
+      letters: (answersThem && (await ifPossible(lettersFor(ctx, answerInputOf(asked))))) || [],
       couldBeRule: approval.operation === 'book_repair' || isUsualMessage,
       noPhone: isText ? withoutPhone(tenantsOf(await findLease(ctx, message.leaseId))) : [],
     };

@@ -146,7 +146,7 @@ export const aiChangeOperations = [
   clusterRead({
     name: 'list_ai_changes',
     description:
-      'What AI agents did in a cluster, newest first, and which of it the owner can still take back on the ypuf website.',
+      'What AI agents did in a cluster, newest first. It says which of it the owner can still take back on the ypuf website.',
     input: z.strictObject({
       clusterId: id,
       limit: z.number().int().min(1).max(MOST_AT_ONCE).default(100),

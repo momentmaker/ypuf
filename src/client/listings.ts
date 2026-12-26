@@ -20,6 +20,7 @@ export interface TypedListing extends Record<(typeof TEXT_FIELDS)[number], strin
   rent: string;
   deposit: string;
   availableOn: string;
+  isGuess: boolean;
   leaseMonths: string;
 }
 
@@ -31,6 +32,7 @@ export function typedListing(listing: Listing): TypedListing {
     rent: listing.rent ?? '',
     deposit: listing.deposit ?? '',
     availableOn: listing.availableOn ?? '',
+    isGuess: listing.isGuess,
     leaseMonths: listing.leaseMonths === null ? '' : String(listing.leaseMonths),
   };
 }
@@ -43,6 +45,7 @@ function readListing(typed: TypedListing) {
     rent: readAmount(typed.rent),
     deposit: readAmount(typed.deposit),
     availableOn: typed.availableOn || null,
+    isGuess: typed.isGuess && typed.availableOn !== '',
     leaseMonths: Number(typed.leaseMonths) || null,
   };
 }
@@ -94,8 +97,9 @@ export function movePhoto(photos: ListingPhoto[], id: string, by: -1 | 1): strin
   return ids;
 }
 
-export function statusWords({ status, posts, gaps }: ListingDetail): string {
-  const up = posts.filter(({ takenDownOn }) => takenDownOn === null).map(({ site }) => site);
+export function statusWords({ status, posts, gaps, isOpen }: ListingDetail): string {
+  const sites = posts.filter(({ takenDownOn }) => takenDownOn === null).map(({ site }) => site);
+  const up = isOpen ? [...sites, t`your yard sign`] : sites;
   if (status === 'closed') return up.length > 0 ? t`Closed, but still up on ${listOf(up)}` : t`Closed`;
   if (up.length > 0) return t`Up on ${listOf(up)}`;
   const needed = gaps.filter(({ isNeeded }) => isNeeded).length;

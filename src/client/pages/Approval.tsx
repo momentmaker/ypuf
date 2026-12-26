@@ -30,6 +30,7 @@ const ANSWERED: Record<Exclude<ApprovalDetail['status'], 'pending'>, string> = {
 };
 
 const ACTS: Record<string, string> = {
+  answer_application: t`Email it`,
   book_repair: t`Go ahead`,
   change_member_role: t`Change the role`,
   invite_member: t`Send the invitation`,
@@ -43,16 +44,19 @@ const ACTS: Record<string, string> = {
   send_signing_again: t`Send it again`,
   send_walk_through: t`Send it to sign`,
   set_how_to_pay: t`Change it`,
+  take_applications: t`Go ahead`,
   text_message: t`Let it text them`,
   transfer_property: t`Transfer it`,
 };
 
 /** What the summary doesn't say, and can't be undone. */
 const WARNINGS: Record<string, string> = {
+  answer_application: t`Call them, too. A call or a mailed letter is what the law goes by.`,
   replace_sticker: t`The one you printed stops working for good. You print the new one and put it up.`,
   send_for_signing: t`You still sign last yourself, and nothing counts before that.`,
   send_own_paper: t`You still sign last yourself, and nothing counts before that.`,
   send_walk_through: t`You still sign last yourself, and nothing counts before that.`,
+  take_applications: t`Anyone who scans the sign in the yard sees the ad, and can apply.`,
   text_message: t`It gets their numbers and these exact words, and sends them from its own phone.`,
   set_how_to_pay: t`Tenants send their rent where this says. Check every letter and number first.`,
 };
@@ -75,7 +79,8 @@ function answeredWords({ status, operation, agent, message }: ApprovalDetail, is
   if (status === 'pending') return '';
   if (status !== 'approved') return ANSWERED[status];
   if (operation === 'text_message') return t`You said yes. ${agent} has the numbers and the words now.`;
-  return isDemo && message ? t`You said yes. Outside the demo, it would be on its way.` : ANSWERED.approved;
+  const isEmail = message !== null || operation === 'answer_application';
+  return isDemo && isEmail ? t`You said yes. Outside the demo, it would be on its way.` : ANSWERED.approved;
 }
 
 function Decide({ approval }: { approval: ApprovalDetail }) {
@@ -100,6 +105,22 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         <h2 className="ask">{say(summary)}</h2>
         <About approval={approval} propertyName={home && nameOf(home)} today={today} />
         {approval.toSign && <PaperToSend toSign={approval.toSign} />}
+        {approval.letters.map(({ to, subject, body }) => (
+          <dl key={to} className="facts">
+            <div>
+              <dt>{t`To`}</dt>
+              <dd>{to}</dd>
+            </div>
+            <div>
+              <dt>{t`Subject`}</dt>
+              <dd>{subject}</dd>
+            </div>
+            <div>
+              <dt>{t`Message`}</dt>
+              <dd>{body}</dd>
+            </div>
+          </dl>
+        ))}
         {isWaiting ? (
           <>
             {WARNINGS[approval.operation] && <p>{WARNINGS[approval.operation]}</p>}

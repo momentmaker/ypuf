@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { PAPER_TERMS_VERSION } from '../src/shared/papers/index.ts';
 import type { Role } from '../src/shared/roles.ts';
 import { CONSENT_VERSION } from '../src/shared/signing.ts';
+import { apply, openForAll } from './applicants.ts';
 import { JPEG } from './samples.ts';
 import {
   addMember,
@@ -39,6 +40,11 @@ export interface Fixture {
   stickerId: string;
   listingId: string;
   postId: string;
+  /** On the sign in the yard. */
+  adId: string;
+  /** Waits for an answer. */
+  applicationId: string;
+  applicantId: string;
   leaseId: string;
   /** The tenants moved out. */
   pastLeaseId: string;
@@ -394,6 +400,15 @@ export const CLUSTER_RULES: Record<string, Rule> = {
     input: (f) => ({ listingId: f.listingId, site: 'Zillow', postedOn: '2026-12-23' }),
   },
   update_listing_post: { role: 'manager', input: (f) => ({ postId: f.postId, takenDownOn: '2026-12-23' }) },
+  take_applications: { role: 'manager', input: (f) => ({ listingId: f.adId, isOn: false }) },
+  list_applications: { role: 'manager', input: (f) => ({ clusterId: f.clusterId }) },
+  get_application: { role: 'manager', input: (f) => ({ applicationId: f.applicationId }) },
+  check_applicant: {
+    role: 'manager',
+    input: (f) => ({ applicantId: f.applicantId, what: 'id', on: '2026-12-23' }),
+  },
+  answer_application: { role: 'manager', input: (f) => ({ applicationId: f.applicationId, answer: 'yes' }) },
+  delete_application: { role: 'manager', input: (f) => ({ applicationId: f.applicationId }) },
   get_posting_package: { role: 'viewer', input: (f) => ({ listingId: f.listingId }) },
   draft_records: {
     role: 'manager',
@@ -498,6 +513,14 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   await call('settle_bank_lines', { clusterId, decisions: [{ lineId: lineIds[1], as: 'ignore' }] });
   const parked = await asAgent(admin)('delete_expense', { expenseId: expense.id });
   await call('agree_to_papers', { version: PAPER_TERMS_VERSION });
+  const ad = await call('create_listing', {
+    propertyId: property.id,
+    unitId: units[1].id,
+    rent: '1400.00',
+    availableOn: '2027-02-01',
+  });
+  await apply(await openForAll(call, clusterId, ad.id), ad.id, 'Jordan Lee');
+  const [application] = await call('list_applications', { clusterId });
   const forRoom = { clusterId, kind: 'photo', name: 'Garage.jpg', moment: 'in', room: 'Garage' };
   const { uploadUrl: roomUrl } = await call('create_upload', { ...forRoom, leaseId: lease.id });
   const roomPhoto = await sendFile(roomUrl, JPEG);
@@ -544,6 +567,9 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     stickerId: sticker.id,
     listingId: listing.id,
     postId: post.id,
+    adId: ad.id,
+    applicationId: application.id,
+    applicantId: application.applicants[0].id,
     leaseId: lease.id,
     pastLeaseId: pastLease.id,
     endingLeaseId: endingLease.id,

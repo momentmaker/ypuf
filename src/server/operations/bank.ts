@@ -467,7 +467,7 @@ export const bankOperations = [
   clusterChange({
     name: 'reopen_bank_lines',
     description:
-      'Take back what was said about bank lines that were ignored or matched to an expense, so they are open again. The expense stays in the books. For a line that became a rent payment, delete the payment instead.',
+      'Open bank lines again. It works for the ones that were ignored or matched to an expense. The expense stays in the books. For a line that became a rent payment, delete the payment instead.',
     input: z.strictObject({ clusterId: id, lineIds: z.array(id).min(1).max(MOST_DECISIONS) }),
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,

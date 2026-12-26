@@ -49,6 +49,7 @@ export function PrivacyPage() {
             <p>{t`When you scan the sticker in your home and report a repair, your landlord gets what you write and the photos you add. You don’t need an account, and you can leave your name out.`}</p>
             <p>{t`Anyone who scans that sticker, or has its link, can read what your landlord put on it, such as the Wi-Fi password. Your name isn’t there, unless they typed it in.`}</p>
             <p>{t`When you sign a paper from a link, we keep your name, your signature, what you add to it, the time, your network address, and the kind of browser, because that shows later that it was you. It’s all on the last page of the signed PDF, and everyone who signed gets a copy. If you only open the link, none of that is saved. If you say no, your landlord can read why.`}</p>
+            <p>{t`When you apply for a home from the sign in its yard, whoever rents it out gets what you write, with the time, your network address, and the kind of browser. The people who help them run their rentals can read it, too, and so can their AI, if they use one. Please leave out your Social Security number: ypuf has no place for it. If you apply with somebody else, they don’t see what you wrote. Your link shows your application for 90 days. ypuf deletes it 2 years after the answer, because that’s how long you both may need to show what was decided and why.`}</p>
           </Part>
           <Part title={t`Who else sees it`}>
             <ul>
@@ -56,7 +57,7 @@ export function PrivacyPage() {
                 {tx`${<strong>{t`Cloudflare`}</strong>} runs our servers and stores everything, in the United States.`}
               </li>
               <li>
-                {tx`${<strong>{t`Resend`}</strong>} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, what you send to tenants, and papers to sign with the signed copies. If it can’t, Cloudflare does.`}
+                {tx`${<strong>{t`Resend`}</strong>} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, what you send to tenants, papers to sign with the signed copies, and what goes back and forth about an application. If it can’t, Cloudflare does.`}
               </li>
               <li>
                 {tx`${<strong>{t`The National Weather Service`}</strong>} gives us the forecast. We ask about the area around your rentals, by the first three digits of the ZIP code. Never an address or a name.`}

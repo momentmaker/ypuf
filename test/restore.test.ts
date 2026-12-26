@@ -94,7 +94,9 @@ async function recordsIn(clusterId: string): Promise<Record<string, Row[]>> {
 
 /** What Claude made of a receipt isn't in a backup. A receipt that still waits is read again. */
 const withoutWhatStays = ({ read_json: _, token_hash: __, ...row }: Row): Row =>
-  row.paper_json && row.status === 'out' ? { ...row, status: 'taken_back' } : row;
+  row.paper_json && row.status === 'out'
+    ? { ...row, status: 'taken_back' }
+    : { ...row, ...('is_open' in row && { is_open: 0 }) };
 
 const inOrder = (rows: Row[] = []) => rows.map((row) => JSON.stringify(row)).sort();
 
@@ -107,7 +109,8 @@ describe('what a restore knows about', () => {
 
   it.each(names)('knows every column of %s', async (table) => {
     const { results } = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-    const notStored = { stickers: ['seal'], files: ['path', 'folder'] }[table as string] ?? [];
+    const notStored =
+      { stickers: ['seal'], yard_signs: ['seal'], files: ['path', 'folder'] }[table as string] ?? [];
     const known = Object.keys(TABLES[table].columns.shape).filter((column) => !notStored.includes(column));
     const notExported = { files: ['read_json'] }[table as string] ?? [];
     expect([...known, ...notExported].sort()).toEqual(results.map(({ name }) => name).sort());

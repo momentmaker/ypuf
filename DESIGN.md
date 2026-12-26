@@ -259,6 +259,13 @@ Tax time prints. `.paper` holds the copy made for print, three properties to a p
 ### Signing
 The signing pages show the same `PaperSheet`, with what each person drew or typed on their line. The tenant's page (`/sign/:token`) has one thing to do: read, then sign below the paper. It says no word about ypuf and has nothing to sell. The pad (`SignaturePad`) is white with dark ink at night, too, because the ink ends up on paper. Drawing is never needed: a typed name counts the same, for whoever can't draw. The owner's page (`/signings/:id`) starts with where it stands, in one line.
 
+### The sign in the yard
+The sheet to print (`/listings/:id/sign`) is a Letter page in black on white: two words, the code, and one line on what to do. The code is the biggest thing on it.
+
+Whoever scans it lands in front of the same house: their own evening sky, the house as the owner's street draws it, and the sign at the curb (`PublicPage` with `house`). Then the rent, the photos to swipe through, the facts, and how the owner chooses. "Apply for it" stays at the bottom of the screen. The form is one page with one column on a phone. It only asks what the owner's rules need, and says under a field when it can stay empty.
+
+The owner's page for an application starts with where it stands and the day to answer by, then the two buttons. The email shows word for word before it goes out (`.application-letter`). ypuf puts numbers next to the owner's rules, and never says whether somebody is good enough.
+
 ### Moving in
 A list on the lease page (`MovingIn`), for the owner only. Each line is one thing to tick with a tap anywhere on it, and below it at most one link: the next thing to do, or the law that asks for it. It leaves out what these tenants don't need, and nothing on it ever shows up on the tenants' side. Once all of it is done it folds up.
 

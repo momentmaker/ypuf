@@ -361,7 +361,10 @@ describe('the website', () => {
     expect((await open('/api/nothing-here')).status).toBe(404);
   });
 
-  it.each(['/unit/abc', '/sign/abc'])('keeps %s out of search engines', async (path) => {
-    expect((await open(path)).headers.get('x-robots-tag')).toBe('noindex');
-  });
+  it.each(['/unit/abc', '/sign/abc', '/home/abc', '/application/abc'])(
+    'keeps %s out of search engines',
+    async (path) => {
+      expect((await open(path)).headers.get('x-robots-tag')).toBe('noindex');
+    },
+  );
 });

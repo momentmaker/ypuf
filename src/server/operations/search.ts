@@ -130,7 +130,7 @@ function present(kind: FoundKind, { detailsJson, cents, ...row }: FoundRow): Fou
 export const searchOperation = accountRead({
   name: 'search',
   description:
-    'Find anything by a few words: rentals, tenants, expenses, open bills, repairs, vendors, listings, and papers, across every cluster this person is in. Every word has to be there, in any order. It takes parts of words, amounts such as "86.42", and days such as "2026-06-15".',
+    'Find anything by a few words. It looks through rentals, tenants, expenses, open bills, repairs, vendors, listings, and papers, across every cluster this person is in. Every word has to be there, in any order. It takes parts of words, amounts such as "86.42", and days such as "2026-06-15".',
   input: z.strictObject({ query: z.string().trim().min(2, 'Type at least two letters.').max(100) }),
   async read({ db, actor }, { query }): Promise<SearchResult> {
     const [wanted, phone] = [JSON.stringify(wordsOf(query)), phoneIn(query)];

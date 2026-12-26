@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { placeType, unitWords } from '../../shared/buildings.ts';
-import { listingAddress, listingFacts, listingGaps, listingWording } from '../../shared/listings.ts';
+import { daysAfter } from '../../shared/dates.ts';
+import {
+  gapsForSign,
+  listingAddress,
+  listingFacts,
+  listingGaps,
+  listingWording,
+} from '../../shared/listings.ts';
 import { fromCents, toCents } from '../../shared/money.ts';
 import { type Playbook, type PlaybookListing, RULES_FOR_EVERY_PLAYBOOK } from '../../shared/playbook.ts';
 import {
@@ -16,6 +23,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { accountRead, clusterChange, clusterRead } from '../operation.ts';
 import { playbooks, USUAL_PLAYBOOK } from '../playbooks.ts';
+import { signUrl } from '../yard-sign.ts';
 import { date, id, line, paragraph, positivePrice, price, webAddress } from './fields.ts';
 import { assignments, clusterOf, insertMany, insertValues, type Row, withoutUndefined } from './sql.ts';
 import { requireUnit } from './units.ts';
@@ -34,6 +42,12 @@ const listingFields = {
     .nullable()
     .optional(),
   availableOn: date.nullable().optional(),
+  isGuess: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when that day is only about when it will be ready, so that people read “Around” before it',
+    ),
   leaseMonths: z.number().int().min(1).max(60).nullable().optional().describe('1 is month to month'),
   pets: line(200).nullable().optional().describe('Such as "Cats and small dogs, $300 deposit"'),
   parking: line(200).nullable().optional(),
@@ -57,25 +71,33 @@ type ListingFields = z.infer<z.ZodObject<typeof listingFields>> & {
   status?: string | undefined;
 };
 
-type OwnColumns = Omit<Listing, 'rent' | 'deposit' | 'place' | 'photos' | 'posts'>;
+type OwnColumns = Omit<
+  Listing,
+  'rent' | 'deposit' | 'place' | 'photos' | 'posts' | 'isGuess' | 'isOpen' | 'rules' | 'signUrl'
+>;
 type PlaceColumns = Omit<ListingPlace, 'type' | 'hasUnits'> &
   Pick<Property, 'building'> & { hasUnits: number };
-type ListingRow = OwnColumns &
+export type ListingRow = OwnColumns &
   PlaceColumns & {
     rentCents: number | null;
     depositCents: number | null;
     photosJson: string;
     postsJson: string;
+    isGuess: number;
+    isOpen: number;
+    rulesJson: string | null;
+    code: string | null;
   };
 
 /**
  * A unit's own size, or the property's when the unit doesn't say.
  * A photo that was moved to another property, or turned out to be a receipt, drops out by itself.
  */
-const SELECT_LISTING = `
+export const SELECT_LISTING = `
   SELECT l.id, l.cluster_id AS clusterId, l.property_id AS propertyId, l.unit_id AS unitId, u.name AS unit, l.status,
          l.headline, l.description, l.rent_cents AS rentCents, l.deposit_cents AS depositCents,
-         l.available_on AS availableOn, l.lease_months AS leaseMonths, l.pets, l.parking, l.laundry,
+         l.available_on AS availableOn, l.is_guess AS isGuess, l.is_open AS isOpen, l.rules_json AS rulesJson,
+         (SELECT code FROM yard_signs WHERE property_id = p.id) AS code, l.lease_months AS leaseMonths, l.pets, l.parking, l.laundry,
          l.utilities_included AS utilitiesIncluded, l.other_facts AS otherFacts, l.contact,
          l.created_at AS createdAt, l.updated_at AS updatedAt,
          p.street, p.city, p.state, p.zip, p.kind, p.building, p.year_built AS yearBuilt,
@@ -102,6 +124,7 @@ function toColumns(fields: ListingFields): Row {
     rent_cents: typeof fields.rent === 'string' ? toCents(fields.rent) : fields.rent,
     deposit_cents: typeof fields.deposit === 'string' ? toCents(fields.deposit) : fields.deposit,
     available_on: fields.availableOn,
+    is_guess: fields.isGuess === undefined ? undefined : Number(fields.isGuess),
     lease_months: fields.leaseMonths,
     pets: fields.pets,
     parking: fields.parking,
@@ -112,8 +135,8 @@ function toColumns(fields: ListingFields): Row {
   });
 }
 
-function present(row: ListingRow): Listing {
-  const { rentCents, depositCents, photosJson, postsJson, ...rest } = row;
+export function presentListing({ settings }: Pick<ClusterContext, 'settings'>, row: ListingRow): Listing {
+  const { rentCents, depositCents, photosJson, postsJson, isGuess, isOpen, rulesJson, code, ...rest } = row;
   const {
     street,
     city,
@@ -147,7 +170,22 @@ function present(row: ListingRow): Listing {
     },
     photos: JSON.parse(photosJson),
     posts: JSON.parse(postsJson),
+    isGuess: isGuess === 1,
+    isOpen: isOpen === 1,
+    rules: rulesJson === null ? null : JSON.parse(rulesJson),
+    signUrl: code === null ? null : signUrl(settings, code),
   };
+}
+
+const sentIn = (fields: ListingFields): Partial<Listing> =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+
+/** For an ad that strangers read right here. */
+export function requireFit(listing: Listing): void {
+  const [gap] = gapsForSign(listing);
+  if (gap !== undefined) {
+    throw new AppError('invalid_input', `The sign can’t show this ad like that. ${gap}`);
+  }
 }
 
 const withChecks = (listing: Listing): ListingDetail => ({
@@ -156,13 +194,35 @@ const withChecks = (listing: Listing): ListingDetail => ({
   wording: listingWording(listing),
 });
 
-async function findListing(ctx: ClusterContext, listingId: string): Promise<Listing> {
+export async function findListing(ctx: ClusterContext, listingId: string): Promise<Listing> {
   const row = await ctx.db
     .prepare(`${SELECT_LISTING} WHERE l.id = ? AND l.cluster_id = ?`)
     .bind(listingId, ctx.clusterId)
     .first<ListingRow>();
   if (!row) throw notFound('listing');
-  return present(row);
+  return presentListing(ctx, row);
+}
+
+/** Cleaning and small repairs, between one tenant and the next. */
+const DAYS_TO_GET_READY = 14;
+
+/** From when the people who live there now leave, as far as anyone knows. Null when nobody is leaving. */
+async function guessReady(
+  { db, now }: ClusterContext,
+  propertyId: string,
+  unitId: string | null,
+): Promise<string | null> {
+  const leavesOn = await db
+    .prepare(
+      `SELECT COALESCE(moved_out_on, ends_on) AS leavesOn FROM leases l
+       WHERE property_id = ?1 AND unit_id IS ?2 AND COALESCE(moved_out_on, ends_on) IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM leases WHERE renews_id = l.id)
+       ORDER BY starts_on DESC LIMIT 1`,
+    )
+    .bind(propertyId, unitId)
+    .first<string>('leavesOn');
+  const ready = leavesOn && daysAfter(leavesOn, DAYS_TO_GET_READY);
+  return ready && ready > now.toISOString().slice(0, 10) ? ready : null;
 }
 
 /** Null when the listing is gone. */
@@ -173,7 +233,7 @@ export function propertyOfListing(ctx: ClusterContext, listingId: string): Promi
     .first<string>('property_id');
 }
 
-function listingLabel({
+export function listingLabel({
   place,
   unit,
 }: {
@@ -253,7 +313,7 @@ export const listingOperations = [
   clusterRead({
     name: 'list_listings',
     description:
-      'List the rentals being advertised, newest first, with what is missing before each can go up and where it is posted.',
+      'List the rentals being advertised, newest first. Each comes with what is missing before it can go up and where it is posted.',
     input: z.strictObject({ clusterId: id, propertyId: id.optional() }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
@@ -265,7 +325,7 @@ export const listingOperations = [
         )
         .bind(ctx.clusterId, propertyId ?? null)
         .all<ListingRow>();
-      return results.map((row) => withChecks(present(row)));
+      return results.map((row) => withChecks(presentListing(ctx, row)));
     },
   }),
 
@@ -299,10 +359,13 @@ export const listingOperations = [
       if (!property) throw notFound('property');
       const listingId = crypto.randomUUID();
       const createdAt = ctx.now.toISOString();
+      const ready =
+        fields.availableOn === undefined ? await guessReady(ctx, propertyId, unit?.id ?? null) : null;
       const row = insertValues({
         id: listingId,
         cluster_id: ctx.clusterId,
         property_id: propertyId,
+        ...(ready !== null && { available_on: ready, is_guess: 1 }),
         ...toColumns(fields),
         created_at: createdAt,
         updated_at: createdAt,
@@ -325,7 +388,7 @@ export const listingOperations = [
   clusterChange({
     name: 'update_listing',
     description:
-      'Change a listing. Send only the fields to change. Null clears one. Set the status to closed when the place is rented, or to draft to start over. Record a post with record_listing_post instead.',
+      'Change a listing. Send only the fields to change. Null clears one. Set the status to closed when the place is rented, or to draft to start over. Closing it also stops applications. Record a post with record_listing_post instead.',
     input: z.strictObject({
       listingId: id,
       unitId,
@@ -344,7 +407,12 @@ export const listingOperations = [
       const before = await findListing(ctx, listingId);
       await requireUnit(ctx, before.propertyId, fields.unitId);
       if (photos) await requirePhotos(ctx, before.propertyId, photos);
-      const { set, values } = assignments({ ...columns, updated_at: ctx.now.toISOString() });
+      if (before.isOpen && fields.status !== 'closed') requireFit({ ...before, ...sentIn(fields) });
+      const { set, values } = assignments({
+        ...columns,
+        ...(fields.status === 'closed' && { is_open: 0 }),
+        updated_at: ctx.now.toISOString(),
+      });
       return {
         statements: [
           ctx.db
@@ -374,10 +442,16 @@ export const listingOperations = [
       return {
         statements: [
           ctx.db
-            .prepare('DELETE FROM listings WHERE id = ? AND cluster_id = ?')
+            .prepare(
+              `DELETE FROM listings WHERE id = ?1 AND cluster_id = ?2
+                 AND NOT EXISTS (SELECT 1 FROM applications WHERE listing_id = ?1)`,
+            )
             .bind(listingId, ctx.clusterId),
         ],
-        refused: notFound('listing'),
+        refused: new AppError(
+          'conflict',
+          'People applied with this ad, and what you answered them may matter later. Close it instead.',
+        ),
         summary: `Delete listing for ${listingLabel(before)}`,
         targetId: listingId,
         before,
@@ -420,7 +494,7 @@ export const listingOperations = [
   clusterChange({
     name: 'update_listing_post',
     description:
-      'Note that a post was taken down, or fix what was recorded about it. This does not change anything on the site. Once every post is down, the listing is closed.',
+      'Note that a post was taken down, or fix what was recorded about it. This does not change anything on the site. Once every post is down, the listing is closed, unless the sign in the yard still shows it.',
     input: z.strictObject({
       postId: id,
       site: site.optional(),
@@ -455,7 +529,7 @@ export const listingOperations = [
             .bind(...values, postId, ctx.clusterId),
           ctx.db
             .prepare(
-              `UPDATE listings SET status = 'closed', updated_at = ?1 WHERE id = ?2 AND status = 'posted'
+              `UPDATE listings SET status = 'closed', updated_at = ?1 WHERE id = ?2 AND status = 'posted' AND is_open = 0
                  AND NOT EXISTS (SELECT 1 FROM listing_posts WHERE listing_id = ?2 AND taken_down_on IS NULL)`,
             )
             .bind(ctx.now.toISOString(), listingId),
@@ -502,7 +576,7 @@ export const listingOperations = [
   accountRead({
     name: 'check_wording',
     description:
-      'Look for wording in a rental ad that can break fair housing rules, with the reason and a better way to put it. Finding nothing does not mean that the ad is legal.',
+      'Look for wording in a rental ad that can break fair housing rules. It gives the reason and a better way to put it. Finding nothing does not mean that the ad is legal.',
     input: z.strictObject({ text: z.string().max(10_000) }),
     async read(_ctx, { text }) {
       return { flags: checkWording(text), note: WORDING_NOTE };

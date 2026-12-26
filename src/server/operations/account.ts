@@ -59,7 +59,7 @@ export const accountOperations = [
   accountRead({
     name: 'export_everything',
     description:
-      'Get the link to download everything the person can see: spreadsheets, a complete data file, and every receipt, photo, and document. They must open it in a browser where they are signed in.',
+      'Get the link to download everything the person can see. That is spreadsheets, a complete data file, and every receipt, photo, and document. They must open it in a browser where they are signed in.',
     input: z.strictObject({}),
     read: async (ctx) => ({ downloadUrl: new URL('/api/export', ctx.settings.appUrl).toString() }),
   }),

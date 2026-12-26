@@ -25,12 +25,13 @@ import { useAccount, useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { answersBefore, keepAnswers } from '../paper-answers.ts';
-import { pdfNameFor, savePdf } from '../save-pdf.ts';
+import { pdfNameFor } from '../save-pdf.ts';
 import { AboutSelect } from '../ui/AboutSelect.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { PaperSheet } from '../ui/PaperSheet.tsx';
+import { SavePdf } from '../ui/SavePdf.tsx';
 import { Section } from '../ui/Section.tsx';
 import { SendToSign } from '../ui/SendToSign.tsx';
 import { Page } from '../ui/Shell.tsx';
@@ -306,21 +307,6 @@ function Ask({ question: { label, hint, type, options }, value, onType }: AskPro
         return <input {...shared} />;
       }}
     </Field>
-  );
-}
-
-/** ypuf draws it, because a browser that prints to a PDF adds the date and the address of the page. */
-function SavePdf({ paper, name }: { paper: Paper; name: string }) {
-  const save = useAction(() =>
-    savePdf(name, async (fonts) => (await import('../../shared/papers/pdf.ts')).paperPdf(paper, fonts)),
-  );
-  return (
-    <>
-      <button type="button" className="button" disabled={save.isBusy} onClick={() => save.run()}>
-        {save.isBusy ? t`One moment…` : t`Save as PDF`}
-      </button>
-      <Problem error={save.error} />
-    </>
   );
 }
 

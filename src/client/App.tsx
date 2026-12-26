@@ -9,6 +9,8 @@ import { followAccount } from './language.ts';
 import { type Me, meIn, rememberMe, whoWasHere } from './me.ts';
 import { openWithoutSignal } from './offline.ts';
 import { AiChangesPage } from './pages/AiChanges.tsx';
+import { ApplicationPage } from './pages/Application.tsx';
+import { ApplyPage } from './pages/Apply.tsx';
 import { ApprovalPage } from './pages/Approval.tsx';
 import { BackupPage } from './pages/Backup.tsx';
 import { BankPage } from './pages/Bank.tsx';
@@ -26,12 +28,14 @@ import { ExpensesPage } from './pages/Expenses.tsx';
 import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
 import { FreezePage } from './pages/Freeze.tsx';
+import { HomeForRentPage } from './pages/HomeForRent.tsx';
 import { HouseRulesPage } from './pages/HouseRules.tsx';
 import { LeasePage } from './pages/Lease.tsx';
 import { ListingPage } from './pages/Listing.tsx';
 import { ListingsPage } from './pages/Listings.tsx';
 import { MailboxPage } from './pages/Mailbox.tsx';
 import { MorePage } from './pages/More.tsx';
+import { MyApplicationPage } from './pages/MyApplication.tsx';
 import { NewLeasePage } from './pages/NewLease.tsx';
 import { NewPropertyPage } from './pages/NewProperty.tsx';
 import { NewRentPage } from './pages/NewRent.tsx';
@@ -62,6 +66,7 @@ import { TaxTimePage } from './pages/TaxTime.tsx';
 import { TermsPage } from './pages/Terms.tsx';
 import { UnitPage } from './pages/Unit.tsx';
 import { WelcomePage } from './pages/Welcome.tsx';
+import { YardSignPage } from './pages/YardSign.tsx';
 import { YearPage } from './pages/Year.tsx';
 import { tx } from './rich.tsx';
 import { SiteProvider, useSite } from './site.tsx';
@@ -86,6 +91,10 @@ export function App() {
             <Route path="reminders/:id" element={<ReminderPage />} />
             <Route path="unit/:token" element={<UnitPage />} />
             <Route path="sign/:token" element={<SignPage />} />
+            <Route path="home/:code" element={<HomeForRentPage />} />
+            <Route path="home/:code/:listingId" element={<HomeForRentPage />} />
+            <Route path="home/:code/:listingId/apply" element={<ApplyPage />} />
+            <Route path="application/:token" element={<MyApplicationPage />} />
             <Route path="privacy" element={<PrivacyPage />} />
             <Route path="terms" element={<TermsPage />} />
             <Route element={<SignedIn />}>
@@ -115,6 +124,8 @@ export function App() {
               <Route path="signings/:signingId" element={<SigningPage />} />
               <Route path="listings" element={<ListingsPage />} />
               <Route path="listings/:listingId" element={<ListingPage />} />
+              <Route path="listings/:listingId/sign" element={<YardSignPage />} />
+              <Route path="applications/:applicationId" element={<ApplicationPage />} />
               <Route path="expenses/names" element={<ExpenseNamesPage />} />
               <Route path="tax-time" element={<TaxTimePage />} />
               <Route path="tax-time/:year" element={<TaxTimePage />} />

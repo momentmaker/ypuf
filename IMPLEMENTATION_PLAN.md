@@ -124,11 +124,21 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
    - What was handed over ("2 keys and 1 garage remote") stays on the lease after the list is gone, and goes along with a renewal, for the day it comes back.
    - What the tenant added stands under their name, and whoever signs after them sees it.
    - Not now: a guarantor who signs on a screen, photos that a tenant adds, and a signed walk on the way out.
-4. **Apply from the yard sign.** One QR code for each rental or unit, for good. It follows the ad and not whether someone lives there: when no ad is up, it says that the home isn't for rent now, never why.
-   - **When it's ready** is a guess, shown as "Around February 25": the end of the lease and the time that the owner usually needs for cleaning and repairs. The day itself only after the owner says it's ready.
-   - **No Social Security numbers.** The owner sends a link to a screening service. TransUnion SmartMove, read on its own site on 2026-12-25: the landlord only gives an email address, the applicant proves who they are and agrees there, the number isn't shown to the landlord, either side can pay, and it doesn't touch their credit score. $25 has no eviction or credit check, $42 has all three, $49 adds an ID check and an income estimate, and proof of income is $11 more. It can't screen someone without a US Social Security number, so ask those for something else, the same for all of them.
-   - **ID:** the owner looks at it and ypuf notes the day. No copy is kept.
-   - **Together or against each other:** adults who apply together are one group (a no to one is a no to all, Property Code 92.352(b)). Others are listed in the order they finished, each with 7 days for an answer (92.352(a)). The first who meets the written rules gets it. The page closes once somebody is chosen.
+4. **Apply from the yard sign.** Built 2026-12-25, `0039_applying.sql`. Not live yet.
+   - **One sign for each property, for good** (`yard_signs`). The plan was one for each unit, but the sign stands in the yard, so it shows every unit that's for rent there. The code has 7 letters and numbers, short enough to type. It isn't a secret.
+   - **It follows the ad**, and not whether someone lives there (`take_applications`, `is_open` on a listing). When no ad is up, it says that the home isn't for rent now, never why, and the same for a code that never was. One ad for each place at a time.
+   - **When it's ready** is a guess, shown as "Around February 25" (`is_guess`): two weeks after the lease ends, until the owner types another day.
+   - **The owner's own rules first.** Property Code 92.3515 wants them in writing before anyone applies. They come from the usual answers for the application paper, and every application keeps them the way they were (`terms_json`). An ad with wording against fair housing rules can't go on the sign.
+   - **The applicant's side is short** (owner: "no need to overwhelm them"): who they are, where they live, what they make, who comes along, and a typed name. What they type stays in their tab until they send it. The earlier home is only asked when they moved in the last 2 years.
+   - **Adults who apply together** each do their own part, and don't see each other's. The first one passes the links on, so ypuf never writes to an address that a stranger typed for somebody else. The others' links are worked out from the first one's, so none is stored.
+   - **The line** goes by who finished first. Each has 7 days for an answer (92.352(a)), counted from the last of them. A no to one is a no to all (92.352(b)). ypuf shows who came before, and doesn't stop the owner.
+   - **What the owner checks**, the same for everybody: ID (looked at, no copy), proof of income, a talk with the landlord, and the screening report. SmartMove asks for the Social Security number itself. ypuf has no place for one.
+   - **A yes** takes the ad off the sign, and a new lease starts with their names, emails, and rent. **A no** names the point it came down to. When a report played a part, it has what 15 USC 1681m(a) asks for, and only the person it's about gets that. "Somebody came before you" is only offered when it's true. The page says to call them, too, because 92.353 goes by calls and mailed letters.
+   - **SmartMove's address** for that letter is from its own form and the CFPB's list (2026-12-25). An owner who uses another company types theirs.
+   - **2 years:** then ypuf deletes the application. That's how long somebody can sue over fair housing (42 USC 3613(a)). An ad that people applied with can't be deleted before that, only closed.
+   - An AI can read applications and tick off what the owner did. Putting an ad on the sign and answering wait for a person's yes. It's told never to judge or rank people.
+   - Photos on the sign's page are always the smaller copies, because the original can say where and with which phone it was taken.
+   - Not now: reminders for somebody who hasn't done their part, applications outside Texas, a fee paid online.
 5. **The proof folder.** One PDF for the judge: the lease, what was paid and when, messages, the notice, and a photo of how it was delivered.
 
 ---
@@ -596,7 +606,7 @@ Swearing never appears in anything sent to a county, tenant, or accountant.
 
 ## Not doing
 
-Moving money, tenant screening, legal advice, filing on anyone's behalf, full double-entry accounting, native mobile apps.
+Moving money, screening tenants ourselves, legal advice, filing on anyone's behalf, full double-entry accounting, native mobile apps.
 
 ## Needs the owner
 

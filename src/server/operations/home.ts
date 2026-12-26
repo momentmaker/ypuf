@@ -19,6 +19,7 @@ import { type BackupRow, isRunning } from '../backup.ts';
 import type { AccountContext } from '../context.ts';
 import { accountRead } from '../operation.ts';
 import { taxNeeds } from '../taxes/checks.ts';
+import { applicationNeeds } from './applications.ts';
 import { equipmentNeeds } from './equipment.ts';
 import { filesOf } from './expenses.ts';
 import { date } from './fields.ts';
@@ -100,6 +101,7 @@ const NEED_SOURCES = [
   repairNeeds,
   equipmentNeeds,
   signingNeeds,
+  applicationNeeds,
   taxNeeds,
 ];
 
@@ -126,7 +128,10 @@ async function loadRows(ctx: AccountContext, today: string) {
               COALESCE(
                 a.input_json ->> 'propertyId',
                 (SELECT property_id FROM bills WHERE id = a.input_json ->> 'billId'),
-                (SELECT property_id FROM listings WHERE id = a.input_json ->> 'listingId'),
+                (SELECT property_id FROM listings WHERE id = COALESCE(
+                  a.input_json ->> 'listingId',
+                  (SELECT listing_id FROM applications WHERE id = a.input_json ->> 'applicationId')
+                )),
                 (SELECT property_id FROM expenses WHERE id = COALESCE(a.input_json ->> 'expenseId', f.expense_id)),
                 (SELECT property_id FROM repairs WHERE id = a.input_json ->> 'repairId'),
                 (SELECT property_id FROM stickers WHERE id = a.input_json ->> 'stickerId'),

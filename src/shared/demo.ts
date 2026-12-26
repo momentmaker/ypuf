@@ -11,6 +11,7 @@ export const DEMO_ASKS = {
   bank: t`Go through my bank lines.`,
   receipt: t`There’s a receipt in the pile. File it.`,
   deposit: t`Tom moved out. What do I do about his deposit?`,
+  applied: t`Who applied for Unit C?`,
   move_in: t`Mia Torres takes Unit C. What’s left before move-in?`,
   rules: t`What can you do without asking me?`,
   listing: t`Get the ad for Unit C ready to post.`,

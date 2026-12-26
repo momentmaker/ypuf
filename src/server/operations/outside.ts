@@ -22,7 +22,7 @@ export const outsideStatement = (ctx: AccountContext, today: string): D1Prepared
        WHERE r.cluster_id IN (${MINE}) AND r.scheduled_on = ?2 AND r.done_on IS NULL
        UNION
        SELECT property_id, 'sign', NULL, NULL, 0 FROM listings
-       WHERE cluster_id IN (${MINE}) AND status = 'posted'
+       WHERE cluster_id IN (${MINE}) AND (status = 'posted' OR is_open = 1)
        UNION
        SELECT property_id, 'moving', NULL, NULL, starts_on = ?2 FROM leases
        WHERE cluster_id IN (${MINE}) AND ((starts_on = ?2 AND renews_id IS NULL) OR moved_out_on = ?2)

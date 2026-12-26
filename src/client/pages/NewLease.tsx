@@ -6,6 +6,7 @@ import { localDate } from '../../shared/format.ts';
 import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { op } from '../api.ts';
+import { leaseFor } from '../applicant-draft.ts';
 import { asApiError, useRead } from '../data.ts';
 import { splitName } from '../file-names.ts';
 import {
@@ -15,6 +16,7 @@ import {
   foundInLease,
   homeInLease,
   leaseFields,
+  type TypedLease,
 } from '../lease-draft.ts';
 import { sendAll } from '../many.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
@@ -34,6 +36,12 @@ export function NewLeasePage() {
   const clusters = useWritableClusters();
   const { homes, error, reload } = useHomes();
   const [params] = useSearchParams();
+  const applicationId = params.get('application');
+  const {
+    data: application,
+    error: applicationError,
+    reload: again,
+  } = useRead('get_application', applicationId === null ? null : { applicationId });
   if (!homes) {
     return error ? <Failed error={error} onRetry={reload} /> : <Page title={t`New lease`}>{null}</Page>;
   }
@@ -50,7 +58,21 @@ export function NewLeasePage() {
     );
   }
   const asked = places.find(({ id }) => id === params.get('property'));
-  return <NewLease places={places} startAt={asked?.id ?? first.id} startUnit={params.get('unit')} />;
+  if (applicationId !== null && !application) {
+    return applicationError ? (
+      <Failed error={applicationError} onRetry={again} />
+    ) : (
+      <Page title={t`New lease`}>{null}</Page>
+    );
+  }
+  return (
+    <NewLease
+      places={places}
+      startAt={asked?.id ?? first.id}
+      startUnit={params.get('unit')}
+      startWith={application ? leaseFor(application) : emptyLease()}
+    />
+  );
 }
 
 interface Picked {
@@ -81,9 +103,11 @@ interface NewLeaseProps {
   places: NonNullable<ReturnType<typeof useHomes>['homes']>;
   startAt: string;
   startUnit: string | null;
+  /** From the people who got a yes. Otherwise empty. */
+  startWith: TypedLease;
 }
 
-function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
+function NewLease({ places, startAt, startUnit, startWith }: NewLeaseProps) {
   const today = localDate(new Date());
   const navigate = useNavigate();
   /** What the owner picked, or came here for. */
@@ -92,7 +116,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
   const [leaseHomeId, setLeaseHomeId] = useState<string | null>(null);
   /** Picked after the lease was read, so it counts more than the one that the lease names. */
   const [laterUnitId, setLaterUnitId] = useState<string | null>(null);
-  const [start] = useState(emptyLease);
+  const [start] = useState(startWith);
   const [typed, setTyped] = useState(start);
   const [paper, setPaper] = useState<ReadPaper | null>(null);
   const [isReading, setReading] = useState(false);

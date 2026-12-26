@@ -10,6 +10,14 @@ import { mayComeIn, onUserCreated } from './accounts.ts';
 import { agentGuide } from './agent-guide.ts';
 import { agentWithCookie, agentWithKey, SIGNED_OUT_COOKIE, signInAgent } from './agent-keys.ts';
 import { AGENT_PAGE_HEADERS, signInPage, toolPage, workPage } from './agent-page.ts';
+import {
+  applyFor,
+  finishPart,
+  readMyApplication,
+  readSign,
+  readSignPhoto,
+  takeBackApplication,
+} from './applying.ts';
 import { type Auth, createAuth } from './auth.ts';
 import { type AppDependencies, baseContext, demoContext, type Env } from './base-context.ts';
 import type { AccountContext, Actor } from './context.ts';
@@ -18,7 +26,7 @@ import { answerAsk } from './demo/asks.ts';
 import { welcomeGuest } from './demo/guests.ts';
 import { openStage } from './demo/stage.ts';
 import { signInEmail } from './email.ts';
-import { AppError, type ErrorCode } from './errors.ts';
+import { AppError, type ErrorCode, notFound } from './errors.ts';
 import { execute } from './execute.ts';
 import { exportEverything } from './export.ts';
 import { FileContent, MAX_FILE_BYTES, readUpTo, receiveUpload } from './files.ts';
@@ -180,9 +188,7 @@ export function createApp(dependencies: AppDependencies) {
     const print = await printPhoto(c.env, photo.file.id);
     if (!print) return sendFile(photo);
     await photo.body.body.cancel();
-    return new Response(print, {
-      headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' },
-    });
+    return sendJpeg(print);
   }
 
   app.get('/api/files/:id/small', (c) => sendSmall(c, 'read_file', c.req.param('id')));
@@ -381,6 +387,50 @@ export function createApp(dependencies: AppDependencies) {
     c.json(await receiveReport(baseContext(c.env, dependencies), c.req.param('token'), c.req.raw.body), 201),
   );
 
+  /** For whoever scans the sign in the yard. They have no account. */
+  app.get('/api/home/:code', async (c) =>
+    c.json(await readSign(baseContext(c.env, dependencies), c.req.param('code'))),
+  );
+
+  /** Never the photo itself, because it can say where and with which phone it was taken. */
+  app.get('/api/home/:code/photos/:id', async (c) => {
+    const base = baseContext(c.env, dependencies);
+    const photo = await readSignPhoto(base, c.req.param('code'), c.req.param('id'));
+    // The demo's pictures are small already, and say nothing.
+    if (base.settings.isDemo && photo.file.contentType !== 'image/heic') return sendFile(photo);
+    if (c.req.query('small') !== undefined) {
+      const small = await smallPhoto(c.env, photo);
+      if (!small) throw notFound('photo');
+      return sendFile(small);
+    }
+    await photo.body.body.cancel();
+    const large = await printPhoto(c.env, photo.file.id);
+    if (!large) throw notFound('photo');
+    return sendJpeg(large);
+  });
+
+  app.post('/api/home/:code/:listingId', async (c) => {
+    await slowDown(c);
+    const { code, listingId } = c.req.param();
+    const body = await readSmallJson(c.req.raw);
+    const base = baseContext(c.env, dependencies);
+    return c.json(await applyFor(base, code, listingId, body, originOf(c.req.raw.headers)), 201);
+  });
+
+  app.get('/api/application/:token', async (c) =>
+    c.json(await readMyApplication(baseContext(c.env, dependencies), c.req.param('token'))),
+  );
+
+  app.post('/api/application/:token', async (c) => {
+    const body = await readSmallJson(c.req.raw);
+    const base = baseContext(c.env, dependencies);
+    return c.json(await finishPart(base, c.req.param('token'), body, originOf(c.req.raw.headers)));
+  });
+
+  app.delete('/api/application/:token', async (c) =>
+    c.json(await takeBackApplication(baseContext(c.env, dependencies), c.req.param('token'))),
+  );
+
   /** For whoever got a link to sign a paper. Reading it changes nothing, because mail programs open links by themselves. */
   app.get('/api/sign/:token', async (c) =>
     c.json(await readPaperToSign(baseContext(c.env, dependencies), c.req.param('token'))),
@@ -487,7 +537,7 @@ export function createApp(dependencies: AppDependencies) {
     if (!isPage) return c.text('Not found', 404, { 'cache-control': 'no-store' });
     const page = await dependencies.readWebsite(c.env, c.req.raw.headers);
     const response = new Response(page.body, page);
-    if (/^\/(unit|sign)\//.test(pathname)) response.headers.set('x-robots-tag', 'noindex');
+    if (/^\/(unit|sign|home|application)\//.test(pathname)) response.headers.set('x-robots-tag', 'noindex');
     return response;
   });
 
@@ -515,6 +565,11 @@ function readTyped(input: string): unknown {
     throw new AppError('invalid_input', 'That is not valid JSON.');
   }
 }
+
+const sendJpeg = (bytes: Uint8Array): Response =>
+  new Response(bytes, {
+    headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=3600' },
+  });
 
 function sendFile({ file, body }: FileContent): Response {
   return new Response(body.body, {

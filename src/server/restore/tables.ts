@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { APPLICANT_CHECKS } from '../../shared/applying.ts';
 import { CATEGORY_IDS } from '../../shared/categories.ts';
 import { EQUIPMENT_KIND_IDS, MADE_ON } from '../../shared/equipment.ts';
 import { PAPER_IDS } from '../../shared/papers/paper.ts';
@@ -6,7 +7,7 @@ import { JOB_IDS } from '../../shared/repairs.ts';
 import { SIGNED_PAPERS } from '../../shared/signing.ts';
 import type { CLUSTER_TABLES } from '../export.ts';
 import { FILE_TYPES } from '../files.ts';
-import { house, id, webAddress } from '../operations/fields.ts';
+import { house, id, price, webAddress } from '../operations/fields.ts';
 import { moveInTicks } from '../operations/move-in.ts';
 import type { Row } from '../operations/sql.ts';
 import { boxesInput, marksInput } from '../own-boxes.ts';
@@ -67,6 +68,7 @@ const tenants = json(
 const deductions = json(z.array(z.object({ what: z.string(), cents: whole })));
 const emails = json(z.array(z.string()));
 const phones = json(z.array(z.object({ name: z.string(), phone: z.string() })));
+const paper = z.object({ title: z.string(), blocks: z.array(z.object({ kind: z.string() })) });
 const anyRecord = json(z.record(z.string(), z.unknown()));
 
 const inCluster = { cluster_id: id };
@@ -437,7 +439,7 @@ export const TABLES: Record<TableName, Table> = {
       lease_id: maybeId,
       paper: z.enum(SIGNED_PAPERS),
       title: oneLine,
-      paper_json: json(z.object({ title: z.string(), blocks: z.array(z.object({ kind: z.string() })) })),
+      paper_json: json(paper),
       terms_json: maybe(json(z.object({}))),
       status: z.enum(['out', 'done', 'declined', 'taken_back']),
       created_by: maybePerson,
@@ -497,6 +499,9 @@ export const TABLES: Record<TableName, Table> = {
       rent_cents: maybeWhole,
       deposit_cents: maybeWhole,
       available_on: maybeDay,
+      is_guess: flag.default(0),
+      is_open: flag.default(0),
+      rules_json: maybe(json(z.record(z.string(), z.string()))),
       lease_months: maybeWhole,
       pets: maybeText,
       parking: maybeText,
@@ -508,6 +513,8 @@ export const TABLES: Record<TableName, Table> = {
     }),
     partOf: { property_id: 'properties' },
     pointsTo: { unit_id: 'units' },
+    // Strangers read an ad on the sign, so its owner looks at it first.
+    fillIn: (row) => ({ ...row, is_open: 0 }),
   },
   listing_photos: {
     columns: z.strictObject({ ...inCluster, listing_id: id, file_id: id, position: whole }),
@@ -524,6 +531,56 @@ export const TABLES: Record<TableName, Table> = {
       taken_down_on: maybeDay,
     }),
     partOf: { listing_id: 'listings' },
+  },
+  yard_signs: {
+    columns: z.strictObject({
+      ...inCluster,
+      property_id: id,
+      code: text,
+      seal: maybeText,
+      created_at: moment,
+    }),
+    partOf: { property_id: 'properties' },
+  },
+  applications: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      listing_id: id,
+      status: z.enum(['waiting', 'yes', 'no', 'taken_back']),
+      terms_json: json(z.looseObject({ address: z.string(), landlord: z.string(), rent: price })),
+      move_in_on: maybeDay,
+      people: whole,
+      pets: maybeText,
+      created_at: moment,
+      finished_at: maybeMoment,
+      answered_at: maybeMoment,
+      answer_json: maybe(json(z.looseObject({ answer: z.enum(['yes', 'no']) }))),
+    }),
+    partOf: { listing_id: 'listings' },
+  },
+  applicants: {
+    columns: z.strictObject({
+      id,
+      application_id: id,
+      ...inCluster,
+      position: whole,
+      name: oneLine,
+      email: maybe(oneLine),
+      phone: maybeText,
+      token_hash: maybeText,
+      about_json: maybe(json(z.looseObject({ income: price }))),
+      paper_json: maybe(json(paper)),
+      signed_at: maybeMoment,
+      typed_name: maybeText,
+      consent_version: maybeText,
+      ip: maybeText,
+      browser: maybeText,
+      checks_json: json(z.partialRecord(z.enum(APPLICANT_CHECKS), day)).default('{}'),
+    }),
+    partOf: { application_id: 'applications' },
+    // Nobody's link comes back.
+    fillIn: (row) => ({ ...row, token_hash: null }),
   },
   house_rules: {
     columns: z.strictObject({

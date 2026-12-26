@@ -29,8 +29,10 @@ describe('approvals', () => {
   it('covers everything that deletes, invites, writes to a tenant, spends money, or changes access', () => {
     const waiting = [...operations.values()].filter((o) => o.access === 'approval').map((o) => o.name);
     expect(waiting.sort()).toEqual([
+      'answer_application',
       'book_repair',
       'change_member_role',
+      'delete_application',
       'delete_bill',
       'delete_cluster',
       'delete_equipment',
@@ -59,6 +61,7 @@ describe('approvals', () => {
       'send_signing_again',
       'send_walk_through',
       'set_how_to_pay',
+      'take_applications',
       'text_message',
       'transfer_property',
       'turn_off_inbox',

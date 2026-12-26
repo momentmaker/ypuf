@@ -8,6 +8,7 @@ import { storageUsed } from '../files.ts';
 import { id, line } from '../operations/fields.ts';
 import type { Row } from '../operations/sql.ts';
 import { newToken } from '../sticker.ts';
+import { newCode } from '../yard-sign.ts';
 import { type ClusterState, nameOf, type Records, settleIds } from './ids.ts';
 import { TABLES, type TableName } from './tables.ts';
 
@@ -36,6 +37,7 @@ export interface Plan {
   /** Lines of the bank statements that are still here, and lost the records they belong to. */
   bankLinks: Row[];
   rentals: BackupLook['rentals'];
+  /** Stickers and yard signs that get a new code. */
   stickersToPrint: number;
   stopsMessages: boolean;
   problem: AppError | null;
@@ -164,11 +166,10 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
   for (const signing of signings) if (isComing.has(signing.file_id ?? null)) signing.file_id = null;
   for (const paper of ownPapers) if (isComing.has(paper.file_id ?? null)) paper.file_id = null;
 
-  const stickers = await withCodes(ctx, rows.get('stickers') ?? []);
-  rows.set(
-    'stickers',
-    stickers.map(({ sticker }) => sticker),
-  );
+  const stickers = await withCodes(ctx, 'stickers', rows.get('stickers') ?? []);
+  const signs = await withCodes(ctx, 'yard_signs', rows.get('yard_signs') ?? []);
+  rows.set('stickers', stickers.rows);
+  rows.set('yard_signs', signs.rows);
 
   const rules = rows.get('house_rules') ?? [];
   const writesToTenants = rules.some(sendsMessages) || (await stillSendsMessages(db, clusterId));
@@ -187,7 +188,7 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
       nickname: row.nickname === null ? null : String(row.nickname),
       isHere: !choice.isBack('properties', row.id ?? null),
     })),
-    stickersToPrint: stickers.filter(({ isNew }) => isNew).length,
+    stickersToPrint: stickers.newCodes + signs.newCodes,
     stopsMessages: writesToTenants && (rows.get('leases') ?? []).length > 0,
     problem: await problemWith(ctx, rows.get('properties')?.length ?? 0, files),
   };
@@ -254,28 +255,37 @@ async function findSameNames(
   );
 }
 
-/** A code that this person's own ypuf wrote down still opens the stickers they printed. Any other could be a stranger's. */
+/** What people scan, and what makes a new one. */
+const CODES = {
+  stickers: { column: 'token', create: newToken },
+  yard_signs: { column: 'code', create: newCode },
+} as const;
+
+/** A code that this person's own ypuf wrote down still opens what they printed. Any other could be a stranger's. */
 async function withCodes(
   { db, actor, vault }: AccountContext,
-  stickers: Row[],
-): Promise<{ sticker: Row; isNew: boolean }[]> {
-  if (stickers.length === 0) return [];
+  table: keyof typeof CODES,
+  printed: Row[],
+): Promise<{ rows: Row[]; newCodes: number }> {
+  if (printed.length === 0) return { rows: [], newCodes: 0 };
+  const { column, create } = CODES[table];
   const [person, taken] = await db.batch<Record<string, string>>([
     db.prepare('SELECT email FROM "user" WHERE id = ?').bind(actor.userId),
     db
-      .prepare('SELECT token FROM stickers WHERE token IN (SELECT value FROM json_each(?))')
-      .bind(JSON.stringify(stickers.map(({ token }) => token))),
+      .prepare(`SELECT ${column} AS code FROM ${table} WHERE ${column} IN (SELECT value FROM json_each(?))`)
+      .bind(JSON.stringify(printed.map((row) => row[column]))),
   ]);
   const email = person?.results[0]?.email ?? '';
-  const inUse = new Set(taken?.results.map(({ token }) => token));
+  const inUse = new Set(taken?.results.map(({ code }) => code));
   const sealedCode = (seal: string) => vault.open(seal, email).catch(() => null);
-  return Promise.all(
-    stickers.map(async ({ seal, ...sticker }) => {
-      const token = String(sticker.token);
-      const isTheirs = typeof seal === 'string' && !inUse.has(token) && (await sealedCode(seal)) === token;
-      return { sticker: isTheirs ? sticker : { ...sticker, token: newToken() }, isNew: !isTheirs };
+  const checked = await Promise.all(
+    printed.map(async ({ seal, ...row }) => {
+      const code = String(row[column]);
+      const isTheirs = typeof seal === 'string' && !inUse.has(code) && (await sealedCode(seal)) === code;
+      return { row: isTheirs ? row : { ...row, [column]: create() }, isNew: !isTheirs };
     }),
   );
+  return { rows: checked.map(({ row }) => row), newCodes: checked.filter(({ isNew }) => isNew).length };
 }
 
 function filesToCome(

@@ -2002,6 +2002,10 @@ form + .section,
   min-height: 168px;
 }
 
+.public .strip.with-house {
+  min-height: 268px;
+}
+
 .public .page-title {
   max-width: none;
   margin-top: 48px;
@@ -2236,6 +2240,7 @@ form + .section,
 }
 
 .section + .columns,
+.lead + .section,
 .nothing + .section,
 .after + .section {
   margin-top: 52px;

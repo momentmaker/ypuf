@@ -20,11 +20,13 @@ export const EMAIL_NAME = 'Email';
 export const AUTOPAY_NAME = 'Autopay';
 /** Somebody with a link signed a paper, or said no to it. */
 export const SIGNING_NAME = 'Signing link';
+/** Somebody applied for a home, or took that back. */
+export const APPLICANT_NAME = 'Yard sign';
 /** Sends what the house rules allow, and adds each year's property tax bill. */
 export const YPUF_NAME = 'ypuf';
 
 /** Names in the log that are nobody's AI. */
-export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME, SIGNING_NAME, YPUF_NAME];
+export const NOT_AGENTS = [STICKER_NAME, EMAIL_NAME, AUTOPAY_NAME, SIGNING_NAME, APPLICANT_NAME, YPUF_NAME];
 
 /** Whether somebody's AI is doing this, and not the person or ypuf itself. */
 export const isAgent = ({ agentName }: Pick<Actor, 'agentName'>): boolean =>

@@ -2,10 +2,17 @@ import { longDate } from '../dates.ts';
 import { wholeAmount } from '../format.ts';
 import { t } from '../translate.ts';
 import { askAddress, askLandlord, isNone, landlordLine, landlordOf } from './common.ts';
-import { type Answers, orBlank, type PaperForm, texasLaw } from './paper.ts';
+import { type Answers, type Block, orBlank, type PaperForm, texasLaw } from './paper.ts';
 
-const FAIR_HOUSING =
+export const FAIR_HOUSING =
   'Race, color, religion, sex, disability, having children, and where someone comes from play no part in it. That’s the law, and the same rules go for everyone who applies.';
+
+/** The words that Property Code 92.3515(c) gives. They have to stand out. */
+export const ACKNOWLEDGMENT =
+  'Signing this acknowledgment indicates that you have had the opportunity to review the landlord’s tenant selection criteria. The tenant selection criteria may include factors such as criminal history, credit history, current income, and rental history. If you do not meet the selection criteria, or if you provide inaccurate or incomplete information, your application may be rejected and your application fee will not be refunded.';
+
+export const okayWords = (landlord: string): string =>
+  `What I wrote here is true and complete. ${landlord} may check it. For that, my landlords and employers may answer questions about me, and a screening company may give a report on my credit, my rental history, and any criminal record. This is only for deciding on this application. It isn’t a lease, and nobody has promised me the home yet.`;
 
 const money = (amount: string | undefined) => (amount?.trim() ? wholeAmount(amount) : '');
 const day = (date: string | undefined) => (date ? longDate(date) : '');
@@ -111,7 +118,7 @@ export const APPLICATION: PaperForm = {
         ...criteria(answers),
         {
           kind: 'legal',
-          text: `Signing this acknowledgment indicates that you have had the opportunity to review the landlord’s tenant selection criteria. The tenant selection criteria may include factors such as criminal history, credit history, current income, and rental history. If you do not meet the selection criteria, or if you provide inaccurate or incomplete information, your application may be rejected and your application fee will not be refunded.`,
+          text: ACKNOWLEDGMENT,
         },
         { kind: 'signatures', people: [{ name: '', role: 'Applicant' }] },
         { kind: 'page', title: 'Rental application' },
@@ -176,7 +183,7 @@ export const APPLICATION: PaperForm = {
         { kind: 'heading', text: 'Your okay' },
         {
           kind: 'text',
-          text: `What I wrote here is true and complete. ${landlordOf(answers)} may check it. For that, my landlords and employers may answer questions about me, and a screening company may give a report on my credit, my rental history, and any criminal record. This is only for deciding on this application. It isn’t a lease, and nobody has promised me the home yet.`,
+          text: okayWords(landlordOf(answers)),
         },
         { kind: 'signatures', people: [{ name: '', role: 'Applicant' }] },
       ],
@@ -184,9 +191,9 @@ export const APPLICATION: PaperForm = {
   },
 };
 
-const criteria = ({ income, rentalHistory, credit, criminal }: Answers) => [
+export const criteria = ({ income, rentalHistory, credit, criminal }: Answers): Block[] => [
   {
-    kind: 'list' as const,
+    kind: 'list',
     items: [
       `Income. ${orBlank(income)}`,
       `Rental history. ${orBlank(rentalHistory)}`,
@@ -196,7 +203,7 @@ const criteria = ({ income, rentalHistory, credit, criminal }: Answers) => [
     ],
   },
   {
-    kind: 'text' as const,
+    kind: 'text',
     text: 'I can say no because of any one of these. If something looks bad on paper and there’s more to it, tell me in the application.',
   },
 ];

@@ -1,0 +1,50 @@
+.applicant-form {
+  max-width: 620px;
+  margin-top: 36px;
+}
+
+/* Beside each other only where both have room for what people type. */
+.applicant-row {
+  display: grid;
+  gap: 22px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+}
+
+.applicant-legal {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.applicant-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 16px;
+}
+
+.applicant-other .field {
+  flex: 1 1 260px;
+}
+
+.applicant-other .text-button {
+  margin-top: 29px;
+}
+
+.applicant-rules {
+  display: grid;
+  gap: 14px;
+}
+
+.applicant-consent ul {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 8px 1.1em;
+  list-style: disc;
+}
+
+@media (max-width: 560px) {
+  .applicant-other .text-button {
+    margin-top: 0;
+  }
+}

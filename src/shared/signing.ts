@@ -79,7 +79,10 @@ export interface OwnSent {
 }
 
 /** What a line to sign shows. */
-export type SignedLine = Pick<Signer, 'name' | 'role' | 'signedAt' | 'typedName' | 'strokes'>;
+export type SignedLine = Pick<Signer, 'name' | 'signedAt' | 'typedName' | 'strokes'> & {
+  /** As on the paper, such as "Tenant". */
+  role: string;
+};
 
 /** What somebody with a link gets to see. */
 export interface PaperToSign {

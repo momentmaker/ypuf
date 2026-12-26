@@ -237,7 +237,9 @@ function WhatComesBack({ look, wasShared, children }: WhatComesBackProps) {
       {stopsMessages && (
         <p className="after">{t`Automatic messages to tenants turn off, because ypuf can’t know what happened since that day. Bring rent and repairs up to date first, then turn them on again in your house rules.`}</p>
       )}
-      {stickersToPrint > 0 && <p className="after">{t`The stickers get new codes, so print them again.`}</p>}
+      {stickersToPrint > 0 && (
+        <p className="after">{t`The stickers and the signs in the yard get new codes, so print them again.`}</p>
+      )}
       {state === 'gone' && wasShared && (
         <p className="after">{t`Only you will see it. Invite the people you shared it with again.`}</p>
       )}

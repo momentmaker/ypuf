@@ -149,7 +149,7 @@ export const messageOperations = [
   clusterRead({
     name: 'preview_messages',
     description:
-      'See what ypuf would email to tenants right now under some rules, before the owner turns them on: who, and every word. Sends nothing.',
+      'See what ypuf would email to tenants under some rules. It shows who, and every word, as of right now, before the owner turns them on. Sends nothing.',
     input: z.strictObject({ clusterId: id, ...messageRules }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
@@ -162,7 +162,7 @@ export const messageOperations = [
   clusterChange({
     name: 'draft_message',
     description:
-      'Write a message to the tenants of a lease, such as a rent reminder, a renewal offer, or the letter that goes with a deposit. Nothing is sent until the owner sends it, or approves send_message. Keep it kind and factual, and never threaten.',
+      'Write a message to the tenants of a lease. It can be a rent reminder, a renewal offer, or the letter that goes with a deposit. Nothing is sent until the owner sends it, or approves send_message. Keep it kind and factual, and never threaten.',
     input: z.strictObject({ leaseId: id, ...textFields }),
     role: 'manager',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),

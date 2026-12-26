@@ -219,7 +219,7 @@ const daysIn = (inYear: number) =>
 export const taxTimeOperations = [
   clusterRead({
     name: 'get_tax_worksheet',
-    description: `Lay out a year like Part I of Schedule E, one column per property: type, days, rent, each line, depreciation on line 18, total, and net. Also says which properties go on another form, such as a partnership's Form 8825, and what ypuf doesn't work out. Line numbers are from the ${FORM_YEAR} form. It is a worksheet for the owner and their tax preparer, not tax advice, and nothing is filed.`,
+    description: `Lay out a year like Part I of Schedule E. One column per property: type, days, rent, each line, depreciation on line 18, total, and net. Also says which properties go on another form, such as a partnership's Form 8825, and what ypuf doesn't work out. Line numbers are from the ${FORM_YEAR} form. It is a worksheet for the owner and their tax preparer, not tax advice, and nothing is filed.`,
     input: forOneYear,
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,

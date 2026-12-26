@@ -89,7 +89,7 @@ export const houseRuleOperations = [
   clusterChange({
     name: 'set_house_rules',
     description:
-      'Say what goes ahead in a cluster without asking: which messages ypuf sends to tenants by itself, and what an AI may do. Replaces the rules that were there.',
+      'Say what goes ahead in a cluster without asking. It covers which messages ypuf sends to tenants by itself, and what an AI may do. Replaces the rules that were there.',
     input: z.strictObject({
       clusterId: id,
       repairs: z.strictObject({ limit: positivePrice, vendorIds: z.array(id).min(1).max(100) }).nullable(),

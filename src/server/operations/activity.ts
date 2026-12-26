@@ -9,7 +9,7 @@ export const activityOperations = [
   clusterRead({
     name: 'list_activity',
     description:
-      'List what changed in a cluster, newest first: who did it, whether an agent acted for them, and what an edit or deletion replaced.',
+      'List what changed in a cluster, newest first. It says who did it, whether an agent acted for them, and what an edit or deletion replaced.',
     input: z.strictObject({
       clusterId: id,
       limit: z.number().int().min(1).max(200).default(50),

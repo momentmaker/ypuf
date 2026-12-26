@@ -100,6 +100,8 @@ type ScopedTable =
   | 'stickers'
   | 'listings'
   | 'listing_posts'
+  | 'applications'
+  | 'applicants'
   | 'leases'
   | 'rent_entries'
   | 'messages'

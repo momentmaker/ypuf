@@ -251,7 +251,7 @@ export const paperOperations = [
   accountRead({
     name: 'list_papers',
     description:
-      'The papers that ypuf can fill in for a Texas rental, such as a lease, a renewal, and a notice to pay or vacate. They are templates and not legal advice, so tell the owner to have a lawyer read them.',
+      'The papers that ypuf can fill in for a Texas rental. They include a lease, a renewal, and a notice to pay or vacate. They are templates and not legal advice, so tell the owner to have a lawyer read them.',
     input: z.strictObject({}),
     async read(ctx): Promise<PaperShelf> {
       return {

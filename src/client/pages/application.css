@@ -1,0 +1,92 @@
+.application-stands {
+  max-width: 66ch;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+}
+
+.application-stands .rows {
+  margin-top: 12px;
+  font-size: 1.0625rem;
+}
+
+.application-stands .button,
+.application-stands .text-button {
+  font-size: 1rem;
+}
+
+.application > * + * {
+  margin-top: 52px;
+}
+
+.application-both {
+  display: grid;
+  gap: 14px;
+}
+
+.application-reach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-bottom: 14px;
+}
+
+.application-reach a {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+}
+
+.application-checks {
+  max-width: 760px;
+  margin-bottom: 14px;
+}
+
+.application-check {
+  display: flex;
+  flex: 1 1 240px;
+  gap: 14px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+/* Under the words, and not under the box. */
+.application-how {
+  flex: 0 0 100%;
+  padding: 0 0 8px 36px;
+}
+
+.application-how .copy {
+  display: flex;
+}
+
+.application-save {
+  margin: 12px 0 18px;
+}
+
+.application-answer h2 {
+  font-size: 1.625rem;
+}
+
+.application-report legend {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.application-report .form {
+  margin-top: 14px;
+}
+
+/* Exactly what they get to read. */
+.application-letter {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.application-letter .name {
+  margin-bottom: 10px;
+  font-weight: 600;
+}

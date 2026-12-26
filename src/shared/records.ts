@@ -1,9 +1,11 @@
+import type { HomeRules } from './applying.ts';
 import type { EveryMonths } from './bills.ts';
 import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
 import type { AssetKind } from './depreciation.ts';
 import type { Invitation } from './home.ts';
 import type { House } from './house.ts';
+import type { Letter } from './letters.ts';
 import type { ListingGap, ListingWording } from './listings.ts';
 import type { Suggestion } from './matching.ts';
 import type { MoveInStep } from './move-in.ts';
@@ -438,6 +440,8 @@ export interface ApprovalDetail extends Approval {
   message: Message | null;
   /** The paper that would go out to be signed, and to which addresses. */
   toSign: PaperToSend | null;
+  /** The emails that would answer an application. */
+  letters: (Letter & { to: string })[];
   /** A house rule can answer the same question next time. */
   couldBeRule: boolean;
   /** Tenants a text won't reach. Empty for anything that isn't a text. */
@@ -616,6 +620,8 @@ export interface Listing {
   rent: string | null;
   deposit: string | null;
   availableOn: string | null;
+  /** That day is only about when it will be ready. */
+  isGuess: boolean;
   leaseMonths: number | null;
   pets: string | null;
   parking: string | null;
@@ -629,6 +635,12 @@ export interface Listing {
   /** In the order to show them. */
   photos: ListingPhoto[];
   posts: ListingPost[];
+  /** The sign in the yard shows it, and people can apply. */
+  isOpen: boolean;
+  /** How the owner chooses, once they said so. The same for everyone who applies. */
+  rules: HomeRules | null;
+  /** What the sign in the yard opens. Null until an ad there took applications once. */
+  signUrl: string | null;
 }
 
 export interface ListingDetail extends Listing {

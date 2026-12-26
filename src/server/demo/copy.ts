@@ -1,6 +1,7 @@
 import { CLUSTER_TABLES } from '../export.ts';
 import { insertInParts, type Row } from '../operations/sql.ts';
 import { newToken } from '../sticker.ts';
+import { newCode } from '../yard-sign.ts';
 
 export interface Place {
   userId: string;
@@ -40,6 +41,7 @@ export async function copyCluster({ db, files }: Storage, from: Place, to: Place
     const rows = renamed(results).map((row) => ({
       ...row,
       ...('token' in row && { token: newToken() }),
+      ...('code' in row && { code: newCode() }),
       // A link to sign opens the sample's paper, and no two may be the same.
       ...('token_hash' in row && { token_hash: null }),
     }));

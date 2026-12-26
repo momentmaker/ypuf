@@ -32,7 +32,7 @@ import {
   SIGNING_NAME,
   YPUF_NAME,
 } from './context.ts';
-import { emailButton, emailPage, escapeHtml } from './email.ts';
+import { letter } from './email.ts';
 import { AppError, notFound } from './errors.ts';
 import { FileContent, hashToken, keepFile, type StoredFile } from './files.ts';
 import { inLanguage, languageOfAccount } from './language.ts';
@@ -507,17 +507,6 @@ export async function sendLink(
   }
   return link;
 }
-
-const asParagraph = (words: string) => `<p style="margin:0 0 16px">${escapeHtml(words)}</p>`;
-
-const letter = (paragraphs: string[], button?: { url: string; label: string }, after: string[] = []) => ({
-  text: [...paragraphs, ...(button ? [`${button.label}: ${button.url}`] : []), ...after].join('\n\n'),
-  html: emailPage([
-    ...paragraphs.map(asParagraph),
-    ...(button ? [`<p style="margin:8px 0 24px">${emailButton(button.url, button.label)}</p>`] : []),
-    ...after.map(asParagraph),
-  ]),
-});
 
 const firstNameOf = (name: string): string => firstNamesOf([{ name, email: null, phone: null }]);
 

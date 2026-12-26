@@ -1,0 +1,75 @@
+.yard-sign-page {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 32px 72px;
+  align-items: start;
+}
+
+/* Paper, whatever the hour. The size of a Letter page, so it prints the way it looks. */
+.yard-sign-sheet {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  aspect-ratio: 8.5 / 11;
+  width: 100%;
+  max-width: 520px;
+  padding: 7%;
+  border: 1px solid #76829e;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+  text-align: center;
+  container-type: inline-size;
+}
+
+.yard-sign-title {
+  font: 400 22cqw / 1 var(--display);
+}
+
+.yard-sign-sheet .qr {
+  width: 78cqw;
+}
+
+.yard-sign-scan {
+  font-size: 6.6cqw;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.yard-sign-address {
+  font-size: 5cqw;
+  font-weight: 500;
+}
+
+.yard-sign-contact {
+  font-size: 5.6cqw;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .yard-sign-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  main:has(.yard-sign-page) .strip {
+    display: none;
+  }
+
+  .yard-sign-page {
+    display: block;
+  }
+
+  .yard-sign-sheet {
+    width: 7.5in;
+    max-width: none;
+    height: 9.6in;
+    aspect-ratio: auto;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    break-inside: avoid;
+  }
+}

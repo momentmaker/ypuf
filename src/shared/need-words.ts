@@ -92,6 +92,7 @@ export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
   message: { noun: 'message to send', action: t`Read it`, path: (id) => `/leases/${id}#messages` },
   repair: { noun: 'repair', action: t`Look at it`, path: (id) => `/repairs/${id}` },
   signing: { noun: 'signature', action: t`Open it`, path: (id) => `/signings/${id}` },
+  application: { noun: 'application', action: t`Read it`, path: (id) => `/applications/${id}` },
   equipment: { noun: 'thing to look at', action: t`Look at it`, path: (id) => `/properties/${id}#book` },
   protest: { noun: 'tax protest', action: t`See the case`, path: (id) => `/taxes/${id}` },
   hearing: { noun: 'tax hearing', action: t`See the case`, path: (id) => `/taxes/${id}` },

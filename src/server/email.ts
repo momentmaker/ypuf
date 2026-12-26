@@ -100,3 +100,19 @@ export function signInEmail(appUrl: string, email: string, code: string): EmailM
     ]),
   };
 }
+
+const asParagraph = (words: string) => `<p style="margin:0 0 16px">${escapeHtml(words)}</p>`;
+
+/** An email in plain words, with one button at most. */
+export const letter = (
+  paragraphs: string[],
+  button?: { url: string; label: string },
+  after: string[] = [],
+) => ({
+  text: [...paragraphs, ...(button ? [`${button.label}: ${button.url}`] : []), ...after].join('\n\n'),
+  html: emailPage([
+    ...paragraphs.map(asParagraph),
+    ...(button ? [`<p style="margin:8px 0 24px">${emailButton(button.url, button.label)}</p>`] : []),
+    ...after.map(asParagraph),
+  ]),
+});
