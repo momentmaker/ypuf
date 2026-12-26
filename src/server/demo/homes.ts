@@ -173,6 +173,7 @@ export const MARCUS_PAID_AFTER = 11;
 /** Their rent came in this week. */
 export const PAID_DAYS = { elena: 4, grace: 3 };
 export const TOM_LEFT_DAYS_AGO = 12;
+export const TOM_CAME_DAYS_AGO = 742;
 
 /** `countFrom` is the first month the demo has bank lines for. */
 export async function moveTenantsIn(
@@ -215,7 +216,7 @@ export async function moveTenantsIn(
     lease({
       unitId: units.c,
       tenants: [{ name: 'Tom Okafor', email: 'tom@example.com', phone: '(512) 555-0177' }],
-      startsOn: day(-742),
+      startsOn: day(-TOM_CAME_DAYS_AGO),
       endsOn: day(-TOM_LEFT_DAYS_AGO),
       rent: '1450.00',
       deposit: '1450.00',

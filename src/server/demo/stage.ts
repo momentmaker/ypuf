@@ -1,5 +1,6 @@
 import type { MyApplication } from '../../shared/applying.ts';
 import { daysAfter, MS_PER_DAY } from '../../shared/dates.ts';
+import { withTakenAt } from '../../shared/photo-date.ts';
 import type { ReceiptRead } from '../../shared/receipt-reading.ts';
 import { CONSENT_VERSION } from '../../shared/signing.ts';
 import { applyFor, finishPart } from '../applying.ts';
@@ -27,13 +28,14 @@ export interface Stage {
   landlord: (daysAgo?: number) => Do;
   /** Acts as the landlord's AI, that many days ago. */
   agent: (daysAgo?: number) => Do;
-  /** Adds one of the pictures in public/demo as a file. `place` says what it belongs to. */
+  /** Adds one of the pictures in public/demo as a file. `place` says what it belongs to, `takenOn` what the camera says. */
   addPicture: (
     picture: string,
     kind: string,
     name: string,
     place: Input,
     daysAgo?: number,
+    takenOn?: string,
   ) => Promise<string>;
   /** What reading finds on a picture is written ahead of time, because nothing leaves the demo. */
   haveRead: (fileId: string, read: ReceiptRead) => Promise<void>;
@@ -50,6 +52,14 @@ export interface Stage {
 }
 
 const ON_A_PHONE = { ip: '203.0.113.24', browser: 'Safari on an iPhone' };
+
+async function dated(
+  picture: ReadableStream<Uint8Array> | null,
+  day: string,
+): Promise<ReadableStream<Uint8Array> | null> {
+  const bytes = new Uint8Array(await new Response(picture).arrayBuffer());
+  return new Response(withTakenAt(bytes, `${day.replaceAll('-', ':')} 10:00:00`)).body;
+}
 
 const lastPart = (url: string): string => url.split('/').at(-1) ?? '';
 
@@ -69,9 +79,10 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
         input,
       ) as Promise<never>;
   const landlord = act(null);
-  const send = async (uploadUrl: string, picture: string, daysAgo: number) => {
+  const send = async (uploadUrl: string, picture: string, daysAgo: number, takenOn?: string) => {
     const token = lastPart(uploadUrl);
-    const { id } = await receiveUpload(baseAt(daysAgo), token, await base.readPicture(picture));
+    const drawn = await base.readPicture(picture);
+    const { id } = await receiveUpload(baseAt(daysAgo), token, takenOn ? await dated(drawn, takenOn) : drawn);
     return id;
   };
   return {
@@ -79,10 +90,10 @@ export function openStage(base: DemoBase, { userId, clusterId }: Place): Stage {
     day: (days) => daysAfter(today, days),
     landlord,
     agent: act(DEMO_AGENT),
-    async addPicture(picture, kind, name, place, daysAgo = 0) {
+    async addPicture(picture, kind, name, place, daysAgo = 0, takenOn) {
       const input = { clusterId, kind, name, ...place };
       const { uploadUrl } = await landlord(daysAgo)<{ uploadUrl: string }>('create_upload', input);
-      return send(uploadUrl, picture, daysAgo);
+      return send(uploadUrl, picture, daysAgo, takenOn);
     },
     async haveRead(fileId, read) {
       const actor = { userId, agentName: null, canWrite: true };

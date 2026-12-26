@@ -12,6 +12,9 @@ import { CLUSTER_TABLES } from '../src/server/export.ts';
 import { sweepDeletedFiles } from '../src/server/files.ts';
 import { DEMO_ASK_IDS, type DemoAnswer, type DemoAskId } from '../src/shared/demo.ts';
 import type { Home } from '../src/shared/home.ts';
+import { inEnglish } from '../src/shared/own-papers.ts';
+import type { ProofRoom } from '../src/shared/proof.ts';
+import type { Lease } from '../src/shared/records.ts';
 import type { WeekReport } from '../src/shared/report.ts';
 import type { TaxOverview } from '../src/shared/taxes.ts';
 import { connectAgent } from './agent.ts';
@@ -163,6 +166,22 @@ describe('a visitor', () => {
     const { visitor } = await visit();
     const sample = await newestSample();
     expect(await rowCounts(await clusterOf(visitor))).toEqual(await rowCounts(sample.clusterId));
+  });
+
+  it('finds photos of Tom’s rooms from the days that Tom moved in and out', async () => {
+    // #given
+    const { visitor } = await visit();
+    const { body: leases } = await visitor.op('list_leases', { clusterId: await clusterOf(visitor) });
+    const tom = leases.find(({ tenants }: Lease) => tenants[0]?.name === 'Tom Okafor');
+    // #when
+    const { body } = await visitor.op('get_proof', { leaseId: tom.id });
+    // #then
+    const wordsOn = (moment: 'in' | 'out') =>
+      new Set(body.proof.rooms.flatMap((room: ProofRoom) => room[moment].photos.map(({ words }) => words)));
+    expect({ in: wordsOn('in'), out: wordsOn('out') }).toEqual({
+      in: new Set([`Taken ${inEnglish(tom.startsOn)}`]),
+      out: new Set([`Taken ${inEnglish(tom.movedOutOn)}`]),
+    });
   });
 
   it('finds the form for a receipt already filled in, and no offer to send others anywhere', async () => {

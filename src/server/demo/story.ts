@@ -16,6 +16,7 @@ import {
   type Leases,
   marcusWasLate,
   moveTenantsIn,
+  TOM_CAME_DAYS_AGO,
   TOM_LEFT_DAYS_AGO,
 } from './homes.ts';
 import { PAINT } from './paint-receipt.ts';
@@ -348,14 +349,15 @@ const ROOMS = [
   { room: 'Bedroom 1', picture: 'bedroom.jpg', in: 'Clean. Window is fine.', out: 'Window pane is cracked.' },
 ];
 
-async function walkThrough({ landlord, addPicture }: Stage, { tom }: Leases): Promise<void> {
+async function walkThrough({ day, landlord, addPicture }: Stage, { tom }: Leases): Promise<void> {
   for (const { room, picture, ...notes } of ROOMS) {
     for (const moment of ['in', 'out'] as const) {
       const isBroken = moment === 'out' && room === 'Bedroom 1';
       const daysAgo = moment === 'in' ? 58 : TOM_LEFT_DAYS_AGO;
+      const takenOn = day(-(moment === 'in' ? TOM_CAME_DAYS_AGO : TOM_LEFT_DAYS_AGO));
       await landlord(daysAgo)('note_condition', { leaseId: tom, moment, room, note: notes[moment] });
       const seen = isBroken ? 'bedroom-cracked.jpg' : picture;
-      await addPicture(seen, 'photo', room, { leaseId: tom, moment, room }, daysAgo);
+      await addPicture(seen, 'photo', room, { leaseId: tom, moment, room }, daysAgo, takenOn);
     }
   }
 }

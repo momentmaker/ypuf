@@ -142,7 +142,7 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
    - An AI can read applications and tick off what the owner did. Putting an ad on the sign and answering wait for a person's yes. It's told never to judge or rank people.
    - Photos on the sign's page are always the smaller copies, because the original can say where and with which phone it was taken.
    - Not now: reminders for somebody who hasn't done their part, applications outside Texas, a fee paid online.
-5. **The proof folder.** One PDF for the judge. Built 2026-12-25, not live yet. `0040_notices.sql`.
+5. **The proof folder.** One PDF for the judge. Built 2026-12-25, live on both sites since 2026-12-26. `0040_notices.sql`.
    - **A record of each notice** (`notices`): every word of the one that ypuf wrote, when they got it, how, who gave it to them, and photos of it. A notice from a lawyer can be noted, too. The four ways are the ones in Property Code 24.005(f-3), and the ways that don't count by themselves get a warning.
    - **When a notice is over** is decided in one place (`src/server/operations/notice-rows.ts`), for the lease page and the folder: once the rent it was about is paid, counted over all of their leases, or once the owner renewed the lease after noting it.
    - **The page** (`/leases/:id/proof`): what the case is about (they don't pay, they have to leave, the deposit), what goes in, what's missing, and the answers for the court's form. On the lease page it only shows up when something goes wrong.
