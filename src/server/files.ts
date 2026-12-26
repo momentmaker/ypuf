@@ -220,11 +220,15 @@ export async function readUpTo(
   return bytes;
 }
 
-/** On a paper that somebody can still sign, or that everyone signed and that isn't finished yet. ?1 is the current time. */
+/**
+ * On a paper that somebody can still sign, or that everyone signed and that isn't finished yet. What an AI took back can
+ * be out again. ?1 is the current time.
+ */
 const IS_ON_OPEN_PAPER = `EXISTS (
   SELECT 1 FROM signings s
-  WHERE s.paper = 'walk' AND s.status = 'out' AND instr(s.paper_json, deleted_files.id) > 0
-    AND (s.expires_at > ?1 OR NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL)))`;
+  WHERE s.paper = 'walk' AND instr(s.paper_json, deleted_files.id) > 0
+    AND ((s.status IN ('out', 'taken_back') AND s.expires_at > ?1)
+      OR (s.status = 'out' AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL))))`;
 
 /**
  * The database forgets a file first, then this removes its bytes. Safe to run again if it is interrupted. A photo that
@@ -252,11 +256,14 @@ export async function forgetOldDeletedFiles(db: D1Database, now: Date): Promise<
   await db.prepare('DELETE FROM trashed_files WHERE deleted_at <= ?').bind(before).run();
 }
 
-/** Whether its bytes still belong to something, or to something that can come back. */
-export const isKept = async (db: D1Database, fileId: string): Promise<boolean> =>
+/** Whether its bytes still belong to something, to something that can come back, or to a paper that is out. */
+export const isKept = async (db: D1Database, fileId: string, now: Date): Promise<boolean> =>
   (await db
-    .prepare('SELECT 1 FROM files WHERE id = ?1 UNION ALL SELECT 1 FROM trashed_files WHERE id = ?1')
-    .bind(fileId)
+    .prepare(
+      `SELECT 1 FROM files WHERE id = ?2 UNION ALL SELECT 1 FROM trashed_files WHERE id = ?2
+       UNION ALL SELECT 1 FROM deleted_files WHERE id = ?2 AND ${IS_ON_OPEN_PAPER}`,
+    )
+    .bind(now.toISOString(), fileId)
     .first()) !== null;
 
 /** Deleted files take no room from their owner. When there is too little for both, the oldest ones go. */

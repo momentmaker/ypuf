@@ -223,6 +223,33 @@ describe('looking at it with a link', () => {
     expect([forTenant, forOwner, await isStored()]).toEqual([photoId, photoId, false]);
   });
 
+  it('keeps a deleted photo as long as an AI’s take-back can still be undone', async () => {
+    // #given
+    const { sam, call, walk, send } = await setUp();
+    const photoId = await walk();
+    const { id: signingId } = await send();
+    await call('delete_file', { fileId: photoId });
+    await call('delete_files_for_good', { clusterId: sam.clusterId, fileIds: [photoId] });
+    // #when
+    await asAgent(sam)('take_back_signing', { signingId });
+    await sweepDeletedFiles(env.DB, env.FILES, NOW);
+    // #then
+    expect(await env.FILES.head(photoId)).not.toBeNull();
+  });
+
+  it('keeps the smaller one of a photo that only the paper still needs', async () => {
+    // #given
+    const { sam, call, addPhoto, send } = await setUp();
+    const photoId = await addPhoto('in', 'Kitchen', await photoOf(80, 60));
+    await send();
+    await call('delete_file', { fileId: photoId });
+    await call('delete_files_for_good', { clusterId: sam.clusterId, fileIds: [photoId] });
+    // #when
+    await printPhoto(env, photoId);
+    // #then
+    expect(await env.FILES.head(`print/${photoId}`)).not.toBeNull();
+  });
+
   it('puts what a tenant adds above the signatures, for whoever signs next', async () => {
     // #given
     const { walk, send, sign, base, linkOf, lee } = await setUp();

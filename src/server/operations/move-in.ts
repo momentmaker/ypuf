@@ -63,9 +63,10 @@ export const moveInOperations = [
         statements: [
           ctx.db
             .prepare(
-              `UPDATE leases SET ${set}, updated_at = ?2 WHERE id = ?3 AND cluster_id = ?4 AND renews_id IS NULL`,
+              `UPDATE leases SET ${set}, updated_at = ?2 WHERE id = ?3 AND cluster_id = ?4
+                 AND (renews_id IS NULL OR ?5 = 'keys')`,
             )
-            .bind(value, ctx.now.toISOString(), leaseId, ctx.clusterId),
+            .bind(value, ctx.now.toISOString(), leaseId, ctx.clusterId, what),
         ],
         refused: new AppError('conflict', 'This lease renews another one, so nobody is moving in.'),
         summary: on === null ? `Untick ${DONE[what]} for ${who}` : `Tick off ${DONE[what]} for ${who}`,

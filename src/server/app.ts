@@ -173,7 +173,7 @@ export function createApp(dependencies: AppDependencies) {
   ): Promise<Response> {
     const photo = await read();
     // The demo's pictures are small already.
-    if (isDemo) return sendFile(photo);
+    if (isDemo && photo.file.contentType !== 'image/heic') return sendFile(photo);
     if (c.req.query('small') !== undefined) {
       return sendFile((await smallPhoto(c.env, photo)) ?? (await read()));
     }

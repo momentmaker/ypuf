@@ -105,10 +105,14 @@ interface PaperPhotosProps {
 function PaperPhotos({ room, photos, urls }: PaperPhotosProps) {
   const [largeId, setLargeId] = useState<string | null>(null);
   const [gone, setGone] = useState<string[]>([]);
+  // Not every browser can show the large one of an iPhone's photo.
+  const [onlySmall, setOnlySmall] = useState<string[]>([]);
   return (
     <ul className="paper-photos">
       {photos.map(({ id, words }, i) => {
         const isLarge = id === largeId;
+        const showsLarge = isLarge && !onlySmall.includes(id);
+        const addTo = (all: string[]) => [...all, id];
         return (
           <li key={id} className={isLarge ? 'is-large' : ''}>
             {gone.includes(id) ? (
@@ -116,10 +120,10 @@ function PaperPhotos({ room, photos, urls }: PaperPhotosProps) {
             ) : (
               <button type="button" aria-expanded={isLarge} onClick={() => setLargeId(isLarge ? null : id)}>
                 <img
-                  src={isLarge ? urls.large(id) : urls.small(id)}
+                  src={showsLarge ? urls.large(id) : urls.small(id)}
                   alt={`${room}, ${i + 1} of ${photos.length}`}
                   loading="lazy"
-                  onError={() => setGone((all) => [...all, id])}
+                  onError={() => (showsLarge ? setOnlySmall(addTo) : setGone(addTo))}
                 />
               </button>
             )}

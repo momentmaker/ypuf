@@ -336,11 +336,12 @@ export const signingOperations = [
         statements: [
           ctx.db
             .prepare(
-              `UPDATE signings SET status = 'taken_back' WHERE id = ?1 AND cluster_id = ?2 AND (status = 'declined' OR (
+              `UPDATE signings SET status = 'taken_back', expires_at = COALESCE(?3, expires_at)
+               WHERE id = ?1 AND cluster_id = ?2 AND (status = 'declined' OR (
                  status = 'out' AND EXISTS (SELECT 1 FROM signers WHERE signing_id = ?1 AND signed_at IS NULL)))`,
             )
-            .bind(signingId, ctx.clusterId),
-          // What an AI takes back can be undone, so there the PDF stays until it's over.
+            .bind(signingId, ctx.clusterId, isAgent(ctx.actor) ? null : ctx.now.toISOString()),
+          // What an AI takes back can be undone, so there the PDF and the photos stay until it's over.
           ...(isAgent(ctx.actor)
             ? []
             : [

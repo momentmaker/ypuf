@@ -45,7 +45,7 @@ export async function receiveFileToCome(
   const file: StoredFile = { id, name, contentType: typeOf(bytes, kind), sizeBytes };
   await ctx.files.put(id, bytes, { httpMetadata: { contentType: file.contentType } });
   if (!(await addToBooks(ctx, clusterId, file))) {
-    if (!(await isKept(ctx.db, id))) await ctx.files.delete(id);
+    if (!(await isKept(ctx.db, id, ctx.now))) await ctx.files.delete(id);
     throw noRoomLeft();
   }
   return file;

@@ -154,6 +154,19 @@ describe('ticking off a step', () => {
     expect([keys, moveIn]).toEqual([{ on: '2027-01-03', note: '2 keys' }, []]);
   });
 
+  it('can correct the keys after a renewal', async () => {
+    // #given
+    const { call, leaseId } = await setUp();
+    const { id: renewalId } = await call('renew_lease', { leaseId, startsOn: '2028-01-03', endsOn: null });
+    // #when
+    await call('check_move_in', { leaseId: renewalId, what: 'keys', on: '2027-01-03', note: '3 keys' });
+    // #then
+    expect((await call('get_lease', { leaseId: renewalId })).keys).toEqual({
+      on: '2027-01-03',
+      note: '3 keys',
+    });
+  });
+
   it('puts the day of new locks where the lease already has it', async () => {
     // #given
     const { call, leaseId } = await setUp();

@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link } from 'react-router';
 import { dayName, deadline, isLate } from '../../shared/format.ts';
 import { EPA_BOOKLET } from '../../shared/lead.ts';
@@ -9,6 +9,7 @@ import { plural, say, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
 import { Problem } from './Field.tsx';
+import { Keys } from './Keys.tsx';
 import { Section } from './Section.tsx';
 import './moving-in.css';
 
@@ -93,10 +94,10 @@ interface StepProps {
 
 /** The next thing to tap, or why it's on the list. */
 function About({ step, lease, canWrite }: StepProps & { canWrite: boolean }): ReactNode {
-  const { what, isDone, signingId, law, note } = step;
+  const { what, isDone, signingId, law } = step;
   const line = (children: ReactNode) => <span className="soft move-in-about">{children}</span>;
   if (what === 'keys') {
-    return isDone && line(<Keys leaseId={lease.id} step={step} note={note} canWrite={canWrite} />);
+    return isDone && lease.keys && line(<Keys leaseId={lease.id} keys={lease.keys} canWrite={canWrite} />);
   }
   if (signingId !== null) {
     return line(
@@ -137,53 +138,5 @@ function About({ step, lease, canWrite }: StepProps & { canWrite: boolean }): Re
         {say(law.cite)}
       </a>,
     )
-  );
-}
-
-interface KeysProps {
-  leaseId: string;
-  step: MoveInStep;
-  note: string | null;
-  canWrite: boolean;
-}
-
-/** How many there were, for the day they come back. */
-function Keys({ leaseId, step, note, canWrite }: KeysProps) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const save = useAction(async () => {
-    await op('check_move_in', { leaseId, what: 'keys', on: step.doneOn, note: typed?.trim() || null });
-    setTyped(null);
-  });
-  if (typed === null) {
-    return (
-      <>
-        {note}{' '}
-        {canWrite && (
-          <button type="button" className="text-button" onClick={() => setTyped(note ?? '')}>
-            {note === null ? t`Write down how many` : t`Change`}
-          </button>
-        )}
-      </>
-    );
-  }
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void save.run();
-  };
-  return (
-    <form className="one-line" onSubmit={submit}>
-      <input
-        className="input"
-        aria-label={t`What they got`}
-        placeholder={t`2 keys and 1 garage remote`}
-        maxLength={200}
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-      />
-      <button type="submit" className="button quiet" disabled={save.isBusy}>
-        {save.isBusy ? t`Saving…` : t`Save`}
-      </button>
-      <Problem error={save.error} />
-    </form>
   );
 }

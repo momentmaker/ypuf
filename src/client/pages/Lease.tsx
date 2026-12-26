@@ -18,6 +18,7 @@ import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { EntryForm } from '../ui/EntryForm.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileSection } from '../ui/FileSection.tsx';
+import { Keys } from '../ui/Keys.tsx';
 import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
 import { MovingIn } from '../ui/MovingIn.tsx';
@@ -208,7 +209,10 @@ function TheLease({ lease, today, canWrite, sender }: PartProps & { today: strin
     [t`Deposit`, toCents(lease.deposit) > 0 && dollars(lease.deposit)],
     [t`Locks`, lease.rekeyedOn && t`Changed ${dayName(lease.rekeyedOn, today)}`],
     // While they move in, the list has them.
-    [t`Keys`, moveIn.length === 0 && keys && (keys.note ?? t`Handed over ${dayName(keys.on, today)}`)],
+    [
+      t`Keys`,
+      moveIn.length === 0 && keys && <Keys key="keys" leaseId={lease.id} keys={keys} canWrite={canWrite} />,
+    ],
     [t`Moved out`, movedOutOn && dayName(movedOutOn, today)],
     [t`New address`, lease.forwardingAddress],
     [

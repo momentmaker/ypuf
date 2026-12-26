@@ -52,7 +52,7 @@ async function make(
     .output({ format, quality });
   const bytes = await made.response().arrayBuffer();
   await FILES.put(key, bytes, { httpMetadata: { contentType: format } });
-  if (!(await isKept(DB, fileId))) await FILES.delete(key);
+  if (!(await isKept(DB, fileId, new Date()))) await FILES.delete(key);
   return bytes;
 }
 

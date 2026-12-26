@@ -33,13 +33,16 @@ export function DeletedFiles({ clusterId }: { clusterId: string }) {
             no={t`Keep them`}
             onYes={() => op('delete_files_for_good', { clusterId, fileIds: files.map(({ id }) => id) })}
           >
-            {t`Nobody can bring these ${files.length} files back.`}
+            {t`Nobody can bring these ${files.length} files back.`} {ON_PAPER}
           </Confirm>
         </p>
       )}
     </>
   );
 }
+
+/** The tenants can still open it there. */
+const ON_PAPER = t`If your tenants are asked to sign for a photo now, it stays on that paper. To stop that, take the paper back.`;
 
 function Row({ clusterId, file }: { clusterId: string; file: DeletedFile }) {
   const { id, name, deletedAt, goneAt, sizeBytes } = file;
@@ -68,7 +71,7 @@ function Row({ clusterId, file }: { clusterId: string; file: DeletedFile }) {
           yes={t`Delete it`}
           onYes={() => op('delete_files_for_good', { clusterId, fileIds: [id] })}
         >
-          {t`Nobody can bring ${name} back.`}
+          {t`Nobody can bring ${name} back.`} {file.contentType !== 'application/pdf' && ON_PAPER}
         </Confirm>
       </span>
       <Problem error={back.error} />

@@ -91,7 +91,7 @@ export function PrivacyPage() {
             )}
           </Part>
           <Part title={t`How long we keep it`}>
-            <p>{t`As long as you do. When you delete a record, or your whole account in Settings, it’s gone from ypuf right away. A photo or paper that you delete by itself waits under Deleted in Files for ${DAYS_DELETED_FILES_STAY} days, in case it was a mistake, unless you delete it there for good. Older versions of the database stay restorable for up to 30 days in case something breaks, and then they’re gone too.`}</p>
+            <p>{t`As long as you do. When you delete a record, or your whole account in Settings, it’s gone from ypuf right away. A photo or paper that you delete by itself waits under Deleted in Files for ${DAYS_DELETED_FILES_STAY} days, in case it was a mistake, unless you delete it there for good. A photo that your tenants are asked to sign for stays until that paper is signed, taken back, or out of time. Older versions of the database stay restorable for up to 30 days in case something breaks, and then they’re gone too.`}</p>
             <p>{t`If you added properties to a group that someone else runs, those stay with the group.`}</p>
           </Part>
           <Part title={t`Keeping it safe`}>

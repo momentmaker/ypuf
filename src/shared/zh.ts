@@ -1078,7 +1078,6 @@ export const zh: Dictionary = {
     Locks: '门锁',
     'Changed {0}': '{0}换过',
     Keys: '钥匙',
-    'Handed over {0}': '{0}已交',
     'Moved out': '搬走日期',
     'New address': '新地址',
     'Deposit settled': '押金结清',
@@ -3283,6 +3282,8 @@ export const zh: Dictionary = {
     'Delete for good': '永久删除',
     'Delete this file for good?': '要永久删除这个文件吗？',
     'Nobody can bring {0} back.': '{0} 删除后，谁也找不回来。',
+    'If your tenants are asked to sign for a photo now, it stays on that paper. To stop that, take the paper back.':
+      '如果现在正请租客为某张照片签字，它会留在那份文件上。不想这样的话，请把文件收回。',
     'ypuf keeps photos and PDFs, so it left out {0}.': 'ypuf 只保存照片和 PDF，所以没有添加 {0}。',
     'ypuf keeps photos and PDFs, so it left out {0} and {1}.':
       'ypuf 只保存照片和 PDF，所以没有添加 {0} 和{1}。',
@@ -3298,8 +3299,8 @@ export const zh: Dictionary = {
     'Up to {0} at a time can be downloaded.': '一次最多下载 {0} 个。',
     'Uploading {0} of {1}…': '正在上传第 {0} 个，共 {1} 个…',
     'Taken {0}, added {1}': '{0}拍摄，{1}添加',
-    'As long as you do. When you delete a record, or your whole account in Settings, it’s gone from ypuf right away. A photo or paper that you delete by itself waits under Deleted in Files for {0} days, in case it was a mistake, unless you delete it there for good. Older versions of the database stay restorable for up to 30 days in case something breaks, and then they’re gone too.':
-      '你留多久，我们就存多久。你删除一条记录，或在设置里删除整个账号，它会立刻从 ypuf 消失。单独删除的照片或文件会在“文件”的“已删除”里保留 {0} 天，以防误删；你也可以在那里把它永久删除。为了防止出故障，旧版数据库最多还能恢复 30 天，之后也就没有了。',
+    'As long as you do. When you delete a record, or your whole account in Settings, it’s gone from ypuf right away. A photo or paper that you delete by itself waits under Deleted in Files for {0} days, in case it was a mistake, unless you delete it there for good. A photo that your tenants are asked to sign for stays until that paper is signed, taken back, or out of time. Older versions of the database stay restorable for up to 30 days in case something breaks, and then they’re gone too.':
+      '你留多久，我们就存多久。你删除一条记录，或在设置里删除整个账号，它会立刻从 ypuf 消失。单独删除的照片或文件会在“文件”的“已删除”里保留 {0} 天，以防误删；你也可以在那里把它永久删除。如果正在请租客为某张照片签字，它会保留到那份文件签完、收回或过期为止。为了防止出故障，旧版数据库最多还能恢复 30 天，之后也就没有了。',
     'Photo {0} of {1}': '第 {0} 张，共 {1} 张',
     'The photo before': '上一张',
     'The next photo': '下一张',
