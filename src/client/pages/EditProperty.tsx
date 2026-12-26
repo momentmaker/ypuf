@@ -311,7 +311,7 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
               await op('delete_property', { propertyId });
               navigate('/properties', { replace: true });
             }}
-          >{tx`Its ${expenses?.count ? plural(expenses.count, 'expense') : t`records`}, bills, receipts, photos, and papers go with it, for good.`}</Confirm>
+          >{tx`Its ${expenses?.count ? plural(expenses.count, 'expense') : t`records`}, bills, receipts, photos, and papers go with it, for good. Save signed leases first, because the law wants some of them kept for years.`}</Confirm>
         </Section>
       )}
     </Page>

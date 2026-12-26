@@ -443,6 +443,8 @@ export interface ApprovalDetail extends Approval {
   repair: Repair | null;
   /** Exactly what will be sent, and to whom. */
   message: Message | null;
+  /** What the law says about it, when it says something. */
+  warning: string | null;
   /** The paper that would go out to be signed, and to which addresses. */
   toSign: PaperToSend | null;
   /** The people it's about, when it's about an application. Only for who may read those. */

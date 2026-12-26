@@ -823,8 +823,8 @@ export const zh: Dictionary = {
       '你将看不到里面的房产。管理员可以再邀请你。',
     'Delete this cluster': '删除这个组',
     'Delete it all': '全部删除',
-    'Every property, expense, and file in it goes too, for everyone it’s shared with.':
-      '里面的每处房产、每笔支出和每个文件都会一起删掉，对所有共享的人都一样。',
+    'Every property, expense, and file in it goes too, for everyone it’s shared with. Save signed leases first, because the law wants some of them kept for years.':
+      '里面的每处房产、每笔支出和每个文件都会一起删掉，对所有共享的人都一样。请先保存签好的租约，因为法律要求其中一些要保留好几年。',
     'Connect your AI': '连接你的 AI',
     'Start from your AI.': '请从你的 AI 那边开始。',
     'Add ypuf there first, and it will bring you back here.': '先在那边添加 ypuf，它会带你回到这里。',
@@ -933,8 +933,8 @@ export const zh: Dictionary = {
     'Sold it? Download everything from Settings first, then delete it here.':
       '卖掉了？先在设置里下载全部资料，再来这里删除。',
     'Delete {0}': '删除 {0}',
-    'Its {0}, bills, receipts, photos, and papers go with it, for good.':
-      '它的{0}、账单、收据、照片和文件都会一起永久删除。',
+    'Its {0}, bills, receipts, photos, and papers go with it, for good. Save signed leases first, because the law wants some of them kept for years.':
+      '它的{0}、账单、收据、照片和文件都会一起永久删除。请先保存签好的租约，因为法律要求其中一些要保留好几年。',
     records: '记录',
     Expenses: '支出',
     'Your names': '你的叫法',
@@ -3044,8 +3044,10 @@ export const zh: Dictionary = {
     'Close the booklet': '收起手册',
     'Booklet about lead': '含铅油漆手册',
     'Open the booklet above first. Then you can sign.': '请先打开上面的手册，然后就可以签字。',
-    'The law wants you to keep a signed page about lead until {0}, so make sure you have a copy.':
-      '法律要求签过字的含铅告知保留到 {0}，请确认你还有一份。',
+    'Signed leases go, too. Save them first, because the law wants some of them kept for years.':
+      '签好的租约也会一起删掉。请先保存，因为法律要求其中一些要保留好几年。',
+    'Is this the lease? Then put “lease” in its name, and EPA’s booklet about lead goes along. Tenants of a home from before 1978 need it.':
+      '这是租约吗？那就在名称里写上 “lease”，EPA 的含铅油漆手册就会一起发出。租 1978 年以前的房子，租客需要这份手册。',
     'Write it and send it to sign': '填好并发去签字',
     'Send it to them to sign': '发给他们签字',
     'Take a photo of each room': '给每个房间拍照',
@@ -3720,6 +3722,8 @@ export const zh: Dictionary = {
     'Open the booklet about lead first. It’s right above your name.':
       '请先打开含铅油漆手册，它就在姓名上方。',
     'They were reminded already.': '已经提醒过对方了。',
+    'The law wants you to keep a signed page about lead for 3 years from the first day of the lease. Make sure you have a copy.':
+      '法律要求签过字的含铅告知从租约第一天起保留 3 年。请确认你还有一份。',
     'Tick off {0} for {1}': '给 {1} 的入住清单打勾：{0*}',
     'Untick {0} for {1}': '取消 {1} 入住清单上的勾：{0*}',
     'the lead paint booklet': '含铅油漆手册',

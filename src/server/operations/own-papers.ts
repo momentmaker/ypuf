@@ -138,7 +138,13 @@ export const ownPaperOperations = [
   clusterChange({
     name: 'add_own_paper',
     description: 'Make a PDF that was just uploaded one of the owner’s own papers.',
-    input: z.strictObject({ clusterId: id, fileId: id, name: line(100) }),
+    input: z.strictObject({
+      clusterId: id,
+      fileId: id,
+      name: line(100).describe(
+        'With “lease” in it when it is one, because some leases need more to go along',
+      ),
+    }),
     role: 'manager',
     findCluster: async (_, input) => input.clusterId,
     access: 'person',

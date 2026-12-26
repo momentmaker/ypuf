@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { wholeDay } from '../shared/format.ts';
 import type { FileRecord } from '../shared/records.ts';
-import { t } from '../shared/translate.ts';
+import { say, t } from '../shared/translate.ts';
 import { op } from './api.ts';
 import { forEachOf } from './many.ts';
 
@@ -38,25 +37,21 @@ export const forgetJustDeleted = (): void => set(null);
 
 /** They can be put back for a while, so nobody has to say yes first. */
 export function deleteFiles(files: readonly Deletable[]): Promise<void> {
-  const keepUntil: string[] = [];
+  const warnings = new Set<string>();
   return forEachOf(
     files,
     async ({ id }) => {
-      const { keepUntil: until } = await op<{ keepUntil?: string }>('delete_file', { fileId: id });
-      if (until) keepUntil.push(until);
+      const { warning } = await op<{ warning?: string }>('delete_file', { fileId: id });
+      if (warning) warnings.add(warning);
     },
     (gone) => {
       const [first] = gone;
       if (!first) return;
-      const until = keepUntil.toSorted().at(-1);
-      const isDeleted =
-        gone.length === 1 ? t`${first.name} is deleted.` : t`${gone.length} files are deleted.`;
+      const isGone = gone.length === 1 ? t`${first.name} is deleted.` : t`${gone.length} files are deleted.`;
       set({
         clusterId: first.clusterId,
         fileIds: gone.map(({ id }) => id),
-        words: until
-          ? `${isDeleted} ${t`The law wants you to keep a signed page about lead until ${wholeDay(until)}, so make sure you have a copy.`}`
-          : isDeleted,
+        words: [isGone, ...[...warnings].map(say)].join(' '),
       });
     },
   );

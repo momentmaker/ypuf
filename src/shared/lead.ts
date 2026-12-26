@@ -30,12 +30,23 @@ interface Named {
   title: string;
 }
 
-/** The owner's own PDF counts as a lease when they called it one. */
+const LEASE = /\b(lease|rental agreement)\b/i;
+const GOES_WITH_ONE = /addendum|amendment|renewal|extension|guarant/i;
+/** Between the parts of a name such as "Residential lease and addendum" or "Lease with pet addendum". */
+const BETWEEN = /\b(?:and|with|plus|including)\b|[,&+(]/i;
+
+/** The owner's own PDF counts as a lease when they called it one, whatever else is in it. */
 export const isLeasePaper = ({ paper, title }: Named): boolean =>
   paper === 'lease' ||
-  (paper === 'own' &&
-    /\b(lease|rental agreement)\b/i.test(title) &&
-    !/addendum|amendment|renewal|extension|guarant/i.test(title));
+  (paper === 'own' && title.split(BETWEEN).some((part) => LEASE.test(part) && !GOES_WITH_ONE.test(part)));
+
+/** Whether an owner's PDF could be the lease of an older home, and ypuf can't tell by its name. */
+export const mayBeLease = (title: string, home: { yearBuilt: number | null }): boolean =>
+  mayHaveLead(home) && !LEASE.test(title);
+
+/** 40 CFR 745.113(c) */
+export const KEEP_LEAD_PAGE =
+  'The law wants you to keep a signed page about lead for 3 years from the first day of the lease. Make sure you have a copy.';
 
 /** The edition that tenants need in hand before they sign this. Null when they don't need it. 40 CFR 745.107 */
 export const bookletFor = (paper: Named, home: { yearBuilt: number | null }): string | null =>

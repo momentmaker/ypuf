@@ -45,6 +45,7 @@ export async function remindWhoHasNotSigned(base: Base): Promise<void> {
   for (const { id, signingId } of results) await remind(base, await loadSigning(base.db, signingId), id);
 }
 
+/** Others get theirs first, so by now the paper can be taken back, or go to another address. */
 async function remind(base: Base, { signing, signers }: Loaded, signerId: string): Promise<void> {
   const signer = signers.find(({ id }) => id === signerId);
   if (!signer || signing.senderId === null) return;
@@ -57,9 +58,11 @@ async function remind(base: Base, { signing, signers }: Loaded, signerId: string
         base.db
           .prepare(
             `UPDATE signers SET reminded_at = ?1, reminder_hash = ?2
-             WHERE id = ?3 AND reminded_at IS NULL AND signed_at IS NULL AND declined_at IS NULL`,
+             WHERE id = ?3 AND email = ?4 AND asked_at = ?5
+               AND reminded_at IS NULL AND signed_at IS NULL AND declined_at IS NULL
+               AND EXISTS (SELECT 1 FROM signings WHERE id = signing_id AND status = 'out' AND expires_at > ?1)`,
           )
-          .bind(base.now.toISOString(), hash, signerId),
+          .bind(base.now.toISOString(), hash, signerId, email, askedAt),
       ] as [D1PreparedStatement],
       refused: new AppError('conflict', 'They were reminded already.'),
       summary: `Remind ${name} to sign ${nameFor(signing)}`,

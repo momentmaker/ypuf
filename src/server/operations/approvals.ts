@@ -11,7 +11,7 @@ import { answerInputOf, applicantsIn, lettersFor, propertyOfApplication } from '
 import { billIfAny } from './bills.ts';
 import { expenseIfAny } from './expenses.ts';
 import { id } from './fields.ts';
-import { fileIfAny } from './files.ts';
+import { fileIfAny, ruleAboutKeeping } from './files.ts';
 import { dayFor, findLease, propertyOfLease, tenantsOf, withoutPhone } from './leases.ts';
 import { propertyOfListing } from './listings.ts';
 import { messageIfAny } from './messages.ts';
@@ -165,7 +165,7 @@ export const getApproval = clusterRead({
       message !== null &&
       (await isUsual(ctx, message));
     const isText = approval.operation === 'text_message' && message !== null;
-    const { applicationId } = asked as Named;
+    const { applicationId, fileId } = asked as Named;
     const isWaiting = approval.status === 'pending';
     // What people wrote to apply is only for managers, and so is who they are.
     const isManager = roleAllows(ctx.role, 'manager');
@@ -174,6 +174,7 @@ export const getApproval = clusterRead({
       ...asSeenBy(ctx, approval),
       ...records,
       application: isManager && applicationId ? await applicantsIn(ctx, applicationId) : null,
+      warning: approval.operation === 'delete_file' && fileId ? await ruleAboutKeeping(ctx, fileId) : null,
       toSign: isWaiting ? await ifPossible(writeAgain(ctx, approval.operation, asked)) : null,
       letters: (answersThem && (await ifPossible(lettersFor(ctx, answerInputOf(asked))))) || [],
       couldBeRule: approval.operation === 'book_repair' || isUsualMessage,

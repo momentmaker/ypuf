@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
-import { bookletFor } from '../../shared/lead.ts';
+import { bookletFor, mayBeLease } from '../../shared/lead.ts';
 import {
   emptyBoxes,
   type FactId,
@@ -174,6 +174,9 @@ function FillIn({ own, about, where }: FillInProps) {
             people={signatories}
             tenants={facts.tenants}
             booklet={bookletFor({ paper: 'own', title: name }, facts)}
+            {...(mayBeLease(name, facts) && {
+              hint: t`Is this the lease? Then put “lease” in its name, and EPA’s booklet about lead goes along. Tenants of a home from before 1978 need it.`,
+            })}
             missing={
               where === ''
                 ? t`Pick the tenants above first, so ypuf knows who signs.`

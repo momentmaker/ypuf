@@ -288,7 +288,7 @@ function Goodbye({ cluster, isAdmin }: { cluster: Cluster; isAdmin: boolean }) {
             question={t`Delete ${cluster.name}?`}
             yes={t`Delete it all`}
             onYes={() => goAfter('delete_cluster')}
-          >{t`Every property, expense, and file in it goes too, for everyone it’s shared with.`}</Confirm>
+          >{t`Every property, expense, and file in it goes too, for everyone it’s shared with. Save signed leases first, because the law wants some of them kept for years.`}</Confirm>
         )}
       </div>
     </Section>

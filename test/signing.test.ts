@@ -877,6 +877,25 @@ describe('a reminder', () => {
     expect(reminders(all.mailTo(all.dana))).toEqual([]);
   });
 
+  it('stops when the paper is taken back while others get theirs', async () => {
+    // #given
+    let takeBack = async () => {};
+    const sendEmail = async (message: EmailMessage) => {
+      sentEmails.push(message);
+      if (message.subject.startsWith('A reminder')) await takeBack();
+    };
+    const { send, call, base, mailTo, dana, lee } = await setUp({ tools: { sendEmail } });
+    const { id: signingId } = await send();
+    takeBack = async () => {
+      takeBack = async () => {};
+      await call('take_back_signing', { signingId });
+    };
+    // #when
+    await remindWhoHasNotSigned({ ...base, now: daysOn(3) });
+    // #then
+    expect(reminders([...mailTo(dana), ...mailTo(lee)])).toHaveLength(1);
+  });
+
   it('never comes after the last day', async () => {
     const { send, base, mailTo, dana } = await setUp();
     await send({

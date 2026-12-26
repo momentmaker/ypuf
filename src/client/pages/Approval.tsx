@@ -50,9 +50,13 @@ const ACTS: Record<string, string> = {
   transfer_property: t`Transfer it`,
 };
 
+const SAVE_LEASES_FIRST = t`Signed leases go, too. Save them first, because the law wants some of them kept for years.`;
+
 /** What the summary doesn't say, and can't be undone. */
 const WARNINGS: Record<string, string> = {
   answer_application: t`Call them, too. A call or a mailed letter is what the law goes by.`,
+  delete_cluster: SAVE_LEASES_FIRST,
+  delete_property: SAVE_LEASES_FIRST,
   replace_sticker: t`The one you printed stops working for good. You print the new one and put it up.`,
   send_for_signing: t`You still sign last yourself, and nothing counts before that.`,
   send_own_paper: t`You still sign last yourself, and nothing counts before that.`,
@@ -125,6 +129,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
         {isWaiting ? (
           <>
             {WARNINGS[approval.operation] && <p>{WARNINGS[approval.operation]}</p>}
+            {approval.warning && <p>{say(approval.warning)}</p>}
             {approval.noPhone.length > 0 && (
               <p>{tx`There’s no phone number for ${listOf(approval.noPhone)}, so this won’t reach them.`}</p>
             )}

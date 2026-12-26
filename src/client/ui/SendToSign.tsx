@@ -23,11 +23,13 @@ interface SendToSignProps {
   missing: string | null;
   /** The edition of EPA's booklet about lead that goes along. */
   booklet?: string | null;
+  /** Something the owner should know before it goes out. */
+  hint?: string;
   onSend: (emails: Record<string, string>) => Promise<{ id: string; links?: DemoLink[] }>;
 }
 
 /** Asks where the links go, and says what is still missing. */
-export function SendToSign({ people, tenants, missing, booklet = null, onSend }: SendToSignProps) {
+export function SendToSign({ people, tenants, missing, booklet = null, hint, onSend }: SendToSignProps) {
   const navigate = useNavigate();
   const emailOf = (name: string) =>
     tenants.find((tenant) => tenant.name.toLowerCase() === name.toLowerCase())?.email ?? '';
@@ -65,6 +67,7 @@ export function SendToSign({ people, tenants, missing, booklet = null, onSend }:
             {t`Whoever hasn’t signed after 3 days gets one reminder.`}
           </p>
           {booklet !== null && <WithBooklet edition={booklet} />}
+          {hint && <p className="soft">{hint}</p>}
           <div className="send-emails">
             {signing.map(({ name }) => (
               <EmailFor key={name} name={name} isNeeded email={emails[name] ?? ''} onType={setEmails} />

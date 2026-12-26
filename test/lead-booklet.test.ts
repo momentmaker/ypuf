@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { finishWhatIsSigned, readPaperToSign, signByLink } from '../src/server/signing.ts';
 import { remindWhoHasNotSigned } from '../src/server/signing-reminders.ts';
-import { bookletFor, bookletPath, LEAD_BOOKLET } from '../src/shared/lead.ts';
+import { bookletFor, bookletPath, KEEP_LEAD_PAGE, LEAD_BOOKLET } from '../src/shared/lead.ts';
 import { answersFor, questionsFor } from '../src/shared/papers/index.ts';
 import type { Answers, PaperFacts, Question } from '../src/shared/papers/paper.ts';
 import type { LeaseDetail } from '../src/shared/records.ts';
@@ -31,8 +31,8 @@ function answerTo({ type, options }: Question): string {
 }
 
 /** Something in every place that is still empty, also where an answer asks for more. */
-function fillIn(facts: PaperFacts): Answers {
-  const typed: Record<string, string> = { emailCounts: 'no' };
+function fillIn(facts: PaperFacts, start: Answers = {}): Answers {
+  const typed: Record<string, string> = { emailCounts: 'no', ...start };
   for (let round = 0; round < 3; round += 1) {
     const known = answersFor('lease', facts, typed);
     for (const question of questionsFor('lease', facts, typed)) {
@@ -91,7 +91,7 @@ async function setUp({ yearBuilt = 1950, tools = {} }: { yearBuilt?: number | nu
     link,
     sign,
     attached,
-    send: (as = call) => as('send_for_signing', input),
+    send: (as = call, more = {}) => as('send_for_signing', { ...input, ...more }),
   };
 }
 
@@ -103,8 +103,14 @@ describe('EPA’s booklet about lead', () => {
     ['lease', 'Lease', null, true],
     ['lease', 'Lease', 1978, false],
     ['own', 'NAA lease', 1950, true],
+    ['own', 'Residential lease and addendum', 1950, true],
+    ['own', 'Lease with lead paint addendum', 1950, true],
+    ['own', 'Pet addendum + lease', 1950, true],
     ['own', 'House rules', 1950, false],
     ['own', 'Lease renewal', 1950, false],
+    ['own', 'Lease addendum for pets', 1950, false],
+    ['own', 'Amendment to the lease', 1950, false],
+    ['own', 'Guaranty of lease', 1950, false],
     ['renewal', 'Lease renewal', 1950, false],
     ['pets', 'Pet agreement', 1950, false],
     ['walk', 'Move-in condition', 1950, false],
@@ -222,9 +228,16 @@ describe('EPA’s booklet about lead', () => {
 });
 
 describe('the signed lease of an older home', () => {
-  const signedLease = async (yearBuilt: number) => {
+  const signedLease = async (yearBuilt: number, { isOnRecord = true } = {}) => {
     const all = await setUp({ yearBuilt });
-    const { id: signingId } = await all.send();
+    const { call, clusterId, propertyId } = all;
+    const about = { clusterId, paper: 'lease', propertyId };
+    const answers = async () =>
+      fillIn((await call('write_paper', about)).facts, { tenants: 'Dana Ruiz', startsOn: '2027-01-05' });
+    const { id: signingId } = await all.send(
+      call,
+      isOnRecord ? {} : { propertyId, leaseId: undefined, answers: await answers() },
+    );
     await all.sign({ hasOpenedBooklet: true });
     const { signers } = await all.call('get_signing', { signingId });
     await all.call('sign_paper', {
@@ -239,17 +252,32 @@ describe('the signed lease of an older home', () => {
   };
 
   it.each([
-    [1950, '2030-01-05'],
+    [1950, KEEP_LEAD_PAGE],
     [1999, undefined],
-  ])('has to stay for three years when it’s from %s', async (yearBuilt, keepUntil) => {
+  ])('comes with a word about the law when it’s deleted, and is from %s: %s', async (yearBuilt, words) => {
     const { call, fileId } = await signedLease(yearBuilt);
-    const { keepUntil: until } = await call('delete_file', { fileId });
-    expect(until).toBe(keepUntil);
+    const { warning } = await call('delete_file', { fileId });
+    expect(warning).toBe(words);
   });
 
-  it('can go without a word once the three years are over', async () => {
+  it.each([
+    ['2030-01-04T18:00:00Z', KEEP_LEAD_PAGE],
+    ['2030-01-06T18:00:00Z', undefined],
+  ])('has to stay for three years from its first day, so on %s: %s', async (moment, words) => {
     const { sam, fileId } = await signedLease(1950);
-    const later = asPerson(sam, { now: new Date('2030-01-06T18:00:00Z') });
-    expect(await later('delete_file', { fileId })).toEqual({ deleted: true });
+    const { warning } = await asPerson(sam, { now: new Date(moment) })('delete_file', { fileId });
+    expect(warning).toBe(words);
+  });
+
+  it('has to stay a while longer when ypuf doesn’t know its first day', async () => {
+    const { sam, fileId } = await signedLease(1950, { isOnRecord: false });
+    const later = asPerson(sam, { now: new Date('2030-01-04T18:00:00Z') });
+    expect(await later('delete_file', { fileId })).toEqual({ deleted: true, warning: KEEP_LEAD_PAGE });
+  });
+
+  it('says the same before a person lets an AI delete it', async () => {
+    const { sam, call, fileId } = await signedLease(1950);
+    const { approvalId } = await asAgent(sam)('delete_file', { fileId });
+    expect((await call('get_approval', { approvalId })).warning).toBe(KEEP_LEAD_PAGE);
   });
 });
