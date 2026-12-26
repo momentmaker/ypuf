@@ -81,3 +81,7 @@ export const mailForNow = (mailbox: Home['mailbox']): Home['mailbox'] => ({
 /** Whether a house has its light on. */
 export const isAsking = ({ needs }: Pick<HomeProperty, 'needs'>): boolean =>
   needs.some((need) => need.waitsUntil === null);
+
+/** Homes with their light on come first. Otherwise in the order they were in. */
+export const litFirst = <Home extends Pick<HomeProperty, 'needs'>>(homes: Home[]): Home[] =>
+  homes.toSorted((a, b) => Number(isAsking(b)) - Number(isAsking(a)));

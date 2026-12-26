@@ -133,7 +133,7 @@ export function rentalsSentence(rentals: Renters[], today: string): string {
   return isOpen ? t`All ${total} homes are rented.` : t`All ${total} homes are rented, and the rent is in.`;
 }
 
-/** Everything that people under these leases still owe, and who is late. */
+/** What came in this month, and who is late. Needs the past leases, too: somebody can pay and then move out or renew. */
 export function moneySentence(leases: Lease[], today: string): string {
   const add = (part: 'due' | 'paid') =>
     leases.reduce((cents, { thisMonth }) => cents + toCents(thisMonth[part]), 0);
@@ -158,9 +158,9 @@ export function moneySentence(leases: Lease[], today: string): string {
 export function rentAnswer(leases: Lease[], today: string): string {
   const open = leases.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0);
   if (open > 0) return t`${roundly(fromCents(open))} still to come`;
-  return leases.every((lease) => hasLeft(lease, today))
-    ? t`Nobody lives in your rentals right now`
-    : t`Everybody has paid`;
+  return leases.some((lease) => isRunning(lease, today))
+    ? t`Everybody has paid`
+    : t`Nobody lives in your rentals right now`;
 }
 
 function moveInWords(lease: Lease, today: string): string {
@@ -323,7 +323,9 @@ export function roomsAnswer(condition: LeaseDetail['condition']): string {
 }
 
 export function adsAnswer(listings: ListingDetail[]): string {
-  const open = listings.filter(({ status }) => status !== 'closed');
+  const isUp = ({ isOpen, posts }: ListingDetail) =>
+    isOpen || posts.some(({ takenDownOn }) => takenDownOn === null);
+  const open = listings.filter((one) => one.status !== 'closed' || isUp(one));
   const [only] = open;
   if (!only) return t`Nothing for rent`;
   return open.length === 1 ? statusWords(only) : plural(open.length, 'ad');

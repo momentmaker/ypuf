@@ -7,6 +7,7 @@ import { t } from '../../shared/translate.ts';
 import { freezeNight } from '../../shared/weather.ts';
 import { isYearEnd } from '../../shared/year.ts';
 import { useRead } from '../data.ts';
+import { backTo } from '../links.ts';
 import { tx } from '../rich.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
 import { useSky } from './SkyProvider.tsx';
@@ -111,7 +112,11 @@ function FreezeNews(): ReactNode {
   const waiting = cold.flatMap(({ tenants }) => tenants).filter(({ toldAt }) => toldAt === null).length;
   return (
     <p>
-      {tx`A hard freeze is coming ${freezeNight(freeze)}, down to ${freeze.low}°. ${<Link to="/freeze">{waiting > 0 ? t`Tell your tenants` : t`Everyone knows`}</Link>}`}
+      {tx`A hard freeze is coming ${freezeNight(freeze)}, down to ${freeze.low}°. ${(
+        <Link to="/freeze" state={backTo('/', t`Home`)}>
+          {waiting > 0 ? t`Tell your tenants` : t`Everyone knows`}
+        </Link>
+      )}`}
     </p>
   );
 }

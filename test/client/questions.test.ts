@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Home, HomeProperty, Need, PageNeed } from '../../src/shared/home.ts';
-import { mailForNow, questionKey, questionsOf, waitingIn } from '../../src/shared/questions.ts';
+import { litFirst, mailForNow, questionKey, questionsOf, waitingIn } from '../../src/shared/questions.ts';
 
 type Told = Need & { waitsUntil: string | null };
 
@@ -36,6 +36,20 @@ const home = (id: string, needs: Told[], role: HomeProperty['role'] = 'admin'): 
   ({ id, clusterId: 'c', role, nickname: id, street: id, needs }) as HomeProperty;
 const shapeOf = (homes: HomeProperty[]) =>
   questionsOf(homes).map((question) => question.map(({ home: { id }, need }) => `${id} ${need.kind}`));
+
+describe('a long list of homes', () => {
+  const quiet = (id: string) => home(id, [tax('900.00', { waitsUntil: '2027-01-10' })]);
+  const lit = (id: string) => home(id, [tax('900.00')]);
+
+  it('starts with the ones that ask for something now', () => {
+    expect(litFirst([quiet('a'), home('b', []), lit('c'), lit('d')]).map(({ id }) => id)).toEqual([
+      'c',
+      'd',
+      'a',
+      'b',
+    ]);
+  });
+});
 
 describe('what ypuf asks', () => {
   it('is one question for the same bill at several homes', () => {

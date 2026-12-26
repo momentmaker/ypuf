@@ -270,6 +270,7 @@ describe('the sentence at the top of the money', () => {
     ['Everybody has paid', [lease(['Dana Ruiz'])]],
     ['$10 still to come', [lease(['Dana Ruiz'], { balance: '10.00', openSince: TODAY })]],
     ['Nobody lives in your rentals right now', []],
+    ['Nobody lives in your rentals right now', [lease(['Dana Ruiz'], { startsOn: '2027-01-15' })]],
     [
       '$1,450 still to come',
       [lease(['Dana Ruiz']), lease(['Marcus Bell'], { balance: '1450.00', movedOutOn: '2026-12-20' })],
@@ -477,12 +478,18 @@ describe('what a closed part of the page says', () => {
     expect(roomsAnswer(condition)).toBe(words);
   });
 
-  const ad = (status: ListingDetail['status'], isOpen = false) =>
-    ({ status, isOpen, posts: [], gaps: [] }) as unknown as ListingDetail;
+  const ad = (status: ListingDetail['status'], isOpen = false, site?: string) =>
+    ({
+      status,
+      isOpen,
+      posts: site ? [{ site, takenDownOn: null }] : [],
+      gaps: [],
+    }) as unknown as ListingDetail;
   it.each<[string, ListingDetail[]]>([
     ['Up on your yard sign', [ad('closed'), ad('posted', true)]],
     ['2 ads', [ad('draft'), ad('posted', true)]],
     ['Nothing for rent', [ad('closed')]],
+    ['Closed, but still up on Zillow', [ad('closed'), ad('closed', false, 'Zillow')]],
   ])('about ads: %s', (words, listings) => {
     expect(adsAnswer(listings)).toBe(words);
   });

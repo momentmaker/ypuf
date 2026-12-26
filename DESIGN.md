@@ -310,7 +310,7 @@ A page about one thing, such as a rental or a lease, starts with one sentence in
 - A fold opens by itself only when somebody came for what's in it: a link to something inside, or a step that's due. Files dragged over the page open the fold that takes them.
 - A fold with one section hides that section's title, because the fold has it. With several, each keeps its own, smaller.
 - Rentals and Money start the same way, for all rentals together. Their rows (`Lead`) look like folds but go to a page, with an arrow to the right, and say its answer first: "Bills: Next is HOA dues, by January 3". A row and its page have the same name.
-- With more than eight rentals in a group, the first six show, and those are the ones that need the owner most. "Show all 16" brings the rest.
+- With more than eight rentals in a group, six show at first, and every one that needs the owner, even if that's more. "Show all 16" brings the rest.
 
 ### What ypuf does by itself
 

@@ -33,7 +33,7 @@ function Money({ cluster }: { cluster: Cluster }) {
   const year = Number(today.slice(0, 4));
   const { canWrite } = useRole(clusterId);
   const reads = {
-    leases: useRead('list_leases', { clusterId, today }),
+    leases: useRead('list_leases', { clusterId, today, includePast: true }),
     bills: useRead('list_bills', { clusterId }),
     spending: useRead('summarize_expenses', { clusterId, year }),
     earnings: useRead('get_earnings', { clusterId, year, today }),

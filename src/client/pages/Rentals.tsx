@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { localDate } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
-import { isAsking } from '../../shared/questions.ts';
+import { isAsking, litFirst } from '../../shared/questions.ts';
 import type { Cluster, Lease, Property } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { coldest, freezeNight } from '../../shared/weather.ts';
@@ -26,7 +26,7 @@ import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { Page } from '../ui/Shell.tsx';
 import '../ui/fold.css';
 
-/** With more rentals than this, only the first ones show, and those are the ones that need the owner most. */
+/** With more rentals than this, only the first ones show, and every one that needs the owner. */
 const MOST_AT_FIRST = 8;
 const FIRST = 6;
 
@@ -128,12 +128,15 @@ interface HomesProps {
 function Homes({ homes, rentersOf, today }: HomesProps) {
   const [isShowingAll, setShowingAll] = useState(false);
   const { state: cameFrom } = useLocation() as { state: { home?: string } | null };
-  const isFurtherDown = homes.findIndex(({ id }) => id === cameFrom?.home) >= FIRST;
-  const hasMore = homes.length > MOST_AT_FIRST && !isShowingAll && !isFurtherDown;
+  const all = litFirst(homes);
+  const first = all.slice(0, Math.max(FIRST, all.filter(isAsking).length));
+  const isFurtherDown = all.slice(first.length).some(({ id }) => id === cameFrom?.home);
+  const isWhole = homes.length <= MOST_AT_FIRST || isShowingAll || isFurtherDown;
+  const shown = isWhole ? all : first;
   return (
     <>
       <ul className="homes">
-        {(hasMore ? homes.slice(0, FIRST) : homes).map((home) => (
+        {shown.map((home) => (
           <HomeRow
             key={home.id}
             home={home}
@@ -143,9 +146,9 @@ function Homes({ homes, rentersOf, today }: HomesProps) {
           />
         ))}
       </ul>
-      {hasMore && (
+      {shown.length < all.length && (
         <button type="button" className="text-button all-homes" onClick={() => setShowingAll(true)}>
-          {t`Show all ${homes.length}`}
+          {t`Show all ${all.length}`}
         </button>
       )}
     </>

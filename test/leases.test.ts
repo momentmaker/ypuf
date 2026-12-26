@@ -111,6 +111,18 @@ describe('leases', () => {
       expect([await idsOn('2026-12-24'), await idsOn('2027-02-01')]).toEqual([[nextId, leaseId], [nextId]]);
     });
 
+    it('still has the rent of this month on the old lease, for a page that adds it up', async () => {
+      // #given
+      const { call, leaseId, listed } = await setUp();
+      await call('renew_lease', { leaseId, startsOn: '2026-12-15', endsOn: null });
+      // #when
+      await call('record_payment', { leaseId, paidOn: '2026-12-01', amount: '9250.00' });
+      // #then
+      const months = async (includePast: boolean) =>
+        (await listed({ includePast })).map(({ thisMonth }) => thisMonth.due);
+      expect([await months(false), await months(true)]).toEqual([['0.00'], ['0.00', '1850.00']]);
+    });
+
     it('drops the old lease from the list once it is paid', async () => {
       const { call, leaseId, listed, next } = await renewed();
       await call('record_payment', { leaseId, paidOn: '2026-11-01', amount: '3700.00' });

@@ -91,8 +91,10 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
     await last.undo?.();
     setDone(null);
   });
-  const due = sum(leases?.map(({ thisMonth }) => thisMonth.due) ?? []);
-  const paid = sum(leases?.map(({ thisMonth }) => thisMonth.paid) ?? []);
+  // Somebody can pay this month's rent and then move out or renew.
+  const { data: every } = useRead('list_leases', { clusterId: cluster.id, today, includePast: true });
+  const due = sum(every?.map(({ thisMonth }) => thisMonth.due) ?? []);
+  const paid = sum(every?.map(({ thisMonth }) => thisMonth.paid) ?? []);
   const vacancies = leases && properties ? vacanciesIn(properties, leases, today) : [];
   const deadlines = leases?.flatMap((lease) => lease.deadlines.map((one) => ({ lease, ...one }))) ?? [];
   const porches = porchesOf(leases ?? [], today);
@@ -285,7 +287,7 @@ function Bank({ clusterId, today, canWrite }: { clusterId: string; today: string
         <>
           <p>{t`Give ypuf a statement from your bank. It finds who paid, which bills you paid, and what’s new, and you say yes.`}</p>
           <p className="after">
-            <Link to={to} className="button quiet">{t`Add a statement`}</Link>
+            <Link to={to} state={backToRent(clusterId)} className="button quiet">{t`Add a statement`}</Link>
           </p>
         </>
       ) : (
@@ -297,7 +299,7 @@ function Bank({ clusterId, today, canWrite }: { clusterId: string; today: string
               <span className="soft">{tx`ypuf already knows ${known === data.open ? t`all of them` : known}`}</span>
             )}
           </span>
-          <Link to={to} className="do">{t`Go through them`}</Link>
+          <Link to={to} state={backToRent(clusterId)} className="do">{t`Go through them`}</Link>
         </div>
       )}
     </Section>
