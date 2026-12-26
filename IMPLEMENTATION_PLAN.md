@@ -190,7 +190,7 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
 - The page speaks the tenant's language. The paper itself stays in English, so that there is only one version.
 
-**The walk-through on the way out** (slice 3, the other half). Built 2026-12-26, not live yet. `0042_new_address.sql`.
+**The walk-through on the way out** (slice 3, the other half). Live on both sites since 2026-12-26. `0042_new_address.sql`.
 
 - `send_walk_through` with `moment: out`, once the move-out is on the lease. The paper (`moveOutPaper`, kept as `walk_out`) has the rooms with something from the last day, each next to the first day. When nobody looked at the rooms on the first day, it only has the last one.
 - **It says nothing about who pays**, in the paper and in the email, so signing it isn't a trap. What a tenant sees differently stands under their name, and the landlord signs after that.
