@@ -105,8 +105,9 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
         )}
         <Fold
           title={t`Papers`}
-          answer={files && signings ? papersAnswer(files, signings) : null}
+          answer={files && signings ? papersAnswer(files, signings, new Date()) : null}
           isOpenAtFirst={Boolean((state as PapersState)?.paperProblem)}
+          takesFiles={canWrite}
         >
           <OutToSign clusterId={clusterId} leaseId={leaseId} />
           <Papers lease={lease} canWrite={canWrite} />

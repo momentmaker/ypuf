@@ -19,8 +19,10 @@ import type { Repair } from '../../src/shared/repairs.ts';
 import type { Signing } from '../../src/shared/signing.ts';
 
 const TODAY = '2026-12-26';
+let last = 0;
 const lease = (names: string[], more: Partial<Lease> = {}): Lease =>
   ({
+    id: `l${++last}`,
     tenants: names.map((name) => ({ name, email: null, phone: null })),
     unitId: null,
     unit: null,
@@ -30,9 +32,12 @@ const lease = (names: string[], more: Partial<Lease> = {}): Lease =>
     balance: '0.00',
     openSince: null,
     nextRentOn: '2027-01-01',
+    renewsId: null,
     renewedById: null,
     ...more,
   }) as Lease;
+const RENEWAL = { id: 'new', renewsId: 'old' };
+const OLD = { id: 'old', renewedById: 'new', endsOn: '2026-12-31' };
 const LATE = { isLate: true, balance: '745.00', openSince: '2026-12-14' };
 const inUnit = (unit: string, name: string, more: Partial<Lease> = {}) =>
   lease([name], { unitId: unit, unit, ...more });
@@ -77,6 +82,41 @@ describe('the sentence at the top of a rental', () => {
       'Nobody lives here yet. Dana moves in on January 15.',
       { units: [], leases: [lease(['Dana Ruiz'], { startsOn: '2027-01-15' })] },
     ],
+    // Renewed early: the old lease is paid up, so only the new one is in the list.
+    [
+      'Dana lives here, and the rent is in.',
+      { units: [], leases: [lease(['Dana Ruiz'], { ...RENEWAL, startsOn: '2027-02-01' })] },
+    ],
+    // Something is still open on the old one.
+    [
+      'Dana is late with the rent.',
+      { units: [], leases: [lease(['Dana Ruiz'], { ...OLD, ...LATE }), lease(['Dana Ruiz'], RENEWAL)] },
+    ],
+    [
+      'Dana lives here. The rent isn’t in yet.',
+      {
+        units: [],
+        leases: [
+          lease(['Dana Ruiz'], { ...OLD, balance: '20.00', openSince: '2026-12-25' }),
+          lease(['Dana Ruiz'], RENEWAL),
+        ],
+      },
+    ],
+    // They gave notice, and still live there.
+    [
+      'Tom is late with the rent.',
+      { units: [], leases: [lease(['Tom Reed'], { movedOutOn: '2027-01-31', ...LATE })] },
+    ],
+    [
+      'All 2 units are rented, and the rent is in.',
+      {
+        units: units('A', 'B'),
+        leases: [
+          inUnit('A', 'Tom Reed', { movedOutOn: '2027-01-31' }),
+          inUnit('B', 'Dana Ruiz', { ...RENEWAL, startsOn: '2027-02-01' }),
+        ],
+      },
+    ],
   ])('%s', (words, renters) => {
     expect(rentalSentence(renters, TODAY)).toBe(words);
   });
@@ -102,6 +142,18 @@ describe('the sentence at the top of a lease', () => {
     ['Tom moves out on December 31.', lease(['Tom Reed'], { movedOutOn: '2026-12-31', deposit: '0.00' })],
     ['Dana and Lee move in on January 15.', lease(['Dana Ruiz', 'Lee Ruiz'], { startsOn: '2027-01-15' })],
     ['A new lease follows this one.', lease(['Dana Ruiz'], { renewedById: 'next' })],
+    [
+      'A new lease follows this one. Dana still owes $745.00.',
+      lease(['Dana Ruiz'], { renewedById: 'next', ...LATE }),
+    ],
+    [
+      'Tom moved out on December 14. Tom still owes $745.00.',
+      lease(['Tom Reed'], { ...LATE, movedOutOn: '2026-12-14', deposit: '0.00' }),
+    ],
+    [
+      'The new lease with Dana starts on February 1.',
+      lease(['Dana Ruiz'], { ...RENEWAL, startsOn: '2027-02-01' }),
+    ],
   ])('%s', (words, one) => {
     expect(leaseSentence(one, TODAY)).toBe(words);
   });
@@ -113,6 +165,10 @@ describe('what a closed part of the page says', () => {
     ['$745.00 late since Dec 14', { units: [], leases: [lease(['Dana Ruiz'], LATE)] }],
     ['3 of 4 units rented. Marcus and Priya are late', FOURTH],
     ['No lease yet', { units: [], leases: [] }],
+    [
+      'Dana moves in on January 15',
+      { units: [], leases: [lease(['Dana Ruiz'], { startsOn: '2027-01-15' })] },
+    ],
   ])('about tenants: %s', (words, renters) => {
     expect(tenantsAnswer(renters, TODAY)).toBe(words);
   });
@@ -160,15 +216,33 @@ describe('what a closed part of the page says', () => {
     expect(houseAnswer(repairs, things, TODAY)).toBe(words);
   });
 
-  const signing = (status: Signing['status']) => ({ status, title: 'Pet agreement' }) as Signing;
+  const signing = (status: Signing['status'], more: Partial<Signing> = {}) =>
+    ({
+      status,
+      title: 'Pet agreement',
+      createdAt: '2026-12-20T00:00:00Z',
+      expiresAt: '2027-01-10T00:00:00Z',
+      signers: [
+        { id: 't', role: 'Tenant', name: 'Grace', email: 'g@example.com', signedAt: null, declinedAt: null },
+      ],
+      ...more,
+    }) as Signing;
+  const refused = signing('declined', {
+    signers: [{ role: 'Tenant', name: 'Tom', declinedAt: '2026-12-21T00:00:00Z' }] as Signing['signers'],
+  });
   it.each<[string, FileRecord[], Signing[]]>([
-    ['Pet agreement is out to sign', [], [signing('out'), signing('done')]],
-    ['2 out to sign', [], [signing('out'), signing('out')]],
+    ['Pet agreement: Waiting for Grace', [], [signing('done'), signing('out')]],
+    [
+      'Pet agreement: It ran out before everyone signed',
+      [],
+      [signing('out', { expiresAt: '2026-12-22T00:00:00Z' })],
+    ],
+    ['Pet agreement: Tom said no', [], [refused]],
+    ['1 signed', [], [refused, signing('done', { createdAt: '2026-12-24T00:00:00Z' })]],
     ['1 signed, 1 paper', [{ kind: 'document' } as FileRecord], [signing('done'), signing('taken_back')]],
-    ['1 signed', [], [signing('done')]],
     ['None yet', [], []],
   ])('about papers: %s', (words, files, signings) => {
-    expect(papersAnswer(files, signings)).toBe(words);
+    expect(papersAnswer(files, signings, new Date(`${TODAY}T18:00:00Z`))).toBe(words);
   });
 
   const message = (sentAt: string | null) => ({ sentAt }) as Message;

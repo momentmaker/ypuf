@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
 import type { Equipment } from '../../shared/equipment.ts';
@@ -18,8 +19,9 @@ import {
   rentalSentence,
   tenantsAnswer,
 } from '../answers.ts';
+import type { ApiError } from '../api.ts';
 import { ENTER_AMOUNT } from '../bills.ts';
-import { useRead } from '../data.ts';
+import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { statusWords } from '../listings.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
@@ -35,7 +37,7 @@ import { FileSection } from '../ui/FileSection.tsx';
 import { ForRent } from '../ui/ForRent.tsx';
 import { HouseBook } from '../ui/HouseBook.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
-import { NeedAction } from '../ui/NeedAction.tsx';
+import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
 import { PropertyRepairs } from '../ui/PropertyRepairs.tsx';
 import { Renting } from '../ui/Renting.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -92,13 +94,15 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
   const { data: bills } = useRead('list_bills', here);
   const { data: repairs } = useRead('list_repairs', here);
   const { data: things } = useRead('list_equipment', here);
-  const { data: files } = useRead('list_files', here);
+  const { data: files, error: filesError } = useRead('list_files', { ...here, ...PHOTOS_AND_PAPERS });
   const { data: listings } = useRead('list_listings', here);
   const { data: taxes } = useRead('get_tax_case', { propertyId: id, today });
 
   const isLand = kind === 'land';
   const renters = leases && { units, leases };
   const now = needs.filter(({ waitsUntil }) => waitsUntil === null);
+  // A bill that waits is under Bills, and a lease has a page of its own.
+  const later = needs.filter(({ kind, waitsUntil }) => kind === 'receipt' && waitsUntil !== null);
   const one = earnings?.properties.find(({ propertyId }) => propertyId === id);
   const summary = spending?.properties.find(({ propertyId }) => propertyId === id);
   const spent = summary
@@ -110,7 +114,14 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
   return (
     <>
       {renters && !isLand && <p className="sentence">{rentalSentence(renters, today)}</p>}
-      {now.length > 0 && <Now needs={now} property={property} today={today} canWrite={canWrite} />}
+      <ToDo
+        title={t`Needs you`}
+        className="now"
+        needs={now}
+        property={property}
+        today={today}
+        canWrite={canWrite}
+      />
       <Folds>
         {!isLand && (
           <Fold title={t`Tenants`} answer={renters ? tenantsAnswer(renters, today) : null}>
@@ -124,6 +135,14 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
         >
           <Year property={property} />
           <WhatWentUp clusterId={clusterId} propertyId={id} />
+          <ToDo
+            id="receipts"
+            title={t`Receipts for tax time`}
+            needs={later}
+            property={property}
+            today={today}
+            canWrite={canWrite}
+          />
           <Latest property={property} today={today} canWrite={canWrite} />
         </Fold>
         <Fold
@@ -149,8 +168,8 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
             <CountyValue taxes={taxes} today={today} />
           </Fold>
         )}
-        <Fold title={t`Photos and papers`} answer={shown ? countOfFiles(shown) : null}>
-          <Files property={property} files={shown} canWrite={canWrite} />
+        <Fold title={t`Photos and papers`} answer={shown ? countOfFiles(shown) : null} takesFiles={canWrite}>
+          <Files property={property} files={shown} error={filesError} canWrite={canWrite} />
         </Fold>
         {isForRent && (
           <Fold title={t`For rent`} answer={listings[0] ? statusWords(listings[0]) : null}>
@@ -167,17 +186,26 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
   );
 }
 
-interface NowProps {
+interface ToDoProps {
+  id?: string;
+  title: string;
+  className?: string;
   needs: HomeProperty['needs'];
   property: PropertyWithOwners;
   today: string;
   canWrite: boolean;
 }
 
-/** What the light in the window is for. */
-function Now({ needs, property, today, canWrite }: NowProps) {
+/** Things to do right here. Stays after the last one is done, so that it can still be taken back. */
+function ToDo({ id, title, className, needs, property, today, canWrite }: ToDoProps) {
+  const [done, setDone] = useState<Finished | null>(null);
+  const undo = useAction(async (last: Finished) => {
+    await last.undo?.();
+    setDone(null);
+  });
+  if (needs.length === 0 && !done) return null;
   return (
-    <Section title={t`Needs you`} className="now">
+    <Section title={title} className={className} {...(id && { id })}>
       <ul className="rows">
         {needs.map((need) => {
           const { what, amount, when } = needWords(need, today);
@@ -196,7 +224,7 @@ function Now({ needs, property, today, canWrite }: NowProps) {
                     clusterId={property.clusterId}
                     propertyId={property.id}
                     today={today}
-                    onFinish={() => {}}
+                    onFinish={setDone}
                   />
                 </span>
               )}
@@ -204,6 +232,20 @@ function Now({ needs, property, today, canWrite }: NowProps) {
           );
         })}
       </ul>
+      {done && (
+        <p className="after" role="status">
+          {done.words}.{' '}
+          {done.undo && (
+            <button
+              type="button"
+              className="text-button"
+              disabled={undo.isBusy}
+              onClick={() => undo.run(done)}
+            >{t`Undo`}</button>
+          )}
+        </p>
+      )}
+      <Problem error={undo.error} />
     </Section>
   );
 }
@@ -398,15 +440,22 @@ function Latest({ property, today, canWrite }: PartProps & { today: string }) {
   );
 }
 
-/** Receipts are with their expenses, and photos of repairs and labels with those. */
-function ownFiles(files: ListedFile[], things: Equipment[]): ListedFile[] {
-  const labels = new Set(things.map(({ photoId }) => photoId));
-  return files.filter(({ id, kind, repairId }) => kind !== 'receipt' && repairId === null && !labels.has(id));
+/** Without the receipts, because those are with their expenses. As many as one request can have. */
+const PHOTOS_AND_PAPERS = { notReceipts: true, limit: 500 };
+
+interface FilesProps extends PartProps {
+  files: ListedFile[] | undefined;
+  error: ApiError | undefined;
 }
 
-function Files({ property, files, canWrite }: PartProps & { files: ListedFile[] | undefined }) {
+/** Photos of repairs and labels are with those. */
+function ownFiles(files: ListedFile[], things: Equipment[]): ListedFile[] {
+  const labels = new Set(things.map(({ photoId }) => photoId));
+  return files.filter(({ id, repairId }) => repairId === null && !labels.has(id));
+}
+
+function Files({ property, files, error, canWrite }: FilesProps) {
   const { id: propertyId, clusterId } = property;
-  const { error } = useRead('list_files', { clusterId, propertyId });
   return (
     <FileSection
       title={t`Photos and papers`}

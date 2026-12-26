@@ -6,9 +6,10 @@ import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Bill, FileRecord, Lease, LeaseDetail, Message, PropertyWithOwners } from '../shared/records.ts';
 import type { Repair } from '../shared/repairs.ts';
 import type { Signing } from '../shared/signing.ts';
-import { known, plural, t } from '../shared/translate.ts';
+import { isEnglish, known, plural, t } from '../shared/translate.ts';
 import { needsLook } from './equipment.ts';
 import { standingWords } from './rent.ts';
+import { signingWords } from './signing.ts';
 
 /** Who could live at a rental, and who does. */
 export interface Renters {
@@ -17,20 +18,38 @@ export interface Renters {
 }
 
 interface Standing {
+  /** One lease for each home that somebody has, the newest when it was renewed. */
   here: Lease[];
   late: Lease[];
+  /** Something is due and not in, late or not. */
+  isOpen: boolean;
   /** Units that nobody has. */
   empty: number;
   /** How many could be rented. */
   total: number;
 }
 
+const isGone = ({ movedOutOn }: Lease, today: string): boolean => movedOutOn !== null && movedOutOn <= today;
+
+/** A renewal counts before it starts, because its tenants live there already. */
+const livesHere = (lease: Lease, today: string): boolean =>
+  !isGone(lease, today) && (lease.startsOn <= today || lease.renewsId !== null);
+
+/** Null when somebody lives there, or nobody will. */
+const nextIn = (leases: Lease[], today: string): Lease | undefined =>
+  leases.find((lease) => !isGone(lease, today) && !livesHere(lease, today));
+
 function standingOf({ units, leases }: Renters, today: string): Standing {
-  const here = leases.filter(({ movedOutOn, startsOn }) => movedOutOn === null && startsOn <= today);
-  const isTaken = (id: string) => here.some(({ unitId }) => unitId === null || unitId === id);
+  const all = leases.filter((lease) => livesHere(lease, today));
+  const here = all.filter(({ renewedById }) => !all.some(({ id }) => id === renewedById));
+  // What is open on the lease before counts for the same people.
+  const withEarlier = ({ id, renewsId }: Lease) =>
+    all.filter((one) => one.id === id || (renewsId !== null && one.id === renewsId));
+  const isTaken = (unit: string) => here.some(({ unitId }) => unitId === null || unitId === unit);
   return {
     here,
-    late: here.filter(({ isLate }) => isLate),
+    late: here.filter((lease) => withEarlier(lease).some(({ isLate }) => isLate)),
+    isOpen: all.some(({ balance }) => toCents(balance) > 0),
     empty: units.filter(({ id }) => !isTaken(id)).length,
     total: Math.max(1, units.length),
   };
@@ -47,14 +66,11 @@ const emptyWords = (empty: number): string =>
 
 /** The whole page in one sentence: who lives there, and whether the rent is in. */
 export function rentalSentence(renters: Renters, today: string): string {
-  const { here, late, empty, total } = standingOf(renters, today);
+  const { here, late, isOpen, empty, total } = standingOf(renters, today);
   if (here.length === 0) {
-    const next = renters.leases.find(({ movedOutOn, startsOn }) => movedOutOn === null && startsOn > today);
+    const next = nextIn(renters.leases, today);
     if (!next) return t`Nobody lives here right now.`;
-    const [who, day] = [everybodyIn([next]), longDay(next.startsOn, today)];
-    return isMany([next])
-      ? t`Nobody lives here yet. ${who} move in on ${day}.`
-      : t`Nobody lives here yet. ${who} moves in on ${day}.`;
+    return t`Nobody lives here yet. ${moveInWords(next, today)}.`;
   }
   if (late.length > 0) {
     const words = isMany(late)
@@ -62,7 +78,6 @@ export function rentalSentence(renters: Renters, today: string): string {
       : t`${everybodyIn(late)} is late with the rent`;
     return empty > 0 ? t`${words}, and ${emptyWords(empty)}.` : t`${words}.`;
   }
-  const isOpen = here.some(({ balance }) => toCents(balance) > 0);
   if (empty > 0) {
     return isOpen ? t`${emptyWords(empty)}.` : t`${emptyWords(empty)}. Everybody else’s rent is in.`;
   }
@@ -73,10 +88,16 @@ export function rentalSentence(renters: Renters, today: string): string {
   return isOpen ? t`${live}. The rent isn’t in yet.` : t`${live}, and the rent is in.`;
 }
 
+function moveInWords(lease: Lease, today: string): string {
+  const [who, day] = [everybodyIn([lease]), longDay(lease.startsOn, today)];
+  return isMany([lease]) ? t`${who} move in on ${day}` : t`${who} moves in on ${day}`;
+}
+
 export function tenantsAnswer(renters: Renters, today: string): string {
   const { here, late, empty, total } = standingOf(renters, today);
   const [only] = here;
-  if (!only) return t`No lease yet`;
+  const next = nextIn(renters.leases, today);
+  if (!only) return next ? moveInWords(next, today) : t`No lease yet`;
   if (total === 1) return standingWords(only, today);
   const rented = t`${total - empty} of ${total} units rented`;
   return late.length > 0 ? t`${rented}. ${lateWords(late)}` : rented;
@@ -100,7 +121,7 @@ export function billsAnswer(bills: Bill[], today: string): string {
     .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
   const next = open.find(({ paysItself }) => !paysItself);
   if (next) {
-    const words = t`${known(next.title)}, ${deadline(next.dueOn, today)}`;
+    const words = [known(next.title), deadline(next.dueOn, today)].join(t`, `);
     return next.dueOn < today ? words : t`Next is ${words}`;
   }
   const [itself] = open;
@@ -125,15 +146,15 @@ export function countOfFiles(files: Pick<FileRecord, 'kind'>[]): string {
   return files.length === 0 ? t`None yet` : listOf(words.filter((one) => one !== false));
 }
 
-/** The papers of one lease. What somebody still has to sign comes first. */
-export function papersAnswer(
-  files: Pick<FileRecord, 'kind'>[],
-  signings: Pick<Signing, 'status' | 'title'>[],
-): string {
-  const out = signings.filter(({ status }) => status === 'out');
-  const [only] = out;
-  if (only) return out.length === 1 ? t`${known(only.title)} is out to sign` : t`${out.length} out to sign`;
-  const signed = signings.filter(({ status }) => status === 'done').length;
+/** The papers of one lease. What somebody still has to sign comes first, and then a no. */
+export function papersAnswer(files: Pick<FileRecord, 'kind'>[], signings: Signing[], now: Date): string {
+  const newest = signings
+    .filter(({ status }) => status !== 'taken_back')
+    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const open =
+    newest.find(({ status }) => status === 'out') ?? (newest[0]?.status === 'declined' && newest[0]);
+  if (open) return t`${known(open.title)}: ${signingWords(open, now)}`;
+  const signed = newest.filter(({ status }) => status === 'done').length;
   if (signed === 0) return countOfFiles(files);
   const words = t`${signed} signed`;
   return files.length === 0 ? words : [words, countOfFiles(files)].join(t`, `);
@@ -141,21 +162,29 @@ export function papersAnswer(
 
 /** Where one lease stands. */
 export function leaseSentence(lease: Lease, today: string): string {
-  const { movedOutOn, startsOn, renewedById, balance, openSince, isLate, nextRentOn } = lease;
+  const { movedOutOn, startsOn, renewsId, renewedById, balance, openSince, isLate, nextRentOn } = lease;
   const [who, isSeveral] = [everybodyIn([lease]), isMany([lease])];
-  if (movedOutOn !== null) {
-    const day = longDay(movedOutOn, today);
-    if (movedOutOn > today) return isSeveral ? t`${who} move out on ${day}.` : t`${who} moves out on ${day}.`;
-    const out = t`${who} moved out on ${day}.`;
+  const isOpen = toCents(balance) > 0 && openSince !== null;
+  const still = isSeveral
+    ? t`${who} still owe ${dollars(balance)}.`
+    : t`${who} still owes ${dollars(balance)}.`;
+  const andOpen = (words: string) => (isOpen ? [words, still].join(isEnglish() ? ' ' : '') : words);
+  if (movedOutOn !== null && movedOutOn <= today) {
+    const out = andOpen(t`${who} moved out on ${longDay(movedOutOn, today)}.`);
     const isSettled = lease.depositSettledOn !== null || toCents(lease.deposit) === 0;
     return isSettled ? out : t`${out} The ${dollars(lease.deposit)} deposit isn’t settled yet.`;
   }
-  if (renewedById !== null) return t`A new lease follows this one.`;
-  if (startsOn > today) {
-    const day = longDay(startsOn, today);
-    return isSeveral ? t`${who} move in on ${day}.` : t`${who} moves in on ${day}.`;
+  if (movedOutOn !== null) {
+    const day = longDay(movedOutOn, today);
+    return andOpen(isSeveral ? t`${who} move out on ${day}.` : t`${who} moves out on ${day}.`);
   }
-  if (toCents(balance) > 0 && openSince !== null) {
+  if (renewedById !== null) return andOpen(t`A new lease follows this one.`);
+  if (startsOn > today) {
+    return renewsId === null
+      ? t`${moveInWords(lease, today)}.`
+      : t`The new lease with ${who} starts on ${longDay(startsOn, today)}.`;
+  }
+  if (isOpen) {
     const since = dayName(openSince, today);
     const how = isLate ? t`late since ${since}` : t`open since ${since}`;
     return isSeveral

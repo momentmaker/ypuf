@@ -295,6 +295,17 @@ describe('listing', () => {
     expect([condition.photos, shown]).toMatchObject([[{ id: photo.id }], [{ id: photo.id }]]);
   });
 
+  it('can leave out receipts, so that these don’t crowd out the photos', async () => {
+    // #given
+    const { sam, call, property, expense, upload } = await setUp();
+    const photo = await upload({ kind: 'photo', propertyId: property.id });
+    for (let i = 0; i < 3; i += 1) await upload({ kind: 'receipt', expenseId: expense.id });
+    // #when
+    const files = await call('list_files', { clusterId: sam.clusterId, notReceipts: true, limit: 2 });
+    // #then
+    expect(files).toMatchObject([{ id: photo.id }]);
+  });
+
   it('can list only the ones waiting to be filed', async () => {
     const { sam, call, property, expense, upload } = await setUp();
     await upload({ propertyId: property.id });

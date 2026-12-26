@@ -114,7 +114,8 @@ export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
 export function needPath(need: Need, propertyId: string): string {
   if (need.kind === 'request') return `/approvals/${need.id}`;
   if (need.kind === 'offer') return '/by-itself';
-  if (need.kind === 'bill' || need.kind === 'receipt') return `/properties/${propertyId}`;
+  if (need.kind === 'bill') return `/properties/${propertyId}#bills`;
+  if (need.kind === 'receipt') return `/properties/${propertyId}#receipts`;
   return NEED_PAGES[need.kind].path(need.recordId);
 }
 

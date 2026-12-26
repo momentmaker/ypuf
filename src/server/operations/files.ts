@@ -276,6 +276,7 @@ export const fileOperations = [
       repairId: id.optional(),
       kind: kind.optional(),
       isUnfiled: z.literal(true).optional().describe('Only files with no expense and no property yet'),
+      notReceipts: z.literal(true).optional().describe('Only photos and documents'),
       limit: z.number().int().min(1).max(500).default(100),
       offset: z.number().int().min(0).default(0),
     }),
@@ -296,7 +297,7 @@ export const fileOperations = [
              AND (?4 IS NULL OR f.property_id = ?4 OR e.property_id = ?4
                   OR e.payment_id IN (SELECT payment_id FROM expenses WHERE property_id = ?4))
              AND (?5 = 0 OR (f.expense_id IS NULL AND f.property_id IS NULL))
-             AND (?6 IS NULL OR f.repair_id = ?6)
+             AND (?6 IS NULL OR f.repair_id = ?6) AND (?10 = 0 OR f.kind <> 'receipt')
              AND (?9 IS NULL OR (f.lease_id = ?9 AND f.room IS NULL))
            ORDER BY f.created_at DESC, f.rowid DESC LIMIT ?7 OFFSET ?8`,
         )
@@ -310,6 +311,7 @@ export const fileOperations = [
           input.limit,
           input.offset,
           input.leaseId ?? null,
+          Number(input.notReceipts ?? false),
         )
         .all<ListedRow>();
       return results.map(presentListed);
