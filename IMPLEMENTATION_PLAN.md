@@ -165,13 +165,13 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 3. The owner signs last, so nothing is final until they do.
 4. ypuf makes the signed PDF, emails everyone a copy, files it with the lease, and starts the new term with `renew_lease`. Nobody types anything twice.
 
-| Slice                | What                                                                                               | Migration             |
-| -------------------- | -------------------------------------------------------------------------------------------------- | --------------------- |
-| 1. Renewals          | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql`    |
-| 2. Your own papers   | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once | `0035_own_papers.sql` |
-| 3. The move-in walk  | Both sign the photos and notes of each room on the way in. Not on the way out yet                  | `0038_move_in.sql`    |
-| 4. Lead paint        | EPA's booklet goes along with the lease, and ypuf says how long the signed page has to stay        | `0041_signing_reminders.sql` |
-| 5. Reminders         | One after 3 days, and a word on the owner's home screen after 5                                    | `0041_signing_reminders.sql` |
+| Slice               | What                                                                                               | Migration                    |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------- |
+| 1. Renewals         | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql`           |
+| 2. Your own papers  | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once | `0035_own_papers.sql`        |
+| 3. The move-in walk | Both sign the photos and notes of each room on the way in. Not on the way out yet                  | `0038_move_in.sql`           |
+| 4. Lead paint       | EPA's booklet goes along with the lease, and ypuf says how long the signed page has to stay        | `0041_signing_reminders.sql` |
+| 5. Reminders        | One after 3 days, and a word on the owner's home screen after 5                                    | `0041_signing_reminders.sql` |
 
 **How it's built**
 
@@ -190,7 +190,7 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
 - The page speaks the tenant's language. The paper itself stays in English, so that there is only one version.
 
-**Reminders and the booklet** (slices 4 and 5). Built 2026-12-26, not live yet.
+**Reminders and the booklet** (slices 4 and 5). Live on both sites since 2026-12-26.
 
 - **One reminder for each person**, 3 days after their link went out, between 9 in the morning and 6 in the evening in Texas. It has a link of its own, and the first one keeps working, because they may have that page open. When the owner sends the paper to another address, both old links stop, and the new address can get a reminder, too. An email that doesn't go out is tried again every hour for 3 days.
 - After 5 days it's on the owner's home screen ("Mia Torres hasn't signed the lease yet"). A call works better than a second email.
