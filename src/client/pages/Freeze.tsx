@@ -50,7 +50,7 @@ export function FreezePage() {
         <SayToAi
           text={t`A hard freeze is coming. Check ypuf for who still has to know, and text each of them what ypuf wrote. Email them if you can’t text.`}
         >{t`Or have your AI tell everyone:`}</SayToAi>
-        <p className="soft after">{tx`It asks you first. Unless ${<Link to="/rules">{t`a house rule`}</Link>} says it can go ahead.`}</p>
+        <p className="soft after">{tx`It asks you first. Unless ${<Link to="/by-itself">{t`a house rule`}</Link>} says it can go ahead.`}</p>
       </Section>
     </Page>
   );
@@ -66,7 +66,7 @@ function NoFreeze({ isKnown }: { isKnown: boolean }) {
       </p>
       <p className="lead">{t`We look every hour. When it’s going to be 28° or colder for four hours or more, you’ll see it on your street, and a message to every tenant is ready to go: how to keep the pipes from bursting, and where their own water shuts off.`}</p>
       <p className="after">
-        <Link to="/rules">{t`Let your AI send it without asking`}</Link>
+        <Link to="/by-itself">{t`Let your AI send it without asking`}</Link>
       </p>
     </>
   );

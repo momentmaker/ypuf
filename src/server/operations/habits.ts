@@ -1,0 +1,385 @@
+import { z } from 'zod';
+import type { EveryMonths } from '../../shared/bills.ts';
+import type { CategoryId } from '../../shared/categories.ts';
+import { daysAfter } from '../../shared/dates.ts';
+import { dayOf } from '../../shared/format.ts';
+import { NEAR_DAYS, type SentReminder, TIMES_THE_SAME, usualWait } from '../../shared/habits.ts';
+import type { OfferNeed } from '../../shared/home.ts';
+import { FREEZE_RULE_WORDS, reminderRuleWords, VISIT_RULE_WORDS } from '../../shared/house-rules.ts';
+import { REMINDER_SUBJECT } from '../../shared/letters.ts';
+import { fromCents } from '../../shared/money.ts';
+import type { Habits, StoreHabit } from '../../shared/records.ts';
+import { HOME_TIME_ZONE } from '../../shared/report.ts';
+import { type AccountContext, AUTOPAY_NAME, YPUF_NAME } from '../context.ts';
+import { AppError, notFound } from '../errors.ts';
+import { type Change, clusterChange, clusterRead } from '../operation.ts';
+import { id } from './fields.ts';
+import { writeRule } from './house-rules.ts';
+import type { AtProperty } from './needs.ts';
+
+/** What the log calls a receipt that ypuf filed by itself. */
+export const FILE_RECEIPT = 'file_receipt';
+const YEAR = 365;
+
+/** What a no is remembered by. In SQL, so that it's the same wherever it's compared. */
+const ABOUT = {
+  reminders: "'reminders'",
+  bill: (bill: string) => `'bill ' || ${bill}.property_id || ' ' || lower(trim(${bill}.title))`,
+  store: (vendor: string) => `'store ' || lower(trim(${vendor}))`,
+};
+
+const inRole = (roles: string) =>
+  `(SELECT cluster_id FROM memberships WHERE user_id = ?1 AND role IN (${roles}))`;
+const MANAGED = inRole("'manager', 'admin'");
+const RUN = inRole("'admin'");
+
+/** Nothing was ever said about it, and nothing about anything else today. One offer a day is enough. */
+const isOpen = (cluster: string, about: string) =>
+  `NOT EXISTS (SELECT 1 FROM habits h WHERE h.cluster_id = ${cluster}
+     AND (h.about = ${about} OR h.updated_at >= ?2))`;
+
+export type OfferAt = AtProperty<OfferNeed> & { clusterId: string };
+
+interface OfferSource {
+  statement: (ctx: AccountContext, today: string) => D1PreparedStatement;
+  read: (rows: unknown[]) => OfferAt[];
+}
+
+const onItsDay = (bill: string) =>
+  `${bill}.pays_itself = 0 AND ${bill}.amount_cents = next.amount_cents AND EXISTS (
+     SELECT 1 FROM expenses e WHERE e.id = ${bill}.expense_id
+       AND abs(julianday(e.spent_on) - julianday(${bill}.due_on)) <= ${NEAR_DAYS})`;
+
+const PAID = Array.from({ length: TIMES_THE_SAME }, (_, i) => `paid${i + 1}`);
+
+type BillRow = Pick<OfferAt, 'id' | 'clusterId' | 'propertyId' | 'title'> & {
+  cents: number;
+  everyMonths: EveryMonths;
+};
+
+/** The same bill, paid on its day time after time. */
+const billOffers: OfferSource = {
+  statement: (ctx, today) =>
+    ctx.db
+      .prepare(
+        `SELECT next.id, next.cluster_id AS clusterId, next.property_id AS propertyId, next.title,
+                next.amount_cents AS cents, next.every_months AS everyMonths
+         FROM bills next ${PAID.map((bill, i) => `JOIN bills ${bill} ON ${bill}.id = ${PAID[i - 1] ?? 'next'}.previous_id`).join(' ')}
+         WHERE next.cluster_id IN ${MANAGED} AND next.property_id IS NOT NULL AND next.expense_id IS NULL
+           AND next.pays_itself = 0 AND next.every_months IS NOT NULL
+           AND ${PAID.map(onItsDay).join(' AND ')}
+           AND ${isOpen('next.cluster_id', ABOUT.bill('next'))}
+         ORDER BY next.due_on, next.id`,
+      )
+      .bind(ctx.actor.userId, today),
+  read: (rows) =>
+    (rows as BillRow[]).map(({ cents, everyMonths, ...bill }) => ({
+      kind: 'offer',
+      ...bill,
+      amount: fromCents(cents),
+      due: null,
+      offer: { kind: 'bill', everyMonths },
+    })),
+};
+
+type ReminderRow = Pick<OfferAt, 'clusterId' | 'propertyId'> & { sentAt: string; dueDay: number };
+
+/** The owner wrote to late tenants with the usual words, again and again. */
+const reminderOffers: OfferSource = {
+  statement: (ctx, today) =>
+    ctx.db
+      .prepare(
+        `SELECT * FROM (
+           SELECT m.cluster_id AS clusterId, l.property_id AS propertyId, l.due_day AS dueDay, m.sent_at AS sentAt,
+                  row_number() OVER (PARTITION BY m.cluster_id ORDER BY m.sent_at DESC) AS nth
+           FROM messages m JOIN leases l ON l.id = m.lease_id
+           WHERE m.cluster_id IN ${RUN} AND m.agent_name IS NULL AND m.sent_at >= ?3
+             AND substr(m.subject, 1, length(?4)) = ?4
+             AND NOT EXISTS (SELECT 1 FROM house_rules r
+                             WHERE r.cluster_id = m.cluster_id AND r.reminder_days IS NOT NULL)
+             AND EXISTS (SELECT 1 FROM leases now, json_each(now.tenants_json) tenant
+                         WHERE now.cluster_id = m.cluster_id AND now.moved_out_on IS NULL
+                           AND tenant.value ->> 'email' IS NOT NULL)
+             AND ${isOpen('m.cluster_id', ABOUT.reminders)})
+         WHERE nth <= ${TIMES_THE_SAME} ORDER BY clusterId, nth`,
+      )
+      .bind(ctx.actor.userId, today, daysAfter(today, -YEAR), REMINDER_SUBJECT),
+  read: (rows) => {
+    const sent = Map.groupBy(rows as ReminderRow[], ({ clusterId }) => clusterId);
+    return [...sent].flatMap(([clusterId, reminders]): OfferAt[] => {
+      const [last] = reminders;
+      if (!last || reminders.length < TIMES_THE_SAME) return [];
+      const days = usualWait(
+        reminders.map(
+          ({ sentAt, dueDay }): SentReminder => ({ sentOn: dayOf(sentAt, HOME_TIME_ZONE), dueDay }),
+        ),
+      );
+      return [
+        {
+          kind: 'offer',
+          id: clusterId,
+          clusterId,
+          propertyId: last.propertyId,
+          title: '',
+          amount: null,
+          due: null,
+          offer: { kind: 'reminders', days },
+        },
+      ];
+    });
+  },
+};
+
+type StoreRow = Pick<OfferAt, 'id' | 'clusterId' | 'propertyId' | 'title'> & {
+  category: CategoryId;
+  name: string | null;
+};
+
+/** Receipts from one store that all went to the same place. An improvement counts for years, so a person looks at it. */
+const storeOffers: OfferSource = {
+  statement: (ctx, today) =>
+    ctx.db
+      .prepare(
+        `SELECT last.id, last.cluster_id AS clusterId, last.property_id AS propertyId, last.vendor AS title,
+                last.category, n.name
+         FROM (
+           SELECT cluster_id, lower(trim(vendor)) AS store, max(CASE nth WHEN 1 THEN id END) AS lastId
+           FROM (
+             SELECT e.*, row_number() OVER (
+                      PARTITION BY e.cluster_id, lower(trim(e.vendor)) ORDER BY e.created_at DESC, e.rowid DESC) AS nth
+             FROM expenses e
+             WHERE e.cluster_id IN ${MANAGED} AND e.vendor IS NOT NULL AND e.payment_id IS NULL
+               AND e.amount_cents > 0 AND e.created_at >= ?3
+               AND EXISTS (SELECT 1 FROM files f WHERE f.expense_id = e.id AND f.kind = 'receipt'))
+           WHERE nth <= ${TIMES_THE_SAME}
+           GROUP BY cluster_id, store
+           HAVING count(*) = ${TIMES_THE_SAME} AND count(DISTINCT category) = 1
+             AND count(DISTINCT COALESCE(name_id, '')) = 1 AND count(DISTINCT COALESCE(property_id, '')) = 1) same
+         JOIN expenses last ON last.id = same.lastId LEFT JOIN expense_names n ON n.id = last.name_id
+         WHERE last.property_id IS NOT NULL AND last.category <> 'improvement' AND ?4 = 1
+           AND EXISTS (SELECT 1 FROM receipt_reading WHERE user_id = ?1 AND is_on = 1)
+           AND ${isOpen('last.cluster_id', ABOUT.store('last.vendor'))}
+         ORDER BY last.created_at, last.id`,
+      )
+      .bind(ctx.actor.userId, today, daysAfter(today, -YEAR), Number(ctx.readReceipt !== null)),
+  read: (rows) =>
+    (rows as StoreRow[]).map(({ category, name, ...store }) => ({
+      kind: 'offer',
+      ...store,
+      amount: null,
+      due: null,
+      offer: { kind: 'store', category, name },
+    })),
+};
+
+const OFFERS = [billOffers, reminderOffers, storeOffers];
+
+export const offerStatements = (ctx: AccountContext, today: string): D1PreparedStatement[] =>
+  OFFERS.map((source) => source.statement(ctx, today));
+
+/** The one offer to bring up, out of what `offerStatements` found. */
+export const firstOffer = (results: (unknown[] | undefined)[]): OfferAt | undefined =>
+  OFFERS.flatMap((source, i) => source.read(results[i] ?? []))[0];
+
+async function findOffer(ctx: AccountContext, clusterId: string, offerId: string): Promise<OfferAt> {
+  const today = ctx.now.toISOString().slice(0, 10);
+  const results = await ctx.db.batch(offerStatements(ctx, today));
+  const offers = OFFERS.flatMap((source, i) => source.read(results[i]?.results ?? []));
+  const offer = offers.find((one) => one.id === offerId && one.clusterId === clusterId);
+  if (!offer) throw new AppError('conflict', 'This offer is over. Look again.');
+  return offer;
+}
+
+/** `from` gives `about`, and for a store, how its receipts get filed. */
+function remember(
+  ctx: AccountContext,
+  { clusterId, id: offerId, offer }: OfferAt,
+  { habitId, isOn }: { habitId: string; isOn: boolean },
+): D1PreparedStatement {
+  const from = {
+    bill: `SELECT ${ABOUT.bill('b')} AS about, NULL AS store, NULL AS category, NULL AS name_id, NULL AS property_id
+           FROM bills b WHERE b.id = ?3 AND b.cluster_id = ?2`,
+    reminders: `SELECT ${ABOUT.reminders} AS about, NULL AS store, NULL AS category, NULL AS name_id, NULL AS property_id
+                WHERE ?3 = ?2`,
+    store: `SELECT ${ABOUT.store('e.vendor')} AS about, trim(e.vendor) AS store, e.category, e.name_id, e.property_id
+            FROM expenses e WHERE e.id = ?3 AND e.cluster_id = ?2`,
+  }[offer.kind];
+  return ctx.db
+    .prepare(
+      `INSERT INTO habits (id, cluster_id, about, is_on, store, category, name_id, property_id, created_at, updated_at)
+       SELECT ?1, ?2, about, ?4, store, category, name_id, property_id, ?5, ?5 FROM (${from}) WHERE true
+       ON CONFLICT (cluster_id, about) DO NOTHING`,
+    )
+    .bind(habitId, clusterId, offerId, Number(isOn), ctx.now.toISOString());
+}
+
+/** What a yes turns on. A store needs nothing more than being remembered. */
+function takeOver(ctx: AccountContext, { clusterId, id: offerId, offer }: OfferAt): D1PreparedStatement[] {
+  if (offer.kind === 'bill') {
+    return [
+      ctx.db
+        .prepare('UPDATE bills SET pays_itself = 1, updated_at = ? WHERE id = ? AND cluster_id = ?')
+        .bind(ctx.now.toISOString(), offerId, clusterId),
+    ];
+  }
+  return offer.kind === 'reminders' ? [writeRule(ctx, clusterId, { reminder_days: offer.days })] : [];
+}
+
+function summaryOf({ title, offer }: OfferAt): string {
+  if (offer.kind === 'bill') return `Turn on writing down ${title} on its day`;
+  if (offer.kind === 'store') return `Turn on filing receipts from ${title}`;
+  return `Turn on “${reminderRuleWords(offer.days)}”`;
+}
+
+interface HabitRow extends Omit<StoreHabit, 'isOn'> {
+  isOn: number;
+}
+
+const forgetHabit = (ctx: AccountContext, habitId: string, clusterId: string): D1PreparedStatement =>
+  ctx.db.prepare('DELETE FROM habits WHERE id = ? AND cluster_id = ?').bind(habitId, clusterId);
+
+export const habitOperations = [
+  clusterChange({
+    name: 'answer_offer',
+    description:
+      'Say yes or no when ypuf offers to do something from now on, after it was done three times the same way.',
+    input: z.strictObject({
+      clusterId: id,
+      offerId: id.describe('From get_home'),
+      isYes: z.boolean(),
+    }),
+    role: 'manager',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async change(ctx, { clusterId, offerId, isYes }): Promise<Change<{ habitId: string }>> {
+      const offer = await findOffer(ctx, clusterId, offerId);
+      const habitId = crypto.randomUUID();
+      return {
+        statements: [remember(ctx, offer, { habitId, isOn: isYes }), ...(isYes ? takeOver(ctx, offer) : [])],
+        refused: new AppError('conflict', 'This offer is over. Look again.'),
+        summary: isYes ? summaryOf(offer) : null,
+        targetId: habitId,
+        result: { habitId },
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'take_back_answer',
+    description: 'Take back an answer to an offer, so that ypuf stops what it began and offers it again.',
+    input: z.strictObject({ clusterId: id, habitId: id }),
+    role: 'manager',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async change(ctx, { clusterId, habitId }) {
+      const habit = await ctx.db
+        .prepare('SELECT about, is_on AS isOn FROM habits WHERE id = ? AND cluster_id = ?')
+        .bind(habitId, clusterId)
+        .first<{ about: string; isOn: number }>();
+      if (!habit) throw notFound('answer');
+      const { about } = habit;
+      const wasOn = habit.isOn === 1;
+      if (about === 'reminders' && ctx.role !== 'admin') {
+        throw new AppError('forbidden', 'Only an admin can change what ypuf writes to tenants.');
+      }
+      return {
+        statements: [
+          forgetHabit(ctx, habitId, clusterId),
+          ...(wasOn && about.startsWith('bill ')
+            ? [
+                ctx.db
+                  .prepare(
+                    `UPDATE bills AS b SET pays_itself = 0, updated_at = ?1
+                     WHERE cluster_id = ?2 AND expense_id IS NULL AND ${ABOUT.bill('b')} = ?3`,
+                  )
+                  .bind(ctx.now.toISOString(), clusterId, about),
+              ]
+            : []),
+          ...(wasOn && about === 'reminders' ? [writeRule(ctx, clusterId, { reminder_days: null })] : []),
+        ],
+        refused: notFound('answer'),
+        summary: wasOn ? 'Take back what ypuf was to do by itself' : null,
+        targetId: habitId,
+        result: { habitId },
+      };
+    },
+  }),
+
+  clusterRead({
+    name: 'get_habits',
+    description:
+      'What ypuf does by itself for single bills and stores, and when it last did each kind of thing.',
+    input: z.strictObject({ clusterId: id }),
+    role: 'viewer',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async read(ctx): Promise<Habits> {
+      const [stores, bills, last] = await ctx.db.batch([
+        ctx.db
+          .prepare(
+            `SELECT h.id, h.store, h.category, h.property_id AS propertyId, n.name, h.is_on AS isOn,
+                    (SELECT max(a.created_at) FROM activity_log a JOIN expenses e ON e.id = a.target_id
+                     WHERE a.cluster_id = h.cluster_id AND a.operation = '${FILE_RECEIPT}'
+                       AND lower(trim(e.vendor)) = lower(h.store)) AS lastAt
+             FROM habits h LEFT JOIN expense_names n ON n.id = h.name_id
+             WHERE h.cluster_id = ? AND h.store IS NOT NULL AND (h.is_on = 1 OR h.updated_at > h.created_at)
+             ORDER BY h.store COLLATE NOCASE`,
+          )
+          .bind(ctx.clusterId),
+        ctx.db
+          .prepare(
+            `SELECT id, title, property_id AS propertyId, due_on AS dueOn FROM bills
+             WHERE cluster_id = ? AND pays_itself = 1 AND expense_id IS NULL ORDER BY due_on, title`,
+          )
+          .bind(ctx.clusterId),
+        ctx.db
+          .prepare(
+            `SELECT CASE WHEN house_rule = ?2 THEN 'freeze' WHEN house_rule = ?3 THEN 'visits'
+                         WHEN operation = 'remind_signer' THEN 'signing' WHEN agent_name = ?4 THEN 'bills'
+                         WHEN operation = 'send_message' THEN 'reminders' END AS what,
+                    max(created_at) AS at
+             FROM activity_log WHERE cluster_id = ?1 AND agent_name IN (?4, ?5)
+             GROUP BY what HAVING what IS NOT NULL`,
+          )
+          .bind(ctx.clusterId, FREEZE_RULE_WORDS, VISIT_RULE_WORDS, AUTOPAY_NAME, YPUF_NAME),
+      ]);
+      return {
+        stores: ((stores?.results ?? []) as unknown as HabitRow[]).map(({ isOn, ...habit }) => ({
+          ...habit,
+          isOn: isOn === 1,
+        })),
+        bills: (bills?.results ?? []) as unknown as Habits['bills'],
+        last: Object.fromEntries(
+          ((last?.results ?? []) as { what: string; at: string }[]).map(({ what, at }) => [what, at]),
+        ),
+      };
+    },
+  }),
+
+  clusterChange({
+    name: 'set_store_habit',
+    description: 'Turn filing receipts from one store by itself on or off.',
+    input: z.strictObject({ clusterId: id, habitId: id, isOn: z.boolean() }),
+    role: 'manager',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async change(ctx, { clusterId, habitId, isOn }) {
+      const store = await ctx.db
+        .prepare('SELECT store FROM habits WHERE id = ? AND cluster_id = ? AND store IS NOT NULL')
+        .bind(habitId, clusterId)
+        .first<string>('store');
+      if (store === null) throw notFound('store');
+      return {
+        statements: [
+          ctx.db
+            .prepare('UPDATE habits SET is_on = ?, updated_at = ? WHERE id = ? AND cluster_id = ?')
+            .bind(Number(isOn), ctx.now.toISOString(), habitId, clusterId),
+        ],
+        refused: notFound('store'),
+        summary: `Turn ${isOn ? 'on' : 'off'} filing receipts from ${store}`,
+        targetId: habitId,
+        result: { isOn },
+      };
+    },
+  }),
+];

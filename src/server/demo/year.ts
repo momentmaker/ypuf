@@ -151,15 +151,6 @@ const NOW_AND_THEN: Spent[] = [
     what: 'Smoke alarms and batteries',
   },
   {
-    daysAgo: 33,
-    home: 'cedar',
-    amount: '285.00',
-    category: 'other',
-    name: 'HOA dues',
-    vendor: 'Cedar Bend HOA',
-    what: 'HOA dues',
-  },
-  {
     daysAgo: 52,
     home: 'oakline',
     amount: '148.00',
@@ -195,15 +186,6 @@ const NOW_AND_THEN: Spent[] = [
     what: 'Landlord policy',
   },
   {
-    daysAgo: 124,
-    home: 'cedar',
-    amount: '285.00',
-    category: 'other',
-    name: 'HOA dues',
-    vendor: 'Cedar Bend HOA',
-    what: 'HOA dues',
-  },
-  {
     daysAgo: 139,
     home: 'oakline',
     amount: '7850.00',
@@ -227,15 +209,6 @@ const NOW_AND_THEN: Spent[] = [
     name: 'Insurance',
     vendor: 'Bluebonnet Mutual',
     what: 'Landlord policy',
-  },
-  {
-    daysAgo: 214,
-    home: 'cedar',
-    amount: '285.00',
-    category: 'other',
-    name: 'HOA dues',
-    vendor: 'Cedar Bend HOA',
-    what: 'HOA dues',
   },
   {
     daysAgo: 243,

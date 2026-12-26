@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { asDone, dayName, dayOf, timeOfDay } from '../../shared/format.ts';
-import type { AskedBill, Home } from '../../shared/home.ts';
+import type { AskedBill, Handled, Home } from '../../shared/home.ts';
 import { mailLines, needPath, needWords } from '../../shared/need-words.ts';
 import type { AskedAt } from '../../shared/questions.ts';
 import { t } from '../../shared/translate.ts';
+import { op } from '../api.ts';
+import { useAction } from '../data.ts';
 import { nameOf } from '../properties.ts';
+import { Problem } from '../ui/Field.tsx';
 import { Sheet } from '../ui/Sheet.tsx';
 
 interface ListProps {
@@ -70,23 +74,44 @@ export function WaitingList({ waiting, bills, mailbox, ...list }: WaitingListPro
   );
 }
 
-/** What happened without the owner, in the words of the change log. */
+/** What happened without the owner, in the words of the change log. What went in the books can come out again. */
 export function HandledList({ handled, ...list }: ListProps & { handled: Home['handled'] }) {
   return (
     <Sheet title={t`Since yesterday`} isOpen={list.isOpen} onClose={list.onClose}>
       <ul className="rows">
-        {handled.map(({ id, summary, agent, at }) => (
-          <li className="row" key={id}>
-            <span className="grow">
-              <span className="name">{asDone(summary)}</span>
-              <span className="soft">{agent}</span>
-            </span>
-            <span className="soft">
-              {dayOf(at) === list.today ? timeOfDay(at) : dayName(dayOf(at), list.today)}
-            </span>
-          </li>
+        {handled.map((one) => (
+          <HandledRow key={one.id} one={one} today={list.today} />
         ))}
       </ul>
+      <p className="after">
+        <Link to="/by-itself">{t`What ypuf does by itself`}</Link>
+      </p>
     </Sheet>
+  );
+}
+
+function HandledRow({ one, today }: { one: Handled; today: string }) {
+  const { summary, agent, at, expenseId } = one;
+  const [isUndone, setUndone] = useState(false);
+  const undo = useAction(async () => {
+    await op('delete_expense', { expenseId, keepsReceipts: true });
+    setUndone(true);
+  });
+  return (
+    <li className="row">
+      <span className="grow">
+        <span className="name">{asDone(summary)}</span>
+        <span className="soft">
+          {agent}, {dayOf(at) === today ? timeOfDay(at) : dayName(dayOf(at), today)}
+        </span>
+        <Problem error={undo.error} />
+      </span>
+      {isUndone && <span className="soft">{t`Taken back`}</span>}
+      {expenseId && !isUndone && (
+        <button type="button" className="text-button" disabled={undo.isBusy} onClick={() => undo.run()}>
+          {t`Undo`}
+        </button>
+      )}
+    </li>
   );
 }

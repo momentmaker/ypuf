@@ -1,39 +1,24 @@
 import { readAmount } from '../shared/format.ts';
-import { type HouseRules, MOST_REMINDER_DAYS } from '../shared/house-rules.ts';
+import type { HouseRules } from '../shared/house-rules.ts';
 import { toCents } from '../shared/money.ts';
 import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
-/** House rules as they are being typed. */
+/** What an AI may do, as it is being typed. */
 export interface TypedRules {
-  reminds: boolean;
-  days: string;
   books: boolean;
   limit: string;
   vendorIds: string[];
-  tellsOfVisits: boolean;
-  warnsOfFreeze: boolean;
   notes: string;
 }
 
-const USUAL_DAYS = '3';
 const USUAL_LIMIT = '200.00';
 
-export function startRules({
-  reminderDays,
-  repairs,
-  tellsOfVisits,
-  warnsOfFreeze,
-  notes,
-}: HouseRules): TypedRules {
+export function startRules({ repairs, notes }: HouseRules): TypedRules {
   return {
-    reminds: reminderDays !== null,
-    days: reminderDays === null ? USUAL_DAYS : String(reminderDays),
     books: repairs !== null && repairs.vendors.length > 0,
     limit: repairs?.limit ?? USUAL_LIMIT,
     vendorIds: repairs?.vendors.map(({ id }) => id) ?? [],
-    tellsOfVisits,
-    warnsOfFreeze,
     notes: notes ?? '',
   };
 }
@@ -47,17 +32,16 @@ function toRepairRule({ limit, vendorIds }: TypedRules) {
   return { limit: amount, vendorIds };
 }
 
-/** The rules about messages, which can be tried out before they are saved. Days that make no sense yet count as none. */
-export function messageRules({ reminds, days, tellsOfVisits, warnsOfFreeze }: TypedRules) {
-  const wanted = Number(days);
-  const isWithin = Number.isInteger(wanted) && wanted >= 1 && wanted <= MOST_REMINDER_DAYS;
-  return { reminderDays: reminds && isWithin ? wanted : null, tellsOfVisits, warnsOfFreeze };
-}
-
-export function toRules(typed: TypedRules) {
+/** Everything that `set_house_rules` asks for. What ypuf writes to tenants stays the way it is. */
+export function toRules(typed: TypedRules, before: HouseRules) {
+  const { clusterId, reminderDays, tellsOfVisits, warnsOfFreeze, remindsSigners } = before;
   return {
+    clusterId,
+    reminderDays,
+    tellsOfVisits,
+    warnsOfFreeze,
+    remindsSigners,
     repairs: typed.books ? toRepairRule(typed) : null,
-    ...messageRules(typed),
     notes: typed.notes.trim() || null,
   };
 }

@@ -139,6 +139,17 @@ const keep = <Found extends Read>(ctx: ClusterContext, fileId: string, found: Fo
   result: found,
 });
 
+/** The same as `read_receipt`, for whoever added it and said yes to that, while nobody is looking. */
+export async function readInBackground(ctx: ClusterContext, fileId: string): Promise<ReceiptRead> {
+  const found = await read(ctx, fileId, {
+    reader: ctx.readReceipt,
+    fileKind: 'receipt',
+    wrongKind: 'ypuf only reads receipts.',
+  });
+  await ctx.db.batch(keep(ctx, fileId, found).statements);
+  return found;
+}
+
 export const receiptReadingOperations = [
   accountRead({
     name: 'get_receipt_reading',

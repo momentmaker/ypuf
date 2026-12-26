@@ -30,6 +30,10 @@ export interface Fixture {
   invitationId: string;
   approvalId: string;
   billId: string;
+  /** Its last three were paid on their day, so ypuf offers to write it down. */
+  offeredBillId: string;
+  /** A store whose receipts file themselves. */
+  habitId: string;
   draftId: string;
   unitId: string;
   protestId: string;
@@ -93,6 +97,20 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   },
   remove_member: { role: 'admin', input: (f) => ({ clusterId: f.clusterId, userId: f.bystander.id }) },
   get_house_rules: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  set_message_rules: { role: 'admin', input: (f) => ({ clusterId: f.clusterId, warnsOfFreeze: true }) },
+  get_habits: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId }) },
+  set_store_habit: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, habitId: f.habitId, isOn: false }),
+  },
+  answer_offer: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, offerId: f.offeredBillId, isYes: true }),
+  },
+  take_back_answer: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, habitId: f.habitId }),
+  },
   preview_messages: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, reminderDays: 3 }) },
   set_house_rules: {
     role: 'admin',
@@ -443,6 +461,27 @@ const petAgreement = (leaseId: string) => ({
   emails: { 'Dana Ruiz': 'dana@example.com' },
 });
 
+async function payOnItsDay(call: ReturnType<typeof asPerson>, propertyId: string): Promise<string> {
+  const monthly = { propertyId, title: 'Yard service', category: 'cleaning_maintenance', amount: '90.00' };
+  let { id: billId } = await call('create_bill', { ...monthly, dueOn: '2026-10-08', everyMonths: 1 });
+  for (const paidOn of ['2026-10-08', '2026-11-08', '2026-12-08']) {
+    billId = (await call('pay_bill', { billId, paidOn })).nextBillId;
+  }
+  return billId;
+}
+
+/** Answered a while ago, because ypuf offers nothing on the day of an answer. */
+async function fileFrom(clusterId: string, propertyId: string): Promise<string> {
+  const habitId = crypto.randomUUID();
+  await env.DB.prepare(
+    `INSERT INTO habits (id, cluster_id, about, is_on, store, category, property_id, created_at, updated_at)
+     VALUES (?1, ?2, 'store hill country paint', 1, 'Hill Country Paint', 'repairs', ?3, ?4, ?4)`,
+  )
+    .bind(habitId, clusterId, propertyId, '2026-12-01T18:00:00.000Z')
+    .run();
+  return habitId;
+}
+
 export async function buildFixture(member: { user: TestUser; role: Role } | null): Promise<Fixture> {
   const admin = await createUser('Admin');
   const bystander = await createUser('Bystander');
@@ -470,6 +509,8 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
   });
   const [name] = await call('list_expense_names', { clusterId });
   const invitation = await call('invite_member', { clusterId, email: 'pending@example.com', role: 'viewer' });
+  const offeredBillId = await payOnItsDay(call, property.id);
+  const habitId = await fileFrom(clusterId, property.id);
   const bill = await call('create_bill', {
     propertyId: property.id,
     title: 'Insurance',
@@ -579,6 +620,8 @@ export async function buildFixture(member: { user: TestUser; role: Role } | null
     equipmentId: heater.id,
     invitationId: invitation.id,
     approvalId: parked.approvalId,
+    offeredBillId,
+    habitId,
     billId: bill.id,
     draftId: drafts.expenses[0].id,
     unitId: units[0].id,

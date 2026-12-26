@@ -7,6 +7,7 @@ import { CLUSTER_TABLES, exportEverything } from '../src/server/export.ts';
 import { sweepDeletedFiles } from '../src/server/files.ts';
 import { fetchFileToCome, receiveFileToCome } from '../src/server/restore/files.ts';
 import { IS_LEFT_OUT, TABLES, type TableName } from '../src/server/restore/tables.ts';
+import type { HomeProperty } from '../src/shared/home.ts';
 import { FakeBucket } from './fake-bucket.ts';
 import { HTML, JPEG, PDF, pictureOf } from './samples.ts';
 import {
@@ -188,6 +189,11 @@ describe('a cluster that is gone', () => {
     await call('set_tax_days', { propertyId: property.id, year: 2026, daysRented: 300 });
     await call('set_tax_payer', { propertyId: property.id, lenderPays: true });
     await call('start_protest', { propertyId: property.id, taxYear: 2026 });
+    const { homes }: { homes: HomeProperty[] } = await call('get_home', {
+      today: new Date().toISOString().slice(0, 10),
+    });
+    const offer = homes.flatMap(({ needs }) => needs).find(({ kind }) => kind === 'offer');
+    await call('answer_offer', { clusterId: owner.clusterId, offerId: offer?.id, isYes: true });
     before = await recordsIn(owner.clusterId);
     const backup = await backupOf(owner);
     const bytes = await Promise.all(
@@ -307,6 +313,27 @@ describe('a property that is gone from a cluster that is still there', () => {
     const { expense_names: names, expenses } = await recordsIn(clusterId);
     expect(names).toHaveLength(1);
     expect(expenses?.map(({ name_id }) => name_id)).toEqual([names?.[0]?.id, names?.[0]?.id]);
+  });
+
+  it('keeps what the owner said since, when they answered the same offer again', async () => {
+    // #given
+    const { sam, call, clusterId, property } = await setUp();
+    const answer = (propertyId: string, isOn: number) =>
+      env.DB.prepare(
+        `INSERT INTO habits (id, cluster_id, about, is_on, store, category, property_id, created_at, updated_at)
+         VALUES (?1, ?2, 'store pecan hardware', ?3, 'Pecan Hardware', 'repairs', ?4, ?5, ?5)`,
+      )
+        .bind(crypto.randomUUID(), clusterId, isOn, propertyId, '2026-12-01T18:00:00.000Z')
+        .run();
+    await answer(property.id, 1);
+    const backup = await backupOf(sam);
+    await call('delete_property', { propertyId: property.id });
+    const { id: elsewhere } = await call('create_property', propertyInput(clusterId, { street: '9 Elm St' }));
+    await answer(elsewhere, 0);
+    // #when
+    await call('restore_backup', backup);
+    // #then
+    expect((await recordsIn(clusterId)).habits).toMatchObject([{ property_id: elsewhere, is_on: 0 }]);
   });
 
   it('ties bank lines to its rent again, so that it isn’t written down twice', async () => {

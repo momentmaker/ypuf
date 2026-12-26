@@ -107,10 +107,10 @@ export const PLACES: Place[] = [
     shownIn: 'more',
   },
   {
-    to: '/rules',
-    label: t`House rules`,
+    to: '/by-itself',
+    label: t`What ypuf does`,
     icon: 'rules',
-    about: t`What your AI may do without asking you`,
+    about: t`What goes on by itself, with a switch for each. And what your AI may do`,
     shownIn: 'more',
   },
   {

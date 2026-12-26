@@ -8,6 +8,7 @@ import { enterAmountPath, leaveTaxToLender } from '../bills.ts';
 import { useAction } from '../data.ts';
 import { finishedWords } from '../street/words.ts';
 import { upload } from '../uploads.ts';
+import { AnswerOffer } from './AnswerOffer.tsx';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 import { PaidButton } from './PaidButton.tsx';
@@ -45,6 +46,8 @@ export function NeedAction({
   onFinish,
 }: NeedActionProps) {
   const finish = useAction(async (work: () => Promise<Finished>) => onFinish(await work()));
+
+  if (need.kind === 'offer') return <AnswerOffer need={need} clusterId={clusterId} onFinish={onFinish} />;
 
   if (need.kind === 'request') {
     return <Link className="do" to={`/approvals/${need.id}`}>{t`Review`}</Link>;

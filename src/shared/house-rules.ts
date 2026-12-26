@@ -13,6 +13,8 @@ export interface HouseRules {
   tellsOfVisits: boolean;
   /** Tenants may be told that a hard freeze is coming, once for each freeze. */
   warnsOfFreeze: boolean;
+  /** Whoever hasn't signed a paper after a few days hears from ypuf, once. */
+  remindsSigners: boolean;
   /** The owner's own words, for the AI to read. ypuf can't check them. */
   notes: string | null;
   /** Null until someone writes the first rule. */

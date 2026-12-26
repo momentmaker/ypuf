@@ -1,6 +1,6 @@
 import { placeWords } from './buildings.ts';
 import { dayName, dayOf, deadline, listOf, wholeAmount } from './format.ts';
-import type { Home, Need, PageNeed } from './home.ts';
+import type { Home, Need, OfferNeed, PageNeed } from './home.ts';
 import { dollars } from './money.ts';
 import type { Bill } from './records.ts';
 import { isEnglish, known, plural, say, t } from './translate.ts';
@@ -54,6 +54,8 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
         amount: need.amount === null ? null : t`About ${wholeAmount(need.amount)} a year`,
         when: pageNeedTime(need, today),
       };
+    case 'offer':
+      return { what: offerWords(need), amount: null, when: '' };
     case 'equipment':
     case 'repair':
       return { what: placeWords(need.title), amount: null, when: pageNeedTime(need, today) };
@@ -77,6 +79,12 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
         when: pageNeedTime(need, today),
       };
   }
+}
+
+function offerWords({ title, offer }: OfferNeed): string {
+  if (offer.kind === 'bill') return t`ypuf could write down ${known(title)}`;
+  if (offer.kind === 'store') return t`ypuf could file receipts from ${title}`;
+  return t`ypuf could write to late tenants`;
 }
 
 function pageNeedTime({ due, since }: PageNeed, today: string): string {
@@ -105,6 +113,7 @@ export const NEED_PAGES: Record<PageNeed['kind'], NeedPage> = {
 /** Where the owner handles it. A bill or a receipt is handled at its property. */
 export function needPath(need: Need, propertyId: string): string {
   if (need.kind === 'request') return `/approvals/${need.id}`;
+  if (need.kind === 'offer') return '/by-itself';
   if (need.kind === 'bill' || need.kind === 'receipt') return `/properties/${propertyId}`;
   return NEED_PAGES[need.kind].path(need.recordId);
 }

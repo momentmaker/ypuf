@@ -38,6 +38,7 @@ import type {
   FileKind,
   FileRecord,
   FilesToCome,
+  Habits,
   Inbox,
   Lease,
   LeaseDetail,
@@ -90,6 +91,7 @@ export interface Reads {
   check_tax_year: YearEndCheck[];
   advise_on_work: Advice & { building: WorkOnBuilding | null };
   get_house_rules: HouseRules;
+  get_habits: Habits;
   list_bills: Bill[];
   compare_bills: BillComparison;
   get_earnings: Earnings;

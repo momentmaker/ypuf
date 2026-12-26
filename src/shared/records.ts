@@ -689,3 +689,24 @@ export interface Inbox {
   address: string | null;
   lastEmailAt: string | null;
 }
+
+/** A store whose receipts ypuf files by itself, the way the owner did. */
+export interface StoreHabit {
+  id: string;
+  store: string;
+  category: CategoryId;
+  name: string | null;
+  propertyId: string;
+  isOn: boolean;
+  /** When it last filed one. */
+  lastAt: string | null;
+}
+
+export type Chore = 'reminders' | 'visits' | 'freeze' | 'signing' | 'bills';
+
+/** What ypuf does by itself for single bills and stores, and when it last did each kind of thing. */
+export interface Habits {
+  stores: StoreHabit[];
+  bills: { id: string; title: string; propertyId: string | null; dueOn: string }[];
+  last: Partial<Record<Chore, string>>;
+}

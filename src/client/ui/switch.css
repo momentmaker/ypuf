@@ -1,0 +1,68 @@
+.switches {
+  max-width: 720px;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.switch-row {
+  border-bottom: 1px solid var(--line);
+}
+
+.switch-row > .row {
+  min-height: 68px;
+  border: 0;
+  cursor: pointer;
+}
+
+.switch-row input[role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--border);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.switch-row input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--page);
+  transition: transform 0.25s var(--ease-out);
+}
+
+.switch-row input[role="switch"]:checked {
+  background: var(--ink);
+}
+
+.switch-row input[role="switch"]:checked::after {
+  transform: translateX(22px);
+}
+
+.switch-row input[role="switch"]:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.switch-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 0 16px;
+}
+
+.switch-more select {
+  width: auto;
+}
+
+.switches + .rule-lead {
+  margin-top: 26px;
+}

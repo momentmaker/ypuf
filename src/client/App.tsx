@@ -16,6 +16,7 @@ import { BackupPage } from './pages/Backup.tsx';
 import { BankPage } from './pages/Bank.tsx';
 import { BillsPage } from './pages/Bills.tsx';
 import { BringInPage } from './pages/BringIn.tsx';
+import { ByItselfPage } from './pages/ByItself.tsx';
 import { CheckPage } from './pages/Check.tsx';
 import { ClusterPage } from './pages/ClusterPage.tsx';
 import { ConnectPage } from './pages/Connect.tsx';
@@ -29,7 +30,6 @@ import { NotFoundPage } from './pages/Failed.tsx';
 import { FilesPage } from './pages/Files.tsx';
 import { FreezePage } from './pages/Freeze.tsx';
 import { HomeForRentPage } from './pages/HomeForRent.tsx';
-import { HouseRulesPage } from './pages/HouseRules.tsx';
 import { LeasePage } from './pages/Lease.tsx';
 import { ListingPage } from './pages/Listing.tsx';
 import { ListingsPage } from './pages/Listings.tsx';
@@ -141,7 +141,8 @@ export function App() {
               <Route path="drafts/:clusterId" element={<DraftsPage />} />
               <Route path="approvals/:approvalId" element={<ApprovalPage />} />
               <Route path="connect" element={<ConnectPage />} />
-              <Route path="rules" element={<HouseRulesPage />} />
+              <Route path="by-itself" element={<ByItselfPage />} />
+              <Route path="rules" element={<Navigate to="/by-itself" replace />} />
               <Route path="ai-changes" element={<AiChangesPage />} />
               <Route path="freeze" element={<FreezePage />} />
               <Route path="settings" element={<SettingsPage />} />

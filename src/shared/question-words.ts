@@ -1,4 +1,5 @@
 import { placeWords, unitWords } from './buildings.ts';
+import { CATEGORIES } from './categories.ts';
 import { capitalize, count, dayName, dayOf, deadline, listOf, longDay, wholeAmount } from './format.ts';
 import type { Asked, Home, HomeProperty } from './home.ts';
 import { dollars, fromCents, toCents } from './money.ts';
@@ -130,6 +131,29 @@ function pageWords(one: AskedAt, need: PageAsked, today: string): Omit<QuestionW
   }
 }
 
+/** Three times the same way, and ypuf offers to take over. */
+function offerWords({ home }: AskedAt, { title, offer }: Of<'offer'>): Omit<QuestionWords, 'draft'> {
+  switch (offer.kind) {
+    case 'bill':
+      return {
+        title: t`${known(title)}: paid on the day, three times.`,
+        about: t`Should ypuf write it down by itself from now on? It never moves money.`,
+      };
+    case 'reminders':
+      return {
+        title: t`You wrote to late tenants three times.`,
+        about: t`Should ypuf email them from now on, ${plural(offer.days, 'day')} after rent was due?`,
+      };
+    case 'store': {
+      const where = offer.name ?? CATEGORIES[offer.category].label;
+      return {
+        title: t`You filed ${title} the same way three times.`,
+        about: t`Should ypuf file the next one by itself? ${where}, ${named(home)}.`,
+      };
+    }
+  }
+}
+
 function oneThing(one: AskedAt, today: string): QuestionWords {
   const { need, home } = one;
   switch (need.kind) {
@@ -143,6 +167,8 @@ function oneThing(one: AskedAt, today: string): QuestionWords {
         about: t`${dollars(need.amount)}, spent ${dayName(need.spentOn, today)} at ${named(home)}.`,
         draft: null,
       };
+    case 'offer':
+      return { ...offerWords(one, need), draft: null };
     case 'request':
       return {
         title: t`${need.agent} asks for your yes.`,

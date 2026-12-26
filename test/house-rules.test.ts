@@ -85,6 +85,7 @@ describe('house rules', () => {
       repairs: null,
       tellsOfVisits: false,
       warnsOfFreeze: false,
+      remindsSigners: true,
       notes: null,
       updatedAt: null,
     });

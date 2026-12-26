@@ -143,6 +143,7 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
     }
   }
   for (const row of rows.get('properties') ?? []) row.account_id = actor.userId;
+  rows.set('habits', await withoutAnswered(db, clusterId, rows.get('habits') ?? []));
 
   const equipment = rows.get('equipment') ?? [];
   const signings = rows.get('signings') ?? [];
@@ -233,6 +234,17 @@ async function stillSendsMessages(db: D1Database, clusterId: string): Promise<bo
     .bind(clusterId)
     .first<Row>();
   return rule !== null && sendsMessages(rule);
+}
+
+/** What somebody said since then counts, not what they said before the backup. */
+async function withoutAnswered(db: D1Database, clusterId: string, habits: Row[]): Promise<Row[]> {
+  if (habits.length === 0) return [];
+  const { results } = await db
+    .prepare('SELECT about FROM habits WHERE cluster_id = ?')
+    .bind(clusterId)
+    .all<{ about: string }>();
+  const answered = new Set(results.map(({ about }) => about));
+  return habits.filter((habit) => !answered.has(String(habit.about)));
 }
 
 /** Names someone made again since. The old ids, and the ones to use instead. */

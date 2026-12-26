@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Offer } from '../../src/shared/habits.ts';
 import type { Asked, HomeProperty, PageNeed } from '../../src/shared/home.ts';
 import { questionWords } from '../../src/shared/question-words.ts';
 import type { AskedAt, Question } from '../../src/shared/questions.ts';
@@ -52,6 +53,15 @@ const reminder = (phones: { name: string; phone: string }[], lastSentAt: string 
   phones,
   body: 'Hi Priya',
   lastSentAt,
+});
+const offer = (title: string, what: Offer): Asked => ({
+  kind: 'offer',
+  id: 'o',
+  title,
+  amount: null,
+  due: null,
+  offer: what,
+  waitsUntil: null,
 });
 const PRIYA = [{ name: 'Priya Shah', phone: '512-555-0101' }];
 const late = { due: '2026-12-14', amount: '745.00', who: ['Priya'], unit: 'B' };
@@ -179,6 +189,26 @@ describe('how ypuf asks', () => {
       [at('Oak', page('equipment', { title: 'Smoke alarm: time for a new one' }))],
       'Smoke alarm: time for a new one.',
       'Oak.',
+    ],
+    [
+      [at('Oak', offer('HOA dues', { kind: 'bill', everyMonths: 1 }))],
+      'HOA dues: paid on the day, three times.',
+      'Should ypuf write it down by itself from now on? It never moves money.',
+    ],
+    [
+      [at('Oak', offer('', { kind: 'reminders', days: 5 }))],
+      'You wrote to late tenants three times.',
+      'Should ypuf email them from now on, 5 days after rent was due?',
+    ],
+    [
+      [
+        at(
+          'Oak',
+          offer('Green Thumb', { kind: 'store', category: 'cleaning_maintenance', name: 'Yard guy' }),
+        ),
+      ],
+      'You filed Green Thumb the same way three times.',
+      'Should ypuf file the next one by itself? Yard guy, Oak.',
     ],
   ])('says it in one sentence, and what matters in another: %#', (question, title, about) => {
     const words = questionWords(question, TODAY);

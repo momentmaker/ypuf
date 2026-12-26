@@ -7,6 +7,7 @@ import { removeOldGuests } from './demo/guests.ts';
 import { refreshSample } from './demo/sample.ts';
 import { emailSender, senderName } from './email.ts';
 import { forgetOldDeletedFiles, removeExpiredUploadLinks, sweepDeletedFiles } from './files.ts';
+import { fileReceipts } from './filing.ts';
 import { sendWhatRulesAllow } from './house-messages.ts';
 import { receiveEmail } from './inbox.ts';
 import { forgetOldNotes } from './operations/ai-changes.ts';
@@ -71,6 +72,7 @@ export default {
       checkTaxes(env.DB, env.COUNTIES ?? null, now),
       addTaxBills(baseContext(env, dependencies)),
       payDueBills(baseContext(env, dependencies)),
+      fileReceipts(baseContext(env, dependencies)),
       checkWeather(baseContext(env, dependencies)),
       sendWhatRulesAllow(baseContext(env, dependencies)),
       sendDueReports(baseContext(env, dependencies)),

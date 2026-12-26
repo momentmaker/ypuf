@@ -12,6 +12,7 @@ import {
   MAILBOX_KEY,
   type Need,
   needKey,
+  type OfferNeed,
   type ReceiptNeed,
   type RequestNeed,
   type WaitingDrafts,
@@ -30,6 +31,7 @@ import { applicationNeeds } from './applications.ts';
 import { equipmentNeeds } from './equipment.ts';
 import { filesOf } from './expenses.ts';
 import { date, line } from './fields.ts';
+import { FILE_RECEIPT, firstOffer, type OfferAt, offerStatements } from './habits.ts';
 import { leaseNeeds } from './leases.ts';
 import { INVITATIONS_FOR_PERSON } from './members.ts';
 import { messageNeeds } from './messages.ts';
@@ -103,7 +105,9 @@ const receiptNeeds: NeedSource = {
     })),
 };
 
-/** Everything that can light a window, except what agents ask for. */
+const withoutPlace = ({ propertyId: _property, clusterId: _cluster, ...offer }: OfferAt): OfferNeed => offer;
+
+/** Everything that can light a window, except what agents ask for, and what ypuf offers. */
 const NEED_SOURCES = [
   billNeeds,
   receiptNeeds,
@@ -129,6 +133,9 @@ async function loadRows(ctx: AccountContext, today: string) {
     outside,
     putOff,
     handled,
+    billOffers,
+    reminderOffers,
+    storeOffers,
     ...needs
   ] = await ctx.db.batch([
     query(
@@ -194,19 +201,25 @@ async function loadRows(ctx: AccountContext, today: string) {
     query(ctx, 'SELECT need, until FROM put_off WHERE user_id = ?1'),
     query(
       ctx,
-      `SELECT id, summary, agent_name AS agent, created_at AS at FROM activity_log
+      `SELECT id, summary, agent_name AS agent, created_at AS at,
+              (SELECT e.id FROM expenses e JOIN memberships m ON m.cluster_id = e.cluster_id AND m.user_id = ?1
+               WHERE m.role IN ('manager', 'admin') AND e.id = CASE operation WHEN '${FILE_RECEIPT}' THEN target_id
+                 WHEN 'pay_bill' THEN (SELECT expense_id FROM bills WHERE id = target_id) END) AS expenseId
+         FROM activity_log
          WHERE cluster_id IN (${MINE}) AND agent_name IS NOT NULL AND created_at >= ?2
            AND agent_name NOT IN (SELECT value FROM json_each(?3))
          ORDER BY created_at DESC, rowid DESC LIMIT ${MOST_HANDLED}`,
       daysAfter(today, -1),
       JSON.stringify(PEOPLE_WITH_A_LINK),
     ),
+    ...offerStatements(ctx, today),
     ...NEED_SOURCES.map((source) => source.statement(ctx, today)),
   ]);
   return {
     properties: (properties?.results ?? []) as PropertyRow[],
     spending: (spending?.results ?? []) as SpendingRow[],
     needs: NEED_SOURCES.flatMap((source, i) => source.read(needs[i]?.results ?? [], today)),
+    offer: firstOffer([billOffers?.results, reminderOffers?.results, storeOffers?.results]),
     outside: readOutside(outside?.results ?? []),
     putOff: new Map(
       ((putOff?.results ?? []) as { need: string; until: string }[]).map((one) => [one.need, one.until]),
@@ -263,10 +276,11 @@ export async function readHome(ctx: AccountContext, today: string): Promise<Home
     const here = isAt(property.id);
     const needs = rows.needs.filter(here).map(({ propertyId: _, ...need }): Need => need);
     const requests = rows.requests.filter(here).map(toRequest);
+    const offers = rows.offer?.propertyId === property.id ? [withoutPlace(rows.offer)] : [];
     return {
       ...property,
       house: houseJson === null ? null : JSON.parse(houseJson),
-      needs: [...needs, ...requests].map(asked).sort(byUrgency),
+      needs: [...needs, ...requests, ...offers].map(asked).sort(byUrgency),
       outside: rows.outside.filter(here).map(({ outside }) => outside),
       spent: yearSoFar(rows.spending.filter(here)),
     };

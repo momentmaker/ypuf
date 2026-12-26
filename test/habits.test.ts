@@ -1,0 +1,331 @@
+import { describe, expect, it } from 'vitest';
+import { fileReceipts } from '../src/server/filing.ts';
+import type { HomeProperty, OfferNeed } from '../src/shared/home.ts';
+import type { ReceiptRead } from '../src/shared/receipt-reading.ts';
+import { JPEG } from './samples.ts';
+import {
+  addMember,
+  asAgent,
+  asPerson,
+  contextFor,
+  createUser,
+  errorCode,
+  leaseInput,
+  PAINT_READ,
+  propertyInput,
+  sendFile,
+  type TestUser,
+} from './support.ts';
+
+type Caller = ReturnType<typeof asPerson>;
+
+const TODAY = '2026-12-23';
+const on = (day: string) => new Date(`${day}T18:00:00Z`);
+
+async function setUp() {
+  const sam = await createUser('Sam Rivera');
+  const { clusterId } = sam;
+  const call = asPerson(sam);
+  const { id: propertyId } = await call('create_property', propertyInput(clusterId));
+  return { sam, clusterId, call, propertyId: propertyId as string };
+}
+
+const offersIn = async (call: Caller, today = TODAY): Promise<OfferNeed[]> => {
+  const { homes }: { homes: HomeProperty[] } = await call('get_home', { today });
+  return homes.flatMap(({ needs }) => needs.filter((need) => need.kind === 'offer'));
+};
+
+type Paid = { due: string; paidOn: string };
+
+const ON_TIME: Paid[] = [
+  { due: '2026-10-05', paidOn: '2026-10-05' },
+  { due: '2026-11-05', paidOn: '2026-11-04' },
+  { due: '2026-12-05', paidOn: '2026-12-07' },
+];
+
+async function payDues(call: Caller, propertyId: string, times: Paid[] = ON_TIME, amounts: string[] = []) {
+  const [first] = times;
+  if (!first) return;
+  const { id } = await call('create_bill', {
+    propertyId,
+    title: 'HOA dues',
+    category: 'other',
+    amount: '285.00',
+    dueOn: first.due,
+    everyMonths: 1,
+  });
+  let billId: string = id;
+  for (const [i, { due, paidOn }] of times.entries()) {
+    const amount = amounts[i];
+    if (amount) await call('update_bill', { billId, amount });
+    await call('pay_bill', { billId, paidOn });
+    const bills: { id: string; dueOn: string; expenseId: string | null }[] = await call('list_bills', {
+      clusterId: (await call('get_property', { propertyId })).clusterId,
+    });
+    billId = bills.find((bill) => bill.expenseId === null && bill.dueOn > due)?.id ?? '';
+  }
+  return billId;
+}
+
+describe('a bill that gets paid on its day, time after time', () => {
+  it('is offered once, after three times', async () => {
+    // #given
+    const { call, propertyId } = await setUp();
+    const billId = await payDues(call, propertyId, ON_TIME.slice(0, 2));
+    const afterTwo = await offersIn(call);
+    // #when
+    await call('pay_bill', { billId, paidOn: '2026-12-05' });
+    // #then
+    expect([afterTwo, await offersIn(call)]).toMatchObject([
+      [],
+      [{ title: 'HOA dues', amount: '285.00', offer: { kind: 'bill', everyMonths: 1 } }],
+    ]);
+  });
+
+  it.each<[string, Paid[], string[]]>([
+    ['was late once', [...ON_TIME.slice(0, 2), { due: '2026-12-05', paidOn: '2026-12-09' }], []],
+    ['changed its amount', ON_TIME, ['', '', '290.00']],
+  ])('isn’t offered when it %s', async (_, times, amounts) => {
+    const { call, propertyId } = await setUp();
+    await payDues(call, propertyId, times, amounts);
+    expect(await offersIn(call)).toEqual([]);
+  });
+
+  it('writes itself down after a yes, and not after taking that back', async () => {
+    // #given
+    const { call, clusterId, propertyId } = await setUp();
+    const billId = await payDues(call, propertyId);
+    const paysItself = async () =>
+      (await call('list_bills', { clusterId })).find((bill: { id: string }) => bill.id === billId).paysItself;
+    // #when
+    const { habitId } = await call('answer_offer', { clusterId, offerId: billId, isYes: true });
+    const after = await paysItself();
+    await call('take_back_answer', { clusterId, habitId });
+    // #then
+    expect([after, await paysItself()]).toEqual([true, false]);
+    expect(await offersIn(call)).toHaveLength(1);
+  });
+
+  it('is never offered again after a no, not even for the next one in line', async () => {
+    // #given
+    const { call, clusterId, propertyId } = await setUp();
+    const billId = await payDues(call, propertyId);
+    // #when
+    await call('answer_offer', { clusterId, offerId: billId, isYes: false });
+    await call('pay_bill', { billId, paidOn: '2027-01-05' });
+    // #then
+    expect(await offersIn(call, '2027-01-20')).toEqual([]);
+  });
+
+  it('can’t be answered by an AI, or by somebody who may only look', async () => {
+    // #given
+    const { sam, call, clusterId, propertyId } = await setUp();
+    const offerId = await payDues(call, propertyId);
+    const ana = await createUser();
+    await addMember(clusterId, ana, 'viewer');
+    const answer = { clusterId, offerId, isYes: true };
+    // #then
+    expect([
+      await errorCode(asAgent(sam)('answer_offer', answer)),
+      await errorCode(asPerson(ana)('answer_offer', answer)),
+      await offersIn(asPerson(ana)),
+    ]).toEqual(['forbidden', 'forbidden', []]);
+  });
+});
+
+describe('writing to late tenants, time after time', () => {
+  async function remindThreeTimes(tenants?: object[]) {
+    const place = await setUp();
+    const { id: leaseId } = await place.call(
+      'create_lease',
+      leaseInput(place.propertyId, {
+        startsOn: '2026-09-01',
+        countFrom: '2026-09-01',
+        ...(tenants && { tenants }),
+      }),
+    );
+    for (const day of ['2026-10-05', '2026-11-06', '2026-12-09']) {
+      const then = asPerson(place.sam, { now: on(day) });
+      const { id: messageId } = await then('draft_usual_message', { leaseId, about: { kind: 'late_rent' } });
+      await then('mark_message_sent', { messageId });
+    }
+    return place;
+  }
+
+  it('is offered with the days that the owner usually waits', async () => {
+    const { call, clusterId } = await remindThreeTimes();
+    expect(await offersIn(call)).toMatchObject([{ id: clusterId, offer: { kind: 'reminders', days: 5 } }]);
+  });
+
+  it('isn’t offered when no tenant has an email address', async () => {
+    const { call } = await remindThreeTimes([{ name: 'Dana Ruiz', email: null, phone: '512-555-0142' }]);
+    expect(await offersIn(call)).toEqual([]);
+  });
+
+  it('turns on with a yes, and leaves the other rules alone', async () => {
+    // #given
+    const { call, clusterId } = await remindThreeTimes();
+    await call('set_message_rules', { clusterId, warnsOfFreeze: true });
+    // #when
+    const { habitId } = await call('answer_offer', { clusterId, offerId: clusterId, isYes: true });
+    const rules = await call('get_house_rules', { clusterId });
+    await call('take_back_answer', { clusterId, habitId });
+    // #then
+    expect([rules, await call('get_house_rules', { clusterId })]).toMatchObject([
+      { reminderDays: 5, warnsOfFreeze: true, remindsSigners: true },
+      { reminderDays: null, warnsOfFreeze: true },
+    ]);
+  });
+});
+
+describe('receipts from the same store', () => {
+  async function addReceipt(user: TestUser, name = 'IMG_1.jpg'): Promise<string> {
+    const { clusterId } = user;
+    const { uploadUrl } = await asPerson(user)('create_upload', { clusterId, kind: 'receipt', name });
+    return (await sendFile(uploadUrl, JPEG)).id;
+  }
+
+  async function fileThree(more: Record<string, unknown>[] = []) {
+    const place = await setUp();
+    const { sam, call, clusterId, propertyId } = place;
+    await call('set_receipt_reading', { isOn: true });
+    for (const i of [0, 1, 2]) {
+      const { id: expenseId } = await call('create_expense', {
+        clusterId,
+        propertyId,
+        spentOn: `2026-0${i + 7}-12`,
+        vendor: 'Hill Country Paint',
+        category: 'repairs',
+        name: 'Paint',
+        amount: '60.00',
+        ...more[i],
+      });
+      await call('update_file', { fileId: await addReceipt(sam), expenseId });
+    }
+    const run = (read: Partial<ReceiptRead> = {}) => {
+      const { actor: _, ...base } = contextFor({ userId: '', agentName: null, canWrite: false });
+      return fileReceipts({ ...base, readReceipt: async () => ({ ...PAINT_READ, ...read }) });
+    };
+    const inMailbox = async () => (await call('get_home', { today: TODAY })).mailbox.unfiledReceipts;
+    return { ...place, run, inMailbox };
+  }
+
+  async function sayYes(place: Awaited<ReturnType<typeof fileThree>>) {
+    const { call, clusterId } = place;
+    const [offer] = await offersIn(call);
+    return (await call('answer_offer', { clusterId, offerId: offer?.id, isYes: true })).habitId as string;
+  }
+
+  it('are offered when they went to the same place three times', async () => {
+    const { call } = await fileThree();
+    expect(await offersIn(call)).toMatchObject([
+      { title: 'Hill Country Paint', offer: { kind: 'store', category: 'repairs', name: 'Paint' } },
+    ]);
+  });
+
+  it.each<[string, Record<string, unknown>[]]>([
+    ['one was another kind of cost', [{ category: 'supplies', name: 'Tools' }]],
+    ['they are improvements', [0, 1, 2].map(() => ({ category: 'improvement', name: null }))],
+    ['one was for all rentals', [{ propertyId: null }]],
+  ])('aren’t offered when %s', async (_, more) => {
+    const { call } = await fileThree(more);
+    expect(await offersIn(call)).toEqual([]);
+  });
+
+  it('aren’t offered while receipt reading is off', async () => {
+    const { call } = await fileThree();
+    await call('set_receipt_reading', { isOn: false });
+    expect(await offersIn(call)).toEqual([]);
+  });
+
+  it('file themselves after a yes, with the receipt attached and a line in the log', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, call, clusterId, propertyId, run, inMailbox } = place;
+    await sayYes(place);
+    const fileId = await addReceipt(sam);
+    // #when
+    await run();
+    // #then
+    const { expenses } = await call('list_expenses', { clusterId, year: 2026 });
+    expect(expenses.slice(0, 1)).toMatchObject([
+      {
+        vendor: 'Hill Country Paint',
+        amount: '86.42',
+        name: 'Paint',
+        propertyId,
+        spentOn: '2026-12-20',
+        fileCount: 1,
+      },
+    ]);
+    const files = await call('list_files', { clusterId, expenseId: expenses[0].id });
+    expect([files.map((file: { id: string }) => file.id), await inMailbox()]).toEqual([[fileId], 0]);
+    expect((await call('get_home', { today: TODAY })).handled).toMatchObject([
+      { agent: 'ypuf', summary: 'File receipt from Hill Country Paint, $86.42, Paint' },
+    ]);
+  });
+
+  it.each<[string, Partial<ReceiptRead>]>([
+    ['the amount is a guess', { unsure: ['amount'] }],
+    ['it costs far more than before', { amount: '700.00' }],
+    ['it looks like the same thing again', { amount: '60.00', spentOn: '2026-09-14' }],
+    ['it’s from another store', { vendor: 'Lone Star Lumber' }],
+  ])('stay in the mailbox when %s', async (_, read) => {
+    const place = await fileThree();
+    await sayYes(place);
+    await addReceipt(place.sam);
+    await place.run(read);
+    expect(await place.inMailbox()).toBe(1);
+  });
+
+  it('stay in the mailbox without a yes, and once it’s turned off', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, call, clusterId, run, inMailbox } = place;
+    await addReceipt(sam);
+    await run();
+    const before = await inMailbox();
+    const habitId = await sayYes(place);
+    await call('set_store_habit', { clusterId, habitId, isOn: false });
+    // #when
+    await run();
+    // #then
+    expect([before, await inMailbox()]).toEqual([1, 1]);
+  });
+
+  it('are in the list of what ypuf does, with the last time', async () => {
+    // #given
+    const place = await fileThree();
+    const { sam, call, clusterId, run } = place;
+    await sayYes(place);
+    await addReceipt(sam);
+    // #when
+    await run();
+    // #then
+    expect((await call('get_habits', { clusterId })).stores).toMatchObject([
+      { store: 'Hill Country Paint', name: 'Paint', isOn: true, lastAt: expect.any(String) },
+    ]);
+  });
+});
+
+describe('an offer', () => {
+  it('comes alone, and not again on the day that one was answered', async () => {
+    // #given
+    const { call, clusterId, propertyId } = await setUp();
+    const { id: otherId } = await call('create_property', propertyInput(clusterId, { street: '9 Elm St' }));
+    await payDues(call, propertyId);
+    await payDues(call, otherId);
+    const [first, ...more] = await offersIn(call);
+    // #when
+    await call('answer_offer', { clusterId, offerId: first?.id, isYes: false });
+    // #then
+    expect([more, await offersIn(call), await offersIn(call, '2026-12-24')]).toMatchObject([[], [], [{}]]);
+  });
+
+  it('is over once something changed', async () => {
+    const { call, clusterId, propertyId } = await setUp();
+    const offerId = await payDues(call, propertyId);
+    await call('update_bill', { billId: offerId, amount: '300.00' });
+    expect(await errorCode(call('answer_offer', { clusterId, offerId, isYes: true }))).toBe('conflict');
+  });
+});

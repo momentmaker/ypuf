@@ -299,7 +299,12 @@ A page that isn't about one property can have something of its own on the horizo
 - What was just done, with its Undo, takes the line under the headline. Without one, that line says what got done by itself since yesterday.
 - When a few of many go wrong, the ones that went through stay done and can be undone, the question goes on with the rest, and the reason stands where the second line was.
 - **The way in:** a house on the street and the one on its own page are the same (`Gliding`), so it moves there and back. So is the mailbox. Whatever glides has the same frame in both places, or it would wobble on the way. With reduced motion, and with the browser's own back button, it just changes.
+- **An offer** (`AnswerOffer`) is a question like any other, last in line and at most one a day: "HOA dues: paid on the day, three times. Should ypuf write it down by itself from now on?" A no is for good.
 - `Sheet` is for a look at a list without leaving the street: over the page on a computer, from the bottom on a phone. Nothing gets typed in it.
+
+### What ypuf does by itself
+
+`/by-itself` lists it with a switch for each (`SwitchRow`): the name says what it does ("Writes to tenants who are late"), and the line under it says when it last did, or that the owner does it. A switch saves at once, so there's no save button. On is `--ink`, off is `--border`, never gold, because nothing there needs the owner. What has no switch is one sentence at the end.
 
 A street that won't fit keeps whoever needs something up front, and the rest sleep on the hill (`settle`, `Hillside`). A house whose light just went out stays where it is until the page opens again.
 

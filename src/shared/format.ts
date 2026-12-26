@@ -173,6 +173,7 @@ const DONE: Record<string, string> = {
   Edit: 'Edited',
   Email: 'Emailed',
   Finish: 'Finished',
+  File: 'Filed',
   Get: 'Got',
   Go: 'Went',
   Invite: 'Invited',

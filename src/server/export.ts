@@ -47,6 +47,7 @@ export const CLUSTER_TABLES = [
   'applicants',
   'house_rules',
   'house_rule_vendors',
+  'habits',
   'approvals',
   'drafts',
   'activity_log',

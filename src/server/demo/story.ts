@@ -298,17 +298,34 @@ async function taxBillsComeIn({ day, landlord }: Stage, { properties }: Homes): 
   }
 }
 
-async function billsComeIn({ clusterId, day, landlord }: Stage, { properties }: Homes): Promise<void> {
-  const act = landlord(10);
-  await act('create_bill', {
-    propertyId: properties.cedar,
+/** Three times in a row, so ypuf offers to write the next one down. That one is due in 8 days. */
+async function payDuesOnTheirDay({ day, landlord }: Stage, propertyId: string): Promise<void> {
+  const next = day(8);
+  const daysAgo = (date: string) => daysBetween(date, day(0));
+  const [first = next, ...others] = [-9, -6, -3].map((months) => monthsAfter(next, months));
+  const { id } = await landlord(daysAgo(first) + 10)<{ id: string }>('create_bill', {
+    propertyId,
     title: 'HOA dues',
     category: 'other',
     vendor: 'Cedar Bend HOA',
-    dueOn: day(8),
+    dueOn: first,
     amount: '285.00',
     everyMonths: 3,
   });
+  let billId = id;
+  for (const paidOn of [first, ...others]) {
+    const { nextBillId } = await landlord(daysAgo(paidOn))<{ nextBillId: string }>('pay_bill', {
+      billId,
+      paidOn,
+    });
+    billId = nextBillId;
+  }
+}
+
+async function billsComeIn(stage: Stage, { properties }: Homes): Promise<void> {
+  const { clusterId, day, landlord } = stage;
+  const act = landlord(10);
+  await payDuesOnTheirDay(stage, properties.cedar);
   await act('create_bill', {
     propertyId: properties.oakline,
     title: 'Landlord insurance',

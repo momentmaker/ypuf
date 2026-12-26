@@ -618,6 +618,7 @@ export const TABLES: Record<TableName, Table> = {
       repair_limit_cents: maybeWhole,
       warns_of_freeze: flag.default(0),
       tells_of_visits: flag.default(0),
+      reminds_signers: flag.default(1),
       notes: maybeText,
       set_by: maybePerson,
       ...madeAndChanged,
@@ -627,6 +628,21 @@ export const TABLES: Record<TableName, Table> = {
   house_rule_vendors: {
     columns: z.strictObject({ ...inCluster, vendor_id: id }),
     partOf: { vendor_id: 'vendors' },
+  },
+  habits: {
+    columns: z.strictObject({
+      id,
+      ...inCluster,
+      about: text,
+      is_on: flag,
+      store: maybeText,
+      category: category.nullable(),
+      name_id: maybeId,
+      property_id: maybeId,
+      ...madeAndChanged,
+    }),
+    partOf: { property_id: 'properties' },
+    pointsTo: { name_id: 'expense_names' },
   },
   drafts: {
     columns: z.strictObject({

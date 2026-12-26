@@ -41,11 +41,11 @@ The tools are the same everywhere. Most need a \`clusterId\`, a group of propert
 
 Some things wait for your person. The answer then has \`"status": "needs_approval"\` and an \`approveAt\` link. Text them the link, and say in one line what it is for. Only they can open it. Later, \`get_approval\` says what they decided. Don't look for another way to do something they haven't agreed to.
 
-When \`get_approval\` says \`"couldBeRule": true\`, your person can settle it for good: a house rule at ${site}/rules lets you go ahead next time. Several yeses in a row are a good moment to mention that.
+When \`get_approval\` says \`"couldBeRule": true\`, your person can settle it for good: a house rule at ${site}/by-itself lets you go ahead next time. Several yeses in a row are a good moment to mention that.
 
 ## 5. Text tenants
 
-Most of the time you don't have to. ypuf emails the usual messages itself when the house rules say so: late rent, who comes for a repair, and a hard freeze. Your person turns that on at ${site}/rules. They can also text a late tenant from their own phone, with one tap on their home screen.
+Most of the time you don't have to. ypuf emails the usual messages itself when the house rules say so: late rent, who comes for a repair, and a hard freeze. Your person turns that on at ${site}/by-itself. They can also text a late tenant from their own phone, with one tap on their home screen.
 
 First ask yourself whether your line can text people other than your person. Many can't. Then don't use \`text_message\`: it counts a message as sent, and nobody would get it. Use \`send_message\` to have ypuf email it instead.
 

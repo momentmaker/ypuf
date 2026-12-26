@@ -35,6 +35,7 @@ export async function remindWhoHasNotSigned(base: Base): Promise<void> {
       `SELECT signer.id, signing_id AS signingId FROM signers signer JOIN signings s ON s.id = signing_id
        WHERE s.status = 'out' AND s.expires_at > ?1 AND signed_at IS NULL AND email IS NOT NULL
          AND reminded_at IS NULL AND asked_at <= ?2 AND asked_at > ?3
+         AND NOT EXISTS (SELECT 1 FROM house_rules r WHERE r.cluster_id = s.cluster_id AND r.reminds_signers = 0)
        ORDER BY random() LIMIT 20`,
     )
     .bind(

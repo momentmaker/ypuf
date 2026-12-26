@@ -121,11 +121,25 @@ Status: the owner liked the clickable sample (it stays on the branch `calm-sampl
 - **Nothing gets lost.** "Six more can wait" opens the whole list, each with the day it comes back. A house whose question can wait is dark.
 - **Tomorrow** puts one off until the next day, for that person only (`0043_put_off.sql`, `put_off_needs`). With more than 2 weeks of time it's a week. Something that the law sets a day for can't be put off past that day, only until later today, which moves it to the end of the line.
 - **Send the text** still opens the owner's own texting app with the words in it, because ypuf has no phone. By email it goes out right there.
-- **What it did** comes from the log, since yesterday. Undoing each line comes with part 2.
+- **What it did** comes from the log, since yesterday. What went in the books by itself can be taken back there.
 - **No notifications**, because this is a website (owner, 2026-12-26).
 - **Habits are rules, not AI:** the same store filed the same way three times, a late tenant reminded with the usual words three times, a bill marked as paid on its day three times. The house rules and the automatic messages move to the same page, with the same limits as before. It never signs, deletes, spends, or writes to a court or a county by itself.
 - **The box** knows names, rentals, amounts, and a few dozen words. What it doesn't understand becomes a search. A photo goes to receipt reading if the owner turned that on, and a bank's file to the bank page.
 - **Many rentals:** the one with the question stands in front, and the rest sleep on the hill, as today.
+
+### Part 2: what ypuf does (built on the branch `by-itself`, `0044_habits.sql`)
+
+One page, `/by-itself`, says everything that ypuf does without asking, each with a switch and the last time it did it. `/rules` leads there, too.
+
+- **Switches for each group of rentals** (`house_rules`): writes to tenants who are late, tells them who comes for a repair, warns them about a freeze, and reminds whoever hasn't signed (new, on unless somebody turns it off). Each saves right away. What an AI may do, and the notes for it, stay on the page as they were.
+- **Switches for one thing**: a bill that writes itself down on its day (`pays_itself`), and a store whose receipts file themselves (new, `habits`).
+- **Switches for the person**: the Monday email, reading receipts, and the weekly backup.
+- **Always on**, in one sentence without switches: the next bill on the list, each year's property tax with a guess, and a signed lease in the records.
+- **Offers** are questions on the street (`kind: 'offer'`), after three times the same way within a year. A no is remembered, and it never asks again. Only people can answer, not an AI.
+  - _A bill_ that comes again and again: its last three were paid within 2 days of their due date, with the same amount. A yes sets `pays_itself`. It says that ypuf writes it down and never moves money.
+  - _Late tenants_: the owner sent the usual reminder three times. A yes turns on the emails, after as many days as the owner usually waited (the middle one of the three). Only when a tenant has an email address.
+  - _A store_: its last three receipts have the same tax line, name, and property. Only when receipt reading is on. Never for improvements, because those count for years.
+- **Filing a receipt by itself** (hourly): only when Claude read the store, day, and amount without a doubt, the kind of cost and the address fit, the amount is at most twice the largest so far, and nothing like it is in the books. Everything else stays in the mailbox. Each one is in the log and can be undone.
 
 ---
 

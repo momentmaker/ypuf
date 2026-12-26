@@ -46,6 +46,7 @@ const PERSON_ONLY = [
   'accept_invitation',
   'add_own_paper',
   'agree_to_papers',
+  'answer_offer',
   'connect_backup',
   'create_agent_login',
   'decide_approval',
@@ -55,6 +56,7 @@ const PERSON_ONLY = [
   'disconnect_agent',
   'disconnect_backup',
   'forget_files_to_come',
+  'get_habits',
   'get_receipt_reading',
   'list_deleted_files',
   'list_files_to_come',
@@ -68,9 +70,12 @@ const PERSON_ONLY = [
   'restore_backup',
   'save_own_paper',
   'set_house_rules',
+  'set_message_rules',
   'set_price_sharing',
   'set_receipt_reading',
+  'set_store_habit',
   'sign_paper',
+  'take_back_answer',
   'undo_changes',
 ];
 

@@ -1,5 +1,6 @@
 import type { Building } from './buildings.ts';
 import type { CategoryId } from './categories.ts';
+import type { Offer } from './habits.ts';
 import type { House } from './house.ts';
 import type { Outside } from './outside.ts';
 import type { PropertyKind } from './records.ts';
@@ -70,6 +71,17 @@ export interface PageNeed {
   unit?: string | null;
 }
 
+/** ypuf offers to do something from now on. The id is what `answer_offer` asks for. */
+export interface OfferNeed {
+  kind: 'offer';
+  id: string;
+  /** The bill's title or the store's name. */
+  title: string;
+  amount: string | null;
+  due: null;
+  offer: Offer;
+}
+
 /** The words for a tenant who is late, to text from the owner's own phone. */
 export interface ReadyReminder {
   /** Empty when no tenant has a phone number. */
@@ -78,7 +90,7 @@ export interface ReadyReminder {
   lastSentAt: string | null;
 }
 
-export type Need = BillNeed | ReceiptNeed | RequestNeed | PageNeed;
+export type Need = BillNeed | ReceiptNeed | RequestNeed | PageNeed | OfferNeed;
 
 /** `waitsUntil` is the day that ypuf brings it up. Null when it needs the owner now. */
 export type Asked = Need & { waitsUntil: string | null };
@@ -95,6 +107,8 @@ export interface Handled {
   summary: string;
   agent: string;
   at: string;
+  /** What it put in the books, for somebody who may take that out again. */
+  expenseId: string | null;
 }
 
 export interface YearSoFar {

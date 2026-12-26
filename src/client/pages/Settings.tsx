@@ -110,7 +110,7 @@ function YourAi() {
   const today = localDate(new Date());
   return (
     <Section title={t`Your AI`}>
-      <p>{tx`Bring Claude, ChatGPT, Muse, or any AI that takes connectors. Add this address there, and it can do what you can. It asks you before it books a repair, writes to a tenant, deletes anything, or lets anyone in. ${<Link to="/rules">{t`Your house rules`}</Link>} say what it can go ahead with.`}</p>
+      <p>{tx`Bring Claude, ChatGPT, Muse, or any AI that takes connectors. Add this address there, and it can do what you can. It asks you before it books a repair, writes to a tenant, deletes anything, or lets anyone in. ${<Link to="/by-itself">{t`Your house rules`}</Link>} say what it can go ahead with.`}</p>
       <AgentAddress />
       <AiLogin />
       {agents && agents.length > 0 ? (
