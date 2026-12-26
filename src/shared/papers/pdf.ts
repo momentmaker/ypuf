@@ -2,7 +2,7 @@ import fontkit from '@cantoo/fontkit';
 import { PDFDocument, type PDFFont, type PDFImage, type PDFPage, rgb } from '@cantoo/pdf-lib';
 import { wrap } from './fit.ts';
 import type { PaperFonts } from './font-paths.ts';
-import type { Block, PaperPhoto, PdfPaper, Sides } from './paper.ts';
+import type { Block, Paper, PaperPhoto, Sides } from './paper.ts';
 
 /** The fonts have no such letters, such as the ones of a Chinese name. */
 export class LettersMissing extends Error {
@@ -364,7 +364,7 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
     };
   };
 
-  const ofBlock = (block: Block | Sides): Piece[] => {
+  const ofBlock = (block: Block): Piece[] => {
     switch (block.kind) {
       case 'page':
         return [titled(block.title, true)];
@@ -395,11 +395,11 @@ function piecesFor({ regular, bold, headingFont }: Fonts, everyone: readonly Sig
     }
   };
 
-  return (paper: PdfPaper): Piece[] => [titled(paper.title, false), ...paper.blocks.flatMap(ofBlock)];
+  return (paper: Paper): Piece[] => [titled(paper.title, false), ...paper.blocks.flatMap(ofBlock)];
 }
 
 /** Everything it says, to see whether the fonts have the letters for it. */
-const wordsIn = (paper: PdfPaper, signatures: readonly SignedAs[]): string =>
+const wordsIn = (paper: Paper, signatures: readonly SignedAs[]): string =>
   JSON.stringify([paper, signatures]).replaceAll('\\n', ' ');
 
 export function missingLetters(words: string, { regular, bold }: Fonts): string {
@@ -433,17 +433,19 @@ interface PdfOptions {
   needsPhotos?: boolean;
 }
 
-function requirePhotos({ blocks }: PdfPaper, images: Images): void {
+function requirePhotos({ blocks }: Paper, images: Images): void {
+  const isMissing = ({ id }: PaperPhoto) => !images.has(id);
   for (const block of blocks) {
-    if (block.kind === 'photos' && block.photos.some(({ id }) => !images.has(id))) {
-      throw new PhotoMissing(block.room);
+    if (block.kind === 'photos' && block.photos.some(isMissing)) throw new PhotoMissing(block.room);
+    if (block.kind === 'sides' && block.sides.some(({ photos }) => photos.some(isMissing))) {
+      throw new PhotoMissing(block.about);
     }
   }
 }
 
 /** A clean file, without the date and address that a browser prints around a page. */
 export async function paperPdf(
-  paper: PdfPaper,
+  paper: Paper,
   files: PaperFonts,
   signatures: readonly SignedAs[] = [],
   { isNumbered = true, photos = new Map(), needsPhotos = false }: PdfOptions = {},

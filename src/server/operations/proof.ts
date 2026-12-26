@@ -1,8 +1,6 @@
 import { z } from 'zod';
 import { dayOf } from '../../shared/format.ts';
 import { fromCents } from '../../shared/money.ts';
-import { inEnglish } from '../../shared/own-papers.ts';
-import type { PaperPhoto } from '../../shared/papers/paper.ts';
 import {
   PROOF_CASES,
   type Proof,
@@ -10,10 +8,8 @@ import {
   type ProofFile,
   type ProofGap,
   type ProofRepair,
-  type ProofRoom,
   proofGaps,
 } from '../../shared/proof.ts';
-import type { ConditionNote, Moment } from '../../shared/records.ts';
 import type { RentEntryKind } from '../../shared/rent.ts';
 import { rentHistory } from '../../shared/rent-history.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
@@ -23,32 +19,18 @@ import { date, id } from './fields.ts';
 import {
   dayFor,
   findLease,
-  type LeaseRow,
   leaseClusterOf,
   type MessageRow,
   placeOf,
   presentMessage,
-  SELECT_LEASE,
   SELECT_MESSAGE,
-  TENANCY_OF,
+  tenancyOf,
   tenantsOf,
   termsOf,
 } from './leases.ts';
 import { type NoticeRow, presentNotice, SELECT_NOTICE } from './notice-rows.ts';
 import { factsAbout } from './papers.ts';
-
-/** Every lease with these tenants, oldest first. A judge wants to see the whole time that they lived there. */
-async function tenancyOf(ctx: ClusterContext, leaseId: string): Promise<LeaseRow[]> {
-  const { results } = await ctx.db
-    .prepare(
-      `WITH RECURSIVE ${TENANCY_OF('?1')}
-       SELECT lease.* FROM tenancy JOIN (${SELECT_LEASE} WHERE l.cluster_id = ?2) lease ON lease.id = tenancy.id
-       ORDER BY lease.startsOn`,
-    )
-    .bind(leaseId, ctx.clusterId)
-    .all<LeaseRow>();
-  return results;
-}
+import { roomStatements, roomsOf } from './rooms.ts';
 
 interface EntryRow {
   leaseId: string;
@@ -56,37 +38,6 @@ interface EntryRow {
   on: string;
   cents: number;
   note: string | null;
-}
-
-interface PhotoRow {
-  id: string;
-  moment: Moment;
-  room: string;
-  takenOn: string | null;
-  createdAt: string;
-}
-
-const photoOf = ({ id: photoId, takenOn, createdAt }: PhotoRow): PaperPhoto => ({
-  id: photoId,
-  words:
-    takenOn === null ? `Added ${inEnglish(dayOf(createdAt, HOME_TIME_ZONE))}` : `Taken ${inEnglish(takenOn)}`,
-});
-
-function roomsOf(notes: ConditionNote[], photos: PhotoRow[]): ProofRoom[] {
-  const at = (room: string, moment: Moment) => ({
-    // A renewal can have its own note about the same room.
-    note:
-      notes
-        .filter((one) => one.room === room && one.moment === moment)
-        .map(({ note }) => note)
-        .join('\n') || null,
-    photos: photos.filter((one) => one.room === room && one.moment === moment).map(photoOf),
-  });
-  return [...new Set([...notes, ...photos].map(({ room }) => room))].map((room) => ({
-    room,
-    in: at(room, 'in'),
-    out: at(room, 'out'),
-  }));
 }
 
 export async function gatherProof(ctx: ClusterContext, leaseId: string, today: string): Promise<Proof> {
@@ -108,15 +59,7 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
     ctx.db
       .prepare(`${SELECT_MESSAGE} WHERE ${inTenancy} AND sent_at IS NOT NULL ORDER BY sent_at, rowid`)
       .bind(ids),
-    ctx.db
-      .prepare(`SELECT moment, room, note FROM condition_notes WHERE ${inTenancy} ORDER BY rowid`)
-      .bind(ids),
-    ctx.db
-      .prepare(
-        `SELECT id, moment, room, taken_on AS takenOn, created_at AS createdAt FROM files
-         WHERE ${inTenancy} AND room IS NOT NULL AND content_type LIKE 'image/%' ORDER BY created_at, rowid`,
-      )
-      .bind(ids),
+    ...roomStatements(ctx.db, ids),
     ctx.db
       .prepare(
         `SELECT f.id, f.name, f.kind, f.content_type AS contentType, f.size_bytes AS sizeBytes, f.created_at AS createdAt,
@@ -169,7 +112,7 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
     ),
     notices: ((notices?.results ?? []) as NoticeRow[]).map((notice) => presentNotice(notice, books, today)),
     messages: ((messages?.results ?? []) as MessageRow[]).map(presentMessage),
-    rooms: roomsOf((notes?.results ?? []) as ConditionNote[], (photos?.results ?? []) as PhotoRow[]),
+    rooms: roomsOf(notes?.results, photos?.results),
     deposit:
       first.depositCents === 0 && lease.depositCents === 0
         ? null

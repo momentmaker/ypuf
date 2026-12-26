@@ -208,7 +208,7 @@ const deposit: Script = async (use, stage) => {
       subject: 'Your deposit',
       body: `Hi Tom,\n\nThank you for leaving Unit C in good shape.\n\nI’m returning ${back} of your ${dollars(held)} deposit.\n\nI kept:\n- ${WINDOW.what}: ${dollars(WINDOW.amount)}\n\nThe photos from the day you moved in and the day you left are attached to your lease, and I’m happy to send them. Where should I mail the check?\n\nThank you,\nSam`,
     },
-    `Texas gives you ${rule.days} days, so until ${spokenDay(due)} (${rule.cite}). The rooms match the move-in photos, except for the bedroom window, which is cracked now. I wrote Tom a letter that returns ${back} and lists the window. Change the amount if your repair quote is different.`,
+    `Texas gives you ${rule.days} days, so until ${spokenDay(due)} (${rule.cite}). The rooms match the move-in photos, except for the bedroom window, which is cracked now. I wrote Tom a letter that returns ${back} and lists the window. Change the amount if your repair quote is different. Want his name under the photos first? On the lease, “See the rooms” sends him both days side by side, and he signs on his phone.`,
   );
 };
 

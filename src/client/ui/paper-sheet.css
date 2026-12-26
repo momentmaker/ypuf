@@ -177,6 +177,40 @@
   aspect-ratio: auto;
 }
 
+/* The first day beside the last one, also on a phone, because that's what somebody compares. */
+.paper-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+/* Title, note, and photos line up, however long one of the notes is. */
+.paper-sides > div {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  align-content: start;
+}
+
+.paper-sides h4 {
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.paper-sheet .paper-sides .paper-photos {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.paper-sheet .paper-sides p {
+  margin-top: 0;
+}
+
+/* A photo that somebody tapped gets all of the paper, and the other day goes below it. */
+.paper-sides:has(.is-large) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 /* Room to sign above each line, and the name below it, however long it is. */
 .paper-signatures {
   --room: 46px;

@@ -96,13 +96,13 @@ function ToRead({ paper, token, onOpen }: { paper: PaperToSign; token: string; o
   );
 }
 
-function titleFor({ me, status, isMyTurn, canAdd }: PaperToSign): string {
+function titleFor({ me, status, isMyTurn, walk }: PaperToSign): string {
   if (status === 'done') return t`Everyone has signed`;
   if (status === 'declined') return t`This won’t be signed`;
   if (status === 'expired') return t`This ran out of time`;
   if (me.signedAt !== null) return t`Thank you. You’ve signed`;
   if (!isMyTurn) return t`It isn’t your turn yet`;
-  return canAdd ? t`Please look at each room and sign` : t`Please read this and sign`;
+  return walk !== null ? t`Please look at each room and sign` : t`Please read this and sign`;
 }
 
 function Standing({ paper, token }: { paper: PaperToSign; token: string }) {
@@ -195,7 +195,8 @@ function Turn({ paper, token, canSign, onDone }: TurnProps) {
       name={me.name}
       asker={{ from, contact }}
       booklet={paper.booklet}
-      canAdd={paper.canAdd}
+      walk={paper.walk}
+      asksAddress={paper.asksAddress}
       isBusy={sign.isBusy}
       error={sign.error}
       onSign={(signature) => sign.run(signature)}

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { localDate, photoDays } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
+import { walkMoment } from '../../shared/signing.ts';
 import { known, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
@@ -76,32 +77,56 @@ function Rooms({ lease }: { lease: LeaseDetail }) {
         </tbody>
       </table>
       {canWrite && <AddRoom onAdd={(room) => setAdded((all) => [...all, room])} />}
-      <SignTheWalk lease={lease} canWrite={canWrite} />
+      <SignTheWalk lease={lease} canWrite={canWrite} moment="in" />
+      <SignTheWalk lease={lease} canWrite={canWrite} moment="out" />
     </Page>
   );
 }
 
-/** The tenants agree to what it looks like on the first day, so that nobody argues about it on the last one. */
-function SignTheWalk({ lease, canWrite }: { lease: LeaseDetail; canWrite: boolean }) {
-  const { id: leaseId, clusterId, tenants, condition, movedOutOn } = lease;
+const SIGN_TITLES: Record<Moment, string> = { in: t`Signed at move-in`, out: t`Signed at move-out` };
+const SIGN_WHY: Record<Moment, string> = {
+  in: t`They look at the move-in photos and notes, add what you missed, and sign. If something is broken when they leave, nobody has to argue about how it was.`,
+  out: t`They see the photos and notes of both days next to each other, add what they see differently, and sign. It says nothing about who pays. If you hold a deposit, it asks for their new address, too.`,
+};
+
+const hasStarted = ({ condition: { notes, photos } }: LeaseDetail, moment: Moment): boolean =>
+  [...notes, ...photos].some((one) => one.moment === moment);
+
+/** What has to happen before the tenants can sign. */
+function whatIsMissing(lease: LeaseDetail, moment: Moment): string | null {
+  if (!hasStarted(lease, moment)) return t`Add a photo or a note of at least one room first.`;
+  return moment === 'out' && lease.movedOutOn === null
+    ? t`Note on the lease page that they moved out first.`
+    : null;
+}
+
+/** Nobody signs for the first day once they renewed or left, and for the last one only on their newest lease. */
+function isTimeFor(moment: Moment, lease: LeaseDetail): boolean {
+  const { movedOutOn, renewsId, renewedById } = lease;
+  if (moment === 'in') return renewsId === null && movedOutOn === null;
+  return renewedById === null && (movedOutOn !== null || hasStarted(lease, 'out'));
+}
+
+/** The tenants agree to what it looks like on that day, so that nobody argues about it later. */
+function SignTheWalk({ lease, canWrite, moment }: { lease: LeaseDetail; canWrite: boolean; moment: Moment }) {
+  const { id: leaseId, clusterId, tenants } = lease;
   const { data: signings } = useRead('list_signings', { clusterId, leaseId });
-  const walk = signings?.find(({ paper, status }) => paper === 'walk' && status !== 'taken_back');
-  if (!signings || (!walk && (!canWrite || movedOutOn !== null))) return null;
-  const hasStarted = [...condition.notes, ...condition.photos].some(({ moment }) => moment === 'in');
+  const walk = signings?.find(({ paper, status }) => walkMoment(paper) === moment && status !== 'taken_back');
+  if (!signings || (!walk && !(canWrite && isTimeFor(moment, lease)))) return null;
   return (
-    <Section title={t`Signed by the tenants`} className="no-print">
+    <Section title={SIGN_TITLES[moment]} className="no-print">
       {walk ? (
         <p>
           {signingWords(walk, new Date())}. <Link to={`/signings/${walk.id}`}>{t`Open it`}</Link>
         </p>
       ) : (
         <>
-          <p>{t`They look at the move-in photos and notes, add what you missed, and sign. If something is broken when they leave, nobody has to argue about how it was.`}</p>
+          <p>{SIGN_WHY[moment]}</p>
           <SendToSign
             people={tenants.map(({ name }) => ({ name, role: 'Tenant' }))}
             tenants={tenants}
-            missing={hasStarted ? null : t`Add a photo or a note of at least one room first.`}
-            onSend={(emails) => op('send_walk_through', { leaseId, emails })}
+            missing={whatIsMissing(lease, moment)}
+            onSend={(emails) => op('send_walk_through', { leaseId, moment, emails })}
           />
         </>
       )}
@@ -120,13 +145,21 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
   const { id: leaseId, clusterId, condition } = lease;
   const today = localDate(new Date());
   const isHere = (one: { room: string; moment: Moment }) => one.room === room && one.moment === moment;
-  const saved = condition.notes.find(isHere)?.note ?? '';
+  const kept = condition.notes.filter(isHere);
+  // Before they renewed, the notes went to the earlier lease, and a change belongs there, too.
+  const mine = kept.find((one) => one.leaseId === leaseId) ?? kept[0];
+  const saved = mine?.note ?? '';
   const photos = condition.photos.filter(isHere);
   const [note, setNote] = useState(saved);
   const [openId, setOpenId] = useState<string | null>(null);
   const add = useUploads(() => ({ clusterId, leaseId, moment, room, kind: 'photo' }));
   const save = useAction(() =>
-    op('note_condition', { leaseId, moment, room, note: note.trim() === '' ? null : note }),
+    op('note_condition', {
+      leaseId: mine?.leaseId ?? leaseId,
+      moment,
+      room,
+      note: note.trim() === '' ? null : note,
+    }),
   );
   const saveIfChanged = () => {
     if (note.trim() !== saved) void save.run();

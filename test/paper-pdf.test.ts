@@ -161,6 +161,17 @@ describe('a paper as a PDF', () => {
     await expect(attempt).rejects.toEqual(new PhotoMissing('Kitchen'));
   });
 
+  it('isn’t drawn for sending when a photo of one of two days can’t be opened, either', async () => {
+    const side = (title: string, ...ids: string[]) => ({
+      title,
+      text: '',
+      photos: ids.map((id) => ({ id, words: '' })),
+    });
+    const both = paper({ kind: 'sides', about: 'Kitchen', sides: [side('In'), side('Out', 'sink')] });
+    const attempt = paperPdf(both, fonts, [], { photos: new Map(), needsPhotos: true });
+    await expect(attempt).rejects.toEqual(new PhotoMissing('Kitchen'));
+  });
+
   it('has room for a long name under its line', async () => {
     const people = (name: string) => Array.from({ length: 12 }, () => ({ name, role: 'Landlord' }));
     const pages = (name: string) => pagesOf(paper({ kind: 'signatures', people: people(name) }));

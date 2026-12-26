@@ -40,6 +40,7 @@ export type Block =
   /** Empty lines to write on. */
   | { kind: 'room'; lines: number }
   | { kind: 'photos'; room: string; photos: PaperPhoto[] }
+  | Sides
   | { kind: 'signatures'; people: { name: string; role: string }[] }
   /** Starts a new sheet. */
   | { kind: 'page'; title: string };
@@ -49,7 +50,7 @@ export interface Paper {
   blocks: Block[];
 }
 
-/** Two columns, to compare them. Only in a PDF. */
+/** Two columns, to compare them. */
 export interface Sides {
   kind: 'sides';
   /** Such as "Kitchen", to say it again on the next page. */
@@ -61,12 +62,6 @@ export interface Side {
   title: string;
   text: string;
   photos: PaperPhoto[];
-}
-
-/** One that ypuf only draws as a PDF, and never shows on the screen. */
-export interface PdfPaper {
-  title: string;
-  blocks: (Block | Sides)[];
 }
 
 export type Answers = Readonly<Record<string, string>>;

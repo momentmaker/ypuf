@@ -72,6 +72,8 @@ const wordsOf = (block: Block): string => {
       return block.people.map(({ name, role }) => `${name} ${role}`).join('\n');
     case 'photos':
       return block.photos.map(({ words }) => words).join('\n');
+    case 'sides':
+      return block.sides.map(({ title, text }) => `${title} ${text}`).join('\n');
     case 'page':
       return block.title;
     default:

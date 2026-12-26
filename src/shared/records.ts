@@ -319,6 +319,8 @@ export const MOMENTS = ['in', 'out'] as const;
 export type Moment = (typeof MOMENTS)[number];
 
 export interface ConditionNote {
+  /** An earlier one when they renewed since. */
+  leaseId: string;
   moment: Moment;
   room: string;
   note: string;

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { known, say, speak } from '../../src/shared/translate.ts';
 import { zh } from '../../src/shared/zh.ts';
 import { errorsIn, keysIn } from './translatable.ts';
 
@@ -17,6 +18,17 @@ const used = new Set(Object.values(files).flatMap(keysIn));
 const placesIn = (text: string): Set<string> => new Set(text.match(/\{\d+/g));
 
 describe('the Chinese dictionary', () => {
+  afterEach(() => speak(null));
+
+  it.each(['Residential lease', 'Lease renewal', 'Pet agreement', 'Move-in condition', 'Move-out condition'])(
+    'has the title of a paper that goes out to be signed: %s',
+    (title) => {
+      speak(zh);
+      const inASentence = `Your turn to sign the ${title.charAt(0).toLowerCase()}${title.slice(1)}`;
+      expect([known(title), say(inASentence)].filter((words) => LETTERS.test(words))).toEqual([]);
+    },
+  );
+
   it('has everything the pages and the emails say', () => {
     const missing = [...used].filter((key) => LETTERS.test(key) && zh.words[key] === undefined);
     expect(missing).toEqual([]);

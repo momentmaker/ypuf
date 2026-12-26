@@ -17,6 +17,7 @@ import {
   proofGaps,
   USUAL_PARTS,
 } from '../../shared/proof.ts';
+import { walkMoment } from '../../shared/signing.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { ApiError } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -170,7 +171,7 @@ function inPart(part: Exclude<ProofPart, 'lease'>, proof: Proof): string | null 
 function usualFiles({ files }: Proof, about: ProofCase): string[] {
   const papers = files.filter(({ kind }) => kind === 'document');
   return (papers.length > 0 ? papers : files)
-    .filter(({ signed }) => about === 'deposit' || signed !== 'walk')
+    .filter(({ signed }) => about === 'deposit' || walkMoment(signed) === null)
     .map(({ id }) => id);
 }
 

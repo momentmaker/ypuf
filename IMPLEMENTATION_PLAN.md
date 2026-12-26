@@ -123,7 +123,7 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
    - **Photos on a paper** are the same files as on the lease page. Each is made smaller once for the PDF (`print/<id>`, 1,000 pixels). Up to 80 fit. A photo that can't be opened stops the paper from going out. One that the owner deletes in the meantime stays stored until the paper is over, so the signed PDF has all of them.
    - What was handed over ("2 keys and 1 garage remote") stays on the lease after the list is gone, and goes along with a renewal, for the day it comes back.
    - What the tenant added stands under their name, and whoever signs after them sees it.
-   - Not now: a guarantor who signs on a screen, photos that a tenant adds, and a signed walk on the way out.
+   - Not now: a guarantor who signs on a screen, and photos that a tenant adds.
 4. **Apply from the yard sign.** Live on both sites since 2026-12-25, `0039_applying.sql`.
    - **One sign for each property, for good** (`yard_signs`). The plan was one for each unit, but the sign stands in the yard, so it shows every unit that's for rent there. The code has 7 letters and numbers, short enough to type. It isn't a secret.
    - **It follows the ad**, and not whether someone lives there (`take_applications`, `is_open` on a listing). When no ad is up, it says that the home isn't for rent now, never why, and the same for a code that never was. One ad for each place at a time.
@@ -169,7 +169,7 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 | ------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------- |
 | 1. Renewals         | All of the above, for a one-page renewal that ypuf writes                                          | `0034_signing.sql`           |
 | 2. Your own papers  | Any PDF, such as a lawyer's lease. Boxes for names, dates, rent, text, and signatures, placed once | `0035_own_papers.sql`        |
-| 3. The move-in walk | Both sign the photos and notes of each room on the way in. Not on the way out yet                  | `0038_move_in.sql`           |
+| 3. The move-in walk | Both sign the photos and notes of each room, on the way in and on the way out                      | `0038_move_in.sql`           |
 | 4. Lead paint       | EPA's booklet goes along with the lease, and ypuf says how long the signed page has to stay        | `0041_signing_reminders.sql` |
 | 5. Reminders        | One after 3 days, and a word on the owner's home screen after 5                                    | `0041_signing_reminders.sql` |
 
@@ -189,6 +189,14 @@ Owner (2026-12-25): asked about bringing in SignuDoc so that owners and tenants 
 - Nothing can be edited once it's sent. Changing it takes it back and starts over.
 - An AI can prepare a paper and say who hasn't signed. Sending waits for a person's yes, and signing is only for a person. `renew_lease` runs as the owner, because their signature was the yes.
 - The page speaks the tenant's language. The paper itself stays in English, so that there is only one version.
+
+**The walk-through on the way out** (slice 3, the other half). Built 2026-12-26, not live yet. No migration.
+
+- `send_walk_through` with `moment: out`, once the move-out is on the lease. The paper (`moveOutPaper`, kept as `walk_out`) has the rooms with something from the last day, each next to the first day. When nobody looked at the rooms on the first day, it only has the last one.
+- **It says nothing about who pays**, in the paper and in the email, so signing it isn't a trap. What a tenant sees differently stands under their name, and the landlord signs after that.
+- **Where the deposit goes.** Property Code 92.107: nobody has to send a deposit back before the tenant gives a new address in writing. So the signing page asks for it, when there is a deposit and nobody knows the address yet. It goes on the paper under their name, and on the lease unless the owner typed one in the meantime.
+- **After a renewal**, the photos and notes from the first day stay on the first lease, and every later one shows them (`TENANCY_OF`). Before this, the newest lease said that there were none. A change to such a note goes to the lease that it's on.
+- The proof folder has it by itself for a deposit case. The rooms on both days come from one place now (`src/server/operations/rooms.ts`).
 
 **Reminders and the booklet** (slices 4 and 5). Live on both sites since 2026-12-26.
 

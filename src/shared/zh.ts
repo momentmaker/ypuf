@@ -3013,7 +3013,18 @@ export const zh: Dictionary = {
     'Is anything missing?': '有什么漏掉的吗？',
     'Such as a scratch, and in which room. If nothing is, leave it empty.':
       '比如一道划痕，在哪个房间。没有就留空。',
-    'Signed by the tenants': '请租客签字确认',
+    'Signed at move-in': '入住时的签字',
+    'Signed at move-out': '退房时的签字',
+    'They see the photos and notes of both days next to each other, add what they see differently, and sign. It says nothing about who pays. If you hold a deposit, it asks for their new address, too.':
+      '他们会看到两天的照片和备注并排放在一起，可以补充不同的看法，然后签字。它不涉及由谁付钱。如果你还拿着押金，也会顺便问他们的新地址。',
+    'Note on the lease page that they moved out first.': '请先在租约页面记下他们已经搬走。',
+    'They’re out. Take a photo of each room before anyone cleans or fixes something. Then they can sign that this is how it was.':
+      '他们已经搬走。在打扫或修理之前，先给每个房间拍照。之后他们可以签字确认当时就是这样。',
+    'Do you see something differently?': '你有不同的看法吗？',
+    'Say what, and in which room. If not, leave it empty.': '写下是什么，在哪个房间。没有就留空。',
+    'Where should your deposit go?': '你的押金寄到哪里？',
+    'Your new address. If you don’t have one yet, leave it empty and send it later.':
+      '你的新地址。如果还没有，可以留空，以后再告诉房东。',
     'They look at the move-in photos and notes, add what you missed, and sign. If something is broken when they leave, nobody has to argue about how it was.':
       '他们看一遍入住时的照片和记录，补上你漏掉的，然后签字。以后退房时有东西坏了，谁都不用争当初是什么样。',
     'Add a photo or a note of at least one room first.': '请先给至少一个房间加照片或记录。',
@@ -3733,6 +3744,16 @@ export const zh: Dictionary = {
     'the new locks': '新锁',
     'the smoke alarms': '烟雾报警器',
     'the walk-through': '房屋状况确认',
+    'Residential lease': '租约',
+    'residential lease': '租约',
+    'Lease renewal': '续租协议',
+    'lease renewal': '续租协议',
+    'Pet agreement': '宠物协议',
+    'pet agreement': '宠物协议',
+    'Move-in condition': '入住状况',
+    'move-in condition': '入住状况',
+    'Move-out condition': '退房状况',
+    'move-out condition': '退房状况',
     'the keys': '钥匙',
     'This lease renews another one, so nobody is moving in.': '这份租约是续租，没有人要搬进来。',
     'Up to {0} photos fit on one paper. Delete the ones that show the same thing.':

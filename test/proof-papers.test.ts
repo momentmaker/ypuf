@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Notice } from '../src/shared/notices.ts';
-import type { PdfPaper } from '../src/shared/papers/paper.ts';
+import type { Paper } from '../src/shared/papers/paper.ts';
 import {
   coverPaper,
   depositPaper,
@@ -89,7 +89,7 @@ const proof = (fields: Partial<Proof> = {}): Proof => ({
 });
 
 /** Every fact and row of a paper as one line each. */
-const linesOf = ({ blocks }: PdfPaper): string[] =>
+const linesOf = ({ blocks }: Paper): string[] =>
   blocks.flatMap((block) => {
     if (block.kind === 'facts') return block.rows.map((row) => row.join(': '));
     if (block.kind === 'table') return block.rows.map((row) => row.join(' | '));
@@ -232,11 +232,11 @@ describe('the parts', () => {
     ];
     expect(linesOf(roomsPaper(proof({ rooms })))).toEqual([
       'Kitchen',
-      'When they moved in |  | a',
-      'When they moved out | The door is broken. | b',
+      'Move-in |  | a',
+      'Move-out | The door is broken. | b',
       'Bath',
-      'When they moved in | All good.',
-      'When they moved out | Nothing noted',
+      'Move-in | All good.',
+      'Move-out | Nothing noted',
     ]);
   });
 

@@ -10,14 +10,14 @@ import {
   type Proof,
   type ProofCase,
   type ProofPart,
-  type ProofRoom,
 } from '../proof.ts';
 import type { FileRecord, Message } from '../records.ts';
 import { type LateRent, lateBefore } from '../rent-history.ts';
 import { HOME_TIME_ZONE } from '../report.ts';
 import { plural, writeIn } from '../translate.ts';
 import type { Contents } from './bind.ts';
-import type { Block, Paper, PdfPaper, Side } from './paper.ts';
+import type { Block, Paper } from './paper.ts';
+import { beforeAndAfter } from './walk.ts';
 
 type Row = [string, string];
 
@@ -235,22 +235,9 @@ export const messagesPaper = ({ messages }: Proof): Paper =>
     ]),
   }));
 
-const sideOf = (title: string, { note, photos }: ProofRoom['in']): Side => ({
-  title,
-  text: note ?? (photos.length === 0 ? 'Nothing noted' : ''),
-  photos,
-});
-
-export const roomsPaper = ({ rooms }: Proof): PdfPaper => ({
+export const roomsPaper = ({ rooms }: Proof): Paper => ({
   title: 'The rooms, before and after',
-  blocks: rooms.flatMap(({ room, in: before, out: after }) => [
-    heading(room),
-    {
-      kind: 'sides' as const,
-      about: room,
-      sides: [sideOf('When they moved in', before), sideOf('When they moved out', after)],
-    },
-  ]),
+  blocks: rooms.flatMap((room) => [heading(room.room), beforeAndAfter(room)]),
 });
 
 export const depositPaper = (proof: Proof): Paper =>
@@ -304,8 +291,7 @@ export const repairsPaper = ({ repairs }: Proof): Paper =>
   }));
 
 export type ProofSource =
-  | { kind: 'paper'; paper: PdfPaper }
-  | { kind: 'file'; file: Pick<FileRecord, 'id' | 'name' | 'contentType'> };
+  { kind: 'paper'; paper: Paper } | { kind: 'file'; file: Pick<FileRecord, 'id' | 'name' | 'contentType'> };
 
 /** One exhibit before it is drawn. */
 export interface ProofExhibit {
@@ -314,12 +300,12 @@ export interface ProofExhibit {
   sources: ProofSource[];
 }
 
-const paperSource = (paper: PdfPaper): ProofSource => ({ kind: 'paper', paper });
+const paperSource = (paper: Paper): ProofSource => ({ kind: 'paper', paper });
 const fileSource = (file: Extract<ProofSource, { kind: 'file' }>['file']): ProofSource => ({
   kind: 'file',
   file,
 });
-const onePaper = (part: ProofPart, paper: PdfPaper): ProofExhibit[] => [
+const onePaper = (part: ProofPart, paper: Paper): ProofExhibit[] => [
   { part, title: paper.title, sources: [paperSource(paper)] },
 ];
 

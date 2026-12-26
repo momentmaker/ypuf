@@ -9,6 +9,7 @@ import type { Mark } from '../shared/own-papers.ts';
 import type { Block, Paper } from '../shared/papers/paper.ts';
 import type { SignedAs } from '../shared/papers/pdf.ts';
 import { photosIn } from '../shared/papers/walk.ts';
+import type { Moment } from '../shared/records.ts';
 import { HOME_TIME_ZONE } from '../shared/report.ts';
 import {
   CONSENT_VERSION,
@@ -23,6 +24,7 @@ import {
   type SigningDetail,
   type SigningStatus,
   type Strokes,
+  walkMoment,
   withNotes,
 } from '../shared/signing.ts';
 import { t, writeIn } from '../shared/translate.ts';
@@ -68,10 +70,12 @@ export const signatureFields = {
   consentVersion: z.literal(CONSENT_VERSION),
 };
 const LONGEST_NOTE = 2000;
-/** By link, a tenant can also write down what the walk-through misses. */
+/** By link, a tenant can also write down what a walk-through misses. */
 const Signature = z.strictObject({
   ...signatureFields,
   note: z.string().trim().max(LONGEST_NOTE).optional(),
+  /** Where their deposit goes. Only when they moved out. */
+  newAddress: line(300).optional(),
   /** Only when EPA's booklet went along. */
   hasOpenedBooklet: z.literal(true).optional(),
 });
@@ -103,6 +107,8 @@ export interface SigningRow {
   unit: string | null;
   state: string;
   zip: string;
+  /** 1 when there is a deposit to send back, and nobody knows where to. */
+  needsAddress: number;
   /** Whoever sent it, or another manager once they are gone. */
   senderId: string | null;
   senderName: string | null;
@@ -137,6 +143,7 @@ export const SELECT_SIGNING = `
          s.done_at AS doneAt, s.file_id AS fileId,
          s.sent_file_id AS sentFileId, s.marks_json AS marksJson, s.booklet, s.is_copy_due AS isCopyDue,
          p.street, p.nickname, un.name AS unit, p.state, p.zip,
+         COALESCE(l.deposit_cents > 0 AND l.deposit_settled_on IS NULL AND l.forwarding_address IS NULL, 0) AS needsAddress,
          u.id AS senderId, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
   FROM signings s JOIN properties p ON p.id = s.property_id LEFT JOIN leases l ON l.id = s.lease_id
     LEFT JOIN units un ON un.id = l.unit_id LEFT JOIN "user" u ON u.id = (
@@ -193,7 +200,8 @@ const marksOf = ({ marksJson }: SigningRow): Mark[] | null =>
 const contentOf = ({ signing, signers }: Loaded): Paper =>
   withNotes(JSON.parse(signing.paperJson) as Paper, signers);
 
-const canAdd = ({ paper }: SigningRow, { role }: SignerRow): boolean => paper === 'walk' && role === 'Tenant';
+const walkOf = ({ paper }: SigningRow, { role }: SignerRow): Moment | null =>
+  role === 'Tenant' ? walkMoment(paper) : null;
 
 /** Landlords don't need it, because it's from them. */
 const bookletOf = ({ booklet }: SigningRow, { role }: SignerRow): string | null =>
@@ -264,7 +272,8 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
     me: { name: me.name, role: me.role, signedAt: me.signedAt },
     isMyTurn: status === 'out' && !isExpired && isTurnOf(me, signers),
     booklet: bookletOf(signing, me),
-    canAdd: canAdd(signing, me),
+    walk: walkOf(signing, me),
+    asksAddress: walkOf(signing, me) === 'out' && signing.needsAddress === 1,
     signers: signers.map(present).map(({ name, role, signedAt, typedName, strokes: drawn }) => ({
       name,
       role,
@@ -378,6 +387,21 @@ export function signStatement(
     );
 }
 
+/** What a tenant says in writing about where their deposit goes, unless the owner has an address already. */
+const addressStatement = (
+  { db, now }: Pick<Base, 'db' | 'now'>,
+  { leaseId }: SigningRow,
+  signerId: string,
+  address: string,
+): D1PreparedStatement =>
+  db
+    .prepare(
+      `UPDATE leases SET forwarding_address = ?1, updated_at = ?2
+       WHERE id = ?3 AND forwarding_address IS NULL
+         AND EXISTS (SELECT 1 FROM signers WHERE id = ?4 AND signed_at = ?2)`,
+    )
+    .bind(address, now.toISOString(), leaseId, signerId);
+
 export async function signByLink(
   base: Base,
   token: string,
@@ -388,16 +412,23 @@ export async function signByLink(
   if (!parsed.success) throw new AppError('invalid_input', 'Type your name first, and tick the box.');
   const { signing, signers, me } = await loadByLink(base, token);
   if (!isTurnOf(me, signers)) throw tooLate();
-  const { name, note } = parsed.data;
-  if (note && !canAdd(signing, me)) {
+  const { name, note, newAddress } = parsed.data;
+  const walk = walkOf(signing, me);
+  if ((note && walk === null) || (newAddress && walk !== 'out')) {
     throw new AppError('invalid_input', 'Nothing can be added to this paper. Say no to it, and why.');
   }
+  const added = [note, newAddress && `New address, for the deposit: ${newAddress}`]
+    .filter(Boolean)
+    .join('\n');
   if (bookletOf(signing, me) !== null && !parsed.data.hasOpenedBooklet) {
     throw new AppError('invalid_input', 'Open the booklet about lead first. It’s right above your name.');
   }
-  await requireDrawable(base, `${name} ${note ?? ''}`);
+  await requireDrawable(base, `${name} ${added}`);
   const change = {
-    statements: [signStatement(base, me.id, parsed.data, origin)] as [D1PreparedStatement],
+    statements: [
+      signStatement(base, me.id, { ...parsed.data, note: added }, origin),
+      ...(newAddress ? [addressStatement(base, signing, me.id, newAddress)] : []),
+    ] as [D1PreparedStatement, ...D1PreparedStatement[]],
     refused: tooLate(),
     summary: `${me.name} signed ${nameFor(signing)}`,
     targetId: signing.id,
@@ -550,6 +581,24 @@ async function bookletFile({ readBooklet }: Base, edition: string | null): Promi
 
 export const firstNameOf = (name: string): string => firstNamesOf([{ name, email: null, phone: null }]);
 
+function askWords(
+  { paper, title, street }: Pick<SigningRow, 'paper' | 'title' | 'street'>,
+  from: string,
+): string {
+  const walk = walkMoment(paper);
+  if (walk === 'in') {
+    return `${from} asks you to look at the photos and notes of each room at ${street}, and to sign them. If something is missing, write it down before you sign. You don’t need an account.`;
+  }
+  if (walk === 'out') {
+    return `${from} asks you to look at what the rooms at ${street} looked like when you moved out, and to sign it. If you see something differently, write it down before you sign. It doesn’t say who pays for anything, and you don’t need an account.`;
+  }
+  return `${from} asks you to sign ${nameFor({ paper, title })} for ${street}. You can read it first, and you don’t need an account.`;
+}
+
+/** What the button in an email says. */
+export const labelFor = (paper: SignedPaper): string =>
+  walkMoment(paper) === null ? 'Read it and sign' : 'Look at it and sign';
+
 /** Like every letter to a tenant, in English. */
 function askEmail(
   { paper, title, street, expiresAt, senderName, senderEmail }: SigningRow,
@@ -567,16 +616,14 @@ function askEmail(
     ...letter(
       [
         `Hi ${firstNameOf(name)},`,
-        paper === 'walk'
-          ? `${from} asks you to look at the photos and notes of each room at ${street}, and to sign them. If something is missing, write it down before you sign. You don’t need an account.`
-          : `${from} asks you to sign ${nameFor({ paper, title })} for ${street}. You can read it first, and you don’t need an account.`,
+        askWords({ paper, title, street }, from),
         ...(booklet
           ? [
               `The booklet “${BOOKLET_TITLE}” is attached. Everyone who rents a home that may be from before 1978 gets it. Please read it before you sign.`,
             ]
           : []),
       ],
-      { url: link, label: paper === 'walk' ? 'Look at it and sign' : 'Read it and sign' },
+      { url: link, label: labelFor(paper) },
       [
         `The link is only for you, so please don’t pass it on. It works until ${longDate(dayOf(expiresAt, HOME_TIME_ZONE))}.`,
         'If you’d rather sign on paper, or if something in it isn’t right, just reply to this email.',

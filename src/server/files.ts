@@ -226,7 +226,7 @@ export async function readUpTo(
  */
 const IS_ON_OPEN_PAPER = `EXISTS (
   SELECT 1 FROM signings s
-  WHERE s.paper = 'walk' AND instr(s.paper_json, deleted_files.id) > 0
+  WHERE s.paper IN ('walk', 'walk_out') AND instr(s.paper_json, deleted_files.id) > 0
     AND ((s.status IN ('out', 'taken_back') AND s.expires_at > ?1)
       OR (s.status = 'out' AND NOT EXISTS (SELECT 1 FROM signers WHERE signing_id = s.id AND signed_at IS NULL))))`;
 

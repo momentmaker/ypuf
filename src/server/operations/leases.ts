@@ -167,6 +167,19 @@ export const SELECT_LEASE = `
           FROM rent_entries WHERE lease_id = l.id) AS entriesJson
   FROM leases l JOIN properties p ON p.id = l.property_id LEFT JOIN units u ON u.id = l.unit_id`;
 
+/** Every lease with these tenants, oldest first. A judge wants to see the whole time that they lived there. */
+export async function tenancyOf(ctx: ClusterContext, leaseId: string): Promise<LeaseRow[]> {
+  const { results } = await ctx.db
+    .prepare(
+      `WITH RECURSIVE ${TENANCY_OF('?1')}
+       SELECT lease.* FROM tenancy JOIN (${SELECT_LEASE} WHERE l.cluster_id = ?2) lease ON lease.id = tenancy.id
+       ORDER BY lease.startsOn`,
+    )
+    .bind(leaseId, ctx.clusterId)
+    .all<LeaseRow>();
+  return results;
+}
+
 export type MessageRow = Omit<Message, 'to' | 'phones' | 'isText'> & {
   toJson: string;
   phonesJson: string;
@@ -574,14 +587,19 @@ export const leaseOperations = [
           .prepare(`${SELECT_MESSAGE} WHERE lease_id = ? ORDER BY created_at DESC, rowid DESC`)
           .bind(row.id),
         ctx.db
-          .prepare('SELECT moment, room, note FROM condition_notes WHERE lease_id = ? ORDER BY rowid')
+          .prepare(
+            `WITH RECURSIVE ${TENANCY_OF('?1')}
+             SELECT lease_id AS leaseId, moment, room, note FROM condition_notes
+             WHERE lease_id IN (SELECT id FROM tenancy) ORDER BY rowid`,
+          )
           .bind(row.id),
         ctx.db
           .prepare(
-            `SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, kind, name,
+            `WITH RECURSIVE ${TENANCY_OF('?1')}
+             SELECT id, cluster_id AS clusterId, property_id AS propertyId, expense_id AS expenseId, kind, name,
                     content_type AS contentType, size_bytes AS sizeBytes, created_at AS createdAt, taken_on AS takenOn,
                     moment, room
-             FROM files WHERE lease_id = ? AND room IS NOT NULL ORDER BY created_at, rowid`,
+             FROM files WHERE lease_id IN (SELECT id FROM tenancy) AND room IS NOT NULL ORDER BY created_at, rowid`,
           )
           .bind(row.id),
         ctx.db

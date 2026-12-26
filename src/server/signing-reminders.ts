@@ -13,6 +13,7 @@ import {
   expiryFrom,
   firstNameOf,
   type Loaded,
+  labelFor,
   loadSigning,
   nameFor,
   newLink,
@@ -104,7 +105,7 @@ function reminderEmail(
         `Hi ${firstNameOf(name)},`,
         `On ${inTexas(askedAt)}, ${from} sent you ${nameFor({ paper, title })} for ${street}. It still needs your signature.`,
       ],
-      { url: link, label: paper === 'walk' ? 'Look at it and sign' : 'Read it and sign' },
+      { url: link, label: labelFor(paper) },
       [
         `The link is only for you, so please don’t pass it on. It works until ${inTexas(expiresAt)}.`,
         'If something in it isn’t right, or if you’d rather sign on paper, just reply to this email.',

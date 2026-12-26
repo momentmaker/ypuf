@@ -7,7 +7,7 @@ import {
   readyToBind,
 } from '../shared/papers/bind.ts';
 import type { PaperFonts } from '../shared/papers/font-paths.ts';
-import type { PaperPhoto, PdfPaper } from '../shared/papers/paper.ts';
+import type { Paper, PaperPhoto } from '../shared/papers/paper.ts';
 import { coverPaper, type ProofExhibit, type ProofSource } from '../shared/papers/proof.ts';
 import type { Proof, ProofCase } from '../shared/proof.ts';
 import { plural, t } from '../shared/translate.ts';
@@ -88,10 +88,10 @@ async function uploaded(
   return pictures && { bytes: pictures, isOurs: true };
 }
 
-const photosIn = ({ blocks }: PdfPaper): PaperPhoto[] =>
+const photosIn = ({ blocks }: Paper): PaperPhoto[] =>
   blocks.flatMap((block) => (block.kind === 'sides' ? block.sides.flatMap(({ photos }) => photos) : []));
 
-async function written(paper: PdfPaper, fonts: PaperFonts): Promise<{ file: Bound; lost: number }> {
+async function written(paper: Paper, fonts: PaperFonts): Promise<{ file: Bound; lost: number }> {
   const all = photosIn(paper);
   const outcomes = await aFewAtATime(all, ({ id }) => picture(printUrl(id), ROOM));
   const photos = new Map<string, Uint8Array>();
@@ -101,7 +101,7 @@ async function written(paper: PdfPaper, fonts: PaperFonts): Promise<{ file: Boun
     if (id !== undefined && outcome.value) photos.set(id, outcome.value);
   });
   const kept = ({ id }: PaperPhoto) => photos.has(id);
-  const blocks = paper.blocks.map((block): PdfPaper['blocks'][number] => {
+  const blocks = paper.blocks.map((block): Paper['blocks'][number] => {
     if (block.kind !== 'sides') return block;
     const [before, after] = block.sides;
     return {

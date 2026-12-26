@@ -214,6 +214,20 @@ function Part({ block, tap, signers, photoUrls }: PartProps) {
       );
     case 'photos':
       return <PaperPhotos room={block.room} photos={block.photos} urls={photoUrls} />;
+    case 'sides':
+      return (
+        <div className="paper-sides">
+          {block.sides.map(({ title, text, photos }) => (
+            <div key={title}>
+              <h4>{title}</h4>
+              <p>{text}</p>
+              {photos.length > 0 && (
+                <PaperPhotos room={`${block.about}, ${title}`} photos={photos} urls={photoUrls} />
+              )}
+            </div>
+          ))}
+        </div>
+      );
     case 'signatures':
       return (
         <table className="paper-signatures">

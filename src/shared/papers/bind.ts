@@ -3,7 +3,7 @@ import { PDFDocument, type PDFFont, type PDFPage, rgb } from '@cantoo/pdf-lib';
 import { PAGE_PARTS } from '../own-papers.ts';
 import type { PaperFonts } from './font-paths.ts';
 import { flatten, open, PdfProblem, shownPart, spotOn } from './own-pdf.ts';
-import type { Paper, PdfPaper } from './paper.ts';
+import type { Paper } from './paper.ts';
 import { embedFonts, type Fonts, LettersMissing, missingLetters, paperPdf } from './pdf.ts';
 
 const LETTER = { width: 612, height: 792 };
@@ -55,16 +55,16 @@ export interface DrawnPaper {
 
 /** A paper without page numbers, for whatever somebody wrote in it. */
 export async function drawPaper(
-  paper: PdfPaper,
+  paper: Paper,
   files: PaperFonts,
   photos?: ReadonlyMap<string, Uint8Array>,
 ): Promise<DrawnPaper> {
-  const draw = (one: PdfPaper) => paperPdf(one, files, [], { isNumbered: false, ...(photos && { photos }) });
+  const draw = (one: Paper) => paperPdf(one, files, [], { isNumbered: false, ...(photos && { photos }) });
   try {
     return { bytes: await draw(paper), hasMarks: false };
   } catch (error) {
     if (!(error instanceof LettersMissing)) throw error;
-    const marked = JSON.parse(withMarks(JSON.stringify(paper), error.letters)) as PdfPaper;
+    const marked = JSON.parse(withMarks(JSON.stringify(paper), error.letters)) as Paper;
     return { bytes: await draw(marked), hasMarks: true };
   }
 }

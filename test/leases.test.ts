@@ -227,8 +227,8 @@ describe('leases', () => {
     }
     // #then
     expect((await seen()).condition.notes).toEqual([
-      { moment: 'in', room: 'Bedroom', note: 'New carpet, one loose edge' },
-      { moment: 'out', room: 'Bedroom', note: 'Burn by the door' },
+      { leaseId, moment: 'in', room: 'Bedroom', note: 'New carpet, one loose edge' },
+      { leaseId, moment: 'out', room: 'Bedroom', note: 'Burn by the door' },
     ]);
   });
 });

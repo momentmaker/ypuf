@@ -1,15 +1,22 @@
 import type { Mark } from './own-papers.ts';
 import { LINE_TO_FILL } from './papers/blanks.ts';
 import type { Block, Paper, PaperId } from './papers/paper.ts';
+import type { Moment } from './records.ts';
 import { t } from './translate.ts';
 
 /** Notices are never signed by the tenant, and the others are filled in by hand. */
 export const SIGNABLE = ['renewal', 'pets', 'lease'] as const satisfies PaperId[];
 
 export type SignablePaper = (typeof SIGNABLE)[number];
-/** One of ypuf's papers, a PDF of the owner's own, or the notes and photos of the walk-through. */
-export const SIGNED_PAPERS = [...SIGNABLE, 'own', 'walk'] as const;
+/** One of ypuf's papers, a PDF of the owner's own, or the rooms on the first day (`walk`) or on the last one. */
+export const SIGNED_PAPERS = [...SIGNABLE, 'own', 'walk', 'walk_out'] as const;
 export type SignedPaper = (typeof SIGNED_PAPERS)[number];
+
+/** Which walk-through a paper is. Null for any other one. */
+export function walkMoment(paper: SignedPaper | null): Moment | null {
+  if (paper === 'walk') return 'in';
+  return paper === 'walk_out' ? 'out' : null;
+}
 
 export const isSignable = (paper: PaperId): paper is SignablePaper =>
   (SIGNABLE as readonly PaperId[]).includes(paper);
@@ -111,8 +118,10 @@ export interface PaperToSign {
   isMyTurn: boolean;
   /** The edition of EPA's booklet about lead that they have to open before they sign. */
   booklet: string | null;
-  /** Before they sign, they can write down what the paper misses. */
-  canAdd: boolean;
+  /** A tenant can write down what a walk-through misses before they sign. Null when there is nothing to add. */
+  walk: Moment | null;
+  /** Nobody knows yet where their deposit goes. */
+  asksAddress: boolean;
   signers: SignedLine[];
 }
 

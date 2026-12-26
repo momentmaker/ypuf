@@ -291,20 +291,26 @@ function Rooms({ lease, canWrite }: PartProps) {
   const roomsAt = (moment: 'in' | 'out') =>
     new Set([...notes, ...photos].filter((one) => one.moment === moment).map(({ room }) => room)).size;
   const [movedIn, movedOut] = [roomsAt('in'), roomsAt('out')];
+  const isTimeForOut =
+    canWrite && lease.movedOutOn !== null && lease.depositSettledOn === null && movedOut === 0;
   const to = `/leases/${lease.id}/rooms`;
   if (!canWrite && movedIn + movedOut === 0) return null;
   return (
     <Section title={t`Move-in and move-out`}>
-      {movedIn + movedOut === 0 ? (
-        <p>{t`Walk through with your phone and take a photo of each room. If something is broken when they leave, this is your proof.`}</p>
-      ) : (
+      {movedIn + movedOut > 0 && (
         <p>
           {tx`${plural(movedIn, 'room')} at move-in, ${plural(movedOut, 'room')} at move-out, ${plural(photos.length, 'photo')}.`}
         </p>
       )}
+      {isTimeForOut && (
+        <p>{t`They’re out. Take a photo of each room before anyone cleans or fixes something. Then they can sign that this is how it was.`}</p>
+      )}
+      {movedIn + movedOut === 0 && !isTimeForOut && (
+        <p>{t`Walk through with your phone and take a photo of each room. If something is broken when they leave, this is your proof.`}</p>
+      )}
       <p className="after">
         <Link to={to} className="button quiet">
-          {movedIn + movedOut === 0 ? t`Start the walk-through` : t`See the rooms`}
+          {movedIn + movedOut === 0 || isTimeForOut ? t`Start the walk-through` : t`See the rooms`}
         </Link>
       </p>
     </Section>

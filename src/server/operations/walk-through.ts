@@ -1,17 +1,15 @@
 import { z } from 'zod';
-import { dayOf } from '../../shared/format.ts';
-import { inEnglish } from '../../shared/own-papers.ts';
-import type { PaperPhoto } from '../../shared/papers/paper.ts';
-import { photosIn, type WalkedRoom, walkPaper } from '../../shared/papers/walk.ts';
-import { HOME_TIME_ZONE } from '../../shared/report.ts';
+import { moveInPaper, moveOutPaper, photosIn } from '../../shared/papers/walk.ts';
+import { MOMENTS } from '../../shared/records.ts';
 import { SIGNING_LIFETIME_DAYS, signersOf } from '../../shared/signing.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { expiryFrom, readPhotoOn } from '../signing.ts';
 import { id } from './fields.ts';
-import { dayFor, findLease, leaseClusterOf, tenantsOf } from './leases.ts';
+import { dayFor, findLease, leaseClusterOf, tenancyOf, tenantsOf } from './leases.ts';
 import { factsAbout } from './papers.ts';
+import { roomStatements, roomsOf } from './rooms.ts';
 import { sendOut, withEmails } from './sending.ts';
 import { emails, requireSigning } from './signing.ts';
 import { clusterOf } from './sql.ts';
@@ -19,43 +17,14 @@ import { clusterOf } from './sql.ts';
 /** Enough for a big house. More would make a PDF that some email programs refuse. */
 const MOST_PHOTOS = 80;
 
-interface PhotoRow {
-  id: string;
-  room: string;
-  takenOn: string | null;
-  createdAt: string;
-}
-
-const wordsFor = ({ takenOn, createdAt }: PhotoRow): string =>
-  takenOn === null ? `Added ${inEnglish(dayOf(createdAt, HOME_TIME_ZONE))}` : `Taken ${inEnglish(takenOn)}`;
-
-/** In the order that somebody walked through them. */
-async function roomsAtMoveIn({ db }: ClusterContext, leaseId: string): Promise<WalkedRoom[]> {
-  const [noted, taken] = await db.batch([
-    db
-      .prepare("SELECT room, note FROM condition_notes WHERE lease_id = ? AND moment = 'in' ORDER BY rowid")
-      .bind(leaseId),
-    db
-      .prepare(
-        `SELECT id, room, taken_on AS takenOn, created_at AS createdAt FROM files
-         WHERE lease_id = ? AND moment = 'in' AND room IS NOT NULL AND content_type LIKE 'image/%'
-         ORDER BY created_at, rowid`,
-      )
-      .bind(leaseId),
-  ]);
-  const notes = (noted?.results ?? []) as { room: string; note: string }[];
-  const photos = (taken?.results ?? []) as unknown as PhotoRow[];
-  return [...new Set([...notes, ...photos].map(({ room }) => room))].map((room) => ({
-    room,
-    note: notes.find((one) => one.room === room)?.note ?? null,
-    photos: photos
-      .filter((photo) => photo.room === room)
-      .map((photo): PaperPhoto => ({ id: photo.id, words: wordsFor(photo) })),
-  }));
-}
-
 const input = z.strictObject({
   leaseId: id,
+  moment: z
+    .enum(MOMENTS)
+    .optional()
+    .describe(
+      'in: the day they moved in, if left out. out: the day they left, next to the day they moved in',
+    ),
   emails: emails.optional().describe('Only for addresses that differ from the ones on the lease, by name'),
 });
 
@@ -65,7 +34,10 @@ const sameName = (one: string, other: string): boolean =>
   one.trim().toLowerCase() === other.trim().toLowerCase();
 
 /** The paper, and where it goes: the addresses on the lease, unless somebody said another one. */
-export async function writeWalk(ctx: ClusterContext, { leaseId, emails: typed = {} }: WalkThroughInput) {
+export async function writeWalk(
+  ctx: ClusterContext,
+  { leaseId, moment = 'in', emails: typed = {} }: WalkThroughInput,
+) {
   const lease = await findLease(ctx, leaseId);
   const tenants = tenantsOf(lease);
   const stranger = Object.keys(typed).find((name) => !tenants.some((tenant) => sameName(tenant.name, name)));
@@ -75,38 +47,49 @@ export async function writeWalk(ctx: ClusterContext, { leaseId, emails: typed = 
       `“${stranger}” isn’t on this lease. Use the full name from the lease.`,
     );
   }
-  const rooms = await roomsAtMoveIn(ctx, leaseId);
-  if (rooms.length === 0) {
+  if (moment === 'out' && lease.movedOutOn === null) {
+    throw new AppError('conflict', 'Record the move-out first.');
+  }
+  // What the rooms looked like on the first day can be on the lease that this one renews.
+  const tenancy = await tenancyOf(ctx, leaseId);
+  const [notes, photos] = await ctx.db.batch(
+    roomStatements(ctx.db, JSON.stringify(tenancy.map((one) => one.id))),
+  );
+  const rooms = roomsOf(notes?.results, photos?.results);
+  if (!rooms.some((room) => room[moment].note !== null || room[moment].photos.length > 0)) {
     throw new AppError('invalid_input', 'Add a photo or a note of at least one room first.');
   }
   const { landlords, address } = await factsAbout(ctx, null, { leaseId }, dayFor(ctx, undefined));
-  const content = walkPaper({
+  const walk = {
     address,
     tenants: tenants.map(({ name }) => name),
     landlord: landlords[0] ?? '',
-    startsOn: lease.startsOn,
+    startsOn: tenancy[0]?.startsOn ?? lease.startsOn,
     rooms,
-  });
+  };
+  const { movedOutOn } = lease;
+  const content =
+    moment === 'out' && movedOutOn !== null ? moveOutPaper({ ...walk, movedOutOn }) : moveInPaper(walk);
   const addresses = Object.fromEntries(
     tenants.map(({ name, email }) => {
       const other = Object.entries(typed).find(([typedName]) => sameName(typedName, name))?.[1];
       return [name, other || (email ?? '')];
     }),
   );
-  return { lease, content, emails: addresses };
+  return { lease, moment, content, emails: addresses };
 }
 
 export const walkThroughOperations = [
   clusterChange({
     name: 'send_walk_through',
     description:
-      'Send the move-in photos and notes to the tenants to sign. Each gets a link by email, adds what is missing, and signs. The landlord signs last, and then everyone gets a PDF with the photos. Write the notes with note_condition and add the photos with create_upload first.',
+      'Send the photos and notes of the rooms to the tenants to sign. Each gets a link by email, adds what is missing, and signs. The landlord signs last, and then everyone gets a PDF with the photos. Write the notes with note_condition and add the photos with create_upload first. For the day they left, note that with end_lease first. That paper says nothing about who pays, and asks for their new address when nobody knows it.',
     input,
     role: 'manager',
     findCluster: (db, asked) => leaseClusterOf(db, asked.leaseId),
     access: 'approval',
     async change(ctx, asked) {
-      const { lease, content, emails: addresses } = await writeWalk(ctx, asked);
+      const { lease, moment, content, emails: addresses } = await writeWalk(ctx, asked);
       if (photosIn(content).length > MOST_PHOTOS) {
         throw new AppError(
           'invalid_input',
@@ -117,7 +100,7 @@ export const walkThroughOperations = [
       await ctx.drawPaper(content, [], { needsPhotos: true });
       return sendOut(ctx, {
         operation: 'send_walk_through',
-        paper: 'walk',
+        paper: moment === 'out' ? 'walk_out' : 'walk',
         content,
         signers,
         propertyId: lease.propertyId,

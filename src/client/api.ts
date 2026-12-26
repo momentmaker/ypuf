@@ -345,6 +345,8 @@ export interface Signature {
   consentVersion: string;
   /** What the walk-through misses. Only for a tenant. */
   note?: string;
+  /** Where their deposit goes. Only for a tenant who moved out. */
+  newAddress?: string;
   /** Only for a tenant, when EPA's booklet about lead came along. */
   hasOpenedBooklet?: true;
 }
