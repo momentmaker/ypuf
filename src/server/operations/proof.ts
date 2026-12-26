@@ -17,10 +17,12 @@ import type { ClusterContext } from '../context.ts';
 import { clusterRead } from '../operation.ts';
 import { date, id } from './fields.ts';
 import {
+  addressStatement,
   dayFor,
   findLease,
   leaseClusterOf,
   type MessageRow,
+  newAddressesOf,
   placeOf,
   presentMessage,
   SELECT_MESSAGE,
@@ -81,12 +83,7 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
          ORDER BY r.created_at, r.rowid`,
       )
       .bind(lease.propertyId, lease.unitId, first.startsOn, lease.movedOutOn),
-    ctx.db
-      .prepare(
-        `SELECT 1 FROM signers signer JOIN signings s ON s.id = signer.signing_id
-         WHERE s.${inTenancy} AND signer.new_address IS NOT NULL LIMIT 1`,
-      )
-      .bind(ids),
+    addressStatement(ctx.db, lease),
   ]);
   const booked = (entries?.results ?? []) as EntryRow[];
   const books = tenancy.map((one) => ({
@@ -128,7 +125,8 @@ export async function gatherProof(ctx: ClusterContext, leaseId: string, today: s
             deductions: (JSON.parse(lease.deductionsJson) as { what: string; cents: number }[]).map(
               ({ what, cents }) => ({ what, amount: fromCents(cents) }),
             ),
-            hasNewAddress: lease.forwardingAddress !== null || (addresses?.results.length ?? 0) > 0,
+            hasNewAddress:
+              lease.forwardingAddress !== null || newAddressesOf(lease, addresses?.results).length > 0,
           },
     repairs: ((repairs?.results ?? []) as (Omit<ProofRepair, 'reportedOn'> & { createdAt: string })[]).map(
       ({ createdAt, ...repair }) => ({ ...repair, reportedOn: dayOf(createdAt, HOME_TIME_ZONE) }),

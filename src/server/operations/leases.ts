@@ -316,12 +316,32 @@ function isFirstRentPaid(row: LeaseRow, day: string): boolean {
   return first ? first.paidCents >= first.cents : -balanceCents >= row.rentCents;
 }
 
-/** Somebody can sign a second paper, and then the newer address counts. */
-const lastOfEach = (said: LeaseDetail['newAddresses']): LeaseDetail['newAddresses'] =>
-  [...new Map(said.map(({ name, address }) => [name, address]))].map(([name, address]) => ({
-    name,
-    address,
-  }));
+/** A paper from longer before the day they left is about another time, when they stayed after all. */
+const DAYS_BEFORE_LEAVING = 30;
+
+/** What the tenants wrote about where their deposit goes. Nothing while they live there. */
+export const addressStatement = (
+  db: D1Database,
+  { id: leaseId, movedOutOn }: LeaseRow,
+): D1PreparedStatement =>
+  db
+    .prepare(
+      `SELECT signer.position, signer.new_address AS address
+       FROM signers signer JOIN signings s ON s.id = signer.signing_id
+       WHERE s.lease_id = ?1 AND s.paper = 'walk_out' AND signer.new_address IS NOT NULL
+         AND s.created_at >= date(?2, '-${DAYS_BEFORE_LEAVING} days')
+       ORDER BY signer.signed_at`,
+    )
+    .bind(leaseId, movedOutOn);
+
+/** The last answer of each tenant, by their place on the lease, because the owner can correct a name. */
+export function newAddressesOf(row: LeaseRow, found: unknown[] | undefined): LeaseDetail['newAddresses'] {
+  const said = (found ?? []) as { position: number; address: string }[];
+  return tenantsOf(row).flatMap(({ name }, place) => {
+    const last = said.findLast(({ position }) => position === place);
+    return last ? [{ name, address: last.address }] : [];
+  });
+}
 
 function keysOf({ moveInJson }: LeaseRow): LeaseDetail['keys'] {
   const { keys } = JSON.parse(moveInJson) as MoveInTicks;
@@ -547,7 +567,7 @@ export const leaseOperations = [
   clusterRead({
     name: 'list_leases',
     description:
-      'List leases with who lives there, the rent, what they owe today, and what is due by when. Leaves out renewed leases and tenants who left and are settled, unless includePast is true.',
+      'List leases with who lives there, the rent, what they owe today, and what is due by when. Leaves out renewed leases and tenants who left and are settled, unless includePast is true. forwardingAddress is only what the owner typed. get_lease also has what the tenants wrote.',
     input: z.strictObject({
       clusterId: id,
       propertyId: id.optional(),
@@ -576,7 +596,7 @@ export const leaseOperations = [
   clusterRead({
     name: 'get_lease',
     description:
-      'See one lease in full. It has the rent ledger, payments, messages to the tenants, notices they got, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee. For new tenants, moveIn has what is left to do before they move in.',
+      'See one lease in full. It has the rent ledger, payments, messages to the tenants, notices they got, move-in and move-out notes and photos, deadlines, and what the law allows for a late fee. For new tenants, moveIn has what is left to do before they move in. For tenants who left, newAddresses has where each of them wrote that the deposit should go, and forwardingAddress has what the owner typed.',
     input: z.strictObject({ leaseId: id, today }),
     role: 'viewer',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
@@ -621,13 +641,7 @@ export const leaseOperations = [
         ctx.db
           .prepare(`${SELECT_NOTICE} WHERE n.lease_id = ? ORDER BY n.given_on DESC, n.rowid DESC`)
           .bind(row.id),
-        ctx.db
-          .prepare(
-            `SELECT signer.name, signer.new_address AS address FROM signers signer
-             JOIN signings s ON s.id = signer.signing_id
-             WHERE s.lease_id = ? AND signer.new_address IS NOT NULL ORDER BY signer.signed_at`,
-          )
-          .bind(row.id),
+        addressStatement(ctx.db, row),
       ]);
       const { owed, openSince } = standing(row, day);
       const booked = (entries?.results ?? []) as EntryRow[];
@@ -653,7 +667,7 @@ export const leaseOperations = [
           notes: (notes?.results ?? []) as ConditionNote[],
           photos: (photos?.results ?? []) as ConditionPhoto[],
         },
-        newAddresses: lastOfEach((addresses?.results ?? []) as LeaseDetail['newAddresses']),
+        newAddresses: newAddressesOf(row, addresses?.results),
         keys: keysOf(row),
         moveIn: moveInOf(row, (papers?.results ?? []) as SignedRow[], day),
         lateFee:

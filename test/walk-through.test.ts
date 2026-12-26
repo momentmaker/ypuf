@@ -575,6 +575,46 @@ describe('the walk-through on the way out', () => {
     expect([asksAddress, newAddresses]).toEqual([true, [{ name: 'Dana Ruiz', address: '4 Oak Ln, Waco' }]]);
   });
 
+  it('stays with the same tenant when the owner corrects a name', async () => {
+    // #given
+    const { call, leaseId, sendOut, signOut, dana, lee } = await movedOut();
+    await sendOut();
+    await signOut('Dana Ruiz', { newAddress: NEW_ADDRESS });
+    // #when
+    const tenants = [
+      { name: 'Dana Ruiz-Hall', email: dana },
+      { name: 'Lee Park', email: lee },
+    ];
+    await call('update_lease', { leaseId, tenants });
+    // #then
+    const { newAddresses }: LeaseDetail = await call('get_lease', { leaseId });
+    expect(newAddresses).toEqual([{ name: 'Dana Ruiz-Hall', address: NEW_ADDRESS }]);
+  });
+
+  it('is forgotten when they stay after all, also for the next time they leave', async () => {
+    // #given
+    const { sam, call, leaseId, sendOut, signOut } = await movedOut();
+    await sendOut();
+    await signOut('Dana Ruiz', { newAddress: NEW_ADDRESS });
+    const known = async () => {
+      const { newAddresses }: LeaseDetail = await call('get_lease', { leaseId });
+      const { proof } = await call('get_proof', { leaseId, about: 'deposit' });
+      return [newAddresses.length, proof.deposit.hasNewAddress];
+    };
+    const before = await known();
+    // #when
+    await call('end_lease', { leaseId, movedOutOn: null });
+    const staying = await known();
+    const nextYear = asPerson(sam, { now: new Date('2027-12-01T18:00:00Z') });
+    await nextYear('end_lease', { leaseId, movedOutOn: '2027-11-30' });
+    // #then
+    expect([before, staying, await known()]).toEqual([
+      [1, true],
+      [0, false],
+      [0, false],
+    ]);
+  });
+
   it('never shows one tenant’s new address to another one, also not in the PDF', async () => {
     // #given
     const { call, sendOut, signOut, signAsOwner, base, linkOf, lee } = await movedOut();
