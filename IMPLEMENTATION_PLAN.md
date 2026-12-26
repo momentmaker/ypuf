@@ -105,7 +105,7 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
 
-Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is built, with two of the extra ideas: alike things are one question, and a house opens up into its own page. Next is part 2.
+Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Next is part 2.
 
 | Part              | What changes                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
