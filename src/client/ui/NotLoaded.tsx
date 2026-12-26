@@ -5,16 +5,16 @@ import { Problem } from './Field.tsx';
 import './fold.css';
 
 interface NotLoadedProps {
-  reads: { data: unknown; error: ApiError | undefined }[];
+  reads: { error: ApiError | undefined }[];
 }
 
-/** Says so once when any of these has nothing to show, because an empty answer looks like one that still loads. */
+/** Says so once when any of these failed. Without that, an empty answer looks like it still loads, and an old one like it's true now. */
 export function NotLoaded({ reads }: NotLoadedProps) {
-  const failed = reads.find(({ data, error }) => data === undefined && error !== undefined);
-  if (!failed) return null;
+  const error = reads.find((read) => read.error !== undefined)?.error;
+  if (!error) return null;
   return (
     <>
-      <Problem error={failed.error} />
+      <Problem error={error} />
       <p className="not-loaded">
         <button type="button" className="button quiet" onClick={() => void refresh()}>{t`Try again`}</button>
       </p>

@@ -40,7 +40,7 @@ export function RentalsPage() {
   const hasNone = homes?.length === 0;
   return (
     <Page title={t`Rentals`}>
-      <NotLoaded reads={[{ data: homes, error }]} />
+      <NotLoaded reads={[{ error }]} />
       {hasNone && (
         <>
           <p className="nothing">{t`No rentals here yet.`}</p>

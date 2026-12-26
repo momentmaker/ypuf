@@ -12,10 +12,15 @@ const saidIn = (state: unknown): Said => (state ?? {}) as Said;
 
 const openedFrom = new Map<string, WayBack>();
 let lastPath = '';
+/** The page that led to the last one. */
+let pathBefore = '';
 
-/** Somebody stayed on a page, went to one under it, or used a way back to it. */
+const isAtOrUnder = (pathname: string, path: string): boolean =>
+  path === pathname || path.startsWith(`${pathname}/`);
+
+/** Somebody stayed on a page, went to one under it, or took the way back from one that it led to. */
 const isStillOn = (pathname: string, { isReturn }: Said): boolean =>
-  isReturn === true || lastPath === pathname || lastPath.startsWith(`${pathname}/`);
+  isAtOrUnder(pathname, lastPath) || (isReturn === true && isAtOrUnder(pathname, pathBefore));
 
 /** Where somebody opened this page from, when the link said so. Also after a look at the pages under it. */
 export function wayBackFrom(pathname: string, state: unknown): WayBack | undefined {
@@ -27,5 +32,7 @@ export function arriveAt(pathname: string, state: unknown): void {
   const said = saidIn(state);
   if (said.back) openedFrom.set(pathname, said.back);
   else if (!isStillOn(pathname, said)) openedFrom.delete(pathname);
+  if (pathname === lastPath) return;
+  pathBefore = lastPath;
   lastPath = pathname;
 }

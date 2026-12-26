@@ -16,6 +16,7 @@ import { DeadlineRow } from '../ui/DeadlineRow.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
 import { RemindAboutLease } from '../ui/RemindByText.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -85,16 +86,17 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
   const { canWrite } = useRole(cluster.id);
   const [, setParams] = useSearchParams();
   const [done, setDone] = useState<(Finished & { who: string }) | null>(null);
-  const { data: leases, error, reload } = useRead('list_leases', { clusterId: cluster.id, today });
+  const now = useRead('list_leases', { clusterId: cluster.id, today });
+  const leases = now.data;
   const { data: properties } = useRead('list_properties', { clusterId: cluster.id });
   const undo = useAction(async (last: Finished) => {
     await last.undo?.();
     setDone(null);
   });
   // Somebody can pay this month's rent and then move out or renew.
-  const { data: every } = useRead('list_leases', { clusterId: cluster.id, today, includePast: true });
-  const due = sum(every?.map(({ thisMonth }) => thisMonth.due) ?? []);
-  const paid = sum(every?.map(({ thisMonth }) => thisMonth.paid) ?? []);
+  const month = useRead('list_leases', { clusterId: cluster.id, today, includePast: true });
+  const due = sum(month.data?.map(({ thisMonth }) => thisMonth.due) ?? []);
+  const paid = sum(month.data?.map(({ thisMonth }) => thisMonth.paid) ?? []);
   const vacancies = leases && properties ? vacanciesIn(properties, leases, today) : [];
   const deadlines = leases?.flatMap((lease) => lease.deadlines.map((one) => ({ lease, ...one }))) ?? [];
   const porches = porchesOf(leases ?? [], today);
@@ -141,10 +143,8 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
           </>
         )}
       </p>
-      <Problem error={undo.error ?? error} />
-      {error && !leases && (
-        <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
-      )}
+      <Problem error={undo.error} />
+      <NotLoaded reads={[now, month]} />
       {leases && properties?.length === 0 && (
         <p className="nothing">{t`Add a property first. Then its lease goes here.`}</p>
       )}

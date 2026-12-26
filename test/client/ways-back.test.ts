@@ -37,6 +37,11 @@ describe('the way back from a page', () => {
     expect(after(['/rent'], [LEASE, { back: RENT }], ['/properties/p1'], [LEASE])).toBeUndefined();
   });
 
+  it('is the usual one after a way back that began somewhere else', () => {
+    const way = after([LEASE, { back: RENT }], ['/search'], ['/repairs/r1'], [LEASE, { isReturn: true }]);
+    expect(way).toBeUndefined();
+  });
+
   it('is the usual one on a page that starts with the same letters', () => {
     expect(after(['/rent'], [LEASE, { back: RENT }], ['/leases/l11'], [LEASE])).toBeUndefined();
   });
