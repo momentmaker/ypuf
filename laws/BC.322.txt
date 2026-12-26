@@ -1,0 +1,26 @@
+# 322.005 USE OF ELECTRONIC RECORDS AND ELECTRONIC SIGNATURES; VARIATION BY AGREEMENT.
+(a) This chapter does not require a record or signature to be created, generated, sent, communicated, received, stored, or otherwise processed or used by electronic means or in electronic form.
+(b) This chapter applies only to transactions between parties each of which has agreed to conduct transactions by electronic means. Whether the parties agree to conduct a transaction by electronic means is determined from the context and surrounding circumstances, including the parties' conduct.
+(c) A party that agrees to conduct a transaction by electronic means may refuse to conduct other transactions by electronic means. The right granted by this subsection may not be waived by agreement.
+(d) Except as otherwise provided in this chapter, the effect of any of its provisions may be varied by agreement. The presence in certain provisions of this chapter of the words "unless otherwise agreed," or words of similar import, does not imply that the effect of other provisions may not be varied by agreement.
+(e) Whether an electronic record or electronic signature has legal consequences is determined by this chapter and other applicable law.
+Added by Acts 2007, 80th Leg., R.S., Ch. 885 (H.B. 2278), Sec. 2.01, eff. April 1, 2009.
+
+# 322.007 LEGAL RECOGNITION OF ELECTRONIC RECORDS, ELECTRONIC SIGNATURES, AND ELECTRONIC CONTRACTS.
+(a) A record or signature may not be denied legal effect or enforceability solely because it is in electronic form.
+(b) A contract may not be denied legal effect or enforceability solely because an electronic record was used in its formation.
+(c) If a law requires a record to be in writing, an electronic record satisfies the law.
+(d) If a law requires a signature, an electronic signature satisfies the law.
+Added by Acts 2007, 80th Leg., R.S., Ch. 885 (H.B. 2278), Sec. 2.01, eff. April 1, 2009.
+
+# 322.008 PROVISION OF INFORMATION IN WRITING; PRESENTATION OF RECORDS.
+(a) If parties have agreed to conduct a transaction by electronic means and a law requires a person to provide, send, or deliver information in writing to another person, the requirement is satisfied if the information is provided, sent, or delivered, as the case may be, in an electronic record capable of retention by the recipient at the time of receipt. An electronic record is not capable of retention by the recipient if the sender or its information processing system inhibits the ability of the recipient to print or store the electronic record.
+(b) If a law other than this chapter requires a record (i) to be posted or displayed in a certain manner, (ii) to be sent, communicated, or transmitted by a specified method, or (iii) to contain information that is formatted in a certain manner, the following rules apply:
+(1) the record must be posted or displayed in the manner specified in the other law;
+(2) except as otherwise provided in Subsection (d)(2), the record must be sent, communicated, or transmitted by the method specified in the other law; and
+(3) the record must contain the information formatted in the manner specified in the other law.
+(c) If a sender inhibits the ability of a recipient to store or print an electronic record, the electronic record is not enforceable against the recipient.
+(d) The requirements of this section may not be varied by agreement, but:
+(1) to the extent a law other than this chapter requires information to be provided, sent, or delivered in writing but permits that requirement to be varied by agreement, the requirement under Subsection (a) that the information be in the form of an electronic record capable of retention may also be varied by agreement; and
+(2) a requirement under a law other than this chapter to send, communicate, or transmit a record by first class mail may be varied by agreement to the extent permitted by the other law.
+Added by Acts 2007, 80th Leg., R.S., Ch. 885 (H.B. 2278), Sec. 2.01, eff. April 1, 2009.

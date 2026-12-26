@@ -1,0 +1,147 @@
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import {
+  type ChangeInCode,
+  changesIn,
+  issueFor,
+  type NewVersion,
+  readSections,
+  type Sections,
+  sectionsIn,
+  writeSections,
+} from './law-text.ts';
+
+const ROOT = join(import.meta.dirname, '..');
+const KEPT = join(ROOT, 'laws');
+const SOURCE = join(ROOT, 'src');
+
+interface Chapter {
+  /** The way the legislature's files are named, such as "PR" and "92". */
+  code: string;
+  chapter: string;
+  name: string;
+  /** Leave out for all of them, where a new one could matter to every landlord. */
+  only?: string[];
+}
+
+const CHAPTERS: Chapter[] = [
+  { code: 'PR', chapter: '24', name: 'Property Code' },
+  { code: 'PR', chapter: '91', name: 'Property Code' },
+  { code: 'PR', chapter: '92', name: 'Property Code' },
+  { code: 'PR', chapter: '301', name: 'Property Code', only: ['301.021', '301.022'] },
+  { code: 'TX', chapter: '1', name: 'Tax Code', only: ['1.06'] },
+  { code: 'TX', chapter: '31', name: 'Tax Code', only: ['31.02'] },
+  { code: 'TX', chapter: '41', name: 'Tax Code', only: ['41.41', '41.43', '41.44', '41.461'] },
+  { code: 'GV', chapter: '81', name: 'Government Code', only: ['81.101'] },
+  { code: 'GV', chapter: '662', name: 'Government Code', only: ['662.003'] },
+  { code: 'BC', chapter: '322', name: 'Business & Commerce Code', only: ['322.005', '322.007', '322.008'] },
+];
+
+/** The government gives out the day of the last change. Its robots.txt asks programs not to take the text. */
+const FEDERAL_RULES = [
+  { title: '24', part: '100', section: '100.75' },
+  { title: '40', part: '745', section: '745.107' },
+  { title: '40', part: '745', section: '745.113' },
+];
+
+const FEDERAL_FILE = join(KEPT, 'federal.json');
+const MS_TO_WAIT = 60_000;
+
+const fileFor = ({ code, chapter }: Chapter): string => join(KEPT, `${code}.${chapter}.txt`);
+const pageFor = ({ code, chapter }: Chapter): string =>
+  `https://statutes.capitol.texas.gov/Docs/${code}/htm/${code}.${chapter}.htm`;
+
+async function read(url: string): Promise<Response> {
+  const response = await fetch(url, {
+    headers: { 'user-agent': 'ypuf-law-check' },
+    signal: AbortSignal.timeout(MS_TO_WAIT),
+  });
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  return response;
+}
+
+async function readChapter(one: Chapter): Promise<Sections> {
+  const url = `https://tcss.legis.texas.gov/resources/${one.code}/htm/${one.code}.${one.chapter}.htm`;
+  const all = sectionsIn(await (await read(url)).text());
+  const missing = (one.only ?? []).filter((number) => !all.has(number));
+  // A new layout must not look like a law that is gone.
+  if (all.size === 0 || missing.length > 0) {
+    throw new Error(`${url} doesn't look the way it did: ${missing.join(', ') || 'it has no sections'}`);
+  }
+  return one.only ? new Map([...all].filter(([number]) => one.only?.includes(number))) : all;
+}
+
+const citeOf = ({ title, section }: (typeof FEDERAL_RULES)[number]): string => `${title} CFR ${section}`;
+
+async function lastChangeOf({ title, part, section }: (typeof FEDERAL_RULES)[number]): Promise<string> {
+  const url = `https://www.ecfr.gov/api/versioner/v1/versions/title-${title}.json?part=${part}&section=${section}`;
+  const { content_versions: versions } = (await (await read(url)).json()) as {
+    content_versions: { amendment_date: string }[];
+  };
+  const last = versions
+    .map(({ amendment_date: day }) => day)
+    .sort()
+    .at(-1);
+  if (!last) throw new Error(`${url} has no versions`);
+  return last;
+}
+
+/** Every file of ypuf's own, except the Chinese, which repeats the English. */
+const sources: { path: string; text: string }[] = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' })
+  .filter((path) => /\.tsx?$/.test(path) && !path.endsWith('zh.ts'))
+  .map((path) => ({
+    path: relative(ROOT, join(SOURCE, path)),
+    text: readFileSync(join(SOURCE, path), 'utf8'),
+  }));
+
+function usersOf(number: string): string[] {
+  const named = new RegExp(`(?<![\\d.])${number.replace('.', '\\.')}(?!\\d)`);
+  return sources.filter(({ text }) => named.test(text)).map(({ path }) => path);
+}
+
+async function readAll() {
+  const [chapters, rules] = await Promise.all([
+    Promise.all(CHAPTERS.map(async (one) => ({ one, now: await readChapter(one) }))),
+    Promise.all(FEDERAL_RULES.map(async (rule) => ({ rule, now: await lastChangeOf(rule) }))),
+  ]);
+  return { chapters, rules };
+}
+
+async function save(): Promise<void> {
+  const { chapters, rules } = await readAll();
+  mkdirSync(KEPT, { recursive: true });
+  for (const { one, now } of chapters) writeFileSync(fileFor(one), writeSections(now));
+  const days = Object.fromEntries(rules.map(({ rule, now }) => [citeOf(rule), now]));
+  writeFileSync(FEDERAL_FILE, `${JSON.stringify(days, null, 2)}\n`);
+  const count = chapters.reduce((sum, { now }) => sum + now.size, 0);
+  console.log(`Kept ${count} sections of Texas law and ${rules.length} federal rules.`);
+}
+
+/** Prints what isn't the way it was, as the text of an issue. Nothing when every word is the same. */
+async function check(): Promise<void> {
+  const { chapters, rules } = await readAll();
+  const changes: ChangeInCode[] = chapters.flatMap(({ one, now }) =>
+    changesIn(readSections(readFileSync(fileFor(one), 'utf8')), now).map((change) => ({
+      ...change,
+      name: one.name,
+      url: pageFor(one),
+      usedIn: usersOf(change.number),
+    })),
+  );
+  const known = JSON.parse(readFileSync(FEDERAL_FILE, 'utf8')) as Record<string, string>;
+  const versions: NewVersion[] = rules.flatMap(({ rule, now }) => {
+    const from = known[citeOf(rule)] ?? 'never';
+    const url = `https://www.ecfr.gov/current/title-${rule.title}/section-${rule.section}`;
+    return from === now ? [] : [{ cite: citeOf(rule), url, from, to: now, usedIn: usersOf(rule.section) }];
+  });
+  if (changes.length + versions.length === 0) console.error('Every word is the same.');
+  else console.log(issueFor(changes, versions));
+}
+
+const COMMANDS: Record<string, () => Promise<void>> = { check, save };
+const command = COMMANDS[process.argv[2] ?? ''];
+if (!command) {
+  console.error('Use: pnpm laws check, or pnpm laws save');
+  process.exit(1);
+}
+await command();

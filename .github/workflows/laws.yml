@@ -1,0 +1,39 @@
+name: Law check
+
+on:
+  schedule:
+    # New Texas laws mostly start on September 1 and January 1, and some at any time.
+    - cron: "17 10 2 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: law-check
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Compare the official text with ours
+        run: node scripts/laws.ts check > changes.md
+      - name: Open an issue, or bring the open one up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -s changes.md ]; then
+            exit 0
+          fi
+          issue=$(gh issue list --state open --label law --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --body-file changes.md
+          else
+            gh label create law --description "A law that ypuf relies on isn't what it was" --force
+            gh issue create --title "A law that ypuf relies on has changed" --label law --body-file changes.md
+          fi

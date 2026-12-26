@@ -15,6 +15,7 @@
     "db:remote": "node scripts/migrate.ts --remote",
     "counties": "node scripts/counties.ts",
     "rents": "node scripts/rents.ts",
+    "laws": "node scripts/laws.ts",
     "types": "cf workers types",
     "typecheck": "tsc && tsc --project src/client",
     "lint": "biome check .",
