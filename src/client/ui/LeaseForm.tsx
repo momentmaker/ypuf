@@ -14,6 +14,8 @@ interface LeaseFormProps {
   onChange: (typed: TypedLease) => void;
   save: string;
   onSave: () => Promise<unknown>;
+  /** Why it can't be saved yet, such as "Reading the lease…". */
+  waitWords?: string | undefined;
   /** What the lease itself says about each field, once ypuf has read it. */
   found?: Partial<Record<LeaseField, Found>>;
   /** Shows that page of the lease. */
@@ -25,7 +27,7 @@ interface LeaseFormProps {
 }
 
 export function LeaseForm(props: LeaseFormProps) {
-  const { typed, onChange, save, onSave, found = {}, showPage, children, more } = props;
+  const { typed, onChange, save, onSave, waitWords, found = {}, showPage, children, more } = props;
   const saving = useAction(onSave);
   const change = (part: Partial<TypedLease>) => onChange({ ...typed, ...part });
   const from = (field: LeaseField) => {
@@ -107,8 +109,8 @@ export function LeaseForm(props: LeaseFormProps) {
       <Field label={t`Notes`}>{(ids) => <textarea {...ids} {...typeInto('notes')} maxLength={5000} />}</Field>
       <Problem error={saving.error} />
       <div className="form-actions">
-        <button type="submit" className="button" disabled={saving.isBusy}>
-          {saving.isBusy ? t`Saving…` : save}
+        <button type="submit" className="button" disabled={saving.isBusy || waitWords !== undefined}>
+          {saving.isBusy ? t`Saving…` : (waitWords ?? save)}
         </button>
       </div>
     </form>

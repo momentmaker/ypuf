@@ -17,17 +17,29 @@ async function open(file: Blob): Promise<HTMLImageElement> {
   }
 }
 
-export function jpegOf(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
+const encode = (canvas: HTMLCanvasElement, quality: number): Promise<Blob> =>
+  new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('This photo cannot be saved'))),
       'image/jpeg',
-      QUALITY,
+      quality,
     );
   });
+
+/** Still easy to read, for a page that is too big otherwise, such as a grainy scan. */
+const LOWER_QUALITIES = [0.6, 0.4];
+
+/** Goes down in quality only as far as it has to. */
+export async function jpegOf(canvas: HTMLCanvasElement, mostBytes = Number.POSITIVE_INFINITY): Promise<Blob> {
+  let picture = await encode(canvas, QUALITY);
+  for (const quality of LOWER_QUALITIES) {
+    if (picture.size <= mostBytes) break;
+    picture = await encode(canvas, quality);
+  }
+  return picture;
 }
 
-function draw(image: HTMLImageElement, longest: number): Promise<Blob> {
+function draw(image: HTMLImageElement, longest: number, mostBytes?: number): Promise<Blob> {
   const { naturalWidth: width, naturalHeight: height } = image;
   const scale = Math.min(1, longest / Math.max(width, height));
   const canvas = document.createElement('canvas');
@@ -39,12 +51,12 @@ function draw(image: HTMLImageElement, longest: number): Promise<Blob> {
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingQuality = 'high';
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return jpegOf(canvas);
+  return jpegOf(canvas, mostBytes);
 }
 
 /** A copy with nothing in it but the picture. Rejects when this browser can't show the photo. */
-export const pictureOf = async (file: Blob, longest: number): Promise<Blob> =>
-  draw(await open(file), longest);
+export const pictureOf = async (file: Blob, longest: number, mostBytes: number): Promise<Blob> =>
+  draw(await open(file), longest, mostBytes);
 
 async function redraw(image: HTMLImageElement, original: Uint8Array): Promise<Blob> {
   const drawn = await draw(image, LONGEST_SIDE);

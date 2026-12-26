@@ -11,8 +11,8 @@ export interface PdfPage {
   height: number;
   /** Fills the canvas. `cancel` is for when the page goes away before that. */
   draw: (canvas: HTMLCanvasElement, width: number) => { done: Promise<void>; cancel: () => void };
-  /** A picture of it, with the longer side this many pixels long. */
-  toJpeg: (longest: number) => Promise<Blob>;
+  /** A picture of it, with the longer side this many pixels long, and no bigger than it may be. */
+  toJpeg: (longest: number, mostBytes: number) => Promise<Blob>;
   /** For people who can't see the picture of it. */
   text: () => Promise<string>;
   content: () => Promise<PageContent>;
@@ -88,13 +88,13 @@ function pageOf(viewer: Viewer, page: PDFPageProxy): PdfPage {
       });
       return { done, cancel: () => drawing.cancel() };
     },
-    async toJpeg(longest) {
+    async toJpeg(longest, mostBytes) {
       const viewport = page.getViewport({ scale: longest / Math.max(width, height) });
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
       await page.render({ canvas, viewport }).promise;
-      return jpegOf(canvas);
+      return jpegOf(canvas, mostBytes);
     },
     async text() {
       const { items } = await page.getTextContent();

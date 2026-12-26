@@ -3,6 +3,7 @@ import type { LeaseRead } from '../../shared/lease-reading.ts';
 import { t } from '../../shared/translate.ts';
 import { readLease } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
+import { inPageOrder } from '../file-names.ts';
 import { type LeasePages, pagesOf } from '../lease-pages.ts';
 import { useSite } from '../site.tsx';
 import { Problem } from './Field.tsx';
@@ -17,6 +18,8 @@ export interface ReadPaper extends LeasePages {
 
 interface ReadLeaseProps {
   onRead: (paper: ReadPaper) => void;
+  /** Nobody should add the lease before its paper is there. */
+  onBusy: (isBusy: boolean) => void;
   /** What came of it, once one was read. */
   children?: ReactNode;
 }
@@ -29,13 +32,18 @@ async function madeUpLease(): Promise<File> {
 }
 
 /** Choosing the file is the yes for that one, so what happens to it is said before. */
-export function ReadLease({ onRead, children }: ReadLeaseProps) {
+export function ReadLease({ onRead, onBusy, children }: ReadLeaseProps) {
   const isDemo = useSite()?.isDemo === true;
   const { data } = useRead('get_receipt_reading');
   const reading = useAction(async (picked: File[] | null) => {
-    const files = picked ?? [await madeUpLease()];
-    const { pages, leftOut } = await pagesOf(files);
-    onRead({ read: await readLease(pages), pages, leftOut, files });
+    onBusy(true);
+    try {
+      const files = picked ? inPageOrder(picked) : [await madeUpLease()];
+      const { pages, leftOut } = await pagesOf(files);
+      onRead({ read: await readLease(pages), pages, leftOut, files });
+    } finally {
+      onBusy(false);
+    }
   });
   if (!data?.reading && !isDemo) return null;
   const isDone = children !== undefined;

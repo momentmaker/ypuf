@@ -3216,7 +3216,9 @@ export const zh: Dictionary = {
     'Add one PDF, or photos of the pages.': '请添加一个 PDF，或各页的照片。',
     'This browser can’t open {0}. Save it as a JPEG, and add that.':
       '这个浏览器打不开 {0}。请存成 JPEG 再添加。',
-    'The lease is in, but not its paper. {0} Add it here.': '租约已添加，但文件没有存上。{0*}请在这里添加。',
+    'The lease is in, but its paper isn’t complete. {0} Add what’s missing here.':
+      '租约已添加，但文件不完整。{0*}请在这里补上。',
+    'The photos were read as pages, in the order of their names.': '照片已按名称顺序当作各页来读。',
     'This PDF opens with a password. Save a copy without one, and add that.':
       '这份 PDF 要密码才能打开。请另存一份没有密码的，再添加。',
     'ypuf can’t read this PDF. Print it to a new PDF, and add that.':

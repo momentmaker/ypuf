@@ -6,6 +6,8 @@ import './lease-remarks.css';
 
 interface LeaseRemarksProps {
   read: LeaseRead;
+  /** More than one for photos of the pages. */
+  fileCount: number;
   /** How many pages at the end nobody looked at. */
   leftOut: number;
   today: string;
@@ -25,7 +27,7 @@ const PROBLEMS: Record<NonNullable<LeaseRead['problem']>, string> = {
 
 /** What the lease says that the form can't show, and what an owner knows better than a piece of paper. */
 export function LeaseRemarks(props: LeaseRemarksProps) {
-  const { read, leftOut, today, endsOn, isKnown, switchedTo, onStillThere } = props;
+  const { read, fileCount, leftOut, today, endsOn, isKnown, switchedTo, onStillThere } = props;
   const { problem, street, deposit, petDeposit } = read;
   if (problem !== null) return <p>{PROBLEMS[problem]}</p>;
   const security = deposit !== null && petDeposit !== null && toCents(deposit) - toCents(petDeposit);
@@ -52,6 +54,7 @@ export function LeaseRemarks(props: LeaseRemarksProps) {
         {security !== false && petDeposit !== null && toCents(petDeposit) > 0 && (
           <li>{t`The deposit is ${dollars(fromCents(security))} and ${dollars(petDeposit)} for a pet. You hold both until they leave.`}</li>
         )}
+        {fileCount > 1 && <li>{t`The photos were read as pages, in the order of their names.`}</li>}
         {leftOut > 0 && <li>{t`ypuf didn’t look at the last ${leftOut} pages.`}</li>}
       </ul>
     </>

@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { ordinal } from '../../shared/dates.ts';
 import { dayName, localDate } from '../../shared/format.ts';
@@ -302,12 +302,17 @@ function Rooms({ lease, canWrite }: PartProps) {
 function Papers({ lease, canWrite }: PartProps) {
   const { clusterId, id: leaseId } = lease;
   const { data, error } = useRead('list_files', { clusterId, leaseId });
-  const { state } = useLocation();
-  const lost = (state as { paperProblem?: string | null } | null)?.paperProblem;
+  const { state, pathname } = useLocation();
+  const navigate = useNavigate();
+  const [lost] = useState((state as { paperProblem?: string | null } | null)?.paperProblem);
+  useEffect(() => {
+    // It's only news once, and a reload would say it again.
+    if (lost) navigate(pathname, { replace: true, state: null });
+  }, [lost, navigate, pathname]);
   return (
     <>
-      {lost && data?.length === 0 && (
-        <p className="problem">{t`The lease is in, but not its paper. ${lost} Add it here.`}</p>
+      {lost && (
+        <p className="problem">{t`The lease is in, but its paper isn’t complete. ${lost} Add what’s missing here.`}</p>
       )}
       <FileSection
         title={t`Papers`}

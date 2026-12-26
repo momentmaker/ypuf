@@ -86,42 +86,48 @@ interface NewLeaseProps {
 function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
   const today = localDate(new Date());
   const navigate = useNavigate();
-  const [propertyId, setPropertyId] = useState(startAt);
-  const [unitId, setUnitId] = useState(startUnit);
+  /** What the owner picked, or came here for. */
+  const [chosen, setChosen] = useState<Picked>({ propertyId: startAt, unitId: startUnit });
+  /** The rental that the lease is for, until the owner picks one themselves. */
+  const [leaseHomeId, setLeaseHomeId] = useState<string | null>(null);
+  /** Picked after the lease was read. */
+  const [laterUnitId, setLaterUnitId] = useState<string | null>(null);
   const [start] = useState(emptyLease);
   const [typed, setTyped] = useState(start);
   const [paper, setPaper] = useState<ReadPaper | null>(null);
-  /** What was picked when the lease came back, and how the form looked before anybody typed in it. */
-  const [before, setBefore] = useState<Picked | null>(null);
+  const [isReading, setReading] = useState(false);
+  /** How the form looked before anybody typed in it. */
   const untouched = useRef(start);
   const [isPaidUp, setPaidUp] = useState(true);
+  const propertyId = leaseHomeId ?? chosen.propertyId;
   const { data: property } = useRead('get_property', { propertyId });
   const place = places.find(({ id }) => id === propertyId);
   const units = property?.units ?? [];
   const home = paper ? homeInLease(paper.read, places) : undefined;
   // Another building can have a unit with the same name.
-  const written = home?.id === propertyId ? paper?.read.street : null;
-  const unit = units.find(({ id }) => id === unitId) ?? (written ? unitIn(written, units) : undefined);
-  const now = useRef<Picked>({ propertyId, unitId: null });
-  now.current = { propertyId, unitId: unit?.id ?? null };
+  const written = home?.id === propertyId ? (paper?.read.street ?? '') : '';
+  const usualUnit = namesUnit(written)
+    ? unitIn(written, units)
+    : units.find(({ id }) => id === chosen.unitId);
+  const unit = units.find(({ id }) => id === laterUnitId) ?? usualUnit;
   const takeIn = (found: ReadPaper) => {
     const says = asWritten(start, found.read);
     const was = untouched.current;
     untouched.current = says;
     setTyped((current) => fillInLease(current, was, says));
     setPaper(found);
-    setBefore(now.current);
-    const itsHome = homeInLease(found.read, places);
-    if (!itsHome) return;
-    const isElsewhere = itsHome.id !== now.current.propertyId;
-    if (isElsewhere || namesUnit(found.read.street ?? '')) setUnitId(null);
-    setPropertyId(itsHome.id);
+    setLeaseHomeId(homeInLease(found.read, places)?.id ?? null);
+    setLaterUnitId(null);
   };
-  const isOther =
-    before !== null &&
-    (before.propertyId !== propertyId || (before.unitId !== null && before.unitId !== unit?.id));
+  const pickRental = (id: string) => {
+    setChosen({ propertyId: id, unitId: null });
+    setLeaseHomeId(null);
+    setLaterUnitId(null);
+  };
+  const isOtherUnit = chosen.unitId !== null && unit !== undefined && unit.id !== chosen.unitId;
+  const hasSwitched = propertyId !== chosen.propertyId || (isOtherUnit && laterUnitId === null);
   const switchedTo =
-    isOther && home?.id === propertyId
+    home?.id === propertyId && hasSwitched
       ? [nameOf(home), ...(unit ? [unitWords(unit.name)] : [])].join(t`, `)
       : null;
   return (
@@ -132,10 +138,11 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
       {...(place ? { house: houseOf(place) } : {})}
       isAwake
     >
-      <ReadLease onRead={takeIn}>
+      <ReadLease onRead={takeIn} onBusy={setReading}>
         {paper ? (
           <LeaseRemarks
             read={paper.read}
+            fileCount={paper.files.length}
             leftOut={paper.leftOut}
             today={today}
             endsOn={typed.endsOn}
@@ -149,6 +156,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
         typed={typed}
         onChange={setTyped}
         save={t`Add the lease`}
+        waitWords={isReading ? t`Reading the lease…` : undefined}
         {...(paper?.read.problem === null && {
           found: foundInLease(typed, start, paper.read),
           showPage: (page: number) => {
@@ -184,7 +192,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
         {places.length > 1 && (
           <Field label={t`Which rental?`}>
             {(ids) => (
-              <select {...ids} value={propertyId} onChange={(event) => setPropertyId(event.target.value)}>
+              <select {...ids} value={propertyId} onChange={(event) => pickRental(event.target.value)}>
                 {places.map((one) => (
                   <option key={one.id} value={one.id}>
                     {nameOf(one)}
@@ -194,7 +202,7 @@ function NewLease({ places, startAt, startUnit }: NewLeaseProps) {
             )}
           </Field>
         )}
-        <UnitSelect units={units} value={unit?.id ?? null} onChange={setUnitId} />
+        <UnitSelect units={units} value={unit?.id ?? null} onChange={setLaterUnitId} />
       </LeaseForm>
     </Page>
   );
