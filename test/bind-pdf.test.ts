@@ -1,5 +1,5 @@
 import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bindPdf,
   type Contents,
@@ -90,6 +90,10 @@ describe('one PDF out of many', () => {
 });
 
 describe('letters that the fonts lack', () => {
+  // A PDF has the second it was made in it, and two of them are compared here.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+  afterEach(() => vi.useRealTimers());
+
   const smiley = (text: string): Paper => ({ title: 'Message', blocks: [{ kind: 'text', text }] });
 
   it('leave a mark, one for all that stand together', async () => {
