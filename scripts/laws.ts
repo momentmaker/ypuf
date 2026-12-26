@@ -22,24 +22,41 @@ interface Chapter {
   name: string;
   /** Leave out for all of them, where a new one could matter to every landlord. */
   only?: string[];
+  /** Files that go by it without naming the section. */
+  reliedOnBy?: string[];
 }
 
 const CHAPTERS: Chapter[] = [
   { code: 'PR', chapter: '24', name: 'Property Code' },
   { code: 'PR', chapter: '91', name: 'Property Code' },
   { code: 'PR', chapter: '92', name: 'Property Code' },
-  { code: 'PR', chapter: '301', name: 'Property Code', only: ['301.021', '301.022'] },
+  {
+    code: 'PR',
+    chapter: '301',
+    name: 'Property Code',
+    only: ['301.021', '301.022'],
+    reliedOnBy: ['src/shared/wording.ts'],
+  },
+  { code: 'LG', chapter: '250', name: 'Local Government Code', only: ['250.007'] },
   { code: 'TX', chapter: '1', name: 'Tax Code', only: ['1.06'] },
   { code: 'TX', chapter: '31', name: 'Tax Code', only: ['31.02'] },
   { code: 'TX', chapter: '41', name: 'Tax Code', only: ['41.41', '41.43', '41.44', '41.461'] },
   { code: 'GV', chapter: '81', name: 'Government Code', only: ['81.101'] },
   { code: 'GV', chapter: '662', name: 'Government Code', only: ['662.003'] },
-  { code: 'BC', chapter: '322', name: 'Business & Commerce Code', only: ['322.005', '322.007', '322.008'] },
+  {
+    code: 'BC',
+    chapter: '322',
+    name: 'Business & Commerce Code',
+    only: ['322.005', '322.007', '322.008'],
+    reliedOnBy: ['src/shared/signing.ts', 'src/server/signing.ts'],
+  },
 ];
 
 /** The government gives out the day of the last change. Its robots.txt asks programs not to take the text. */
 const FEDERAL_RULES = [
   { title: '24', part: '100', section: '100.75' },
+  { title: '24', part: '100', section: '100.204' },
+  { title: '24', part: '100', section: '100.304' },
   { title: '40', part: '745', section: '745.107' },
   { title: '40', part: '745', section: '745.113' },
 ];
@@ -63,11 +80,8 @@ async function read(url: string): Promise<Response> {
 async function readChapter(one: Chapter): Promise<Sections> {
   const url = `https://tcss.legis.texas.gov/resources/${one.code}/htm/${one.code}.${one.chapter}.htm`;
   const all = sectionsIn(await (await read(url)).text());
-  const missing = (one.only ?? []).filter((number) => !all.has(number));
-  // A new layout must not look like a law that is gone.
-  if (all.size === 0 || missing.length > 0) {
-    throw new Error(`${url} doesn't look the way it did: ${missing.join(', ') || 'it has no sections'}`);
-  }
+  // A new layout must not look like laws that are gone.
+  if (all.size === 0) throw new Error(`${url} has no sections in it`);
   return one.only ? new Map([...all].filter(([number]) => one.only?.includes(number))) : all;
 }
 
@@ -94,9 +108,10 @@ const sources: { path: string; text: string }[] = readdirSync(SOURCE, { recursiv
     text: readFileSync(join(SOURCE, path), 'utf8'),
   }));
 
-function usersOf(number: string): string[] {
+function usersOf(number: string, others: string[] = []): string[] {
   const named = new RegExp(`(?<![\\d.])${number.replace('.', '\\.')}(?!\\d)`);
-  return sources.filter(({ text }) => named.test(text)).map(({ path }) => path);
+  const naming = sources.filter(({ text }) => named.test(text)).map(({ path }) => path);
+  return [...new Set([...naming, ...others])];
 }
 
 async function readAll() {
@@ -117,7 +132,13 @@ async function save(): Promise<void> {
   console.log(`Kept ${count} sections of Texas law and ${rules.length} federal rules.`);
 }
 
-/** Prints what isn't the way it was, as the text of an issue. Nothing when every word is the same. */
+/** GitHub takes 65,536 characters. */
+const LONGEST_ISSUE = 60_000;
+
+/**
+ * Prints what isn't the way it was, as the text of an issue. Nothing when every word is the same. With "--for-issue",
+ * it's short enough for GitHub.
+ */
 async function check(): Promise<void> {
   const { chapters, rules } = await readAll();
   const changes: ChangeInCode[] = chapters.flatMap(({ one, now }) =>
@@ -125,7 +146,7 @@ async function check(): Promise<void> {
       ...change,
       name: one.name,
       url: pageFor(one),
-      usedIn: usersOf(change.number),
+      usedIn: usersOf(change.number, one.reliedOnBy),
     })),
   );
   const known = JSON.parse(readFileSync(FEDERAL_FILE, 'utf8')) as Record<string, string>;
@@ -135,7 +156,10 @@ async function check(): Promise<void> {
     return from === now ? [] : [{ cite: citeOf(rule), url, from, to: now, usedIn: usersOf(rule.section) }];
   });
   if (changes.length + versions.length === 0) console.error('Every word is the same.');
-  else console.log(issueFor(changes, versions));
+  else {
+    const longest = process.argv.includes('--for-issue') ? LONGEST_ISSUE : undefined;
+    console.log(issueFor(changes, versions, longest));
+  }
 }
 
 const COMMANDS: Record<string, () => Promise<void>> = { check, save };

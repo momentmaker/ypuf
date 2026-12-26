@@ -38,6 +38,8 @@ const paragraphsIn = (html: string): string[] =>
 
 /** Such as "Sec. 92.019. LATE PAYMENT OF RENT; FEES. (a) A landlord may not…". */
 const START = /^Sec\. (\d+\.\d+[A-Z]?)\. ([^a-z]*?\.)(?: (.*))?$/;
+/** What every section starts with, also one that `START` doesn't know how to take apart. */
+const LOOKS_LIKE_START = /^Sec\. \d+\.\d+/;
 const OUTSIDE = /^(SUBCHAPTER|CHAPTER|TITLE|SUBTITLE) /;
 /** Stands before the section that it's about. A note about a subsection is inside, next to it. */
 const NOTE = /^(Text of section|For text of section|For expiration of this section)\b/;
@@ -52,9 +54,12 @@ export function sectionsIn(html: string): Sections {
     if (number !== undefined) {
       const known = sections.get(number);
       current = known ?? { heading, lines: [] };
-      current.lines.push(...notes, ...(words ? [words] : []));
+      const otherHeading = known && known.heading !== heading ? [heading] : [];
+      current.lines.push(...notes, ...otherHeading, ...(words ? [words] : []));
       notes = [];
       sections.set(number, current);
+    } else if (LOOKS_LIKE_START.test(line)) {
+      throw new Error(`This section doesn't look like the others: ${line.slice(0, 80)}`);
     } else if (NOTE.test(line)) notes.push(line);
     else if (OUTSIDE.test(line)) current = null;
     else current?.lines.push(line);
@@ -109,21 +114,21 @@ function diffOf(before: readonly string[], after: readonly string[]): string[] {
   return diff;
 }
 
-const NONE: Section = { heading: '', lines: [] };
 const byNumber = (a: Change, b: Change) => a.number.localeCompare(b.number, 'en');
 
 export function changesIn(before: Sections, after: Sections): Change[] {
   const numbers = new Set([...before.keys(), ...after.keys()]);
   const changes = [...numbers].flatMap((number): Change[] => {
     const [old, now] = [before.get(number), after.get(number)];
-    const wholeOf = ({ heading, lines }: Section) => [heading, ...lines].join('\n');
-    if (old && now && wholeOf(old) === wholeOf(now)) return [];
+    const linesOf = (one: Section | undefined) => (one ? [one.heading, ...one.lines] : []);
+    const diff = diffOf(linesOf(old), linesOf(now));
+    if (diff.every((line) => line.startsWith('  '))) return [];
     return [
       {
         number,
-        heading: (now ?? old ?? NONE).heading,
+        heading: (now ?? old)?.heading ?? '',
         kind: !old ? 'new' : now ? 'changed' : 'gone',
-        diff: diffOf((old ?? NONE).lines, (now ?? NONE).lines),
+        diff,
       },
     ];
   });
@@ -147,25 +152,36 @@ export interface NewVersion {
   usedIn: string[];
 }
 
-/** What GitHub takes is 65,536, and there are a few words around it. */
-const LONGEST_ISSUE = 60_000;
-const LONGEST_DIFF = 6_000;
+/** Lines around a change that say what it's about. */
+const CONTEXT = 2;
+
+/** What changed, and the lines next to it. A long section says the same as before for pages. */
+function inShort(diff: readonly string[]): string[] {
+  const isChange = (line: string | undefined) => line !== undefined && !line.startsWith('  ');
+  const isNear = diff.map((_, i) => diff.slice(Math.max(0, i - CONTEXT), i + CONTEXT + 1).some(isChange));
+  return diff.flatMap((line, i) => {
+    if (isNear[i]) return [line];
+    return i === 0 || isNear[i - 1] ? ['  …'] : [];
+  });
+}
 
 const KINDS: Record<Change['kind'], string> = { changed: 'changed', new: 'is new', gone: 'is gone' };
 const filesIn = (files: string[]): string => files.map((file) => `\`${file}\``).join(', ');
 
 function partFor({ name, url, number, heading, kind, diff, usedIn }: ChangeInCode): string {
-  const words = diff.join('\n');
-  const shown = words.length > LONGEST_DIFF ? `${words.slice(0, LONGEST_DIFF)}\n  … and more` : words;
   return [
     `### [${name} ${number}](${url}#${number}): ${heading}`,
     `It ${KINDS[kind]}. Used in ${filesIn(usedIn)}.`,
-    `\`\`\`diff\n${shown}\n\`\`\``,
+    `\`\`\`diff\n${inShort(diff).join('\n')}\n\`\`\``,
   ].join('\n\n');
 }
 
 /** What to look at first is first: the wording of what ypuf relies on, and then a list of the rest. */
-export function issueFor(changes: readonly ChangeInCode[], versions: readonly NewVersion[]): string {
+export function issueFor(
+  changes: readonly ChangeInCode[],
+  versions: readonly NewVersion[],
+  longest = Number.POSITIVE_INFINITY,
+): string {
   const [used, others] = [
     changes.filter(({ usedIn }) => usedIn.length > 0),
     changes.filter(({ usedIn }) => usedIn.length === 0),
@@ -191,8 +207,8 @@ export function issueFor(changes: readonly ChangeInCode[], versions: readonly Ne
   ];
   let issue = '';
   for (const part of parts) {
-    if (issue.length + part.length > LONGEST_ISSUE)
-      return `${issue}\n\nThere is more. Run \`pnpm laws check\`.`;
+    if (issue.length + part.length > longest)
+      return `${issue}\n\nThere is more. \`pnpm laws check\` has all of it.`;
     issue += issue === '' ? part : `\n\n${part}`;
   }
   return issue;

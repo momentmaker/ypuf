@@ -54,8 +54,8 @@ describe('the text of a chapter', () => {
     expect(
       sectionsIn(chapter(LATE_FEES, ...later))
         .get('92.019')
-        ?.lines.slice(-2),
-    ).toEqual(['Text of section effective on January 01, 2027', '(a) Three full days.']);
+        ?.lines.slice(-3),
+    ).toEqual(['Text of section effective on January 01, 2027', 'LATE FEES.', '(a) Three full days.']);
   });
 
   it('leaves a note about a subsection where it stands', () => {
@@ -66,6 +66,19 @@ describe('the text of a chapter', () => {
       'Text of subsection as added by Acts 2025, 89th Leg., R.S., Ch. 338',
       ['(a) A landlord has one.'],
     ]);
+  });
+
+  it('keeps the heading of the second version, too', () => {
+    const later = line('Sec. 92.019.  LATE FEES.  (a)  Three full days.');
+    expect(sectionsIn(chapter(LATE_FEES, later)).get('92.019')?.lines.slice(-2)).toEqual([
+      'LATE FEES.',
+      '(a) Three full days.',
+    ]);
+  });
+
+  it('isn’t guessed at when a section looks different from all the others', () => {
+    const odd = chapter(LATE_FEES, line('Sec. 92.027. Notice of fees (a) A landlord'));
+    expect(() => sectionsIn(odd)).toThrow('Sec. 92.027. Notice of fees');
   });
 
   it('comes back the same from a file', () => {
@@ -92,9 +105,14 @@ describe('what changed in a law', () => {
         number: '92.019',
         heading: 'LATE FEES.',
         kind: 'changed',
-        diff: ['- (a) Two full days.', '+ (a) Three full days.', '  (b) A daily fee.'],
+        diff: ['  LATE FEES.', '- (a) Two full days.', '+ (a) Three full days.', '  (b) A daily fee.'],
       },
     ]);
+  });
+
+  it('can be only the heading', () => {
+    const after = new Map(before).set('92.020', { heading: 'PHONE.', lines: ['(a) Emergency phone.'] });
+    expect(changesIn(before, after)[0]?.diff).toEqual(['- LATE FEES.', '+ PHONE.', '  (a) Emergency phone.']);
   });
 
   it('is also a section that is new, or gone', () => {
@@ -125,6 +143,17 @@ describe('the issue about it', () => {
     expect(issue).toContain('```diff\n- (a) Two full days.\n+ (a) Three full days.\n```');
   });
 
+  it('shows a change at the end of a long section, and only the words around it', () => {
+    const same = Array.from({ length: 90 }, (_, i) => `  (${i}) ${'the same words '.repeat(12)}`);
+    const diff = [...same, '- (z) Two days.', '+ (z) Three days.'];
+    const issue = issueFor([{ ...change, ...chapterOf, diff, usedIn: ['a.ts'] }], []);
+    expect([issue.includes('+ (z) Three days.'), issue.includes('(89) '), issue.includes('(3) ')]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
   it('only lists what no paper relies on', () => {
     const issue = issueFor([{ ...change, ...chapterOf, usedIn: [] }], []);
     expect(issue).toContain(
@@ -152,6 +181,11 @@ describe('the issue about it', () => {
       diff: ['x'.repeat(900)],
       usedIn: ['a.ts'],
     }));
-    expect(issueFor(many, []).length).toBeLessThan(65_000);
+    expect(issueFor(many, [], 60_000).length).toBeLessThan(65_000);
+  });
+
+  it('has all of it when nobody asks for less', () => {
+    const many = Array.from({ length: 300 }, () => ({ ...change, ...chapterOf, usedIn: ['a.ts'] }));
+    expect(issueFor(many, []).match(/^### /gm)).toHaveLength(300);
   });
 });

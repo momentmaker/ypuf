@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: "24"
       - name: Compare the official text with ours
-        run: node scripts/laws.ts check > changes.md
+        run: node scripts/laws.ts check --for-issue > changes.md
       - name: Open an issue, or bring the open one up to date
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,10 +30,15 @@ jobs:
           if [ ! -s changes.md ]; then
             exit 0
           fi
-          issue=$(gh issue list --state open --label law --json number --jq '.[0].number // empty')
-          if [ -n "$issue" ]; then
-            gh issue edit "$issue" --body-file changes.md
-          else
+          issue=$(gh issue list --state open --label law --app github-actions --json number --jq '.[0].number // empty')
+          if [ -z "$issue" ]; then
             gh label create law --description "A law that ypuf relies on isn't what it was" --force
             gh issue create --title "A law that ypuf relies on has changed" --label law --body-file changes.md
+            exit 0
+          fi
+          gh issue view "$issue" --json body --jq .body | tr -d '\r' > before.md
+          if ! diff --ignore-blank-lines --ignore-trailing-space before.md changes.md > /dev/null; then
+            gh issue edit "$issue" --body-file changes.md
+            # Nobody hears about an edit.
+            gh issue comment "$issue" --body "Something else has changed since. The text above is up to date."
           fi

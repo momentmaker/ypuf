@@ -114,7 +114,7 @@ Owner (2026-12-25): "ooo i like them all". In this order, after signing.
 2. **The law changed.** Built 2026-12-25. `.github/workflows/laws.yml` runs on the 2nd of each month and needs no key. It compares Property Code chapters 24, 91, and 92, and the sections of other codes that ypuf names, with the text in `laws/` (`pnpm laws check`). A change opens an issue with the old and new words and the files that name the section. After reading it, `pnpm laws save` keeps the new text. No AI, no cost.
    - **Sources:** tcss.legis.texas.gov, where the legislature's own site gets its text, and the day of the last change from ecfr.gov, whose robots.txt asks programs not to take the text.
    - **What it can't see:** court rulings, city rules, and the federal laws themselves (15 USC 1681m, 42 USC 3604), only the rules under them.
-   - A test (`test/laws.test.ts`) fails when ypuf names a section that nobody watches.
+   - A test (`test/laws.test.ts`) fails when ypuf names or links to a section that nobody watches.
 3. **Move-in day in one go.** Which papers this tenant needs, all signed in one sitting, and what is still missing. Needs signing.
 4. **Apply from the yard sign.** One QR code for each rental or unit, for good. It follows the ad and not whether someone lives there: when no ad is up, it says that the home isn't for rent now, never why.
    - **When it's ready** is a guess, shown as "Around February 25": the end of the lease and the time that the owner usually needs for cleaning and repairs. The day itself only after the owner says it's ready.

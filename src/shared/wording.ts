@@ -19,7 +19,7 @@ const ACCOMMODATION_RULE = 'https://www.ecfr.gov/current/title-24/section-100.20
 const HUD_ANIMAL_MEMO =
   'https://www.hud.gov/sites/default/files/hudclips/documents/AS-Trainor-Enforcement-Guidance-Assessing-Requests-for-the-use-of-an-animal-as-a-reasonable-accommodation-under-the-fair-housing-act.pdf';
 const OLDER_PERSONS_RULE = 'https://www.ecfr.gov/current/title-24/section-100.304';
-const TEXAS_VOUCHERS = 'https://codes.findlaw.com/tx/local-government-code/loc-gov-t-sect-250-007/';
+const TEXAS_VOUCHERS = 'https://statutes.capitol.texas.gov/Docs/LG/htm/LG.250.htm#250.007';
 
 /** Shown wherever the check is. */
 export const WORDING_NOTE = t`ypuf points out common wording that can break fair housing rules. It can’t tell you that a listing is legal. When in doubt, describe the place, not who should live there.`;
