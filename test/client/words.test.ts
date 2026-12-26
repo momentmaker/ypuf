@@ -68,6 +68,12 @@ const EMPTY_MAIL = {
 };
 const drafts = { clusterId: 'c', agent: 'Claude', properties: 2, expenses: 211 };
 
+const serverCode = import.meta.glob<string>('../../src/server/**/*.ts', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+});
+
 describe('money and dates', () => {
   it.each([
     ['6214.80', '$6,214.80'],
@@ -290,5 +296,20 @@ describe('the change log', () => {
     ['Go back to the usual tax rate', 'Went back to the usual tax rate'],
   ])('says what happened: %s', (summary, words) => {
     expect(asDone(summary)).toBe(words);
+  });
+
+  it('has every verb that a change starts with', () => {
+    // #given
+    const summaries = Object.values(serverCode).flatMap((code) =>
+      [...code.matchAll(/\bsummary:([^\n]+(?:\n\s+[?:][^\n]+)*)/g)].map(([, words = '']) => words),
+    );
+    // #when
+    const verbs = summaries.flatMap((words) =>
+      [...words.matchAll(/(?:^|[?:(,] ?)\s*['`]([A-Z][a-z]+) /g)].map(([, verb = '']) => verb),
+    );
+    // #then
+    const forgotten = [...new Set(verbs)].filter((verb) => asDone(verb) === verb).toSorted();
+    const sameEitherWay = ['Put', 'Set'];
+    expect([verbs.length > 50, forgotten]).toEqual([true, sameEitherWay]);
   });
 });

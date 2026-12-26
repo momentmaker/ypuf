@@ -194,6 +194,17 @@ const DONE: Record<string, string> = {
   Turn: 'Turned',
   Undo: 'Undid',
   Write: 'Wrote',
+  Agree: 'Agreed',
+  Keep: 'Kept',
+  Make: 'Made',
+  Put: 'Put',
+  Remind: 'Reminded',
+  Save: 'Saved',
+  Send: 'Sent',
+  Sign: 'Signed',
+  Text: 'Texted',
+  Tick: 'Ticked',
+  Untick: 'Unticked',
 };
 
 /** Such as "2:14 PM", where the person is. */
