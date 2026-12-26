@@ -3018,6 +3018,7 @@ export const zh: Dictionary = {
     'They see the photos and notes of both days next to each other, add what they see differently, and sign. It says nothing about who pays. If you hold a deposit, it asks for their new address, too.':
       '他们会看到两天的照片和备注并排放在一起，可以补充不同的看法，然后签字。它不涉及由谁付钱。如果你还拿着押金，也会顺便问他们的新地址。',
     'Note on the lease page that they moved out first.': '请先在租约页面记下他们已经搬走。',
+    'They leave on {0}. Send it then, or later.': '他们 {0}才搬走。到那天或之后再发。',
     'They’re out. Take a photo of each room before anyone cleans or fixes something. Then they can sign that this is how it was.':
       '他们已经搬走。在打扫或修理之前，先给每个房间拍照。之后他们可以签字确认当时就是这样。',
     'Do you see something differently?': '你有不同的看法吗？',
@@ -3734,6 +3735,8 @@ export const zh: Dictionary = {
     'Open the booklet about lead first. It’s right above your name.':
       '请先打开含铅油漆手册，它就在姓名上方。',
     'They were reminded already.': '已经提醒过对方了。',
+    'They haven’t left yet. Send it on the day they do, or later.':
+      '他们还没有搬走。请在搬走当天或之后再发。',
     'The law wants you to keep a signed page about lead for 3 years from the first day of the lease. Make sure you have a copy.':
       '法律要求签过字的含铅告知从租约第一天起保留 3 年。请确认你还有一份。',
     'Tick off {0} for {1}': '给 {1} 的入住清单打勾：{0*}',

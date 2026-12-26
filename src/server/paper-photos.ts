@@ -2,7 +2,7 @@ import type { Paper } from '../shared/papers/paper.ts';
 import { photosIn } from '../shared/papers/walk.ts';
 import { AppError } from './errors.ts';
 import { detectType } from './files.ts';
-import { printPhoto } from './small-photos.ts';
+import { photoForPaper } from './small-photos.ts';
 
 const AT_ONCE = 6;
 /** What still fits into an email, and into the memory that drawing a PDF may take. */
@@ -28,7 +28,7 @@ export async function photosFor(
   const ids = photosIn(paper);
   let total = 0;
   let isAsSmallAsCanBe = true;
-  const smaller = (id: string) => printPhoto(env, id);
+  const smaller = (id: string) => photoForPaper(env, id);
   const asItIs = async (id: string) => {
     const bytes = await originalOf(env, id);
     if (bytes) isAsSmallAsCanBe = false;

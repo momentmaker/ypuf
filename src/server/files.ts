@@ -26,6 +26,8 @@ const SWEEP_BATCH = 300;
 export const smallOf = (fileId: string): string => `small/${fileId}`;
 /** And the one for a PDF. */
 export const printOf = (fileId: string): string => `print/${fileId}`;
+/** For a paper that goes out to be signed, where many photos have to fit into one email. */
+export const paperOf = (fileId: string): string => `paper/${fileId}`;
 
 export interface StoredFile {
   id: string;
@@ -242,7 +244,7 @@ export async function sweepDeletedFiles(db: D1Database, files: R2Bucket, now: Da
       .all<{ id: string }>();
     if (results.length === 0) return;
     const ids = results.map((row) => row.id);
-    await files.delete([...ids, ...ids.map(smallOf), ...ids.map(printOf)]);
+    await files.delete([...ids, ...ids.map(smallOf), ...ids.map(printOf), ...ids.map(paperOf)]);
     await db
       .prepare('DELETE FROM deleted_files WHERE id IN (SELECT value FROM json_each(?))')
       .bind(JSON.stringify(ids))

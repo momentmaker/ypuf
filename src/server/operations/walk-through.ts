@@ -50,16 +50,19 @@ export async function writeWalk(
   if (moment === 'out' && lease.movedOutOn === null) {
     throw new AppError('conflict', 'Record the move-out first.');
   }
+  if (moment === 'out' && (lease.movedOutOn ?? '') > dayFor(ctx, undefined)) {
+    throw new AppError('conflict', 'They haven’t left yet. Send it on the day they do, or later.');
+  }
   // What the rooms looked like on the first day can be on the lease that this one renews.
   const tenancy = await tenancyOf(ctx, leaseId);
   const leaseIds = JSON.stringify(tenancy.map((one) => one.id));
   const [notes, photos, added] = await ctx.db.batch([
     ...roomStatements(ctx.db, leaseIds),
-    // Also when the landlord never signed it, because the tenant said so on the first day.
+    // Also when somebody else never signed it or said no, because this tenant said so on the first day.
     ctx.db
       .prepare(
-        `SELECT signer.name, signer.note FROM signers signer JOIN signings s ON s.id = signer.signing_id
-         WHERE s.lease_id IN (SELECT value FROM json_each(?)) AND s.paper = 'walk' AND s.status IN ('out', 'done')
+        `SELECT DISTINCT signer.name, signer.note FROM signers signer JOIN signings s ON s.id = signer.signing_id
+         WHERE s.lease_id IN (SELECT value FROM json_each(?)) AND s.paper = 'walk' AND s.status <> 'taken_back'
            AND signer.signed_at IS NOT NULL AND signer.note IS NOT NULL
          ORDER BY s.created_at, signer.position`,
       )

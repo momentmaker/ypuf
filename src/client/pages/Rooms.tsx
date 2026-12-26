@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
-import { localDate, photoDays } from '../../shared/format.ts';
+import { dayName, localDate, photoDays } from '../../shared/format.ts';
 import type { LeaseDetail, Moment } from '../../shared/records.ts';
 import { walkMoment } from '../../shared/signing.ts';
 import { known, t } from '../../shared/translate.ts';
@@ -96,9 +96,11 @@ const hasStarted = ({ condition: { notes, photos } }: LeaseDetail, moment: Momen
 /** What has to happen before the tenants can sign. */
 function whatIsMissing(lease: LeaseDetail, moment: Moment): string | null {
   if (!hasStarted(lease, moment)) return t`Add a photo or a note of at least one room first.`;
-  return moment === 'out' && lease.movedOutOn === null
-    ? t`Note on the lease page that they moved out first.`
-    : null;
+  if (moment === 'in') return null;
+  const { movedOutOn } = lease;
+  const today = localDate(new Date());
+  if (movedOutOn === null) return t`Note on the lease page that they moved out first.`;
+  return movedOutOn > today ? t`They leave on ${dayName(movedOutOn, today)}. Send it then, or later.` : null;
 }
 
 /** Nobody signs for the first day once they renewed or left, and for the last one only on their newest lease. */

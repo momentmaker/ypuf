@@ -252,7 +252,7 @@ describe('the parts', () => {
     };
     expect(linesOf(depositPaper(proof({ deposit })))).toEqual(
       expect.arrayContaining([
-        'Their new address: 9 New St',
+        'Their new address: The landlord has it',
         'A broken door | $300.00',
         'Paint | $120.50',
         'Together | $420.50',

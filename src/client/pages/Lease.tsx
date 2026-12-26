@@ -291,8 +291,9 @@ function Rooms({ lease, canWrite }: PartProps) {
   const roomsAt = (moment: 'in' | 'out') =>
     new Set([...notes, ...photos].filter((one) => one.moment === moment).map(({ room }) => room)).size;
   const [movedIn, movedOut] = [roomsAt('in'), roomsAt('out')];
-  const isTimeForOut =
-    canWrite && lease.movedOutOn !== null && lease.depositSettledOn === null && movedOut === 0;
+  const { movedOutOn, depositSettledOn } = lease;
+  const isOut = movedOutOn !== null && movedOutOn <= localDate(new Date());
+  const isTimeForOut = canWrite && isOut && depositSettledOn === null && movedOut === 0;
   const to = `/leases/${lease.id}/rooms`;
   if (!canWrite && movedIn + movedOut === 0) return null;
   return (

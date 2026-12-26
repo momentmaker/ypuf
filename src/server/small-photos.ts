@@ -1,9 +1,10 @@
-import { FileContent, isKept, printOf, smallOf } from './files.ts';
+import { FileContent, isKept, paperOf, printOf, smallOf } from './files.ts';
 
-/** For a page full of photos, and for a PDF, which can only hold a JPEG or a PNG. */
+/** A PDF can only hold a JPEG or a PNG. */
 const SMALL = { side: 640, format: 'image/webp', quality: 80 } as const;
+const PRINT = { side: 1000, format: 'image/jpeg', quality: 72 } as const;
 /** Two of these go side by side on a page, so that is still about 245 dots an inch. */
-const PRINT = { side: 800, format: 'image/jpeg', quality: 72 } as const;
+const PAPER = { side: 800, format: 'image/jpeg', quality: 72 } as const;
 
 type SmallPhotoEnv = Pick<Env, 'FILES' | 'IMAGES' | 'DB'>;
 
@@ -29,12 +30,24 @@ export async function smallPhoto(env: SmallPhotoEnv, photo: FileContent): Promis
 }
 
 /** The same for a PDF. Null when the photo is gone, or when it can't be made. */
-export async function printPhoto(env: SmallPhotoEnv, fileId: string): Promise<Uint8Array | null> {
+export const printPhoto = (env: SmallPhotoEnv, fileId: string): Promise<Uint8Array | null> =>
+  jpegOf(env, fileId, printOf(fileId), PRINT);
+
+/** The same for a paper to sign. */
+export const photoForPaper = (env: SmallPhotoEnv, fileId: string): Promise<Uint8Array | null> =>
+  jpegOf(env, fileId, paperOf(fileId), PAPER);
+
+async function jpegOf(
+  env: SmallPhotoEnv,
+  fileId: string,
+  key: string,
+  size: typeof PRINT | typeof PAPER,
+): Promise<Uint8Array | null> {
   try {
-    const kept = await env.FILES.get(printOf(fileId));
+    const kept = await env.FILES.get(key);
     if (kept) return new Uint8Array(await kept.arrayBuffer());
     const photo = await env.FILES.get(fileId);
-    return photo && new Uint8Array(await make(env, fileId, photo.body, printOf(fileId), PRINT));
+    return photo && new Uint8Array(await make(env, fileId, photo.body, key, size));
   } catch (error) {
     console.warn('A photo is not ready for a PDF', error instanceof Error ? error.message : 'unknown');
     return null;
@@ -46,7 +59,7 @@ async function make(
   fileId: string,
   photo: ReadableStream<Uint8Array>,
   key: string,
-  { side, format, quality }: typeof SMALL | typeof PRINT,
+  { side, format, quality }: typeof SMALL | typeof PRINT | typeof PAPER,
 ): Promise<ArrayBuffer> {
   const made = await IMAGES.input(photo)
     .transform({ width: side, height: side, fit: 'scale-down' })

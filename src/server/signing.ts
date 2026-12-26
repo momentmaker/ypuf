@@ -107,8 +107,9 @@ export interface SigningRow {
   unit: string | null;
   state: string;
   zip: string;
-  /** 1 when there is a deposit to send back, and nobody knows where to. */
-  needsAddress: number;
+  /** 1 when there is a deposit to send back. */
+  owesDeposit: number;
+  forwardingAddress: string | null;
   /** Whoever sent it, or another manager once they are gone. */
   senderId: string | null;
   senderName: string | null;
@@ -144,7 +145,8 @@ export const SELECT_SIGNING = `
          s.done_at AS doneAt, s.file_id AS fileId,
          s.sent_file_id AS sentFileId, s.marks_json AS marksJson, s.booklet, s.is_copy_due AS isCopyDue,
          p.street, p.nickname, un.name AS unit, p.state, p.zip,
-         COALESCE(l.deposit_cents > 0 AND l.deposit_settled_on IS NULL AND l.forwarding_address IS NULL, 0) AS needsAddress,
+         COALESCE(l.deposit_cents > 0 AND l.deposit_settled_on IS NULL, 0) AS owesDeposit,
+         l.forwarding_address AS forwardingAddress,
          u.id AS senderId, NULLIF(u.name, '') AS senderName, u.email AS senderEmail
   FROM signings s JOIN properties p ON p.id = s.property_id LEFT JOIN leases l ON l.id = s.lease_id
     LEFT JOIN units un ON un.id = l.unit_id LEFT JOIN "user" u ON u.id = (
@@ -277,7 +279,7 @@ export async function readPaperToSign(base: Base, token: string): Promise<PaperT
     isMyTurn: status === 'out' && !isExpired && isTurnOf(me, signers),
     booklet: bookletOf(signing, me),
     walk: walkOf(signing, me),
-    asksAddress: walkOf(signing, me) === 'out' && signing.needsAddress === 1,
+    asksAddress: asksAddress({ signing, signers }, me),
     signers: signers.map(present).map(({ name, role, signedAt, typedName, strokes: drawn }) => ({
       name,
       role,
@@ -392,20 +394,36 @@ export function signStatement(
     );
 }
 
-/** What a tenant says in writing about where their deposit goes, unless the owner has an address already. */
-const addressStatement = (
+/** Where the tenants want their deposit. With names when they don't go to the same place. Null when nobody said. */
+function addressWords(signers: readonly SignerRow[]): string | null {
+  const said = signers.filter(({ newAddress }) => newAddress !== null);
+  const [first, ...others] = said;
+  if (others.every(({ newAddress }) => newAddress === first?.newAddress)) return first?.newAddress ?? null;
+  return said.map(({ name, newAddress }) => `${name}: ${newAddress}`).join('. ');
+}
+
+/** Each tenant gets asked, because they may not go to the same place. Nobody does once the owner typed an address. */
+const asksAddress = ({ signing, signers }: Loaded, me: SignerRow): boolean =>
+  walkOf(signing, me) === 'out' &&
+  signing.owesDeposit === 1 &&
+  [null, addressWords(signers)].includes(signing.forwardingAddress);
+
+/** Puts what a tenant said in writing on the lease, unless the owner typed something else there. */
+function addressStatement(
   { db, now }: Pick<Base, 'db' | 'now'>,
-  { leaseId }: SigningRow,
+  { signing, signers }: Loaded,
   signerId: string,
-  address: string,
-): D1PreparedStatement =>
-  db
+  newAddress: string,
+): D1PreparedStatement {
+  const after = signers.map((one) => (one.id === signerId ? { ...one, newAddress } : one));
+  return db
     .prepare(
       `UPDATE leases SET forwarding_address = ?1, updated_at = ?2
-       WHERE id = ?3 AND forwarding_address IS NULL
+       WHERE id = ?3 AND forwarding_address IS ?5
          AND EXISTS (SELECT 1 FROM signers WHERE id = ?4 AND signed_at = ?2)`,
     )
-    .bind(address, now.toISOString(), leaseId, signerId);
+    .bind(addressWords(after), now.toISOString(), signing.leaseId, signerId, addressWords(signers));
+}
 
 export async function signByLink(
   base: Base,
@@ -429,7 +447,7 @@ export async function signByLink(
   const change = {
     statements: [
       signStatement(base, me.id, parsed.data, origin),
-      ...(newAddress ? [addressStatement(base, signing, me.id, newAddress)] : []),
+      ...(newAddress ? [addressStatement(base, { signing, signers }, me.id, newAddress)] : []),
     ] as [D1PreparedStatement, ...D1PreparedStatement[]],
     refused: tooLate(),
     summary: `${me.name} signed ${nameFor(signing)}`,

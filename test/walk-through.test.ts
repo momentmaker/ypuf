@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { AppError } from '../src/server/errors.ts';
 import { sweepDeletedFiles } from '../src/server/files.ts';
 import { photosFor } from '../src/server/paper-photos.ts';
-import { readPaperToSign, readPhotoToSign, signByLink } from '../src/server/signing.ts';
-import { printPhoto } from '../src/server/small-photos.ts';
+import { declineByLink, readPaperToSign, readPhotoToSign, signByLink } from '../src/server/signing.ts';
+import { photoForPaper, printPhoto } from '../src/server/small-photos.ts';
 import type { Block } from '../src/shared/papers/paper.ts';
 import { moveInPaper, photosIn } from '../src/shared/papers/walk.ts';
 import type { LeaseDetail } from '../src/shared/records.ts';
@@ -86,6 +86,8 @@ async function setUp() {
   };
   return { sam, call, leaseId, dana, lee, addPhoto, note, walk, send, base, linkOf, sign, signAsOwner };
 }
+
+type All = Awaited<ReturnType<typeof setUp>>;
 
 const headingsIn = (blocks: Block[]) => blocks.flatMap((one) => (one.kind === 'heading' ? [one.text] : []));
 
@@ -345,7 +347,7 @@ describe('the photos for a PDF', () => {
     // #given
     const big = new Uint8Array(8 * 1024 * 1024);
     const ids = await Promise.all([0, 1].map(() => stored(JPEG)));
-    await Promise.all(ids.map((id) => env.FILES.put(`print/${id}`, big)));
+    await Promise.all(ids.map((id) => env.FILES.put(`paper/${id}`, big)));
     // #when
     const attempt = photosFor(env, kitchen(...ids), { isDemo: false });
     // #then
@@ -365,6 +367,25 @@ describe('the photos for a PDF', () => {
 });
 
 describe('a photo in a PDF', () => {
+  it('has a smaller copy for a signed paper than for the proof folder, and both go with the photo', async () => {
+    // #given
+    const { sam, call, addPhoto } = await setUp();
+    const id = await addPhoto('in', 'Kitchen', await photoOf(1600, 1200));
+    const sizeOf = async (bytes: Uint8Array | null) =>
+      (await env.IMAGES.info(new Blob([bytes ?? new Uint8Array()]).stream())) as { width: number };
+    // #when
+    const [forPaper, forProof] = [await photoForPaper(env, id), await printPhoto(env, id)];
+    const widths = [(await sizeOf(forPaper)).width, (await sizeOf(forProof)).width];
+    await call('delete_file', { fileId: id });
+    await call('delete_files_for_good', { clusterId: sam.clusterId, fileIds: [id] });
+    // #then
+    const left = await Promise.all([`paper/${id}`, `print/${id}`].map((key) => env.FILES.head(key)));
+    expect([widths, left]).toEqual([
+      [800, 1000],
+      [null, null],
+    ]);
+  });
+
   it('is made smaller, as a JPEG', async () => {
     // #given
     const id = crypto.randomUUID();
@@ -444,23 +465,27 @@ describe('the walk-through on the way out', () => {
       sendOut: () => all.call('send_walk_through', { leaseId: all.leaseId, moment: 'out' }),
     }));
     const photoId = await addPhoto('out', 'Kitchen');
-    await call('end_lease', { leaseId, movedOutOn: '2027-02-01' });
+    await call('end_lease', { leaseId, movedOutOn: '2026-12-22' });
     // #when
     const { content } = await call('get_signing', { signingId: (await sendOut()).id });
     // #then
     expect([sidesIn(content.blocks), photosIn(content)]).toEqual([[], [photoId]]);
   });
 
-  it('waits until the owner notes that they moved out', async () => {
+  it.each([
+    ['nobody noted that they moved out', null, 'Record the move-out first.'],
+    ['they leave in January', '2027-01-31', 'They haven’t left yet. Send it on the day they do, or later.'],
+  ])('waits when %s', async (_, movedOutOn, words) => {
     const { call, leaseId, note } = await setUp();
     await note('out', 'Kitchen', 'Clean');
+    await call('end_lease', { leaseId, movedOutOn });
     const attempt = call('send_walk_through', { leaseId, moment: 'out' });
-    expect(await errorMessage(attempt)).toBe('Record the move-out first.');
+    expect(await errorMessage(attempt)).toBe(words);
   });
 
   it('finds the first day on the lease that was renewed', async () => {
     // #given
-    const { call, leaseId, note } = await setUp();
+    const { sam, call, leaseId, note } = await setUp();
     await note('in', 'Kitchen', 'A scratch beside the sink');
     const { id: renewalId } = await call('renew_lease', {
       leaseId,
@@ -470,7 +495,8 @@ describe('the walk-through on the way out', () => {
     await call('note_condition', { leaseId: renewalId, moment: 'out', room: 'Kitchen', note: 'Clean' });
     await call('end_lease', { leaseId: renewalId, movedOutOn: '2028-06-30' });
     // #when
-    const { id: signingId } = await call('send_walk_through', { leaseId: renewalId, moment: 'out' });
+    const later = asPerson(sam, { now: new Date('2028-07-01T18:00:00Z') });
+    const { id: signingId } = await later('send_walk_through', { leaseId: renewalId, moment: 'out' });
     const { content } = await call('get_signing', { signingId });
     // #then
     const [facts] = content.blocks;
@@ -520,7 +546,7 @@ describe('the walk-through on the way out', () => {
     // #then
     const { forwardingAddress } = await call('get_lease', { leaseId });
     const forLee = await readPaperToSign(base, linkOf(lee));
-    expect([asksAddress, forwardingAddress, forLee.asksAddress]).toEqual([true, NEW_ADDRESS, false]);
+    expect([asksAddress, forwardingAddress, forLee.asksAddress]).toEqual([true, NEW_ADDRESS, true]);
   });
 
   it('never shows one tenant’s new address to another one, also not in the PDF', async () => {
@@ -538,7 +564,18 @@ describe('the walk-through on the way out', () => {
     expect([JSON.stringify(forLee).includes('9 New St'), pdf?.includes('9 New St')]).toEqual([false, false]);
   });
 
-  it('keeps each tenant’s address for the owner, also when the lease has another one', async () => {
+  it.each([
+    ['4 Oak Ln, Waco', 'Dana Ruiz: 9 New St, Austin, TX 78701. Lee Park: 4 Oak Ln, Waco'],
+    [NEW_ADDRESS, NEW_ADDRESS],
+  ])('says whose address is whose on the lease when Lee goes to %s', async (other, words) => {
+    const { call, leaseId, sendOut, signOut, lee } = await movedOut();
+    await sendOut();
+    await signOut('Dana Ruiz', { newAddress: NEW_ADDRESS });
+    await signOut('Lee Park', { newAddress: other }, lee);
+    expect((await call('get_lease', { leaseId })).forwardingAddress).toBe(words);
+  });
+
+  it('keeps each tenant’s address for the owner', async () => {
     // #given
     const { call, sendOut, signOut, lee } = await movedOut();
     const { id: signingId } = await sendOut();
@@ -554,14 +591,19 @@ describe('the walk-through on the way out', () => {
     ]);
   });
 
-  it('has what the tenants added on the first day, so that nobody signs the opposite', async () => {
+  it.each([
+    ['signed, too', async ({ sign, lee }: All) => sign('Lee Park', undefined, lee)],
+    ['said no', async ({ base, linkOf, lee }: All) => declineByLink(base, linkOf(lee), {})],
+  ])('has what Dana added on the first day, also when Lee %s', async (_, answer) => {
     // #given
-    const { call, leaseId, walk, send, sign, note } = await setUp();
+    const all = await setUp();
+    const { call, leaseId, walk, send, sign, note } = all;
     await walk();
     await send();
     await sign('Dana Ruiz', 'The oven light is out.');
+    await answer(all);
     await note('out', 'Kitchen', 'Oven light broken');
-    await call('end_lease', { leaseId, movedOutOn: '2027-06-30' });
+    await call('end_lease', { leaseId, movedOutOn: '2026-12-22' });
     // #when
     const { id: signingId } = await call('send_walk_through', { leaseId, moment: 'out' });
     // #then

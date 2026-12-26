@@ -1693,6 +1693,11 @@ form + .section,
   display: none;
 }
 
+/* What an earlier lease says about the room. */
+.room-then > p:not(.moment) {
+  margin-bottom: 8px;
+}
+
 .room-photos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
