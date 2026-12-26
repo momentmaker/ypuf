@@ -235,7 +235,7 @@ const moveIn: Script = async (use, stage) => {
     today: day(0),
   });
   return done(
-    `Mia moves in on ${spokenDay(startsOn)}. ${plural(steps.length, 'thing')} left, and they’re all on one list. Start with the lease: I can fill it in, and you both sign on a screen. Tell me when something is done, such as “the locks are changed”, and I’ll tick it off. Mia only has two things to look at: the lease, and the photos of each room.`,
+    `Mia moves in on ${spokenDay(startsOn)}. Before that, ${plural(steps.length, 'thing')} are left, all on one list. Start with the lease: I can fill it in, and you both sign on a screen. Tell me when something is done, such as “the locks are changed”, and I’ll tick it off. Mia only has two things to look at: the lease, and the photos of each room.`,
     `/leases/${leaseId}`,
     'See the list',
   );

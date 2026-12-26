@@ -72,8 +72,7 @@ export const zh: Dictionary = {
     'Go through my bank lines.': '帮我过一遍银行流水。',
     'There’s a receipt in the pile. File it.': '那堆里有一张收据，帮我归好。',
     'Tom moved out. What do I do about his deposit?': 'Tom 搬走了，他的押金该怎么处理？',
-    'Mia Torres takes Unit C. What’s left before she moves in?':
-      'Mia Torres 要租 C 单元。她入住前还有什么要办？',
+    'Mia Torres takes Unit C. What’s left before move-in?': 'Mia Torres 要租 C 单元。她入住前还有什么要办？',
     'What can you do without asking me?': '哪些事你不用问我就能做？',
     'Get the ad for Unit C ready to post.': '把 C 单元的招租广告准备好。',
     'Is the water heater quote fair?': '热水器的报价合理吗？',
@@ -3997,7 +3996,7 @@ export const zh: Dictionary = {
     'Looked at what’s left': '看了还剩什么',
     'See the list': '看清单',
     'Mia moves in on {0}.': 'Mia {0}入住。',
-    '{0} things left, and they’re all on one list.': '还剩 {0} 件事，都在一张清单上。',
+    'Before that, {0} things are left, all on one list.': '在那之前还有 {0} 件事，都在一张清单上。',
     'Start with the lease: I can fill it in, and you both sign on a screen.':
       '先从租约开始：我可以填好，你们两边在屏幕上签字。',
     'Tell me when something is done, such as “the locks are changed”, and I’ll tick it off.':
