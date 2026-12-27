@@ -105,7 +105,7 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
 
-Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Parts 2 and 3 are live on both sites since the same day. Next is part 4.
+Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Parts 2, 3, and 4 are live on both sites since the same day. Next is part 5, the last one.
 
 | Part              | What changes                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
@@ -142,7 +142,7 @@ One page, `/by-itself`, says everything that ypuf does without asking, each with
   - _A store_: its last three receipts have the same tax line, name, and property. Only when receipt reading is on. Never for improvements or loan principal, because those count for years or not at all, and not for a store with a bill that comes again, because each receipt may be for that one.
 - **Filing a receipt by itself** (hourly): only when Claude read the store, day, and amount without a doubt, the kind of cost and the address fit, the amount is at most twice the largest so far, and nothing like it is in the books. No bill from that store or over that amount is open, either. Everything else stays in the mailbox. ypuf looks at each receipt once, an hour after it came (`seen_receipts`), so one that somebody took back stays there, whichever way they did that (the trigger `files_taken_back`). Each one is in the log and can be undone. Taking back a bill that wrote itself down also puts the bill back on the owner's list.
 
-### Part 4: a short menu (built on the branch `short-menu`)
+### Part 4: a short menu (live since 2026-12-26, no migration)
 
 The menu has Home, Rentals, and Money. Search, adding an expense, and "More" stay as they are until part 5 puts them into one box.
 
