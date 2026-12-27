@@ -97,6 +97,10 @@ describe('guessCategory', () => {
     ['Mortgage principal', 'principal'],
     ['Plumber', 'repairs'],
     ['Air filters', 'supplies'],
+    ['Repaint the porch', 'repairs'],
+    ['保险', 'insurance'],
+    ['水费', 'utilities'],
+    ['灯泡', 'supplies'],
     ['Miguel', null],
   ])('reads "%s" as %s', (words, category) => {
     expect(guessCategory(words)).toBe(category);

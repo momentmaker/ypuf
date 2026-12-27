@@ -1,0 +1,392 @@
+import { describe, expect, it } from 'vitest';
+import type { Place } from '../../../src/client/box/said.ts';
+import { type Books, type Picked, type Reading, understand } from '../../../src/client/box/understand.ts';
+import type { Bill, Expense, ExpenseName, Lease } from '../../../src/shared/records.ts';
+
+const TODAY = '2026-12-26';
+
+const place = (propertyId: string, name: string, street: string, units: string[] = []): Place => ({
+  propertyId,
+  clusterId: 'c',
+  name,
+  street,
+  units: units.map((unit) => ({ id: `${propertyId}-${unit}`, name: unit })),
+});
+const FOURTH = place('fourth', 'Fourth Street', '1204 Fourth Street', ['A', 'B', 'D']);
+const CEDAR = place('cedar', 'Cedar townhouse', '88 Cedar Bend');
+const OAKLINE = place('oakline', 'Oakline house', '410 Oakline Drive');
+
+const lease = (id: string, names: string[], { place: at = '', ...more }: Partial<Lease>): Lease =>
+  ({
+    id,
+    clusterId: 'c',
+    tenants: names.map((name) => ({ name, email: null, phone: null })),
+    propertyId: 'fourth',
+    unitId: null,
+    place: at,
+    startsOn: '2026-01-01',
+    leftOn: null,
+    renewedOn: null,
+    renewedById: null,
+    rent: '1450',
+    balance: '0',
+    isLate: false,
+    deposit: '1450',
+    ...more,
+  }) as Lease;
+const MARCUS = lease('marcus', ['Marcus Bell'], {
+  unitId: 'fourth-A',
+  place: 'Fourth Street, Unit A',
+  balance: '1450',
+  isLate: true,
+});
+const PRIYA = lease('priya', ['Priya Shah'], {
+  unitId: 'fourth-B',
+  place: 'Fourth Street, Unit B',
+  rent: '1395',
+  balance: '745',
+  tenants: [{ name: 'Priya Shah', email: 'priya@example.com', phone: '512-555-0110' }],
+});
+const ELENA = lease('elena', ['Elena Cruz'], { unitId: 'fourth-D', place: 'Fourth Street, Unit D' });
+const DANA = lease('dana', ['Dana Ruiz', 'Lee Ruiz'], { propertyId: 'oakline', place: 'Oakline house' });
+
+const expense = (vendor: string, more: Partial<Expense>): Expense =>
+  ({ clusterId: 'c', vendor, name: null, propertyId: null, category: 'supplies', ...more }) as Expense;
+const bill = (id: string, title: string, more: Partial<Bill> = {}): Bill =>
+  ({
+    id,
+    clusterId: 'c',
+    title,
+    vendor: null,
+    propertyId: 'oakline',
+    amount: '320',
+    estimate: null,
+    dueOn: '2027-01-03',
+    everyMonths: 1,
+    expenseId: null,
+    loan: null,
+    ...more,
+  }) as Bill;
+
+const BOOKS: Books = {
+  today: TODAY,
+  places: [FOURTH, CEDAR, OAKLINE],
+  leases: [MARCUS, PRIYA, ELENA, DANA],
+  bills: [bill('hoa', 'HOA dues'), bill('water', 'Water', { propertyId: 'fourth', amount: null })],
+  past: [expense('Home Depot', { name: 'Hardware' }), expense('Lone Star Mowing', { name: 'Yard guy' })],
+  names: [
+    { name: 'Hardware', category: 'supplies', clusterId: 'c' } as Books['names'][number],
+    { name: 'Yard guy', category: 'cleaning_maintenance', clusterId: 'c' } as Books['names'][number],
+  ] satisfies (ExpenseName & { clusterId: string })[],
+};
+const read = (words: string, picked: Picked = {}, books: Partial<Books> = {}): Reading[] =>
+  understand(words, { ...BOOKS, ...books }, picked);
+const first = (words: string, picked?: Picked, books?: Partial<Books>): Reading => {
+  const [reading] = read(words, picked, books);
+  if (!reading) throw new Error(`Nothing understood in “${words}”`);
+  return reading;
+};
+const IN_CEDAR = { clusterId: 'c', propertyId: 'cedar', unitId: null };
+
+describe('rent in the box', () => {
+  it.each([
+    ['Marcus paid 1450', { leaseId: 'marcus', amount: '1450', paidOn: TODAY, note: null }],
+    ['Marcus paid', { leaseId: 'marcus', amount: '1450' }],
+    ['Marcus 1450', { leaseId: 'marcus', amount: '1450' }],
+    ['got 1450 from Marcus', { leaseId: 'marcus', amount: '1450' }],
+    ['rent from Marcus', { leaseId: 'marcus', amount: '1450' }],
+    [
+      'Priya paid 400 yesterday by Zelle',
+      { leaseId: 'priya', amount: '400', paidOn: '2026-12-25', note: 'Zelle' },
+    ],
+    ['Marcus paid 1450 check 1042', { leaseId: 'marcus', amount: '1450', note: 'check 1042' }],
+    ['Elena paid', { leaseId: 'elena', amount: '1450' }],
+    ['Unit B paid 745', { leaseId: 'priya', amount: '745' }],
+    ['Oakline rent 1450', { leaseId: 'dana', amount: '1450' }],
+    ['rent came in from Marcus', { leaseId: 'marcus', amount: '1450' }],
+    ['Priya paid her late fee, 50', { leaseId: 'priya', amount: '50' }],
+    ['Jan rent Marcus', { leaseId: 'marcus', amount: '1450' }],
+    ['Marcus paid January rent early', { leaseId: 'marcus', amount: '1450' }],
+    ['Marcus 付了 1450', { leaseId: 'marcus', amount: '1450' }],
+    ['昨天收到 Marcus 房租 1450', { leaseId: 'marcus', amount: '1450', paidOn: '2026-12-25' }],
+  ])('understands %s', (words, change) => {
+    expect(first(words).change).toMatchObject({ as: 'rent', ...change });
+  });
+
+  it('says who, how much, and what stays open', () => {
+    const { title, about } = first('Priya paid 400 yesterday');
+    expect([title, about]).toEqual([
+      'Rent from Priya Shah, $400.00',
+      'Fourth Street, Unit B, yesterday. $345.00 stays open.',
+    ]);
+  });
+
+  it.each([
+    ['Priya paid 745', 'Then nothing is open.'],
+    ['Priya paid 1000', 'Then they’re $255.00 ahead.'],
+  ])('says what follows from %s', (words, after) => {
+    expect(first(words).about).toContain(after);
+  });
+
+  it('gives both tenants with the same first name, the late one first', () => {
+    const other = lease('other', ['Marcus Lee'], { propertyId: 'cedar', place: 'Cedar townhouse' });
+    const readings = read('Marcus paid 1450', {}, { leases: [other, MARCUS] });
+    expect(readings.map(({ title }) => title)).toEqual([
+      'Rent from Marcus Bell, $1,450.00',
+      'Rent from Marcus Lee, $1,450.00',
+    ]);
+  });
+
+  it('takes the lease that runs, and not the renewal that starts later', () => {
+    const renewal = { ...MARCUS, id: 'renewal', startsOn: '2027-02-01' };
+    const running = { ...MARCUS, renewedOn: '2027-02-01', renewedById: 'renewal' };
+    const readings = read('Marcus paid 1450', {}, { leases: [renewal, running] });
+    expect(readings.map(({ change }) => change)).toEqual([expect.objectContaining({ leaseId: 'marcus' })]);
+  });
+
+  it('takes the first of two amounts, and makes nothing up from the other one', () => {
+    expect(read('Marcus paid 700 and 750').map(({ title }) => title)).toEqual([
+      'Rent from Marcus Bell, $700.00',
+    ]);
+  });
+
+  it('knows when the owner paid a tenant', () => {
+    const readings = read('paid Marcus 50 for mowing, Cedar');
+    expect(readings.map(({ change }) => change?.as)).toEqual(['expense', 'rent']);
+  });
+});
+
+describe('somebody who moves', () => {
+  it.each([
+    ['Elena moved out', '2026-12-26'],
+    ['Elena moved out yesterday', '2026-12-25'],
+    ['Elena left on the 20th', '2026-12-20'],
+    ['Elena is moving out January 15', '2027-01-15'],
+    ['Elena leaves on the 31st', '2026-12-31'],
+    ['Unit D moved out', '2026-12-26'],
+    ['Elena 昨天搬走了', '2026-12-25'],
+    ['Elena 1月15日搬走', '2027-01-15'],
+  ])('understands %s', (words, movedOutOn) => {
+    expect(first(words).change).toEqual({ as: 'moved out', leaseId: 'elena', movedOutOn });
+  });
+
+  it('asks for the day when it is still to come', () => {
+    const { asks, change } = first('Elena is moving out');
+    expect([asks, change]).toEqual([['day'], null]);
+  });
+
+  it('takes the day that the owner picks', () => {
+    expect(first('Elena is moving out', { on: '2027-01-15' }).change).toMatchObject({
+      movedOutOn: '2027-01-15',
+    });
+  });
+
+  it('names everybody on the lease', () => {
+    expect(first('Dana moved out').title).toBe('Dana Ruiz and Lee Ruiz moved out');
+  });
+
+  it('is not about what somebody left', () => {
+    expect(read('Elena left her keys')).toEqual([]);
+  });
+});
+
+describe('a repair in the box', () => {
+  it.each([
+    [
+      'The sink leaks in Unit B',
+      {
+        propertyId: 'fourth',
+        unitId: 'fourth-B',
+        title: 'The sink leaks',
+        job: 'faucet_sink',
+        urgency: 'normal',
+      },
+    ],
+    ['Priya’s sink leaks', { propertyId: 'fourth', unitId: 'fourth-B', title: 'Sink leaks' }],
+    [
+      'Priya says the sink leaks',
+      { title: 'The sink leaks', reportedBy: 'Priya Shah', reportedContact: '512-555-0110' },
+    ],
+    [
+      'no heat at Cedar',
+      { propertyId: 'cedar', unitId: null, title: 'No heat', job: 'ac_repair', urgency: 'urgent' },
+    ],
+    ['toilet won’t flush, Cedar', { title: 'Toilet won’t flush', job: 'toilet' }],
+    ['Cedar needs a new lock', { title: 'Needs a new lock', job: 'lock' }],
+    ['水槽漏水 Cedar', { propertyId: 'cedar', title: '水槽漏水', job: 'faucet_sink' }],
+  ])('understands %s', (words, change) => {
+    expect(first(words).change).toMatchObject({ as: 'repair', ...change });
+  });
+
+  it.each(['smoke in Cedar', 'gas smell at Cedar', 'Cedar is locked out'])('can’t wait with %s', (words) => {
+    expect(first(words).change).toMatchObject({ as: 'repair', urgency: 'urgent' });
+  });
+
+  it('asks where, when nobody said', () => {
+    const { asks, change } = first('the sink leaks');
+    expect([asks, change]).toEqual([['where'], null]);
+  });
+
+  it('only offers the rentals that fit', () => {
+    const other = place('elm', 'Elm Street', '9 Elm Street', ['B']);
+    const { spots } = first('the sink leaks in unit B', {}, { places: [FOURTH, CEDAR, other] });
+    expect(spots.map(({ unitId }) => unitId)).toEqual(['fourth-B', 'elm-B']);
+  });
+
+  it('knows where it is when there is one rental', () => {
+    expect(first('the sink leaks', {}, { places: [CEDAR] }).change).toMatchObject({ propertyId: 'cedar' });
+  });
+});
+
+describe('an expense in the box', () => {
+  it.each([
+    [
+      '84.12 Home Depot, Cedar',
+      {
+        vendor: 'Home Depot',
+        name: 'Hardware',
+        category: 'supplies',
+        amount: '84.12',
+        propertyId: 'cedar',
+        spentOn: TODAY,
+      },
+    ],
+    [
+      'home depot 84.12 smoke alarms Cedar',
+      { vendor: 'Home Depot', name: 'Hardware', description: 'Smoke alarms' },
+    ],
+    ['Yard guy 60 Cedar', { vendor: 'Lone Star Mowing', name: 'Yard guy', category: 'cleaning_maintenance' }],
+    ['smoke alarms 45 Cedar', { vendor: '', description: 'Smoke alarms', category: 'supplies' }],
+    ['ABC Plumbing 240 Oakline', { vendor: 'ABC Plumbing', category: 'repairs', propertyId: 'oakline' }],
+    ['paid 240 to ABC Plumbing for the sink, Cedar', { vendor: 'ABC Plumbing', description: 'The sink' }],
+    [
+      'spent 14.50 on 2 filters at Lowe’s for Cedar',
+      { vendor: 'Lowe’s', description: '2 filters', amount: '14.50' },
+    ],
+    ['insurance 900 Cedar yesterday', { category: 'insurance', spentOn: '2026-12-25' }],
+    [
+      'amazon 23.10 light bulbs Cedar',
+      { vendor: 'Amazon', description: 'Light bulbs', category: 'supplies' },
+    ],
+    ['light bulbs 23.10 Amazon Cedar', { vendor: 'Amazon', description: 'Light bulbs' }],
+    ['lone star 60 Cedar', { vendor: 'Lone Star Mowing', name: 'Yard guy' }],
+    ['plumber 180 for the Cedar toilet', { vendor: 'Plumber', description: 'Toilet', category: 'repairs' }],
+    ['repaint Cedar 650', { category: 'repairs' }],
+    ['Lowe’s $120 Cedar', { vendor: 'Lowe’s', category: 'supplies' }],
+    ['insurance paid 900 Cedar', { description: 'Insurance' }],
+    ['昨天在 Home Depot 买了灯泡 23.5 Cedar', { vendor: 'Home Depot', description: '灯泡', amount: '23.50' }],
+    ['保险 900 Cedar', { description: '保险', category: 'insurance' }],
+    ['昨天 Home Depot 花了 84.12 Cedar', { vendor: 'Home Depot', amount: '84.12', spentOn: '2026-12-25' }],
+  ])('understands %s', (words, draft) => {
+    expect(first(words).change).toMatchObject({ as: 'expense', clusterId: 'c', draft });
+  });
+
+  it('says what it is, where, and when', () => {
+    const { title, about } = first('home depot 84.12 smoke alarms Cedar');
+    expect([title, about]).toEqual(['Home Depot, $84.12', 'Smoke alarms. Hardware, Cedar townhouse, today.']);
+  });
+
+  it('asks which rental and what for, when nobody said', () => {
+    const { asks, change } = first('84.12 Corner Store');
+    expect([asks, change]).toEqual([['where', 'purpose'], null]);
+  });
+
+  it('takes what the owner picks', () => {
+    const picked: Picked = { where: IN_CEDAR, purpose: { name: '', category: 'supplies' } };
+    expect(first('84.12 Corner Store', picked).change).toMatchObject({
+      as: 'expense',
+      draft: { propertyId: 'cedar', category: 'supplies', vendor: 'Corner Store' },
+    });
+  });
+
+  it('can be for every rental', () => {
+    const picked: Picked = { where: { clusterId: 'c', propertyId: null, unitId: null } };
+    expect(first('84.12 Home Depot', picked).change).toMatchObject({ draft: { propertyId: 'shared' } });
+  });
+
+  it('may also be a repair when something broke', () => {
+    expect(read('fix the sink 240 Cedar').map(({ change }) => change?.as)).toEqual(['expense', 'repair']);
+  });
+
+  it('is where a tenant lives, when it is for them', () => {
+    expect(first('84.12 Home Depot for Priya').change).toMatchObject({ draft: { propertyId: 'fourth' } });
+  });
+});
+
+describe('a bill in the box', () => {
+  it.each([
+    ['HOA paid', { billId: 'hoa', amount: '320', paidOn: TODAY }],
+    ['paid the HOA dues yesterday', { billId: 'hoa', amount: '320', paidOn: '2026-12-25' }],
+    ['paid 330 for HOA', { billId: 'hoa', amount: '330' }],
+    ['water bill paid 84.20', { billId: 'water', amount: '84.20' }],
+  ])('understands %s', (words, change) => {
+    expect(first(words).change).toEqual({ as: 'paid bill', ...{ paidOn: TODAY }, ...change });
+  });
+
+  it('says which one, for which rental', () => {
+    const { title, about } = first('HOA paid');
+    expect([title, about]).toEqual([
+      'HOA dues, $320.00 paid',
+      'Oakline house, today. The next one goes on your list.',
+    ]);
+  });
+
+  it('asks how much it was, when the bill has no amount', () => {
+    const { asks, change } = first('water bill paid');
+    expect([asks, change]).toEqual([['amount'], null]);
+  });
+
+  it('may also be a cost of its own', () => {
+    expect(read('paid 330 for HOA').map(({ change, asks }) => change?.as ?? asks)).toEqual([
+      'paid bill',
+      ['where'],
+    ]);
+  });
+
+  it('asks when one that comes again and again is due', () => {
+    const { asks, title } = first('lawn care 60 every month, Cedar');
+    expect([asks, title]).toEqual([['day'], 'Lawn care, $60.00']);
+  });
+
+  it('is not about something that only shares a word with it', () => {
+    expect(first('water heater 900 Cedar').change).toMatchObject({ as: 'expense' });
+  });
+
+  it.each([
+    [
+      'Water 84 due January 5, Cedar',
+      { title: 'Water', amount: '84', dueOn: '2027-01-05', category: 'utilities', everyMonths: null },
+    ],
+    [
+      'insurance 900 due 2/1 every year at Cedar',
+      { title: 'Insurance', dueOn: '2027-02-01', everyMonths: 12 },
+    ],
+  ])('writes down one that is still to pay: %s', (words, change) => {
+    expect(first(words).change).toMatchObject({ as: 'bill', where: IN_CEDAR, ...change });
+  });
+});
+
+describe('everything else in the box', () => {
+  it.each([
+    '',
+    '  ',
+    'Marcus',
+    'settings',
+    'Cedar',
+    'Home Depot',
+    'who is late',
+    '512-555-0110',
+    '2026-06-15',
+    'drove 24 miles to Cedar',
+    'Marcus owes 1450',
+    'returned Elena’s deposit 1450',
+    'Marcus paid his deposit 1450',
+    'late fee 50 Marcus',
+    'raise rent to 1500',
+    'home depot refund 20',
+    'lockbox code 4471',
+    'Marcus is late',
+  ])('leaves “%s” to the search', (words) => {
+    expect(read(words)).toEqual([]);
+  });
+});
