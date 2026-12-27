@@ -105,7 +105,7 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
 
-Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Parts 2, 3, and 4 are live on both sites since the same day. Next is part 5, the last one.
+Status: the owner liked the clickable sample (it stays on the branch `calm-sample`). Part 1 is live on both sites since 2026-12-26, with two of the extra ideas: alike things are one question, and a house opens up into its own page. The mailbox does, too, because the owner liked that. Parts 2 to 5 are live on both sites since the same day, so all five are done.
 
 | Part              | What changes                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------- |
@@ -153,7 +153,7 @@ The menu has Home, Rentals, and Money. Search, adding an expense, and "More" sta
 - "More" keeps what belongs to neither: the week, the year, what ypuf does, what an AI did, and settings.
 - **Decided along the way:** a row and its page have the same name, so Listings is now "For rent" and Files is "Photos and files". A lease leads back to its rental. With more than eight rentals in a group, six show at first, so the rows below stay close. A link can say in its state where its page goes back to (`backTo`), such as Rent for a lease that somebody opened there.
 
-### Part 5: one box (built on the branch `one-box`)
+### Part 5: one box (live since 2026-12-26, no migration)
 
 One button in the top bar, "Add or find anything", and the fourth tab on a phone. It replaces the search icon, "Add expense", and "More". Rules only, in the browser, so nothing that somebody types goes to an AI.
 
