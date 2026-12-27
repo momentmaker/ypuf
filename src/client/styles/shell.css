@@ -66,14 +66,24 @@
   white-space: nowrap;
 }
 
-/* As easy to hit as a button, and as quiet as the words beside it. */
+/* Bright on every sky, and never gold, because nothing in it waits for the owner. */
 
-.to-search {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: 0 -10px;
+.to-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 22px 0 16px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.92);
+  color: #16203a;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+
+.to-box:hover {
+  background: #fff;
 }
 
 .language-switch {
@@ -114,10 +124,6 @@
 
 .places a[aria-current="page"] {
   font-weight: 600;
-}
-
-.for-phones {
-  display: none;
 }
 
 .tabs {
@@ -269,8 +275,8 @@
     font-size: 1.1875rem;
   }
 
-  .top-bar .button {
-    padding: 0 16px;
+  .to-box {
+    padding: 0 16px 0 12px;
     font-size: 1rem;
   }
 
@@ -289,18 +295,9 @@
     font-size: 1.1875rem;
   }
 
-  .top-bar .button {
-    min-height: 44px;
-    padding: 0 18px;
-  }
-
   .places,
-  .for-computers {
+  .to-box {
     display: none;
-  }
-
-  .for-phones {
-    display: inline-flex;
   }
 
   .tabs {
@@ -315,7 +312,8 @@
     --focus: var(--gold);
   }
 
-  .tabs a {
+  .tabs a,
+  .tabs button {
     flex: 1;
     min-width: 0;
     height: 64px;
@@ -331,7 +329,8 @@
     font-weight: 600;
   }
 
-  .tabs a:focus-visible {
+  .tabs a:focus-visible,
+  .tabs button:focus-visible {
     outline-offset: -4px;
   }
 
@@ -408,11 +407,6 @@
 @media (max-width: 380px) {
   .top-bar .name {
     font-size: 1.0625rem;
-  }
-
-  .top-bar .button {
-    padding: 0 14px;
-    font-size: 1rem;
   }
 }
 

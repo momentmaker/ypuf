@@ -10,7 +10,7 @@ import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 import { FileThumb, fileUrl } from './FileThumb.tsx';
 import { Icon, LitWindow } from './Icon.tsx';
-import { JustDeletedNote } from './JustDeletedNote.tsx';
+import { JustDoneNote } from './JustDoneNote.tsx';
 
 /** Improvements lower the tax on a sale years later, so the home screen asks for their receipts. */
 const isMissing = ({ category, amount, noReceipt }: Expense) =>
@@ -64,7 +64,7 @@ export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: bo
         <h2>{title}</h2>
         {isOpen && <ReceiptList expense={expense} canWrite={canWrite} />}
         <Problem error={add.error} />
-        <JustDeletedNote />
+        <JustDoneNote />
         <div className="choices">
           {canWrite && (
             <FilePicker

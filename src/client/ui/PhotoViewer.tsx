@@ -7,7 +7,7 @@ import { splitName } from '../file-names.ts';
 import { DeleteFile } from './DeleteFile.tsx';
 import { FileThumb, fileUrl, smallUrl } from './FileThumb.tsx';
 import { Icon } from './Icon.tsx';
-import { JustDeletedNote } from './JustDeletedNote.tsx';
+import { JustDoneNote } from './JustDoneNote.tsx';
 import { RenameFile } from './RenameFile.tsx';
 import './photo-viewer.css';
 
@@ -144,7 +144,7 @@ export function PhotoViewer({ photos, startAt, canWrite, titleOf, onClose }: Pho
           ))}
         </ul>
       )}
-      <JustDeletedNote />
+      <JustDoneNote />
     </dialog>,
     document.body,
   );

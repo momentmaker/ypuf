@@ -13,6 +13,8 @@ const entries = new Map<string, Entry>();
 const latestRequest = new Map<string, symbol>();
 const mounted = new Map<string, number>();
 const listeners = new Set<() => void>();
+/** Goes up whenever something loaded, for those who read several things at once. */
+let version = 0;
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -21,6 +23,7 @@ function subscribe(listener: () => void): () => void {
 
 function store(key: string, entry: Entry): void {
   entries.set(key, entry);
+  version += 1;
   for (const listener of listeners) listener();
 }
 
@@ -54,6 +57,17 @@ async function load(key: string): Promise<void> {
   }
 }
 
+/** Loads it now, and again whenever the screen does. Returns how to stop. */
+function keepLoaded(key: string): () => void {
+  mounted.set(key, (mounted.get(key) ?? 0) + 1);
+  void load(key);
+  return () => {
+    const left = (mounted.get(key) ?? 1) - 1;
+    if (left === 0) mounted.delete(key);
+    else mounted.set(key, left);
+  };
+}
+
 /** Shows what was loaded last time at once, then what is true now. A null input means don't load yet. */
 export function useRead<Name extends keyof Reads>(
   name: Name,
@@ -64,19 +78,34 @@ export function useRead<Name extends keyof Reads>(
     key === null ? NOTHING : (entries.get(key) ?? NOTHING),
   );
   useEffect(() => {
-    if (key === null) return;
-    mounted.set(key, (mounted.get(key) ?? 0) + 1);
-    void load(key);
-    return () => {
-      const left = (mounted.get(key) ?? 1) - 1;
-      if (left === 0) mounted.delete(key);
-      else mounted.set(key, left);
-    };
+    if (key !== null) return keepLoaded(key);
   }, [key]);
   const reload = useCallback(() => {
     if (key !== null) void load(key);
   }, [key]);
   return { data: entry.data as Reads[Name] | undefined, error: entry.error, reload };
+}
+
+const BETWEEN_KEYS = '\n';
+
+/** The same read for each of several things, such as every cluster, in their order. */
+export function useReadEach<Name extends keyof Reads>(
+  name: Name,
+  inputs: Input[],
+): { data: Reads[Name] | undefined; error: ApiError | undefined }[] {
+  const keys = inputs.map((input) => keyOf(name, input)).join(BETWEEN_KEYS);
+  useSyncExternalStore(subscribe, () => version);
+  const all = keys === '' ? [] : keys.split(BETWEEN_KEYS);
+  useEffect(() => {
+    const stops = (keys === '' ? [] : keys.split(BETWEEN_KEYS)).map(keepLoaded);
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [keys]);
+  return all.map((key) => {
+    const { data, error } = entries.get(key) ?? NOTHING;
+    return { data: data as Reads[Name] | undefined, error };
+  });
 }
 
 /** Loads everything on the screen again. Finishes when the screen is up to date. */

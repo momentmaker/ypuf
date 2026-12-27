@@ -9,8 +9,8 @@ export interface Piece<Value> {
 const tidy = (words: string): string =>
   words
     .replace(/\s+/g, ' ')
-    .replace(/^[\s,;:.]+/, '')
-    .replace(/(\s*[,;:]|\s+\.)+\s*$/, '')
+    .replace(/^[\s,;:.，。、；：]+/, '')
+    .replace(/(\s*[,;:，。、；：]|\s+\.)+\s*$/, '')
     .trim();
 
 const without = (words: string, at: number, length: number): string =>

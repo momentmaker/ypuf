@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { backFrom, MENU, menuPlaceOf } from '../../src/client/ui/places.ts';
 
 describe('the menu', () => {
-  it('has three places, and one for everything else', () => {
-    expect(MENU.map(({ to }) => to)).toEqual(['/', '/properties', '/money', '/more']);
+  it('has three places', () => {
+    expect(MENU.map(({ to }) => to)).toEqual(['/', '/properties', '/money']);
   });
 
   it.each([
@@ -17,8 +17,7 @@ describe('the menu', () => {
     ['/expenses', '/money'],
     ['/taxes/p1', '/money'],
     ['/tax-time/2026', '/money'],
-    ['/more', '/more'],
-    ['/settings', '/more'],
+    ['/settings', null],
     ['/mailbox', null],
   ])('knows where %s belongs', (pathname, place) => {
     expect(menuPlaceOf(pathname)).toBe(place);
@@ -31,7 +30,8 @@ describe('the menu', () => {
     ['/rent/bank', '/money'],
     ['/tax-time/2026', '/money'],
     ['/money', undefined],
-    ['/settings', undefined],
+    ['/settings', '/'],
+    ['/more', '/'],
     // Its own page says where it came from.
     ['/repairs/r1', undefined],
   ])('leads back from %s', (pathname, to) => {

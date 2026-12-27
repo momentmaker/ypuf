@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { LeaseRead } from '../../shared/lease-reading.ts';
-import { t } from '../../shared/translate.ts';
+import { plural, t } from '../../shared/translate.ts';
 import { readLease } from '../api.ts';
+import { useCarried } from '../carried.ts';
 import { useAction, useRead } from '../data.ts';
 import { inPageOrder } from '../file-names.ts';
 import { type LeasePages, pagesOf } from '../lease-pages.ts';
@@ -24,6 +25,9 @@ interface ReadLeaseProps {
   children?: ReactNode;
 }
 
+const namesOfFiles = (files: File[]): string =>
+  files.length === 1 ? (files[0]?.name ?? '') : plural(files.length, 'file');
+
 const MADE_UP_LEASE = '/demo/old-lease.pdf';
 
 async function madeUpLease(): Promise<File> {
@@ -35,12 +39,16 @@ async function madeUpLease(): Promise<File> {
 export function ReadLease({ onRead, onBusy, children }: ReadLeaseProps) {
   const isDemo = useSite()?.isDemo === true;
   const { data } = useRead('get_receipt_reading');
+  /** Picked somewhere else, before anything said where they go. */
+  const [waiting, setWaiting] = useState<File[]>([]);
+  useCarried('lease', setWaiting);
   const reading = useAction(async (picked: File[] | null) => {
     onBusy(true);
     try {
       const files = picked ? inPageOrder(picked) : [await madeUpLease()];
       const { pages, leftOut } = await pagesOf(files);
       onRead({ read: await readLease(pages), pages, leftOut, files });
+      setWaiting([]);
     } finally {
       onBusy(false);
     }
@@ -73,15 +81,25 @@ export function ReadLease({ onRead, onBusy, children }: ReadLeaseProps) {
           {reading.isBusy ? t`Reading the lease…` : t`Read the made-up lease`}
         </button>
       )}
-      {!isDemo && !isUsedUp && (
+      {!isDemo && !isUsedUp && waiting.length > 0 && (
+        <button
+          type="button"
+          className="button"
+          disabled={reading.isBusy}
+          onClick={() => reading.run(waiting)}
+        >
+          {reading.isBusy ? t`Reading your lease… about 20 seconds` : t`Read ${namesOfFiles(waiting)}`}
+        </button>
+      )}
+      {!isDemo && !isUsedUp && !(waiting.length > 0 && reading.isBusy) && (
         <FilePicker
-          className={isDone ? 'text-button' : 'button quiet'}
+          className={isDone || waiting.length > 0 ? 'text-button' : 'button quiet'}
           isBusy={reading.isBusy}
           busyWords={t`Reading your lease… about 20 seconds`}
           isMultiple
           onPick={reading.run}
         >
-          {isDone ? t`Read another one` : t`Read my lease`}
+          {isDone || waiting.length > 0 ? t`Read another one` : t`Read my lease`}
         </FilePicker>
       )}
       {isUsedUp && !isDone && <p>{t`ypuf has read all it can for you this month. It goes on next month.`}</p>}

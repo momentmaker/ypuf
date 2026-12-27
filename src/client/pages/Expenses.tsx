@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { CATEGORY_IDS, DEDUCTIBLE } from '../../shared/categories.ts';
 import { listOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
@@ -88,6 +88,13 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   const [receipts, setReceipts] = useState<File[]>([]);
   const [typed, setTyped] = useState<{ draft: Draft; property: string } | null>(null);
   const [isReceiptLeft, setReceiptLeft] = useState(false);
+  const { state } = useLocation() as { state: { draft?: Draft } | null };
+  const started = state?.draft;
+  useEffect(() => {
+    if (!started) return;
+    setTyped({ draft: started, property: '' });
+    setTyping(true);
+  }, [started]);
   const latestReceipts = useRef(receipts);
   latestReceipts.current = receipts;
   const send = useAction((files: File[], expenseId: string) =>
@@ -246,7 +253,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
         <div className="elsewhere">
           {canWrite && (
             <AddReceipt
-              className="text-button for-computers"
+              className="text-button"
               canDrop
               instead={
                 belongsToTyped

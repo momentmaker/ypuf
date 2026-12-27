@@ -1,50 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
-import { dayName, listOf, localDate } from '../../shared/format.ts';
-import { dollars } from '../../shared/money.ts';
+import { useLocation, useNavigate } from 'react-router';
+import { listOf } from '../../shared/format.ts';
 import { FOUND_KINDS, type Found, type FoundKind } from '../../shared/search.ts';
-import { known, t } from '../../shared/translate.ts';
+import { t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
-import { expensesPath } from '../links.ts';
 import { tx } from '../rich.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { fileUrl } from '../ui/FileThumb.tsx';
+import { FoundRow, KINDS } from '../ui/FoundRow.tsx';
 import { Icon } from '../ui/Icon.tsx';
-import type { IconName } from '../ui/icon-paths.ts';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
-
-const KINDS: Record<FoundKind, { title: string; icon: IconName }> = {
-  property: { title: t`Rentals`, icon: 'properties' },
-  lease: { title: t`Tenants`, icon: 'rent' },
-  expense: { title: t`Expenses`, icon: 'expenses' },
-  bill: { title: t`Bills`, icon: 'bills' },
-  repair: { title: t`Repairs`, icon: 'repairs' },
-  equipment: { title: t`House book`, icon: 'properties' },
-  vendor: { title: t`People you call`, icon: 'repairs' },
-  listing: { title: t`For rent`, icon: 'listings' },
-  file: { title: t`Photos and papers`, icon: 'files' },
-};
-
-function pathTo({ kind, id, clusterId, propertyId, on }: Found): string {
-  if (kind === 'equipment') return `/properties/${propertyId}#book`;
-  if (kind === 'property') return `/properties/${id}`;
-  if (kind === 'lease') return `/leases/${id}`;
-  if (kind === 'expense') {
-    return expensesPath({ cluster: clusterId, year: Number(on?.slice(0, 4)), expense: id });
-  }
-  if (kind === 'bill') return `/bills?${new URLSearchParams({ cluster: clusterId })}`;
-  if (kind === 'repair') return `/repairs/${id}`;
-  if (kind === 'vendor') return `/repairs?${new URLSearchParams({ cluster: clusterId })}#people`;
-  if (kind === 'listing') return `/listings/${id}`;
-  return fileUrl(id);
-}
 
 const FEWEST_LETTERS = 2;
 const MS_BEFORE_LOOKING = 250;
 
 /** Kept with the page and not in its address, because addresses end up in logs and this can be a tenant's name. */
-interface Asked {
+export interface Asked {
   query: string;
 }
 
@@ -99,37 +70,14 @@ export function SearchPage() {
 }
 
 function OfOneKind({ kind, found }: { kind: FoundKind; found: Found[] }) {
-  const { title, icon } = KINDS[kind];
   if (found.length === 0) return null;
   return (
-    <Section title={title} className="found">
+    <Section title={KINDS[kind].title} className="found">
       <ul className="rows">
         {found.map((one) => (
-          <li key={one.id} className="row">
-            <Icon name={icon} />
-            <span className="grow">
-              {kind === 'file' ? (
-                <a href={pathTo(one)} className="name" target="_blank" rel="noreferrer">
-                  {one.title}
-                </a>
-              ) : (
-                <Link to={pathTo(one)} className="name">
-                  {known(one.title)}
-                </Link>
-              )}
-              <span className="soft">{aboutIt(one)}</span>
-            </span>
-            {one.amount !== null && <span className="number">{dollars(one.amount)}</span>}
-          </li>
+          <FoundRow key={one.id} one={one} />
         ))}
       </ul>
     </Section>
   );
-}
-
-function aboutIt({ kind, detail, place, on }: Found): string {
-  const today = localDate(new Date());
-  const day = on === null ? null : dayName(on, today);
-  const when = day && (kind === 'lease' ? t`since ${day}` : kind === 'bill' ? t`due ${day}` : day);
-  return [detail, place, when].filter(Boolean).join(t`, `);
 }

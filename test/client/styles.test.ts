@@ -5,7 +5,7 @@ const components = import.meta.glob<string>('../../src/client/**/*.tsx', {
   import: 'default',
   eager: true,
 });
-const stylesheets = import.meta.glob<string>('../../src/client/{pages,demo,ui}/*.css', {
+const stylesheets = import.meta.glob<string>('../../src/client/{pages,demo,ui,box}/*.css', {
   query: '?raw',
   import: 'default',
   eager: true,

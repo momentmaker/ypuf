@@ -52,7 +52,7 @@ export function MailboxPage() {
       <Problem error={error} />
       {clusters.length > 0 && (
         <div className="toolbar">
-          <AddReceipt className="button quiet for-computers" canDrop />
+          <AddReceipt className="button quiet" canDrop />
         </div>
       )}
       {isEmpty && <p className="nothing">{t`Empty. The cat checked.`}</p>}

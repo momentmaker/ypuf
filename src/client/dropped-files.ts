@@ -44,8 +44,16 @@ export async function filesIn(entries: readonly Entry[]): Promise<File[]> {
   return files;
 }
 
-/** ypuf keeps photos and PDFs. */
-export function sortOut(files: readonly File[]): { wanted: File[]; others: File[] } {
-  const isWanted = ({ type, name }: File) => TYPES.includes(type) || ENDINGS.test(name);
+/** What a bank lets people download. */
+export const isStatement = ({ type, name }: Pick<File, 'type' | 'name'>): boolean =>
+  type === 'text/csv' || /\.csv$/i.test(name);
+
+/** ypuf keeps photos and PDFs. A bank's file only gets read. */
+export function sortOut(
+  files: readonly File[],
+  { takesStatements = false } = {},
+): { wanted: File[]; others: File[] } {
+  const isWanted = (file: File) =>
+    TYPES.includes(file.type) || ENDINGS.test(file.name) || (takesStatements && isStatement(file));
   return { wanted: files.filter(isWanted), others: files.filter((file) => !isWanted(file)) };
 }

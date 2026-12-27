@@ -3,19 +3,20 @@ import { Link, useLocation } from 'react-router';
 import type { House } from '../../shared/house.ts';
 import { t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
+import { useOpenBox } from '../box/open-box.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { Sky, useSkyInk } from '../street/Sky.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
-import { AddReceipt } from './AddReceipt.tsx';
 import { Gliding } from './Gliding.tsx';
 import { Icon } from './Icon.tsx';
-import { JustDeletedNote } from './JustDeletedNote.tsx';
+import { JustDoneNote } from './JustDoneNote.tsx';
 import { backFrom, MENU, menuPlaceOf, type WayBack } from './places.ts';
 import { wayBackFrom } from './ways-back.ts';
 
 export function TopBar({ name }: { name: string }) {
   const here = menuPlaceOf(useLocation().pathname);
   const canWrite = useWritableClusters().length > 0;
+  const openBox = useOpenBox();
   return (
     <header className="top-bar on-sky">
       <Link to="/" className="name">
@@ -28,21 +29,18 @@ export function TopBar({ name }: { name: string }) {
           </Link>
         ))}
       </nav>
-      <Link to="/search" className="to-search" aria-label={t`Search`}>
-        <Icon name="search" />
-      </Link>
-      {canWrite && (
-        <>
-          <Link to="/expenses?add" className="button for-computers">{t`Add expense`}</Link>
-          <AddReceipt className="button for-phones" />
-        </>
-      )}
+      <button type="button" className="to-box" onClick={openBox}>
+        <Icon name={canWrite ? 'plus' : 'search'} size={18} />
+        {canWrite ? t`Add or find anything` : t`Find anything`}
+      </button>
     </header>
   );
 }
 
 export function Tabs() {
   const here = menuPlaceOf(useLocation().pathname);
+  const canWrite = useWritableClusters().length > 0;
+  const openBox = useOpenBox();
   return (
     <nav className="tabs" aria-label={t`Main`}>
       {MENU.map(({ to, label, icon }) => (
@@ -51,6 +49,10 @@ export function Tabs() {
           {label}
         </Link>
       ))}
+      <button type="button" onClick={openBox}>
+        <Icon name={canWrite ? 'plus' : 'search'} />
+        {canWrite ? t`Add or find` : t`Find`}
+      </button>
     </nav>
   );
 }
@@ -105,7 +107,7 @@ export function Page({ title, subtitle, back, house, homeId, isAwake = false, sc
         </div>
         <div className="work">{children}</div>
       </main>
-      <JustDeletedNote />
+      <JustDoneNote />
       <Tabs />
     </div>
   );

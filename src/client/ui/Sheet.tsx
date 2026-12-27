@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../../shared/translate.ts';
 import { Icon } from './Icon.tsx';
@@ -8,22 +8,28 @@ interface SheetProps {
   title: string;
   isOpen: boolean;
   onClose: () => void;
+  className?: string;
+  /** What to start with, instead of the button that closes it. */
+  startAt?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }
 
 /** Something to look at without leaving the page: over it on a computer, from the bottom on a phone. */
-export function Sheet({ title, isOpen, onClose, children }: SheetProps) {
+export function Sheet({ title, isOpen, onClose, className = '', startAt, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
-    if (isOpen && !dialog.current?.open) dialog.current?.showModal();
+    if (isOpen && !dialog.current?.open) {
+      dialog.current?.showModal();
+      startAt?.current?.focus();
+    }
     if (!isOpen) dialog.current?.close();
-  }, [isOpen]);
+  }, [isOpen, startAt]);
   return createPortal(
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a dialog by itself.
     <dialog
       ref={dialog}
-      className="sheet-over"
+      className={`sheet-over ${className}`}
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(event) => event.target === dialog.current && onClose()}

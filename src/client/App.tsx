@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'rea
 import { plural, t } from '../shared/translate.ts';
 import { AccountProvider, useAccount } from './account.tsx';
 import { type ApiError, op } from './api.ts';
+import { BoxProvider } from './box/BoxProvider.tsx';
 import { useRead } from './data.ts';
 import { DemoAi } from './demo/DemoAi.tsx';
 import { followAccount } from './language.ts';
@@ -200,7 +201,9 @@ function SignedIn() {
         {site?.isDemo === false && <OnThisDevice />}
         <SendWaitingReceipts />
         <WeatherWatch />
-        <Outlet />
+        <BoxProvider>
+          <Outlet />
+        </BoxProvider>
         {site?.isDemo && <DemoAi />}
       </AccountProvider>
     );

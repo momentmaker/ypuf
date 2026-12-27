@@ -49,7 +49,7 @@ export function Fold({ title, answer, isOpenAtFirst = false, takesFiles = false,
   useEffect(() => {
     if (!takesFiles) return;
     const open = (event: DragEvent) => {
-      if (bringsFiles(event)) setOpen(true);
+      if (bringsFiles(event, details.current)) setOpen(true);
     };
     window.addEventListener('dragenter', open);
     return () => window.removeEventListener('dragenter', open);

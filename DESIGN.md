@@ -205,7 +205,15 @@ Houses are SVG in `street/buildings.tsx`, `nature.tsx`, and `shapes.tsx`: flat s
 Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for errors. The owner's own word for a cost comes first, and its tax line sits under it in small `--soft` type (`.on-line`), changeable but never in the way. Focus is a 3px `--link` ring. On the sky the ring takes `--sky-ink`, like the words. On the street's ground it is gold.
 
 ### Navigation
-Three places and "More", in `ui/places.ts`: Home, Rentals, Money. A new page goes under one of them (`leadsTo`), which gives it a way back and keeps its place lit in the menu. It doesn't get a place of its own. A page goes back to where it belongs, unless the link to it says otherwise (`backTo` in `client/links.ts`). That lasts through a look at the pages under it. Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons. The bar's one gold action is "Add expense" on computers and "Add receipt" on phones.
+Three places, in `ui/places.ts`: Home, Rentals, Money. Then one white pill that opens the box, never gold, because nothing in it waits for the owner. What belongs to no place, such as the settings, stands in the empty box and goes back to Home. A new page goes under one of them (`leadsTo`), which gives it a way back and keeps its place lit in the menu. It doesn't get a place of its own. A page goes back to where it belongs, unless the link to it says otherwise (`backTo` in `client/links.ts`). That lasts through a look at the pages under it. Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons.
+
+### The box
+"Add or find anything" (`client/box/`) opens over any page on a computer, and fills the screen from the top on a phone, so that the keyboard never covers what it says. Empty, it shows what to type with the owner's own tenants and rentals in it, the three things that come as a file, and the pages that belong nowhere else. With words in it, it shows only what they mean.
+
+- What ypuf understood is a headline, what follows from it is one line ("$745.00 stays open."), and one gold button writes it down. Enter only goes to the button. Afterwards a note says so, with Undo.
+- It asks only for what the words left out. A second meaning is a row below, never a question first.
+- Words it can't write down are a search. It never guesses a meaning for money that nobody spent, such as a deposit, a late fee, or a refund.
+- Rules, no AI (`understand.ts`, with a sentence for each rule in its tests). A new rule comes with the sentence somebody would type, in English and in Chinese.
 
 ### Tables and lists
 `.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner. Use `.steps` for numbered instructions, inside `<details className="more">` when there is more than one way to do it.
@@ -242,7 +250,7 @@ When ypuf reads a lease or a receipt, the form looks the same, and every answer 
 ### Photos
 `FileShelf` shows a home's photos as a wall of 4:3 pictures with their names, and its papers as rows below. A photo opens in `PhotoViewer`: a dark room by day and by night, so that the photo is the brightest thing in it. Swipe, use the arrow keys, or tap one in the strip. Rename, Delete, and Open the original sit below the photo, never on top of it. Pages show the small version of a photo; the viewer and anything somebody reads, such as a receipt, show the original.
 
-Deleting a file asks nothing, because it can come back: a note says what is deleted, with Undo, for a few seconds (`JustDeletedNote`), and Files has it under Deleted for 30 days. Only "Delete for good" asks first. "Pick several" turns every photo and row into something to tick, and what can be done with all of them stays at the bottom of the screen (`PickedFiles`). What isn't picked is darker. Files that are dragged over a page darken it, and it says where they would go (`DropFiles`).
+Deleting a file asks nothing, because it can come back: a note says what is deleted, with Undo, for a few seconds (`JustDoneNote`, the same one that the box uses), and Files has it under Deleted for 30 days. Only "Delete for good" asks first. "Pick several" turns every photo and row into something to tick, and what can be done with all of them stays at the bottom of the screen (`PickedFiles`). What isn't picked is darker. Files that are dragged over a page darken it, and it says where they would go (`DropFiles`).
 
 ### Dialog
 `DialogButton` is a small action whose form opens over the page: splitting a payment, or asking whether a cost is a repair. It gives the focus back when it closes. Offer it beside the work, and never make anyone go through it.

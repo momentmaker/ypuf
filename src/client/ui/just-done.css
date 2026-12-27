@@ -1,4 +1,4 @@
-.just-deleted {
+.just-done {
   position: fixed;
   inset: auto 16px max(24px, env(safe-area-inset-bottom));
   z-index: 7;
@@ -7,7 +7,7 @@
   pointer-events: none;
 }
 
-.just-deleted-note {
+.just-done-note {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -21,20 +21,20 @@
     0 0 0 1.5px rgb(255 255 255 / 0.22),
     0 12px 32px rgb(4 10 30 / 0.4);
   pointer-events: auto;
-  animation: just-deleted-in 0.3s var(--ease-out);
+  animation: just-done-in 0.3s var(--ease-out);
 }
 
-.just-deleted-note p {
+.just-done-note p {
   min-width: 0;
   max-width: 46ch;
   overflow-wrap: anywhere;
 }
 
-.just-deleted-note .text-button {
+.just-done-note .text-button {
   color: var(--gold);
 }
 
-.just-deleted-close {
+.just-done-close {
   display: grid;
   place-items: center;
   width: 44px;
@@ -43,11 +43,11 @@
 }
 
 /* Between the count and the way out, where it covers neither the photo nor what is below it. */
-.viewer .just-deleted {
+.viewer .just-done {
   inset: max(8px, env(safe-area-inset-top)) 76px auto;
 }
 
-@keyframes just-deleted-in {
+@keyframes just-done-in {
   from {
     transform: translateY(14px);
     opacity: 0;
@@ -56,23 +56,23 @@
 
 @media (max-width: 760px) {
   /* Above the tabs. */
-  .just-deleted {
+  .just-done {
     bottom: calc(76px + env(safe-area-inset-bottom));
   }
 
-  .viewer .just-deleted {
+  .viewer .just-done {
     inset: calc(66px + env(safe-area-inset-top)) 16px auto;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .just-deleted-note {
+  .just-done-note {
     animation: none;
   }
 }
 
 @media print {
-  .just-deleted {
+  .just-done {
     display: none;
   }
 }

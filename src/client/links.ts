@@ -38,6 +38,9 @@ export const backTo = (to: string, label: string, state?: object): { back: WayBa
 export const backToRent = (clusterId: string): { back: WayBack } =>
   backTo(`/rent?${new URLSearchParams({ cluster: clusterId })}`, t`Rent`);
 
+export const bankPath = (clusterId: string): string =>
+  `/rent/bank?${new URLSearchParams({ cluster: clusterId })}`;
+
 /** Starts a lease for a rental, or for one of its units. */
 export const newLeasePath = (propertyId: string, unitId: string | null): string =>
   `/leases/new?${new URLSearchParams({ property: propertyId, ...(unitId ? { unit: unitId } : {}) })}`;

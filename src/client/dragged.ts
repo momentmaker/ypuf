@@ -15,8 +15,8 @@ export function noticeDrags(): void {
   window.addEventListener('pointermove', land);
 }
 
-/** Whether somebody drags files from their computer over the page, with nothing else open on top of it. */
-export const bringsFiles = ({ dataTransfer }: DragEvent): boolean =>
+/** Whether somebody drags files from their computer over `place`, with nothing else open on top of it. */
+export const bringsFiles = ({ dataTransfer }: DragEvent, place: Element | null): boolean =>
   !isFromHere &&
   dataTransfer?.types.includes('Files') === true &&
-  document.querySelector('dialog[open]') === null;
+  ([...document.querySelectorAll('dialog[open]')].at(-1) ?? null) === (place?.closest('dialog') ?? null);

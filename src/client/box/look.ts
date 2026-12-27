@@ -110,7 +110,7 @@ const PAGES: PageToOpen[] = [
     icon: 'settings',
     words: 'language people invite share export account sign out ai connect claude chatgpt 设置 语言 导出',
   },
-  { to: '/backup', label: t`Backup`, icon: 'settings', words: 'backups restore bucket 备份' },
+  { to: '/backup', label: t`Weekly backup`, icon: 'settings', words: 'backups restore bucket 备份' },
 ];
 
 const wordsIn = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];

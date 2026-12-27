@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { Books, Picked } from '../../../src/client/box/heard.ts';
 import type { Place } from '../../../src/client/box/said.ts';
-import { type Books, type Picked, type Reading, understand } from '../../../src/client/box/understand.ts';
+import { type Reading, understand } from '../../../src/client/box/understand.ts';
 import type { Bill, Expense, ExpenseName, Lease } from '../../../src/shared/records.ts';
+import { speak } from '../../../src/shared/translate.ts';
+import { zh } from '../../../src/shared/zh.ts';
 
 const TODAY = '2026-12-26';
 
@@ -26,6 +29,7 @@ const lease = (id: string, names: string[], { place: at = '', ...more }: Partial
     place: at,
     startsOn: '2026-01-01',
     leftOn: null,
+    movedOutOn: null,
     renewedOn: null,
     renewedById: null,
     rent: '1450',
@@ -167,12 +171,30 @@ describe('somebody who moves', () => {
     ['Elena 昨天搬走了', '2026-12-25'],
     ['Elena 1月15日搬走', '2027-01-15'],
   ])('understands %s', (words, movedOutOn) => {
-    expect(first(words).change).toEqual({ as: 'moved out', leaseId: 'elena', movedOutOn });
+    expect(first(words).change).toEqual({
+      as: 'moved out',
+      leaseId: 'elena',
+      movedOutOn,
+      before: null,
+    });
   });
 
   it('asks for the day when it is still to come', () => {
     const { asks, change } = first('Elena is moving out');
     expect([asks, change]).toEqual([['day'], null]);
+  });
+
+  it('is sooner than planned', () => {
+    const planned = { ...ELENA, leftOn: '2027-01-15', movedOutOn: '2027-01-15' };
+    expect(first('Elena moved out', {}, { leases: [planned] }).change).toMatchObject({
+      movedOutOn: TODAY,
+      before: '2027-01-15',
+    });
+  });
+
+  it('is not somebody who left already', () => {
+    const left = { ...ELENA, leftOn: '2026-12-01', movedOutOn: '2026-12-01' };
+    expect(read('Elena moved out', {}, { leases: [left] })).toEqual([]);
   });
 
   it('takes the day that the owner picks', () => {
@@ -320,7 +342,7 @@ describe('a bill in the box', () => {
     ['paid 330 for HOA', { billId: 'hoa', amount: '330' }],
     ['water bill paid 84.20', { billId: 'water', amount: '84.20' }],
   ])('understands %s', (words, change) => {
-    expect(first(words).change).toEqual({ as: 'paid bill', ...{ paidOn: TODAY }, ...change });
+    expect(first(words).change).toEqual({ as: 'paid bill', clusterId: 'c', paidOn: TODAY, ...change });
   });
 
   it('says which one, for which rental', () => {
@@ -363,6 +385,23 @@ describe('a bill in the box', () => {
     ],
   ])('writes down one that is still to pay: %s', (words, change) => {
     expect(first(words).change).toMatchObject({ as: 'bill', where: IN_CEDAR, ...change });
+  });
+});
+
+describe('the box in Chinese', () => {
+  afterEach(() => speak(null));
+
+  it.each([
+    [
+      '昨天 Marcus 付了 300',
+      ['Marcus Bell 的房租，$300.00', 'Fourth Street A 单元，昨天。 还欠 $1,150.00。'],
+    ],
+    ['Home Depot 23.5 Cedar', ['Home Depot，$23.50', 'Hardware，Cedar townhouse，今天。']],
+    ['Cedar 水槽漏水', ['水槽漏水', 'Cedar townhouse 的维修。']],
+  ])('says %s in Chinese', (words, says) => {
+    speak(zh);
+    const { title, about } = first(words);
+    expect([title, about]).toEqual(says);
   });
 });
 

@@ -29,7 +29,6 @@ export const MENU: MenuPlace[] = [
     icon: 'expenses',
     leadsTo: ['/rent', '/rent/bank', '/bills', '/expenses', '/earnings', '/spending', '/taxes', '/tax-time'],
   },
-  { to: '/more', label: t`More`, icon: 'more', leadsTo: [] },
 ];
 
 interface OtherPlace {
@@ -39,7 +38,7 @@ interface OtherPlace {
   about: string;
 }
 
-/** What belongs to no place in the menu. */
+/** What belongs to no place in the menu. The box leads there. */
 export const OTHER_PLACES: OtherPlace[] = [
   {
     to: '/report',
@@ -77,16 +76,18 @@ const isAt = (to: string, pathname: string): boolean => pathname === to || pathn
 
 /** Which place in the menu somebody is in, such as Money on the page of bills. Null when it's none of them. */
 export function menuPlaceOf(pathname: string): string | null {
-  if (OTHER_PLACES.some(({ to }) => isAt(to, pathname))) return '/more';
   const place = MENU.find(({ to, leadsTo }) =>
     to === '/' ? pathname === to : [to, ...leadsTo].some((one) => isAt(one, pathname)),
   );
   return place?.to ?? null;
 }
 
-/** The way back from a page that one in the menu leads to. Null on that page's own subpages, which know theirs. */
+const HOME: WayBack = { to: '/', label: t`Home` };
+
+/** The way back from a page that one in the menu leads to, or that belongs to none of them. Null on that page's own subpages, which know theirs. */
 export function backFrom(pathname: string, clusterId: string | null): WayBack | null {
   const page = pathname.replace(/\/\d{4}$/, '');
+  if (page === '/more' || OTHER_PLACES.some(({ to }) => to === page)) return HOME;
   const parent = MENU.find(({ leadsTo }) => leadsTo.includes(page));
   if (!parent) return null;
   const inCluster = clusterId ? `?${new URLSearchParams({ cluster: clusterId })}` : '';

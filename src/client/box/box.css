@@ -1,0 +1,148 @@
+.box-type {
+  min-height: 60px;
+  margin-top: 12px;
+  padding: 0 18px;
+  font-size: 1.25rem;
+}
+
+.box-examples {
+  padding-top: 20px;
+}
+
+.box-examples h3,
+.box-more h3 {
+  color: var(--soft);
+  font: 400 1rem / 1.4 var(--body);
+}
+
+.box-examples .text-button {
+  text-decoration-color: var(--border);
+}
+
+/* Three things to do, side by side, in the order they come up most. */
+
+.box-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.box-tile {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 96px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.box-tile:hover {
+  background: var(--line);
+}
+
+.box-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-top: 18px;
+}
+
+.box-places .text-button {
+  color: var(--soft);
+  font-weight: 400;
+  text-decoration-color: var(--line);
+}
+
+.box-places .text-button:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.box-answer,
+.box-files {
+  padding-top: 22px;
+}
+
+.box-title {
+  font: 400 1.5rem / 1.25 var(--display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.box-title + .soft {
+  margin-top: 6px;
+}
+
+.box-asks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px 18px;
+  margin-top: 18px;
+}
+
+.box-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin-top: 20px;
+}
+
+.box-more {
+  margin-top: 30px;
+}
+
+.box-more h3 {
+  margin-bottom: 8px;
+}
+
+.box-found .text-button,
+.box-more .text-button {
+  margin-top: 8px;
+}
+
+.box-other {
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 4px;
+}
+
+.box-keep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  margin: 26px 0 10px;
+}
+
+.box-keep label {
+  grid-column: 1 / -1;
+  color: var(--soft);
+}
+
+@media (max-width: 760px) {
+  /* The whole screen, from the top, so that the keyboard doesn't cover what it says. */
+  .box-sheet {
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .box-type {
+    font-size: 1.125rem;
+  }
+
+  .box-tile {
+    font-size: 1rem;
+  }
+}

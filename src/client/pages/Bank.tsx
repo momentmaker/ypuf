@@ -8,12 +8,13 @@ import { plural, t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer } from '../bank.ts';
+import { useCarried } from '../carried.ts';
 import { useAction, useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
 import { usePropertyNames } from '../properties.ts';
 import { leaseLabel, namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
-import { readStatement } from '../statement.ts';
+import { type Imported, importedWords, readStatement } from '../statement.ts';
 import { SayToAi } from '../ui/CopyText.tsx';
 import { CategorySelect, NameInput } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -42,12 +43,6 @@ export function BankPage() {
   return <Bank key={cluster.id} cluster={cluster} />;
 }
 
-interface Imported {
-  added: number;
-  alreadyHere: number;
-  skipped: number;
-}
-
 async function importStatements(clusterId: string, files: File[]): Promise<Imported> {
   const total: Imported = { added: 0, alreadyHere: 0, skipped: 0 };
   for (const file of files) {
@@ -72,16 +67,6 @@ async function importStatements(clusterId: string, files: File[]): Promise<Impor
   return total;
 }
 
-function importedWords({ added, alreadyHere, skipped }: Imported): string {
-  return [
-    t`Added ${plural(added, 'line')}.`,
-    alreadyHere > 0 && alreadyHere === 1 ? t`1 was already here.` : t`${alreadyHere} were already here.`,
-    skipped > 0 && t`Couldn’t read ${plural(skipped, 'row')}.`,
-  ]
-    .filter(Boolean)
-    .join(' ');
-}
-
 function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const today = localDate(new Date());
   const { data, error } = useRead('list_bank_lines', { clusterId, today });
@@ -90,6 +75,7 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const bring = useAction(async (files: File[]) =>
     setWords(importedWords(await importStatements(clusterId, files))),
   );
+  useCarried('statement', (files) => void bring.run(files));
   const answerTo = (line: BankLineRecord): Answer =>
     answers[line.id] ?? (line.suggestion?.isSure ? suggestedAnswer(line) : null) ?? NO_ANSWER;
   const decisions = (data?.lines ?? []).flatMap((line) => decisionFor(line.id, answerTo(line)) ?? []);

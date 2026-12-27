@@ -1,4 +1,5 @@
 import { readAmount } from '../shared/format.ts';
+import { plural, t } from '../shared/translate.ts';
 
 export interface StatementLine {
   postedOn: string;
@@ -97,4 +98,20 @@ export function readStatement(text: string): Statement | null {
   });
   const lines = read.filter((line) => line !== null);
   return { lines, skipped: read.length - lines.length };
+}
+
+export interface Imported {
+  added: number;
+  alreadyHere: number;
+  skipped: number;
+}
+
+export function importedWords({ added, alreadyHere, skipped }: Imported): string {
+  return [
+    t`Added ${plural(added, 'line')}.`,
+    alreadyHere > 0 && (alreadyHere === 1 ? t`1 was already here.` : t`${alreadyHere} were already here.`),
+    skipped > 0 && t`Couldn’t read ${plural(skipped, 'row')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
