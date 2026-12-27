@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { examplesFor } from '../../../src/client/box/examples.ts';
 import type { Books } from '../../../src/client/box/heard.ts';
-import type { Place } from '../../../src/client/box/said.ts';
+import type { Place } from '../../../src/client/box/named.ts';
 import { understand } from '../../../src/client/box/understand.ts';
 import type { Lease } from '../../../src/shared/records.ts';
 import { speak } from '../../../src/shared/translate.ts';

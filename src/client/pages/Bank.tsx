@@ -75,7 +75,7 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const bring = useAction(async (files: File[]) =>
     setWords(importedWords(await importStatements(clusterId, files))),
   );
-  useCarried('statement', (files) => void bring.run(files));
+  useCarried('statement', (files) => void bring.run(files), clusterId);
   const answerTo = (line: BankLineRecord): Answer =>
     answers[line.id] ?? (line.suggestion?.isSure ? suggestedAnswer(line) : null) ?? NO_ANSWER;
   const decisions = (data?.lines ?? []).flatMap((line) => decisionFor(line.id, answerTo(line)) ?? []);

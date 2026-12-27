@@ -3,7 +3,7 @@ import { t } from '../../shared/translate.ts';
 import { newLeasePath } from '../links.ts';
 import { isRunning } from '../rent.ts';
 import type { IconName } from '../ui/icon-paths.ts';
-import { type Place, placesIn, tenantsIn } from './said.ts';
+import { type Place, placesIn, tenantsIn } from './named.ts';
 
 interface Known {
   today: string;

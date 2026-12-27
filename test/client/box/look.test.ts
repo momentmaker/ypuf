@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { knownIn, pagesFor, searchWords } from '../../../src/client/box/look.ts';
-import type { Place } from '../../../src/client/box/said.ts';
+import type { Place } from '../../../src/client/box/named.ts';
 import type { Lease } from '../../../src/shared/records.ts';
 
 const FOURTH: Place = {

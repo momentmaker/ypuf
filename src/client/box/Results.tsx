@@ -4,7 +4,7 @@ import { placeWords } from '../../shared/buildings.ts';
 import { t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import type { Asked } from '../pages/Search.tsx';
-import { namesOf, standingWords } from '../rent.ts';
+import { leavingWords, namesOf, standingWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { FoundRow } from '../ui/FoundRow.tsx';
 import { Icon, LitWindow } from '../ui/Icon.tsx';
@@ -52,7 +52,7 @@ export function Results({ typed, books, canWrite, isBelow, onOpen }: ResultsProp
   const isEmpty = pages.length + shown.size + found.length === 0;
   if (isEmpty) {
     if (search.error) return <NotLoaded reads={[search]} />;
-    if (isBelow || !isCurrent || now === '') return null;
+    if (books === null || isBelow || !isCurrent || now === '') return null;
     return <p className="nothing" role="status">{tx`Nothing with “${now}” in it.`}</p>;
   }
   return (
@@ -72,20 +72,6 @@ export function Results({ typed, books, canWrite, isBelow, onOpen }: ResultsProp
             </span>
           </li>
         ))}
-        {books &&
-          known.leases.map((lease) => (
-            <li key={lease.id} className="row">
-              {lease.isLate ? <LitWindow /> : <Icon name="rent" />}
-              <span className="grow">
-                <Link to={`/leases/${lease.id}`} className="name" onClick={onOpen}>
-                  {namesOf(lease.tenants)}
-                </Link>
-                <span className="soft">
-                  {[placeWords(lease.place), standingWords(lease, books.today)].join(t`. `)}
-                </span>
-              </span>
-            </li>
-          ))}
         {known.places.map(({ propertyId, name, street }) => (
           <li key={propertyId} className="row">
             <Icon name="properties" />
@@ -97,6 +83,22 @@ export function Results({ typed, books, canWrite, isBelow, onOpen }: ResultsProp
             </span>
           </li>
         ))}
+        {books &&
+          known.leases.map((lease) => (
+            <li key={lease.id} className="row">
+              {lease.isLate ? <LitWindow /> : <Icon name="rent" />}
+              <span className="grow">
+                <Link to={`/leases/${lease.id}`} className="name" onClick={onOpen}>
+                  {namesOf(lease.tenants)}
+                </Link>
+                <span className="soft">
+                  {`${placeWords(lease.place)}${leavingWords(lease, books.today)}`}
+                  {t`. `}
+                  {standingWords(lease, books.today)}
+                </span>
+              </span>
+            </li>
+          ))}
         {found.map((one) => (
           <FoundRow key={one.id} one={one} onOpen={onOpen} />
         ))}

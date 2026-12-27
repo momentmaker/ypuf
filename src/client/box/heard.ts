@@ -1,8 +1,9 @@
 import type { CategoryId } from '../../shared/categories.ts';
 import type { Bill, Expense, ExpenseName, Lease } from '../../shared/records.ts';
 import { isRunning, namesOf } from '../rent.ts';
-import { amountIn, dayIn, type Lean, type Place, paidWithIn, placesIn, tenantsIn } from './said.ts';
-import { DUE, MOVES, WILL_MOVE } from './vocabulary.ts';
+import { type Place, placesIn, tenantsIn } from './named.ts';
+import { amountIn, dayIn, type Lean, paidWithIn } from './said.ts';
+import { DONE, DUE, WILL_MOVE } from './vocabulary.ts';
 
 /** What ypuf knows already, from every group of rentals that the person can add to. */
 export interface Books {
@@ -41,6 +42,8 @@ export interface Heard {
   books: Books;
   picked: Picked;
   day: string | null;
+  /** Something to pay, and not something that's paid. */
+  isDue: boolean;
   amount: string | null;
   paidWith: string | null;
   spots: Where[];
@@ -51,12 +54,23 @@ export interface Heard {
   sides: [string, string];
 }
 
+/** "Paid HOA, due 1/3" is about a bill that's paid, so its day says nothing about when. */
+function withoutDue(words: string, today: string): string {
+  const [before = '', ...after] = words.split(DUE);
+  return `${before} ${dayIn(after.join(' '), today, 'next').rest}`.trim();
+}
+
 export function hear(typed: string, books: Books, picked: Picked): Heard {
-  const lean: Lean = DUE.test(typed) || (MOVES.test(typed) && WILL_MOVE.test(typed)) ? 'next' : 'past';
-  const paidWith = paidWithIn(typed.trim());
-  const places = placesIn(paidWith.rest, books.places);
-  const tenants = tenantsIn(places.rest, books.leases);
-  const day = dayIn(tenants.rest, books.today, lean);
+  const { today } = books;
+  const stores = books.past.flatMap(({ vendor }) => vendor ?? []);
+  const isDue = DUE.test(typed) && !DONE.test(typed);
+  const words = DUE.test(typed) && !isDue ? withoutDue(typed, today) : typed.trim();
+  const paidWith = paidWithIn(words);
+  const places = placesIn(paidWith.rest, books.places, stores);
+  const tenants = tenantsIn(places.rest, books.leases, stores);
+  const isAboutHome = tenants.value.length > 0 || places.value.length > 0;
+  const lean: Lean = isDue || (isAboutHome && WILL_MOVE.test(typed)) ? 'next' : 'past';
+  const day = dayIn(tenants.rest, today, lean);
   const amount = amountIn(day.rest);
   const spots = places.value.map(
     ({ place, unitId }): Where => ({ clusterId: place.clusterId, propertyId: place.propertyId, unitId }),
@@ -66,10 +80,11 @@ export function hear(typed: string, books: Books, picked: Picked): Heard {
     books,
     picked,
     day: day.value,
+    isDue,
     amount: amount.value,
     paidWith: paidWith.value,
     spots,
-    tenants: currentOf(tenants.value, spots, books.today),
+    tenants: currentOf(tenants.value, spots, today),
     rest: amount.rest,
     sides: [amount.before, amount.after],
   };
@@ -95,7 +110,10 @@ export const livingAt = ({ books, spots }: Heard): Lease[] =>
   );
 
 /** The one that the words name, the one that the person chose, or the only one there is. */
-export function whereOf({ picked, spots, tenants, books }: Heard, isWithUnits: boolean) {
+export function whereOf(
+  { picked, spots, tenants, books }: Heard,
+  isWithUnits: boolean,
+): { where: Where | null; isSure: boolean; spots: Where[] } {
   const lived = tenants
     .slice(0, 1)
     .map(({ clusterId, propertyId, unitId }) => ({ clusterId, propertyId, unitId }));
@@ -105,10 +123,20 @@ export function whereOf({ picked, spots, tenants, books }: Heard, isWithUnits: b
     lived,
     only.map(({ clusterId, propertyId }): Where => ({ clusterId, propertyId, unitId: null })),
   ].find((some) => some.length > 0);
-  const fitting = (all ?? []).filter(
-    (one, i, some) => isWithUnits || some.findIndex(({ propertyId }) => propertyId === one.propertyId) === i,
-  );
+  // Money is for the whole place, whichever unit it was about.
+  const asked = (where: Where): Where => (isWithUnits ? where : { ...where, unitId: null });
+  const isSame = (one: Where, other: Where) =>
+    one.clusterId === other.clusterId && one.propertyId === other.propertyId && one.unitId === other.unitId;
+  const fitting = (all ?? [])
+    .map(asked)
+    .filter((one, i, some) => some.findIndex((other) => isSame(one, other)) === i);
   const [first] = fitting;
-  const isSure = first !== undefined && fitting.length === 1;
-  return { where: isSure ? first : (picked.where ?? null), isSure, spots: isSure ? [] : fitting };
+  if (first && fitting.length === 1) return { where: first, isSure: true, spots: [] };
+  const chosen = picked.where && asked(picked.where);
+  const isOffered =
+    chosen &&
+    (fitting.length === 0
+      ? chosen.propertyId !== null || !isWithUnits
+      : fitting.some((one) => isSame(one, chosen)));
+  return { where: isOffered ? chosen : null, isSure: false, spots: fitting };
 }

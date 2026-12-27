@@ -19,7 +19,7 @@ interface Told {
 }
 
 const OWNER_DID =
-  /^(?:(?:i|we|just)\s+)*(?:paid|pay|spent|bought|got|ordered|purchased|picked up)\b\s*|^(?:买|花|付|支付)了?\s*/i;
+  /^(?:(?:i|we|just)\s+)*(?:wrote (?:a )?check|paid|pay|spent|bought|got|ordered|purchased|picked up)\b\s*|^(?:买|花|付|支付)了?\s*/i;
 const AT_THE_START = /^(?:\s*(?:\b(?:on|for|at|to|from|and)\b|在|[买花付]了?))+\s*/i;
 const AT_THE_END = /(?:\s*(?:\b(?:on|for|at|to|from|and|paid)|[买花付]了?|在)\s*)+$/i;
 
@@ -84,7 +84,10 @@ export function dealIn({ rest, sides }: Told, past: Expense[], names: ExpenseNam
   );
   if (own) {
     const usual = past.find(({ name, vendor }) => name === own.one && vendor !== null);
-    return { vendor: usual?.vendor ?? '', name: own.one, what: own.rest };
+    // Another name next to it is who got the money this time.
+    return own.rest === '' || isWhat(own.rest)
+      ? { vendor: usual?.vendor ?? '', name: own.one, what: own.rest }
+      : { vendor: capitalize(own.rest), name: own.one, what: '' };
   }
   const said = rest.replace(OWNER_DID, '');
   const [, before = '', vendor, after = ''] =

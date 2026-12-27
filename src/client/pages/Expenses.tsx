@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { CATEGORY_IDS, DEDUCTIBLE } from '../../shared/categories.ts';
 import { listOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
@@ -88,15 +88,26 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   const [receipts, setReceipts] = useState<File[]>([]);
   const [typed, setTyped] = useState<{ draft: Draft; property: string } | null>(null);
   const [isReceiptLeft, setReceiptLeft] = useState(false);
-  const { state } = useLocation() as { state: { draft?: Draft } | null };
-  const started = state?.draft;
-  useEffect(() => {
-    if (!started) return;
-    setTyped({ draft: started, property: '' });
-    setTyping(true);
-  }, [started]);
   const latestReceipts = useRef(receipts);
   latestReceipts.current = receipts;
+  const { state, search } = useLocation() as { state: { draft?: Draft } | null; search: string };
+  const navigate = useNavigate();
+  /** Came from the box while another one was half typed. It gets its turn after that one. */
+  const [upNext, setUpNext] = useState<Draft | null>(null);
+  const brought = state?.draft;
+  const latestTyped = useRef(typed);
+  latestTyped.current = typed;
+  useEffect(() => {
+    if (!brought) return;
+    const isInTheMiddle =
+      latestReceipts.current.length > 0 ||
+      (latestTyped.current !== null && isStarted(latestTyped.current.draft));
+    if (isInTheMiddle) setUpNext(brought);
+    else setTyped({ draft: brought, property: '' });
+    setTyping(true);
+    // Otherwise it would be there again after somebody added it and came back.
+    navigate({ search }, { replace: true, state: null });
+  }, [brought, navigate, search]);
   const send = useAction((files: File[], expenseId: string) =>
     keepAndSend({ userId, clusterId: cluster.id }, files, expenseId),
   );
@@ -108,6 +119,8 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     setReceipts([]);
     setReceiptLeft(false);
     setLastAdded(added);
+    if (upNext) setTyped({ draft: upNext, property: '' });
+    setUpNext(null);
   };
   const undo = useAction(async ({ id: expenseId }: Added) => {
     const { receiptsKept } = await op<{ receiptsKept: number }>('delete_expense', {
@@ -233,6 +246,9 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
         )}
       </div>
       <div className="status" role="status">
+        {upNext && (
+          <span>{tx`${upNext.vendor || upNext.name || upNext.description || t`The new one`} is next. Add this one first.`}</span>
+        )}
         {!lastAdded && isReceiptLeft && (
           <span>{tx`Taken out. Its receipt is in ${<Link to="/mailbox">{t`your mailbox`}</Link>}.`}</span>
         )}

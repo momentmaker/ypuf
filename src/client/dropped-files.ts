@@ -48,12 +48,13 @@ export async function filesIn(entries: readonly Entry[]): Promise<File[]> {
 export const isStatement = ({ type, name }: Pick<File, 'type' | 'name'>): boolean =>
   type === 'text/csv' || /\.csv$/i.test(name);
 
-/** ypuf keeps photos and PDFs. A bank's file only gets read. */
+/** ypuf keeps photos and PDFs. A bank's file only gets read, and only when it comes alone. */
 export function sortOut(
   files: readonly File[],
   { takesStatements = false } = {},
 ): { wanted: File[]; others: File[] } {
-  const isWanted = (file: File) =>
-    TYPES.includes(file.type) || ENDINGS.test(file.name) || (takesStatements && isStatement(file));
+  const isKept = ({ type, name }: File) => TYPES.includes(type) || ENDINGS.test(name);
+  // Each kind goes to a page of its own, so a mix would need two.
+  const isWanted = takesStatements && !files.some(isKept) ? isStatement : isKept;
   return { wanted: files.filter(isWanted), others: files.filter((file) => !isWanted(file)) };
 }

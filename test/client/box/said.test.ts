@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { amountIn, dayIn, paidWithIn, placesIn, tenantsIn } from '../../../src/client/box/said.ts';
+import { placesIn, tenantsIn } from '../../../src/client/box/named.ts';
+import { amountIn, dayIn, paidWithIn } from '../../../src/client/box/said.ts';
 
 /** A Saturday. */
 const TODAY = '2026-12-26';
@@ -18,6 +19,10 @@ describe('a day in a few words', () => {
     ['paid on the 28th', '2026-11-28', 'paid'],
     ['paid Monday', '2026-12-21', 'paid'],
     ['paid last Saturday', '2026-12-19', 'paid'],
+    ['paid Saturday', '2026-12-26', 'paid'],
+    ['comes next Friday', '2027-01-01', 'comes'],
+    ['下周五来', '2027-01-01', '来'],
+    ['周六付了', '2026-12-26', '付了'],
     ['Marcus 昨天付了', '2026-12-25', 'Marcus 付了'],
     ['12月3日付了', '2026-12-03', '付了'],
     ['周一付了', '2026-12-21', '付了'],
@@ -60,6 +65,12 @@ describe('an amount in a few words', () => {
     ['Marcus 付了 1450 元', '1450', 'Marcus 付了'],
     ['It was 84.12.', '84.12', 'It was'],
     ['灯泡 23.5', '23.50', '灯泡'],
+    ['3 keys 12', '12', '3 keys'],
+    ['2 filters 30 Lowe’s', '30', '2 filters Lowe’s'],
+    ['45 for 2 keys', '45', 'for 2 keys'],
+    ['4 smoke alarms 60', '60', '4 smoke alarms'],
+    ['45 keys', '45', 'keys'],
+    ['January 2027 rent 1450', '1450', 'January 2027 rent'],
     ['7 days, 84 dollars', '84', '7 days'],
   ])('reads %s as %s', (words, amount, rest) => {
     expect(amountIn(words)).toMatchObject({ value: amount, rest });
@@ -78,6 +89,9 @@ describe('an amount in a few words', () => {
     '2pm',
     'at 2 pm',
     'up 5%',
+    '5125550110',
+    'plumber 5125550110',
+    'rent for January 2027',
     '3 months',
   ])('finds none in %s', (words) => {
     expect(amountIn(words).value).toBeNull();
@@ -93,12 +107,25 @@ describe('how somebody paid', () => {
     ['marcus venmo 1450', 'Venmo', 'marcus 1450'],
     ['paid 1450', null, 'paid 1450'],
     ['check the smoke alarms', null, 'check the smoke alarms'],
+    ['background check 40', null, 'background check 40'],
+    ['HVAC check 89', null, 'HVAC check 89'],
+    ['paid by check 1200', 'check', 'paid 1200'],
+    ['paid check #1042', 'check 1042', 'paid'],
+    ['check 1050 to Bluebonnet Plumbing 180', 'check 1050', 'to Bluebonnet Plumbing 180'],
+    ['paid with check 1042, 1450', 'check 1042', 'paid 1450'],
   ])('reads %s as %s', (words, note, rest) => {
     expect(paidWithIn(words)).toEqual({ value: note, rest });
   });
 });
 
 const unit = (id: string, name: string) => ({ id, name });
+const BLUE = {
+  propertyId: 'blue',
+  clusterId: 'c',
+  name: 'Blue door house',
+  street: '18 Water Street',
+  units: [unit('back', 'Back'), unit('n101', '101'), unit('n102', '102')],
+};
 const FOURTH = {
   propertyId: 'fourth',
   clusterId: 'c',
@@ -150,6 +177,41 @@ describe('a rental in a few words', () => {
     },
   );
 
+  it.each([
+    ['Home Depot 1101.50', [], 'Home Depot 1101.50'],
+    ['Home Depot 101.50', [], 'Home Depot 101.50'],
+    ['backsplash 300', [], 'backsplash 300'],
+    ['back door lock 45', [], 'back door lock 45'],
+    ['water heater leaks', [], 'water heater leaks'],
+    ['180 for water heater', [], '180 for water heater'],
+    ['door lock 45', [], 'door lock 45'],
+    ['keys 45, Water', ['blue'], 'keys 45'],
+    ['the sink leaks at Water Street', ['blue'], 'the sink leaks'],
+    ['the sink leaks at Blue door house', ['blue'], 'the sink leaks'],
+    ['Water Street back leaks', ['blue back'], 'leaks'],
+    ['Water Street 101 paid 900', ['blue n101'], 'paid 900'],
+    ['Water Street 2 filters 30', ['blue'], '2 filters 30'],
+    ['unit 102 leaks', ['blue n102'], 'leaks'],
+  ])('leaves everyday words and numbers alone in “%s”', (words, places, rest) => {
+    expect(found(words, [BLUE])).toEqual([places, rest]);
+  });
+
+  it.each([
+    ['at Fourth a pipe burst', ['fourth'], 'a pipe burst'],
+    ['Fourth A leaks', ['fourth a'], 'leaks'],
+    ['the sink leaks at fourth a', ['fourth a'], 'the sink leaks'],
+    ['fourth a paid 1450', ['fourth a'], 'paid 1450'],
+    ['Cedar mulch 40 Oakline', ['oak'], 'Cedar mulch 40'],
+    ['cedar boards 40 at Oakline', ['oak'], 'cedar boards 40'],
+  ])('knows a unit from a small word in “%s”', (words, places, rest) => {
+    expect(found(words)).toEqual([places, rest]);
+  });
+
+  it('doesn’t take a store for a rental', () => {
+    const { value, rest } = placesIn('Cedar Park Supply 200', PLACES, ['Cedar Park Supply']);
+    expect([value, rest]).toEqual([[], 'Cedar Park Supply 200']);
+  });
+
   it('finds one with a Chinese name', () => {
     expect(found('雪松屋漏水', [{ ...CEDAR, name: '雪松屋' }])).toEqual([['cedar'], '漏水']);
   });
@@ -189,6 +251,24 @@ describe('a tenant in a few words', () => {
       expect(named(words)).toEqual([[], words]);
     },
   );
+
+  it.each([
+    ['Johnson Plumbing 200', []],
+    ['Johnson & Sons Roofing 200', []],
+    ['Johnson paid 200', ['johnson']],
+  ])('knows a company from a tenant in “%s”', (words, ids) => {
+    expect(named(words, [rents('johnson', 'Dana Johnson')])[0]).toEqual(ids);
+  });
+
+  it('knows a company that the owner paid before', () => {
+    const { value } = tenantsIn('Bell Mowing 60', LEASES, ['Bell Mowing']);
+    expect(value).toEqual([]);
+  });
+
+  it('still knows a tenant who got paid once', () => {
+    const { value } = tenantsIn('Marcus Bell paid 1450', LEASES, ['Marcus Bell']);
+    expect(value).toEqual([MARCUS]);
+  });
 
   it('finds everybody that a name fits', () => {
     expect(named('Marcus paid', [MARCUS, rents('other', 'Marcus Lee')])[0]).toEqual(['marcus', 'other']);

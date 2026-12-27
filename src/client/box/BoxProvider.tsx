@@ -27,7 +27,7 @@ export function BoxProvider({ children }: { children: ReactNode }) {
   const take = (dropped: File[]) => {
     // A bank's file says what it is, so there is nothing to ask.
     if (only && others.length === 0 && dropped.every(isStatement)) {
-      carry('statement', dropped);
+      carry('statement', dropped, only.id);
       navigate(bankPath(only.id));
       return;
     }

@@ -54,4 +54,23 @@ describe('what somebody drops', () => {
       ['walk.mov'],
     ]);
   });
+
+  it('has a bank’s file only where somebody reads it', () => {
+    const bank = file('december.csv', 'text/csv');
+    expect([sortOut([bank]).wanted, sortOut([bank], { takesStatements: true }).wanted]).toEqual([[], [bank]]);
+  });
+
+  it('takes the photos first, and leaves a bank’s file for later', () => {
+    // #given
+    const files = [file('receipt.jpg', 'image/jpeg'), file('december.csv', 'text/csv')];
+
+    // #when
+    const { wanted, others } = sortOut(files, { takesStatements: true });
+
+    // #then
+    expect([wanted, others].map((all) => all.map(({ name }) => name))).toEqual([
+      ['receipt.jpg'],
+      ['december.csv'],
+    ]);
+  });
 });

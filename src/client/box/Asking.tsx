@@ -38,7 +38,7 @@ function optionsFor(
     ];
   });
   if (spots.length > 0) {
-    const fitting = new Set(spots.map((spot) => keyOf(isRepair ? spot : { ...spot, unitId: null })));
+    const fitting = new Set(spots.map(keyOf));
     return all.filter(({ where }) => fitting.has(keyOf(where)));
   }
   if (isRepair) return all;
@@ -82,7 +82,7 @@ function Ask({ what, reading, books, clusters, picked, onPick }: AskingProps & {
           <select
             {...ids}
             required
-            value={picked.where ? keyOf(picked.where) : ''}
+            value={reading.where ? keyOf(reading.where) : ''}
             onChange={({ target: { value } }) =>
               onPick({ ...picked, where: options.find(({ where }) => keyOf(where) === value)?.where })
             }

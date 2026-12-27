@@ -110,6 +110,13 @@
   margin-top: 8px;
 }
 
+/* As wide as the icons in the other rows. */
+.box-found .lit-window {
+  box-sizing: content-box;
+  margin-right: 0;
+  padding: 0 4px;
+}
+
 .box-other {
   text-align: left;
   text-decoration: underline;

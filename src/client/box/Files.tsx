@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Cluster } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
@@ -9,7 +9,7 @@ import { useAction, useRead } from '../data.ts';
 import { isStatement } from '../dropped-files.ts';
 import { noteDone } from '../just-done.ts';
 import { bankPath } from '../links.ts';
-import { sendAll } from '../many.ts';
+import { keepingEach } from '../many.ts';
 import { keepAndSend } from '../take-receipts.ts';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
@@ -44,7 +44,7 @@ export function useBringer(onClose: () => void): Bringer {
   const { id: userId } = useAccount().user;
   const keep = useAction((files: File[], clusterId: string) => keepAndSend({ userId, clusterId }, files));
   const bring = async (kind: Kind, files: File[], clusterId: string) => {
-    if (kind === 'statement') carry('statement', files);
+    if (kind === 'statement') carry('statement', files, clusterId);
     else if (!(await keep.run(files, clusterId))) return;
     onClose();
     navigate(kind === 'statement' ? bankPath(clusterId) : '/mailbox');
@@ -160,19 +160,21 @@ export function WhatIsIt(props: WhatIsItProps) {
 /** For a photo of a rental, or a paper that belongs to it. */
 function KeepWith({ brought: { files }, bringer, books, onClose }: WhatIsItProps) {
   const [propertyId, setPropertyId] = useState('');
+  const place = books?.places.find((one) => one.propertyId === propertyId);
+  const clusterId = place?.clusterId ?? '';
+  // Starts over for another rental. For the same one, what arrived already doesn't go up twice.
+  const keepEach = useMemo(
+    () => keepingEach(async (file) => (await upload(file, { clusterId, propertyId, kind: kindOf(file) })).id),
+    [clusterId, propertyId],
+  );
   const keep = useAction(async () => {
-    const place = books?.places.find((one) => one.propertyId === propertyId);
     if (!place) return;
-    const { clusterId, name } = place;
-    const kept: string[] = [];
-    await sendAll(files, async (file) => {
-      const { id } = await upload(file, { clusterId, propertyId, kind: kindOf(file) });
-      kept.push(id);
-    });
+    const ids = await keepEach(files);
     noteDone({
-      words: t`Kept with ${name}.`,
-      undo: () => Promise.all(kept.map((fileId) => op('delete_file', { fileId }))),
+      words: t`Kept with ${place.name}.`,
+      undo: () => Promise.all(ids.map((fileId) => op('delete_file', { fileId }))),
       to: `/properties/${propertyId}`,
+      ids,
     });
   });
   if (!books || books.places.length === 0) return null;

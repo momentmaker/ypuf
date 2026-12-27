@@ -53,6 +53,20 @@ export function takeBackEach<Item>(
     });
 }
 
+/** Sends files, and only the missing ones when somebody tries again. Resolves to everything that arrived so far. */
+export function keepingEach<Result>(
+  send: (file: File) => Promise<Result>,
+): (files: readonly File[]) => Promise<Result[]> {
+  const arrived = new Map<File, Result>();
+  return async (files) => {
+    await sendAll(
+      files.filter((file) => !arrived.has(file)),
+      async (file) => arrived.set(file, await send(file)),
+    );
+    return [...arrived.values()];
+  };
+}
+
 /**
  * One that fails doesn't stop the others. `keep` gets what was made of the ones that arrived. Afterwards it says how
  * many didn't, and why.
