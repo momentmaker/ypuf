@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { type FormEvent, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import type { Cluster } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
@@ -32,10 +32,19 @@ export function Answer({ readings, chosen, onChoose, onClose, ...asking }: Answe
     if (!change) throw new ApiError('invalid_input', t`Something is still missing.`);
     noteDone({ words: done, ...(await save(change)) });
   }, refreshSoon);
+  /** False once somebody closed the box, or typed on, while it was still saving. */
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
   if (!reading) return null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (await add.run(reading)) onClose();
+    else if (!isHere.current) noteDone({ words: t`${reading.title} wasn’t saved. Try it again.` });
   };
   const { draft } = reading;
   const openForm = () => {

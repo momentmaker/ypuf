@@ -215,8 +215,10 @@ export function dayIn(
 }
 
 /** "Last month's rent" is about which rent, and not about when. */
-const SOME_TIME =
-  /\b(?:last (?:week|month|weekend)|the other (?:day|week)|recently|a while (?:ago|back)|(?:a few|some|several) (?:days|weeks) ago)\b(?!['’]s)|上(?:周|个?月|星期)(?![一二三四五六日天])|前几天|最近/i;
+const SOME_TIME = new RegExp(
+  `\\b(?:last (?:week|month|weekend)|the other (?:day|week)|recently|a while (?:ago|back)|(?:a few|some|several) (?:days|weeks) ago|last year|(?:about )?(?:\\d{1,2}|an?|one|two|three|four|five|six|a couple of|a few|several) (?:months?|years?) ago|(?:back )?in (?:${MONTH}|20[2-4]\\d))\\b(?!['’]s|\\s+\\d)|上(?:周|个?月|星期)(?![一二三四五六日天])|前几天|最近`,
+  'i',
+);
 
 /** A time that nobody could put a day on. */
 export function someTimeIn(words: string): Piece<boolean> {

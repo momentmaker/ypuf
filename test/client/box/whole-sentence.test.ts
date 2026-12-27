@@ -95,6 +95,7 @@ const PAYMENTS = [
   'got 1450 from Marcus',
   'Marcus just paid me 1450',
   'Marcus 付了 1450',
+  'Unit A paid 1450',
 ];
 const together = (starts: string[]) => starts.flatMap((start) => MORE.map((more) => `${start}${more}`));
 
@@ -196,6 +197,17 @@ describe('who paid whom', () => {
   });
 
   it.each([
+    'Marcus paid part of the rent',
+    'Marcus paid some',
+    'Marcus paid rent partially',
+    'Marcus paid late fee',
+    'Marcus pays 745 Friday',
+    'Unit A pays 745 Friday',
+    'Unit A paid me 50 for the key',
+    'Marcus reimbursed me 50',
+    'received 1450 from Bob',
+    'received insurance check 900 Cedar',
+    'insurance paid me 5000 for the roof',
     'Marcus’s balance is 745',
     'Marcus balance 745',
     'Marcus remaining 745',
@@ -210,6 +222,25 @@ describe('who paid whom', () => {
   ])('is neither: %s', (words) => {
     expect(understand(words, BOOKS)).toEqual([]);
   });
+});
+
+describe('a move of only one of them', () => {
+  const both = {
+    ...lease('both', 'Dana Ruiz', 'cedar', null),
+    tenants: ['Dana Ruiz', 'Lee Ruiz'].map((name) => ({ name, email: null, phone: null })),
+  };
+  const books = { ...BOOKS, leases: [both] };
+
+  it.each(['Lee moved out', 'Dana gave notice, leaving January 31'])('ends no lease: %s', (words) => {
+    expect(understand(words, books)).toEqual([]);
+  });
+
+  it.each(['Dana and Lee moved out', 'Ruiz moved out', 'Cedar moved out'])(
+    'is for everybody: %s',
+    (words) => {
+      expect(understand(words, books).map(({ kind }) => kind)).toEqual(['moved out']);
+    },
+  );
 });
 
 describe('when somebody goes', () => {

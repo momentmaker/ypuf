@@ -36,6 +36,14 @@ export async function save(change: Change, send: Send = op): Promise<Saved> {
         to: inTheBooks(clusterId, paidOn, expenseId),
       };
     }
+    case 'bill amount': {
+      const { billId, clusterId, amount, before } = change;
+      await send('update_bill', { billId, amount });
+      return {
+        undo: () => send('update_bill', { billId, amount: before }),
+        to: `/bills?${new URLSearchParams({ cluster: clusterId })}`,
+      };
+    }
     case 'expense': {
       const { clusterId, draft } = change;
       const { id: expenseId } = await send('create_expense', { clusterId, ...toFields(draft) });

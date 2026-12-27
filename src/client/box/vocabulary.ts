@@ -8,7 +8,10 @@ export const PAID =
   /\b(?:paid|pays?|sent|gave|got|received|rent|deposited|transferred|venmoed|zelled)\b|[付交]了?|收到|房租|租金/i;
 /** Money that nobody spent and that isn't rent, or a number that isn't money. Each has a place of its own. */
 export const NOT_SPENT =
-  /\b(?:owes?|charged?|raised?|deposits?|refund(?:s|ed)?|(?<!tax )returns?|returned|credits?(?! card)|income|balance|remaining|sold|earned|quotes?|quoted|estimates?|offers?|bounced?|reversed|voided|code|password|pin|model|serial|zip)\b|\blate fees?\b|\brent\b.*\b(?:is|was|to)$|押金|退款|退货|收入|卖了|报价|估价|密码|[欠涨]/i;
+  /\b(?:owes?|charged?|refund(?:s|ed)?|returned|credits?(?! card)|income|balance|remaining|sold|earned|quotes?|quoted|estimates?|offers?|bounced?|reversed|voided)\b|\bdeposits?\b(?!\s+(?:slips?|book))|(?<!tax )\breturns?(?:$|\s+(?:to|from|at)\b)|\b(?:code|password|pin|model|serial|zip)$|\brais(?:e|ed|ing)\b.*\brent\b|\blate fees?\b|\brent\b.*\b(?:is|was|to)$|押金|退款|退货|收入|卖了|报价|估价|密码|[欠涨]/i;
+/** Money that came in, and that nobody here owes rent for. */
+export const MONEY_IN =
+  /\b(?:received|collected|deposited)\b|\b(?:paid|reimbursed|refunded|gave|sent)\s+(?:me|us)\b|收到|给我/i;
 export const LATE_FEE_PAID = /\bpaid\b.*\blate fees?\b/i;
 
 /** Already done, so a due date next to it is only which bill it was. Somebody can also "get" a bill. */
@@ -27,18 +30,25 @@ export const isNoFact = (words: string): boolean =>
 export const isQuestion = (words: string): boolean => QUESTION.test(words);
 /** Said about later. With an amount it's something to pay. */
 export const LATER =
-  /\b(?:will|going to|gonna|needs? to|ha(?:ve|s) to|must|should|plans? to|wants? to|promise[sd]?|coming|upcoming|expect(?:s|ed|ing)?|remember to|next (?:week|month|year))\b|[会得]付|打算|准备[付交]|下(?:周|个?月|星期)(?![一二三四五六日天])/i;
+  /^\s*(?:please\s+)?pay\b|\b(?:will|going to|gonna|needs? to|ha(?:ve|s) to|must|should|plans? to|wants? to|promise[sd]?|coming|upcoming|expect(?:s|ed|ing)?|remember to|next (?:week|month|year))\b|[会得]付|打算|准备[付交]|下(?:周|个?月|星期)(?![一二三四五六日天])/i;
 
 export const withoutPaid = (words: string): string => words.replace(new RegExp(PAID.source, 'gi'), ' ');
 
+/** A bill that only came in the mail. */
+export const ARRIVED = /\b(?:got|received)\b.*\bbill\b|收到.*账单/i;
 export const DUE = /\bdue\b|到期|要[付交]/i;
+
+/** Nothing to fix anymore. "Needs to be fixed" is. */
+const FIXED =
+  /(?<!\b(?:be|get|getting|needs?|not)\s)\b(?:fixed|repaired|replaced)\b|\bno longer\b|\banymore\b|修好|不漏了/i;
 
 const CANT_WAIT =
   /\bno (?:heat|hot water|water|power|electricity|ac|a\/c|air)\b|\bgas (?:leaks?|smells?)\b|\bsmell\w* (?:like |of )?gas\b|\b(?:over)?flood\w*|\boverflow\w*|\bburst\b|\bsewage\b|\bspark(?:s|ing)\b|\bsmoke\b(?! (?:alarm|detector))|\bon fire\b|\blocked out\b|\bwon.?t lock\b|\bcarbon monoxide\b|没有?(?:热水|暖气|水|电)|煤气味|漏[煤天]|淹|着火|爆/i;
 const CAN_WAIT =
   /\b(?:leak(?:s|ing|ed)?|drip(?:s|ping)?|broken?|broke|clogg?ed|clogs?|stuck|crack(?:s|ed)?|dead|jammed|loose|fell|chirp\w*|beep\w*|mold\w*|roach(?:es)?|mice|rats|ants|termites|fix|repair|replace|smells?)\b|\b(?:won.?t|doesn.?t|isn.?t|not|stopped|quit)\s+(?:work|start|turn|close|open|lock|drain|flush|heat|cool|run)(?:ing)?\b|\bneeds?\s+(?:an?|new|to be|fixing|repair\w*|work|paint\w*|some)\b|漏|坏|堵|发霉|蟑螂|老鼠|不[亮热冷转动]|[要该]修/i;
 
-export const isBroken = (words: string): boolean => CANT_WAIT.test(words) || CAN_WAIT.test(words);
+export const isBroken = (words: string): boolean =>
+  !FIXED.test(words) && (CANT_WAIT.test(words) || CAN_WAIT.test(words));
 
 export const urgencyOf = (words: string): Urgency => (CANT_WAIT.test(words) ? 'urgent' : 'normal');
 

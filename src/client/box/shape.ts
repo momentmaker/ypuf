@@ -39,7 +39,7 @@ const PAID_WORDS = `(?:${RENT_WORDS}|me|us|in|full|late|fees?|early|already|toda
 const RECEIVED_WORDS = `(?:${RENT_WORDS}|i|we|a|just|finally|already|got|received|collected|deposited|came|arrived|in|full|me|us|today)`;
 const only = (word: string): string => `(?:[\\s,.;:!]*${word}(?![a-z\\d'’]))*[\\s,.;:!]*`;
 const JUST = '(?:\\s+(?:has|just|already|finally|also))*';
-const TENANT_PAYS = '(?:paid|pays|sent|gave|deposited|transferred|venmoed|zelled)';
+const TENANT_PAYS = '(?:paid|sent|gave|deposited|transferred|venmoed|zelled)';
 
 const RENT = [
   // Marcus paid 1450 for December.
@@ -55,10 +55,16 @@ const RENT = [
   ),
 ];
 
-/** Whether it says that rent came in, and nothing else. Without an amount, it has to say so in a word. */
-export const isRentIn = (shape: string): boolean =>
-  RENT.some((pattern) => pattern.test(shape)) &&
-  (shape.includes(AMOUNT) || /\bpaid\b/.test(shape) || (/\brent\b/.test(shape) && shape.includes(FROM)));
+/** Not all of it, and nobody said how much. */
+const SOME_OF_IT = /\b(?:part|partial(?:ly)?|some|extra|more|another|rest|remaining|balance|fees?)\b/;
+
+/** Whether it says that rent came in, and nothing else. Without an amount, it has to say so in a word, and mean all of it. */
+export function isRentIn(shape: string): boolean {
+  if (!RENT.some((pattern) => pattern.test(shape))) return false;
+  if (shape.includes(AMOUNT)) return true;
+  const saysSo = /\bpaid\b/.test(shape) || (/\brent\b/.test(shape) && shape.includes(FROM));
+  return saysSo && !SOME_OF_IT.test(shape);
+}
 
 /** "Rent 1450" from nobody, or only a number. */
 export const isJustRent = (shape: string): boolean => new RegExp(`^${only(RENT_WORDS)}$`).test(shape);
@@ -76,10 +82,14 @@ export const afterPaidTo = (words: string): string =>
     .replace(new RegExp(`^[\\s,${AMOUNT}${DAY}]*(?:back\\b)?[\\s,${AMOUNT}${DAY}]*(?:for\\b)?`, 'i'), '');
 
 const TENANT_DOES = new RegExp(
-  `^${DAY}?\\s*${MARK.who}(?!\\s*['’])\\s+(?:will|can|could|may|might|would|is|has|had|says?|said|still|also|just|only|never|not|promis\\w+|wants?|plans?|needs?|should|must|owes?|br(?:ings?|ought)|asked|asks|offers?|offered|${TENANT_PAYS})\\b`,
+  `^${DAY}?\\s*${MARK.who}(?!\\s*['’])\\s+(?:will|can|could|may|might|would|is|has|had|says?|said|still|also|just|only|never|not|promis\\w+|wants?|plans?|needs?|should|must|owes?|br(?:ings?|ought)|asked|asks|offers?|offered|reimbursed|pays?|${TENANT_PAYS})\\b`,
+);
+const HOME_PAYS = new RegExp(
+  `^${DAY}?\\s*${MARK.where}\\s+(?:(?:has|just|already|finally|will|can)\\s+)*(?:pays?|${TENANT_PAYS})\\b`,
 );
 /** The tenant does something, or money comes from them. Then it's no cost of the owner's. */
-export const isTenantsDoing = (shape: string): boolean => TENANT_DOES.test(shape) || shape.includes(FROM);
+export const isTenantsDoing = (shape: string): boolean =>
+  TENANT_DOES.test(shape) || HOME_PAYS.test(shape) || shape.includes(FROM);
 
 const WHEN = `[${DAY}${LATER_DAY}${SOME_TIME}]`;
 const SOON =

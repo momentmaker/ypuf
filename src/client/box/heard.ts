@@ -6,7 +6,7 @@ import { type Place, placesIn, tenantsIn } from './named.ts';
 import { asTyped, MARK, unmarked, withNames } from './piece.ts';
 import { amountIn, paidWithIn } from './prices.ts';
 import { afterPaidTo, isMoveAhead, shapeOf } from './shape.ts';
-import { DONE, DUE, isBroken, LATER } from './vocabulary.ts';
+import { ARRIVED, DONE, DUE, isBroken, LATER } from './vocabulary.ts';
 
 /** What ypuf knows already, from every group of rentals that the person can add to. */
 export interface Books {
@@ -88,7 +88,7 @@ export function hear(said: string, books: Books, picked: Picked): Heard {
   const { today } = books;
   const stores = books.past.flatMap(({ vendor }) => vendor ?? []);
   const isDone = DONE.test(typed);
-  const isDue = DUE.test(typed) && !isDone;
+  const isDue = !isDone && (DUE.test(typed) || ARRIVED.test(typed));
   const way = paidWithIn(DUE.test(typed) && isDone ? withoutDue(typed, today) : typed);
   const places = placesIn(way.rest, books.places, stores);
   const people = tenantsIn(places.rest, books.leases, stores);
@@ -99,7 +99,7 @@ export function hear(said: string, books: Books, picked: Picked): Heard {
   const day = dayIn(people.rest, today, lean);
   const someTime = someTimeIn(day.rest);
   const later = dayIn(someTime.rest, today, 'next', MARK.laterDay);
-  const price = amountIn(someTime.rest);
+  const price = amountIn(someTime.rest, stores);
   // "2 windows are broken" says how many.
   const isCount = !price.isClear && !isDone && Number(price.value) <= MOST_THINGS && isBroken(typed);
   const amount = isCount ? { ...price, value: null, rest: someTime.rest } : price;
@@ -114,7 +114,7 @@ export function hear(said: string, books: Books, picked: Picked): Heard {
     typed,
     books,
     picked,
-    shape: shapeOf(later.value === null ? amount.rest : amountIn(later.rest).rest),
+    shape: shapeOf(later.value === null ? amount.rest : amountIn(later.rest, stores).rest),
     day: isOtherDay ? null : day.value,
     laterDay: later.value,
     isSomeTime: isOtherDay || (day.value === null && someTime.value),

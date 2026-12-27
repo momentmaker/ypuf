@@ -159,11 +159,11 @@ One button in the top bar, "Add or find anything", and the fourth tab on a phone
 
 - **It knows the owner's own books:** tenants, rentals, units, open bills, stores, and their names for costs. "Marcus paid 1450", "84.12 Home Depot, Cedar", "The sink leaks in Unit B", "Elena moved out", "HOA paid", and "Water 84 due January 5", in English or Chinese (`src/client/box/`).
 - **It says what it understood** before it does anything, with what follows from it ("$745 stays open."). Enter goes to the button, and only the button does it. After that a note says what's in the books, with Undo.
-- **It asks for what's missing**, such as which rental or what for, and nothing else. When words can mean two things, the other one is below ("Or").
+- **It asks for what's missing**, such as which rental or what for, and nothing else. A bill that's on the list already gets its amount, instead of a twin. When words can mean two things, the other one is below ("Or").
 - **Everything else is a search**, while somebody types. What's already in the books shows below something new, too, so nobody adds it twice. Pages have names as well: "settings" opens the settings.
 - **Files:** a receipt goes to the mailbox, a lease to the page that reads leases (which says what happens to it before it goes anywhere), and a bank's file to the bank page. A file that somebody drops on a page without a place for files opens the box.
 - **Every old address still works.** `/search` has everything that a search finds, and `/more` is still a page, only without a place in the menu. What was on it stands in the empty box.
-- **It only writes down what it understood word for word** when that changes what a tenant owes: a payment, or a move. The first version listed what not to take for rent, and three reviews kept finding another sentence. Now it lists what a sentence about rent is made of, and everything else is a search.
+- **It only writes down what it understood word for word** when that changes what a tenant owes: a payment, or a move. The first version listed what not to take for rent, and three reviews kept finding another sentence. Now a small grammar (`shape.ts`) says what such a sentence is made of, in its order, and everything else is a search. A move needs everybody on the lease, too, because "Lee moved out" doesn't end it for Dana.
 - **It doesn't guess about money that nobody spent.** A deposit, a late fee, a refund, or "Marcus owes 1450" finds the tenant's page, which has a place for each.
 - Somebody who can only look at the rentals gets "Find anything".
 

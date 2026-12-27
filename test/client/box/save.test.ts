@@ -48,6 +48,13 @@ const CASES: [string, Change, unknown[], unknown[], string][] = [
     '/expenses?cluster=c&year=2026&expense=paid',
   ],
   [
+    'the amount of a bill',
+    { as: 'bill amount', billId: 'b', clusterId: 'c', amount: '90', before: null },
+    ['update_bill', { billId: 'b', amount: '90' }],
+    ['update_bill', { billId: 'b', amount: null }],
+    '/bills?cluster=c',
+  ],
+  [
     'an expense',
     { as: 'expense', clusterId: 'c', draft: DRAFT },
     ['create_expense', expect.objectContaining({ clusterId: 'c', propertyId: 'cedar', amount: '84.12' })],

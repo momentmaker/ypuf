@@ -10,7 +10,7 @@ import './just-done.css';
 export function JustDoneNote() {
   const done = useJustDone();
   const undo = useAction(async (what: JustDone) => {
-    await what.undo();
+    await what.undo?.();
     forgetJustDone(what);
   });
   return (
@@ -18,9 +18,16 @@ export function JustDoneNote() {
       {done && (
         <div className="just-done-note">
           <p>{done.words}</p>
-          <button type="button" className="text-button" disabled={undo.isBusy} onClick={() => undo.run(done)}>
-            {undo.isBusy ? t`One moment…` : t`Undo`}
-          </button>
+          {done.undo && (
+            <button
+              type="button"
+              className="text-button"
+              disabled={undo.isBusy}
+              onClick={() => undo.run(done)}
+            >
+              {undo.isBusy ? t`One moment…` : t`Undo`}
+            </button>
+          )}
           {done.to !== undefined && (
             <Link
               to={done.to}

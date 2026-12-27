@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 export interface JustDone {
   words: string;
-  undo: () => Promise<unknown>;
+  /** Leave out for something that can't be taken back, such as that it failed. */
+  undo?: () => Promise<unknown>;
   /** Where somebody can see it, when that's another page. */
   to?: string;
   /** What it was about, for when that gets undone somewhere else. */

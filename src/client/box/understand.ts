@@ -2,7 +2,7 @@ import type { EveryMonths } from '../../shared/bills.ts';
 import { repeatWords } from '../../shared/bills.ts';
 import { placeWords, unitWords } from '../../shared/buildings.ts';
 import { CATEGORIES, type CategoryId } from '../../shared/categories.ts';
-import { daysAfter } from '../../shared/dates.ts';
+import { daysAfter, daysBetween } from '../../shared/dates.ts';
 import { guessCategory } from '../../shared/expense-words.ts';
 import { capitalize, dayName, longDay } from '../../shared/format.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
@@ -33,6 +33,7 @@ import {
   jobIn,
   LATE_FEE_PAID,
   LATER,
+  MONEY_IN,
   NOT_SPENT,
   PAID,
   urgencyOf,
@@ -46,6 +47,7 @@ export type Change =
   /** `before` is the day that was planned, for when somebody takes it back. */
   | { as: 'moved out'; leaseId: string; movedOutOn: string; before: string | null }
   | { as: 'paid bill'; billId: string; clusterId: string; paidOn: string; amount: string }
+  | { as: 'bill amount'; billId: string; clusterId: string; amount: string; before: string | null }
   | { as: 'expense'; clusterId: string; draft: Draft }
   | {
       as: 'repair';
@@ -107,17 +109,19 @@ export function understand(typed: string, books: Books, picked: Picked = {}): Re
     const known = isLater ? [] : (billsOf(heard) ?? rentsOf(heard));
     return known.length > 0 ? known : repairsOf(heard);
   }
-  const isTheirs = tenants.length > 0 && isTenantsDoing(shape);
+  const isTheirs = isTenantsDoing(shape);
   if ((isLater && !isDone) || isToPay(heard)) {
     // "Marcus pays 1450 next Friday" is nothing yet, and "Marcus 1450 due Friday" no bill of the owner's.
     const isRent = tenants.length > 0 && /^(?:rent)?$/i.test(toPayFor(heard));
-    return isTheirs || isRent ? [] : [newBillOf(heard, amount)];
+    return isTheirs || isRent ? [] : [amountOf(heard, amount) ?? newBillOf(heard, amount)];
   }
   if (tenants.length > 0 && isPaidToTenant(shape))
     return [expenseOf(heard, namesOf(tenants[0]?.tenants ?? []))];
-  const known = billsOf(heard) ?? rentsOf(heard);
-  if (known.length > 0) return known;
-  if (isTheirs || isJustRent(shape)) return [];
+  const rents = rentsOf(heard);
+  if (rents.length > 0) return rents;
+  if (isTheirs || isJustRent(shape) || MONEY_IN.test(heard.typed)) return [];
+  const bills = billsOf(heard);
+  if (bills) return bills;
   const [cost, repairs] = [expenseOf(heard), repairsOf(heard)];
   // "AC from 2019 is broken" has a year in it, and "roof repair 2000" maybe a price.
   const isYear = !heard.isPrice && !isDone && repairs.length > 0;
@@ -163,11 +167,17 @@ function lastOf(lease: Lease, leases: Lease[]): Lease | null {
   return isEverybodyThere ? lastOf(next, leases) : null;
 }
 
+/** One of two who goes doesn't end the lease of the other one. */
+const isEverybodyIn =
+  ({ typed }: Heard) =>
+  ({ tenants }: Lease): boolean =>
+    tenants.every((tenant) => tenantsIn(typed, [{ tenants: [tenant] }]).value.length > 0);
+
 function movesOf(heard: Heard): Reading[] {
   const { shape, day, laterDay, books, picked, isOneTenant } = heard;
   const move = moveIn(shape);
   if (!move || !isOneTenant) return [];
-  const leaving = (heard.tenants.length > 0 ? heard.tenants : livingAt(heard))
+  const leaving = (heard.tenants.length > 0 ? heard.tenants.filter(isEverybodyIn(heard)) : livingAt(heard))
     .filter(({ leftOn }) => leftOn === null || leftOn > books.today)
     .flatMap((lease) => {
       const last = lastOf(lease, books.leases);
@@ -241,19 +251,49 @@ const AROUND_BILLS = new Set(
 );
 const wordsIn = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
-function billsOf(heard: Heard): Reading[] | null {
-  const { typed, amount, rest, tenants, spots, books } = heard;
-  if (tenants.length > 0 || (!PAID.test(typed) && amount === null)) return null;
-  const said = wordsIn(withoutPaid(rest)).filter((word) => !AROUND_BILLS.has(word));
+/** Those that the words name, the next one first. */
+function openBills(words: string, { spots, books }: Heard): Bill[] {
+  const said = wordsIn(words).filter((word) => !AROUND_BILLS.has(word));
   const isThere = ({ propertyId }: Bill) =>
     spots.length === 0 || propertyId === null || spots.some((spot) => spot.propertyId === propertyId);
-  const matching = books.bills
+  return books.bills
     .filter((bill) => bill.expenseId === null && isThere(bill))
     .filter((bill) => {
       const own = wordsIn(`${bill.title} ${bill.vendor ?? ''}`).filter((word) => !AROUND_BILLS.has(word));
       return said.length > 0 && said.every((word) => own.includes(word));
     })
     .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+}
+
+const SAME_TIME_IN_DAYS = 10;
+
+/** A bill that's on the list already gets its amount, instead of a twin. */
+function amountOf(heard: Heard, amount: string): Reading | null {
+  const { day, books } = heard;
+  const bill = openBills(toPayFor(heard), heard).find(
+    ({ dueOn }) => day === null || Math.abs(daysBetween(dueOn, day)) <= SAME_TIME_IN_DAYS,
+  );
+  if (!bill || oftenIn(heard.typed)) return null;
+  return {
+    kind: 'bill amount',
+    title: listed(bill.title, dollars(amount)),
+    about: sentences(
+      sentence(placeName(bill.propertyId, books), t`due ${dayName(bill.dueOn, books.today)}`),
+      t`It’s on your list already.`,
+    ),
+    save: t`Put in the amount`,
+    done: t`${bill.title} is ${dollars(amount)} now.`,
+    asks: [],
+    where: null,
+    spots: [],
+    change: { as: 'bill amount', billId: bill.id, clusterId: bill.clusterId, amount, before: bill.amount },
+  };
+}
+
+function billsOf(heard: Heard): Reading[] | null {
+  const { amount, rest, tenants, isDone } = heard;
+  if (tenants.length > 0 || (!isDone && amount === null)) return null;
+  const matching = openBills(withoutPaid(rest), heard);
   // The same bill can be on the list for more than one month.
   const next = matching.filter(
     ({ title, propertyId }, i) =>
@@ -294,10 +334,10 @@ const placeName = (propertyId: string | null, { places }: Books): string =>
     : (places.find((place) => place.propertyId === propertyId)?.name ?? t`A rental`);
 
 const OFTEN: [RegExp, EveryMonths][] = [
-  [/\b(?:every|each|a|per) month\b|\bmonthly\b|每个?月/i, 1],
-  [/\b(?:every|each|a|per) quarter\b|\bquarterly\b|\bevery (?:3|three) months\b|每季度?/i, 3],
+  [/\b(?:every|each|a|per) month\b(?! ago)|\bmonthly\b|每个?月/i, 1],
+  [/\b(?:every|each|a|per) quarter\b(?! ago)|\bquarterly\b|\bevery (?:3|three) months\b|每季度?/i, 3],
   [/\bevery (?:6|six) months\b|\btwice a year\b|每半年/i, 6],
-  [/\b(?:every|each|a|per) year\b|\byearly\b|\bannual(?:ly)?\b|每年/i, 12],
+  [/\b(?:every|each|a|per) year\b(?! ago)|\byearly\b|\bannual(?:ly)?\b|每年/i, 12],
 ];
 const AROUND_DUE =
   /\b(?:pay|pays|paying|got|received|will|promise[sd]?|coming|upcoming|needs? to|ha(?:ve|s) to|must|should|remember to|expect(?:s|ed|ing)?|next (?:week|month|year)|is|are|bill|due|on|by|for|of|the|every|each)\b|到期|要[付交]|账单/gi;

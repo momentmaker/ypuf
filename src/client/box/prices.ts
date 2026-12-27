@@ -1,5 +1,6 @@
 import { AMOUNT_PATTERN } from '../../shared/money.ts';
 import { MARK, type Piece, take, without } from './piece.ts';
+import { isInside, storesIn } from './spans.ts';
 
 const AMOUNT =
   /(?<![\w./-]|\d,)(\$\s?)?(?:(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?|(\.\d{2}))(?![\w/%-]|\.\d|,\d)(\s*(?:dollars|bucks|usd)\b|\s*(?:美元|元|块钱?|刀))?/gi;
@@ -61,10 +62,12 @@ function priceOf(match: RegExpExecArray, words: string): Price | null {
   };
 }
 
-/** "3 keys, 12.50" has two numbers. The one with a dollar sign or with cents is the price. */
-export function amountIn(words: string): Priced {
+/** "3 keys, 12.50" has two numbers. The one with a dollar sign or with cents is the price, and never the 6 of Motel 6. */
+export function amountIn(words: string, stores: readonly string[] = []): Priced {
+  const taken = storesIn(words, stores);
   const [price] = [...words.matchAll(AMOUNT)]
     .flatMap((match) => priceOf(match, words) ?? [])
+    .filter(({ at, length }) => !isInside({ at, end: at + length }, taken))
     .toSorted((a, b) => b.weight - a.weight);
   if (!price) return { value: null, rest: words, isClear: false };
   return {
@@ -83,23 +86,20 @@ const WAYS: Record<string, string> = {
 const wayOf = (typed = ''): string | null =>
   WAYS[typed.toLowerCase().replace(' ', '')] ?? (typed.toLowerCase() || null);
 
-const CHECK = /,?\s*(?:\b(by|with|via)\s+)?\bchecks?\s*(#|no\.?\s*#?|number\s*)?\s*(\d{1,8})\b(?!\.\d)\s*,?/i;
+const CHECK =
+  /,?\s*(?:\b(?:by|with|via)\s+)?\bchecks?\s*(#|no\.?\s*#?|number\s*)?\s*(\d{1,8})\b(?!\.\d)\s*,?/i;
 const OTHER_WAY =
   /,?\s*(?:\b(?:by|with|via|through|in|on)\s+)?\b(zelle|venmo|cash ?app|paypal|cash|money order|direct deposit)\b|,?\s*\b(?:by|with|via)\s+(check)\b/i;
-/** Checks start at 101. */
-const SHORTEST_CHECK = 3;
-
 /**
  * Such as "Zelle" or "check 1042", the way it goes next to a payment. In "HVAC check 89" and "paid by check 1200" there
  * is no other price, so that one is it.
  */
 export function paidWithIn(words: string): Piece<string | null> {
   const check = CHECK.exec(words);
-  const [all = '', by, mark, number = ''] = check ?? [];
+  const [all = '', mark, number = ''] = check ?? [];
   if (check) {
     const rest = without(words, check.index, all.length, MARK.way);
-    const isNumbered = by !== undefined || number.length >= SHORTEST_CHECK;
-    if (mark || (isNumbered && amountIn(rest).isClear)) return { value: `check ${number}`, rest };
+    if (mark || amountIn(rest).isClear) return { value: `check ${number}`, rest };
   }
   const found = take(words, OTHER_WAY, MARK.way, ([, way, byCheck]) => wayOf(way ?? byCheck));
   return found ?? { value: null, rest: words };
