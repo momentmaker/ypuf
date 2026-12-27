@@ -213,7 +213,8 @@ Three places, in `ui/places.ts`: Home, Rentals, Money. Then one white pill that 
 - What ypuf understood is a headline, what follows from it is one line ("$745.00 stays open."), and one gold button writes it down. Enter only goes to the button. Afterwards a note says so, with Undo.
 - It asks only for what the words left out. A second meaning is a row below, never a question first.
 - Words it can't write down are a search. It never guesses a meaning for money that nobody spent, such as a deposit, a late fee, or a refund.
-- Rules, no AI (`understand.ts`, with a sentence for each rule in its tests). A new rule comes with the sentence somebody would type, in English and in Chinese.
+- Rent and moves need a sentence that says nothing else, because they change what a tenant owes. One word that ypuf doesn't know, and it shows the tenant instead. A cost or a repair can have any words in it: those are what it's called.
+- Rules, no AI (`understand.ts`, with a sentence for each rule in its tests). A new rule comes with the sentence somebody would type, in English and in Chinese. `whole-sentence.test.ts` puts forty other things behind each payment and each move, and none of them may turn it into something else.
 
 ### Tables and lists
 `.sheet` for tables, `.rows` with `.row` for lists. Amounts align right, and totals link to the rows behind them. Where a person ticks many rows, each row is one label (`.draft-rows`), so a tap anywhere on it counts. `LitWindow` marks a row that needs the owner. Use `.steps` for numbered instructions, inside `<details className="more">` when there is more than one way to do it.

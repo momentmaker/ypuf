@@ -13,6 +13,7 @@ import { useSettled } from '../ui/useSettled.ts';
 import './box.css';
 import type { Books } from './heard.ts';
 import { knownIn, pagesFor, searchWords } from './look.ts';
+import { isQuestion } from './vocabulary.ts';
 
 const FEWEST_LETTERS = 2;
 const MOST_LETTERS = 100;
@@ -20,6 +21,12 @@ const MS_BEFORE_LOOKING = 250;
 const MOST_ROWS = 6;
 /** Below something new, only what could be the same thing. */
 const MOST_BELOW = 3;
+
+const FEWEST_WORDS = 4;
+
+/** Long enough to be something that happened, and no question. */
+const isLikeNews = (typed: string): boolean =>
+  typed.trim().split(/\s+/).length >= FEWEST_WORDS && !isQuestion(typed);
 
 interface ResultsProps {
   typed: string;
@@ -50,10 +57,18 @@ export function Results({ typed, books, canWrite, isBelow, onOpen }: ResultsProp
   const found = others.slice(0, most);
   const hasMore = others.length > found.length || (answer?.hasMore.length ?? 0) > 0;
   const isEmpty = pages.length + shown.size + found.length === 0;
+  const hint = canWrite && !isBelow && isCurrent && isLikeNews(typed) && (
+    <p className="soft box-hint">{t`To write something down, say one thing at a time.`}</p>
+  );
   if (isEmpty) {
     if (search.error) return <NotLoaded reads={[search]} />;
     if (books === null || isBelow || !isCurrent || now === '') return null;
-    return <p className="nothing" role="status">{tx`Nothing with “${now}” in it.`}</p>;
+    return (
+      <>
+        <p className="nothing" role="status">{tx`Nothing with “${now}” in it.`}</p>
+        {hint}
+      </>
+    );
   }
   return (
     <section
@@ -103,6 +118,7 @@ export function Results({ typed, books, canWrite, isBelow, onOpen }: ResultsProp
           <FoundRow key={one.id} one={one} onOpen={onOpen} />
         ))}
       </ul>
+      {hint}
       {hasMore && (
         <Link to="/search" state={{ query: now } satisfies Asked} className="text-button" onClick={onOpen}>
           {t`Everything with “${now}”`}

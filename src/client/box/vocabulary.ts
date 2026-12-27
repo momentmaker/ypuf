@@ -12,7 +12,8 @@ export const NOT_SPENT =
 export const LATE_FEE_PAID = /\bpaid\b.*\blate fees?\b/i;
 
 /** Already done, so a due date next to it is only which bill it was. Somebody can also "get" a bill. */
-export const DONE = /\b(?:paid|sent|deposited|transferred|venmoed|zelled)\b|[付交]了/i;
+export const DONE =
+  /\b(?<!\b(?:be|get|getting|being)\s)(?:paid|sent|deposited|transferred|venmoed|zelled)\b|[付交]了/i;
 /** A question is something to look for. */
 const QUESTION =
   /^\s*(?:how|what|when|who|whose|where|which|why|did|does|has|is|are|was|were|do i|do we|should)\b|[?？]\s*$|吗|多少|几时|谁/i;
@@ -34,19 +35,29 @@ export const withoutPaid = (words: string): string => words.replace(new RegExp(P
 
 export const DUE = /\bdue\b|到期|要[付交]/i;
 
-const MOVED_OUT = /\b(?:moved|moving|moves|move)\s+(?:out|away)\b|搬(?:走|出|家|了)|退租/i;
-/** Only when that's all. "The left burner" is about a burner, and "left her keys" about keys. */
-const LEFT =
-  /^(?:(?:has|have|is|are|just|already|finally|will|be)\s+)*(?:left|leaves|leave|leaving|gone)(?:\s+(?:the|their|his|her)\s+(?:unit|apartment|apt|house|home|place|rental))?$/i;
-const NOTICE = /^gave\s+(?:(?:me|us|her|his|their|a)\s+)?(?:\d+[- ]days?['’]?\s+)?notice\b,?\s*(?:and\s+)?/i;
-/** `rest` is without who, where, and when. */
-export function isMoving(typed: string, rest: string): boolean {
-  const isNotice = NOTICE.test(rest) && ['', 'is'].includes(rest.replace(NOTICE, ''));
-  return MOVED_OUT.test(typed) || isNotice || LEFT.test(rest.replace(NOTICE, ''));
-}
+/** Small words around who paid and how much. With anything else in it, a sentence isn't only about rent. */
+const AROUND_RENT =
+  /\b(?:paid|pays?|sent|gave|got|received|rent|the|for|from|his|her|their|in|full|of|me|us|we|i|is|has|just|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|20[2-4]\d|early|deposited|transferred|came|come|arrived|was|already|all|today|it|this|that|month|on|time|late|fee|finally|and|extra|more|another|rest|remaining|partial(?:ly)?|balance|back|some|part)\b|[付交]了?|收到了?|房租|租金|[给我的了]|[\s,.;:!，。’'-]/gi;
+export const isOnlyRent = (rest: string): boolean => rest.replace(AROUND_RENT, '') === '';
+
+const NOTICE = String.raw`(?:gave|sent|(?:handed|put) in)\s+(?:(?:me|us|her|his|their|a)\s+)?(?:\d+[- ]days?['’]?\s+)?notice`;
+const GOING = String.raw`(?:(?:moved|moving|moves|move)\s+(?:out|away)|left|leaves|leave|leaving|gone)`;
+const MOVE = new RegExp(
+  String.raw`^(?:${NOTICE}(?:[\s,]+(?:and\s+)?)?)?(?:(?:(?:has|have|is|are|was|will|be|just|already|finally|wants? to|plans? to|going to|gonna)\s+)*${GOING}(?:\s+(?:of\s+)?(?:the|their|his|her)\s+(?:unit|apartment|apt|house|home|place|rental))?)?$|^(?:已经|要|会|打算|准备)?(?:搬[走出家]?了?|退租了?)$`,
+  'i',
+);
+/** Whether that's all it says, without who, where, and when. "The left burner" and "left her keys" say something else. */
+export const isMove = (rest: string): boolean => rest !== '' && MOVE.test(rest);
+export const isNotice = (rest: string): boolean => new RegExp(String.raw`\b${NOTICE}\b`, 'i').test(rest);
+export const saysGoing = (rest: string): boolean => new RegExp(String.raw`\b${GOING}\b`, 'i').test(rest);
+/** After a name, as in "Elena left and the sink leaks". */
+export const startsWithGoing = (rest: string): boolean =>
+  new RegExp(String.raw`^(?:(?:has|is|just|already|finally)\s+)*${GOING}\b`, 'i').test(rest);
+/** Somebody moves, whatever else the sentence says. */
+export const MOVED_OUT = /\b(?:moved|moving|moves|move)\s+(?:out|away)\b|搬(?:走|出|家|了)|退租/i;
 /** Somebody who hasn't left yet. */
 export const WILL_MOVE =
-  /\b(?:moving|moves|move)\s+(?:out|away)\b|\b(?:leave|leaves|leaving)\b|\bgave\b.*\bnotice\b|[要会]搬|打算搬|准备搬|搬[走出家](?!了)/i;
+  /\b(?:moving|moves|move)\s+(?:out|away)\b|\b(?:leave|leaves|leaving)\b|\bnotice\b|[要会]搬|打算搬|准备搬|搬[走出家](?!了)/i;
 
 const CANT_WAIT =
   /\bno (?:heat|hot water|water|power|electricity|ac|a\/c|air)\b|\bgas (?:leaks?|smells?)\b|\bsmell\w* (?:like |of )?gas\b|\b(?:over)?flood\w*|\boverflow\w*|\bburst\b|\bsewage\b|\bspark(?:s|ing)\b|\bsmoke\b(?! (?:alarm|detector))|\bon fire\b|\blocked out\b|\bwon.?t lock\b|\bcarbon monoxide\b|没有?(?:热水|暖气|水|电)|煤气味|漏[煤天]|淹|着火|爆/i;

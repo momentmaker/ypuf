@@ -3883,6 +3883,7 @@ export const zh: Dictionary = {
     'Add the expense': '添加支出',
     '{0}, {1}, is in the books.': '{0}，{1}，已记到账上。',
     'Read {0}': '读取 {0}',
+    'To write something down, say one thing at a time.': '要记下什么，一次说一件事。',
     'The new one': '新的那笔',
     '{0} is next. Add this one first.': '下一笔是 {0}。先添加这一笔。',
   },

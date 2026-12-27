@@ -32,6 +32,10 @@ describe('a day in a few words', () => {
     ['plumber 120 January 5', '2027-01-05', 'plumber 120'],
     ['plumber 120 June 5', '2026-06-05', 'plumber 120'],
     ['12/20 Home Depot', '2026-12-20', 'Home Depot'],
+    ['12/20 lumber 45', '2026-12-20', 'lumber 45'],
+    ['12/1 rent 1450', '2026-12-01', 'rent 1450'],
+    ['84.12 on the 20th Home Depot', '2026-12-20', '84.12 Home Depot'],
+    ['180 on the 20th Stanley Steemer', '2026-12-20', '180 Stanley Steemer'],
     ['paid $1,450 on Dec 1 2019', '2019-12-01', 'paid $1,450'],
     ['Marcus 昨天付了', '2026-12-25', 'Marcus 付了'],
     ['12月3日付了', '2026-12-03', '付了'],
@@ -43,6 +47,10 @@ describe('a day in a few words', () => {
   it.each([
     ['leaves January 15', '2027-01-15'],
     ['leaves on the 28th', '2026-12-28'],
+    ['leaves at the end of January', '2027-01-31'],
+    ['leaves end of February', '2027-02-28'],
+    ['leaves at the end of the month', '2026-12-31'],
+    ['1月底搬走', '2027-01-31'],
     ['leaves on the 3rd', '2027-01-03'],
     ['leaves Monday', '2026-12-28'],
     ['leaves tomorrow', '2026-12-27'],
@@ -59,6 +67,7 @@ describe('a day in a few words', () => {
     '2 of 3 keys',
     'a may pole',
     '3/4 plywood 45',
+    '3/4 inches copper pipe',
     '1/2 gallon paint',
     'the toilet on the 2nd floor leaks',
     'paint the 2nd bedroom',
@@ -314,6 +323,8 @@ describe('a tenant in a few words', () => {
     ['an outlet sparks', []],
     ['An paid 1450', ['an']],
     ['An Tran', ['an']],
+    ['An 1450', ['an']],
+    ['An’s sink leaks', ['an']],
   ])('knows a small word from a name in “%s”', (words, ids) => {
     expect(named(words, [rents('an', 'An Tran')])[0]).toEqual(ids);
   });

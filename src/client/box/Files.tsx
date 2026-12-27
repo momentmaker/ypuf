@@ -161,6 +161,8 @@ export function WhatIsIt(props: WhatIsItProps) {
 function KeepWith({ brought: { files }, bringer, books, onClose }: WhatIsItProps) {
   const [propertyId, setPropertyId] = useState('');
   const kept = useRef<{ propertyId: string; keeping: Keeping<string> } | null>(null);
+  /** Goes on where it stopped, when the signal was gone halfway. */
+  const cleanUp = useRef(async () => {});
   const keep = useAction(async () => {
     const place = books?.places.find((one) => one.propertyId === propertyId);
     if (!place) return;
@@ -168,9 +170,14 @@ function KeepWith({ brought: { files }, bringer, books, onClose }: WhatIsItProps
     const remove = (fileId: string) => op('delete_file', { fileId });
     if (kept.current && kept.current.propertyId !== propertyId) {
       // Some got to another rental before somebody changed their mind.
-      await takeBackEach(kept.current.keeping.arrived(), remove)();
+      const [before, takeBack] = [cleanUp.current, takeBackEach(kept.current.keeping.arrived(), remove)];
+      cleanUp.current = async () => {
+        await before();
+        await takeBack();
+      };
       kept.current = null;
     }
+    await cleanUp.current();
     kept.current ??= {
       propertyId,
       keeping: keepingEach(

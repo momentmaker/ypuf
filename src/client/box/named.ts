@@ -252,12 +252,17 @@ interface Named {
   tenants: { name: string }[];
 }
 
+export interface People<Lease> extends Piece<Lease[]> {
+  /** False when the words name one person and then another one. */
+  isOnePerson: boolean;
+}
+
 /** Everybody whose name fits best. Two tenants can have the same first name. */
 export function tenantsIn<Lease extends Named>(
   words: string,
   leases: readonly Lease[],
   stores: readonly string[] = [],
-): Piece<Lease[]> {
+): People<Lease> {
   const everybody = new Set(leases.flatMap(({ tenants }) => tenants.map(({ name }) => plain(name))));
   // The owner may have paid a tenant once, who is still a tenant.
   const taken = storesIn(
@@ -270,6 +275,8 @@ export function tenantsIn<Lease extends Named>(
   const isName = ({ word, at, end }: Token): boolean =>
     !ALSO_WORDS.has(word) ||
     (at === 0 && WHAT_TENANTS_DO.test(words.slice(end))) ||
+    // "Van 1450" and "Van's sink" are about somebody. "Bill 84" is one.
+    (at === 0 && word !== 'bill' && /^(?:['’]s\b|\s+\$?\d)/i.test(words.slice(end))) ||
     /\bfrom\s+$/i.test(words.slice(0, at));
   const spansOf = (name: string): Token[] => {
     if (HAN.test(name)) {
@@ -289,9 +296,14 @@ export function tenantsIn<Lease extends Named>(
     .filter(({ weight }) => weight > 0);
   const most = Math.max(0, ...found.map(({ weight }) => weight));
   const best = found.filter(({ weight }) => weight === most);
-  if (best.length === 0) return { value: [], rest: words };
-  const spans = [...new Map(best.flatMap((one) => one.spans).map((span) => [span.at, span])).values()];
-  return { value: best.map(({ lease }) => lease), rest: withoutNames(words, spans) };
+  if (best.length === 0) return { value: [], rest: words, isOnePerson: true };
+  const placesOf = (spans: Token[]) => [...new Set(spans.map(({ at }) => at))].toSorted().join(' ');
+  const spans = [...new Map(found.flatMap((one) => one.spans).map((span) => [span.at, span])).values()];
+  return {
+    value: best.map(({ lease }) => lease),
+    rest: withoutNames(words, spans),
+    isOnePerson: found.every((one) => placesOf(one.spans) === placesOf(found[0]?.spans ?? [])),
+  };
 }
 
 function withoutNames(words: string, spans: Span[]): string {

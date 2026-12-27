@@ -94,13 +94,29 @@ const numberFrom = (said: string): number => {
   if (word === '两' || word === 'a couple of') return 2;
   return Math.max(NUMBERS.indexOf(word), CHINESE_NUMBERS.indexOf(word) + 1, 1);
 };
-/** "3/4 plywood" and "1/2 gallon" are sizes. */
-const A_MEASURE = `(?!\\s*(?:"|”|(?:inch|in|hp|tons?|gallons?|gal|cups?|pounds?|lbs?|hours?|day|off|price|month|rent|bath|plywood|drywall|sheetrock|lumber|boards?|osb|pipes?|pvc|pex|copper|conduit|valves?|elbows?|fittings?|bolts?|screws?|nails?|bits?|hose|tubing|trim)\\b))`;
+/** "3/4 plywood" and "1/2 gallon" are sizes. "12/20 lumber" is a day. */
+const A_SIZE =
+  /^\s*(?:"|”|(?:inch(?:es)?|in|hp|tons?|gallons?|gal|cups?|pounds?|lbs?|hours?|day|off|price|month|bath|plywood|drywall|sheetrock|lumber|boards?|osb|pipes?|pvc|pex|copper|conduit|valves?|elbows?|fittings?|bolts?|screws?|nails?|bits?|hose|tubing|trim)\b)/i;
+const isSize = (month: string, day: string, next: string): boolean =>
+  [2, 3, 4, 8].includes(Number(day)) && Number(month) < Number(day) && A_SIZE.test(next);
 const NOT_MORE_DIGITS = '(?!\\d|\\.\\d)';
 const MONTH_AND_DAY = `(?:\\bon\\s+)?\\b${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${NOT_MORE_DIGITS}`;
 const monthFrom = (name = ''): number => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 /** Further away than this, "Dec 1 2050" may as well be an amount. */
 const MOST_YEARS_AWAY = 2;
+
+/** The last day of a month, or of the one that it is now. */
+function atTheEndOf(month: number | null, today: string, lean: Lean): string | null {
+  const [year = 0, now = 1] = today.split('-').map(Number);
+  const lastOf = (inYear: number, ofMonth: number) =>
+    new Date(Date.UTC(inYear, ofMonth, 0)).toISOString().slice(0, 10);
+  if (month === null) return lastOf(year, now);
+  return nearest(
+    [-1, 0, 1].map((more) => lastOf(year + more, month)),
+    today,
+    lean,
+  );
+}
 
 type DayRule = [RegExp, (match: RegExpExecArray, today: string, lean: Lean, rest: string) => string | null];
 
@@ -119,6 +135,15 @@ const DAY_RULES: DayRule[] = [
     ([, many = '', unit], today) => daysAfter(today, -numberFrom(many) * (unit === '天' ? 1 : 7)),
   ],
   [
+    new RegExp(
+      `(?:\\b(?:at|by|until)\\s+)?(?:\\bthe\\s+)?\\bend\\s+of\\s+(?:${MONTH}\\b|(?:the|this)\\s+month\\b)`,
+      'i',
+    ),
+    ([, name], today, lean) => atTheEndOf(name ? monthFrom(name) : null, today, lean),
+  ],
+  [/(\d{1,2})月底/, ([, month], today, lean) => atTheEndOf(Number(month), today, lean)],
+  [/(?:本|这个)?月底/, (_, today, lean) => atTheEndOf(null, today, lean)],
+  [
     /(?:\bon\s+)?\b(\d{4})-(\d{2})-(\d{2})\b/i,
     ([, year, month, day]) => realDay(Number(year), Number(month), Number(day)),
   ],
@@ -135,14 +160,12 @@ const DAY_RULES: DayRule[] = [
     ([, name, day], today, lean) => onThisDay(monthFrom(name), Number(day), today, lean),
   ],
   [
-    new RegExp(
-      `(?:\\bon\\s+)?(?<![\\w./-])(\\d{1,2})/(\\d{1,2})(?:/(20\\d{2}|\\d{2}))?(?![\\w/])${A_MEASURE}`,
-      'i',
-    ),
-    ([, month, day, year], today, lean) =>
-      year
-        ? realDay(Number(year.padStart(4, '20')), Number(month), Number(day))
-        : onThisDay(Number(month), Number(day), today, lean),
+    /(?:\bon\s+)?(?<![\w./-])(\d{1,2})\/(\d{1,2})(?:\/(20\d{2}|\d{2}))?(?![\w/])/i,
+    ({ 0: all, 1: month = '', 2: day = '', 3: year, index, input }, today, lean) => {
+      if (year) return realDay(Number(year.padStart(4, '20')), Number(month), Number(day));
+      if (isSize(month, day, input.slice(index + all.length))) return null;
+      return onThisDay(Number(month), Number(day), today, lean);
+    },
   ],
   [
     /(?:(\d{4})年)?(\d{1,2})月(\d{1,2})[日号]?/,
@@ -152,7 +175,7 @@ const DAY_RULES: DayRule[] = [
         : onThisDay(Number(month), Number(day), today, lean),
   ],
   [
-    /(?:\bon\s+)?\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:floor|bed|bath|story|storey|level|unit|house|home|property|rental|door|window|room|one|half|notice|payment|tenant|key|set|coat|time|street|st|avenue|ave))/i,
+    /(?:\bon\s+)?\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:floor|bed|bedroom|bath|bathroom|story|storey|level|unit|house|property|rental|door|window|room|one|half|notice|payment|tenant|key|set|coat|time|street|st|avenue|ave)\b)/i,
     ([, day], today, lean) => onThisDayOfTheMonth(Number(day), today, lean),
   ],
   [/(\d{1,2})[日号]/, ([, day], today, lean) => onThisDayOfTheMonth(Number(day), today, lean)],

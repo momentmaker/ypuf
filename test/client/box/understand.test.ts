@@ -151,26 +151,12 @@ describe('rent in the box', () => {
     expect(readings.map(({ change }) => change)).toEqual([expect.objectContaining({ leaseId: 'marcus' })]);
   });
 
-  it('takes the first of two amounts, and makes nothing up from the other one', () => {
-    expect(read('Marcus paid 700 and 750').map(({ title }) => title)).toEqual([
-      'Rent from Marcus Bell, $700.00',
-    ]);
-  });
-
   it.each(['paid 50 to Marcus for mowing', 'Venmoed Marcus 50', 'zelled Marcus 50 for mowing'])(
     'knows that the owner paid: %s',
     (words) => {
       expect(first(words).kind).toBe('expense');
     },
   );
-
-  it('may come with something about later', () => {
-    expect(first('Marcus paid 1000, will pay the rest Friday').change).toMatchObject({
-      as: 'rent',
-      amount: '1000',
-      paidOn: TODAY,
-    });
-  });
 
   it('asks for the day when the words only say which rent it was', () => {
     expect(first('Marcus paid January 1 rent 1450').asks).toEqual(['day']);
@@ -212,7 +198,9 @@ describe('rent in the box', () => {
 
   it('knows when the owner paid a tenant', () => {
     const readings = read('paid Marcus 50 for mowing, Cedar');
-    expect(readings.map(({ change }) => change?.as)).toEqual(['expense', 'rent']);
+    expect(readings.map(({ change }) => change)).toEqual([
+      expect.objectContaining({ as: 'expense', draft: expect.objectContaining({ vendor: 'Marcus Bell' }) }),
+    ]);
   });
 });
 
@@ -274,6 +262,19 @@ describe('somebody who moves', () => {
     ]);
   });
 
+  it.each([
+    ['Elena gave notice, wants to move out January 31', '2027-01-31'],
+    ['Elena sent notice, moving out January 31', '2027-01-31'],
+  ])('knows the day in %s', (words, movedOutOn) => {
+    expect(first(words).change).toMatchObject({ movedOutOn });
+  });
+
+  it('is nothing for the one who stayed on the new lease', () => {
+    const before = { ...DANA, renewedOn: '2026-09-01', renewedById: 'now' };
+    const now = lease('now', ['Dana Ruiz'], { propertyId: 'oakline', renewsId: 'dana' });
+    expect(read('Lee moved out', {}, { leases: [before, now] })).toEqual([]);
+  });
+
   it('is sooner than planned', () => {
     const planned = { ...ELENA, leftOn: '2027-01-15', movedOutOn: '2027-01-15' };
     expect(first('Elena moved out', {}, { leases: [planned] }).change).toMatchObject({
@@ -302,13 +303,6 @@ describe('somebody who moves', () => {
     ['left burner is broken at Cedar', 'Left burner is broken'],
   ])('is not about the left side: %s', (words, title) => {
     expect(read(words).map((reading) => [reading.kind, reading.title])).toEqual([['repair', title]]);
-  });
-
-  it('may come with something to fix', () => {
-    expect(read('Elena moved out and the sink leaks').map(({ kind }) => kind)).toEqual([
-      'moved out',
-      'repair',
-    ]);
   });
 
   it('is not about what somebody left', () => {
@@ -365,6 +359,17 @@ describe('a repair in the box', () => {
     ['1 window broken, Cedar', '1 window broken'],
   ])('can be about more than one thing: %s', (words, title) => {
     expect(read(words).map((reading) => [reading.kind, reading.title])).toEqual([['repair', title]]);
+  });
+
+  it('is still one when somebody sent for help', () => {
+    expect(first('Sent a plumber to Marcus, the sink leaks').kind).toBe('repair');
+  });
+
+  it('is where the tenant lives now', () => {
+    const before = lease('before', ['Marcus Bell'], { propertyId: 'cedar', leftOn: '2026-06-01' });
+    expect(first('Marcus says the sink leaks', {}, { leases: [before, MARCUS] }).where).toMatchObject({
+      propertyId: 'fourth',
+    });
   });
 
   it('is what the tenant has', () => {
@@ -512,13 +517,6 @@ describe('an expense in the box', () => {
     });
   });
 
-  it('is done, whatever comes later', () => {
-    expect(first('paid plumber 240 Cedar, coming back next week').change).toMatchObject({
-      as: 'expense',
-      draft: { vendor: 'Plumber', amount: '240' },
-    });
-  });
-
   it('goes on the tax line that the name has in that group of rentals', () => {
     const names = [
       { name: 'Parts', category: 'supplies', clusterId: 'c' },
@@ -551,6 +549,21 @@ describe('an expense in the box', () => {
 
   it('may also be a repair when something broke', () => {
     expect(read('fix the sink 240 Cedar').map(({ change }) => change?.as)).toEqual(['expense', 'repair']);
+  });
+
+  it.each([
+    ['Roof repair 2000, Cedar', '2000', 'expense'],
+    ['paid 2000 to fix the roof at Cedar', '2000', 'expense'],
+    ['paid 85 Williams Glass to fix window, Cedar', '85', 'expense'],
+    ['Paid 240 to fix Marcus’s sink', '240', 'expense'],
+    ['Plumber for Priya’s sink 240 due Friday', '240', 'bill'],
+    ['Plumber needs to be paid 240 Friday, Cedar', '240', 'bill'],
+  ])('keeps its price: %s', (words, amount, kind) => {
+    const { change } = first(words);
+    expect([
+      change?.as,
+      change && 'draft' in change ? change.draft.amount : (change as { amount: string }).amount,
+    ]).toEqual([kind, amount]);
   });
 
   it('is where a tenant lives, when it is for them', () => {
@@ -660,6 +673,12 @@ describe('everything else in the box', () => {
     'home depot refund 20',
     'lockbox code 4471',
     'Marcus is late',
+    'Marcus paid 700 and 750',
+    'Marcus paid 1000, will pay the rest Friday',
+    'paid plumber 240 Cedar, coming back next week',
+    'Elena moved out and the sink leaks',
+    'Priya and Marcus paid 1450',
+    'Elena paid 1450 at Cedar',
     'Marcus hasn’t paid 1450',
     'Marcus hasnt paid',
     'Marcus never paid 1450',

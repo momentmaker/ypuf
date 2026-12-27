@@ -163,6 +163,7 @@ One button in the top bar, "Add or find anything", and the fourth tab on a phone
 - **Everything else is a search**, while somebody types. What's already in the books shows below something new, too, so nobody adds it twice. Pages have names as well: "settings" opens the settings.
 - **Files:** a receipt goes to the mailbox, a lease to the page that reads leases (which says what happens to it before it goes anywhere), and a bank's file to the bank page. A file that somebody drops on a page without a place for files opens the box.
 - **Every old address still works.** `/search` has everything that a search finds, and `/more` is still a page, only without a place in the menu. What was on it stands in the empty box.
+- **It only writes down what it understood word for word** when that changes what a tenant owes: a payment, or a move. The first version listed what not to take for rent, and three reviews kept finding another sentence. Now it lists what a sentence about rent is made of, and everything else is a search.
 - **It doesn't guess about money that nobody spent.** A deposit, a late fee, a refund, or "Marcus owes 1450" finds the tenant's page, which has a place for each.
 - Somebody who can only look at the rentals gets "Find anything".
 

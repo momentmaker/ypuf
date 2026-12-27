@@ -11,6 +11,7 @@ import type { JobId, Urgency } from '../../shared/repairs.ts';
 import { t } from '../../shared/translate.ts';
 import { type Draft, emptyDraft, SHARED, typeDraftName, typeVendor } from '../draft.ts';
 import { namesOf } from '../rent.ts';
+import { dayIn } from './days.ts';
 import { dealIn } from './deal.ts';
 import {
   type Books,
@@ -25,17 +26,22 @@ import {
 } from './heard.ts';
 import { tenantsIn } from './named.ts';
 import {
-  DONE,
   isBroken,
-  isMoving,
+  isMove,
   isNoFact,
+  isNotice,
+  isOnlyRent,
   isQuestion,
   isStore,
   jobIn,
   LATE_FEE_PAID,
+  LATER,
+  MOVED_OUT,
   NOT_SPENT,
   PAID,
   SURELY_PAID,
+  saysGoing,
+  startsWithGoing,
   urgencyOf,
   WILL_MOVE,
   withoutPaid,
@@ -91,31 +97,54 @@ export interface Reading {
   draft?: Draft;
 }
 
-/** The best guess first. Empty when it's nothing that ypuf could write down, so it's something to look for. */
+/**
+ * The best guess first. Empty when it's nothing that ypuf could write down, so it's something to look for.
+ *
+ * Rent and moves change what a tenant owes, so they need a sentence that says nothing else. A cost and a repair can have
+ * any words in them, because those are what it's called.
+ */
 export function understand(typed: string, books: Books, picked: Picked = {}): Reading[] {
   const heard = hear(typed, books, picked);
-  const { amount, tenants, isLater } = heard;
+  const { amount, tenants, rest, isDone, isLater } = heard;
   if (heard.typed === '' || isQuestion(typed) || isElsewhere(heard)) return [];
   if (isNoFact(typed)) return repairsOf(heard);
   const moves = movesOf(heard);
-  if (moves) return [...moves, ...repairsOf(heard)];
-  if (amount === null && isLater) return repairsOf(heard);
-  if (amount !== null && (isLater || isToPay(heard))) {
+  if (moves.length > 0) return moves;
+  // More than one thing at once.
+  if (saysMove(heard) || (amount !== null && isDone && isLater)) return [];
+  if (amount === null) {
+    const known = isLater ? [] : (billsOf(heard) ?? rentsOf(heard));
+    return known.length > 0 ? known : repairsOf(heard);
+  }
+  if (isLater || isToPay(heard)) {
     // "Marcus pays 1450 next Friday" is nothing yet.
-    return tenants.length > 0 ? [] : [newBillOf(heard, amount)];
+    const isTheirs = isTenantPaying(heard) || (tenants.length > 0 && isOnlyRent(toPayFor(heard)));
+    return isTheirs ? [] : [newBillOf(heard, amount)];
   }
   const known = billsOf(heard) ?? rentsOf(heard);
-  if (known) return known;
+  if (known.length > 0) return known;
+  if (isTenantPaying(heard)) return [];
   // "Rent 1450" says neither from whom nor what for.
-  const isJustRent = /\brent\b|房租|租金/i.test(typed) && isOnlyRent(heard.rest);
-  return amount === null || isJustRent ? repairsOf(heard) : [expenseOf(heard), ...repairsOf(heard)];
+  if (/\brent\b|房租|租金/i.test(typed) && isOnlyRent(rest)) return [];
+  return costsOf(heard, amount);
+}
+
+/** Up to this many, a number next to something broken says how many. */
+const MOST_BROKEN = 12;
+/** From here on, it's what it costs. */
+const LEAST_PRICE = 100;
+
+/** "2 windows are broken" is a repair, "roof repair 2000" a cost, and "85 Williams Glass, fix window" could be either. */
+function costsOf(heard: Heard, amount: string): Reading[] {
+  const cost = expenseOf(heard);
+  if (heard.isPrice || heard.isDone || Number(amount) >= LEAST_PRICE) return [cost, ...repairsOf(heard)];
+  const repairs = repairsOf({ ...heard, amount: null, rest: heard.counted });
+  return repairs.length > 0 && Number(amount) <= MOST_BROKEN ? repairs : [...repairs, cost];
 }
 
 /** Something that nobody paid yet, or that comes again and again. */
-const isToPay = ({ typed, day, isDue, books }: Heard): boolean =>
-  isDue ||
-  (day !== null && day > books.today) ||
-  (!DONE.test(typed) && OFTEN.some(([often]) => often.test(typed)));
+const isToPay = ({ typed, day, isDue, isDone, books }: Heard): boolean =>
+  isDue || (day !== null && day > books.today) || (!isDone && oftenIn(typed) !== undefined);
 
 const isElsewhere = ({ typed, amount, rest, tenants }: Heard): boolean =>
   (amount !== null || PAID.test(typed)) &&
@@ -142,25 +171,46 @@ const sentence = (...parts: Words[]): string | null => {
 
 const sentences = (...all: Words[]): string => all.filter(Boolean).join(' ');
 
-/** A move is noted on the last lease, once others renewed it. */
-function lastOf(lease: Lease, leases: Lease[]): Lease {
+/** A move is noted on the last lease, once others renewed it. Null when somebody of them isn't on that one. */
+function lastOf(lease: Lease, leases: Lease[]): Lease | null {
   const next = leases.find(({ id }) => id === lease.renewedById);
-  return next ? lastOf(next, leases) : lease;
+  if (!next) return lease;
+  const isEverybodyThere = lease.tenants.every(({ name }) =>
+    next.tenants.some((other) => other.name === name),
+  );
+  return isEverybodyThere ? lastOf(next, leases) : null;
 }
 
-function movesOf(heard: Heard): Reading[] | null {
-  const { typed, rest, amount, books, picked, day } = heard;
-  if (amount !== null || !isMoving(typed, rest)) return null;
-  const leaving = (heard.tenants.length > 0 ? heard.tenants : livingAt(heard)).filter(
-    ({ leftOn }) => leftOn === null || leftOn > books.today,
-  );
-  if (leaving.length === 0) return null;
+/** When they go. In "gave notice yesterday, leaving January 31", that's the second day. Null when it says more than that. */
+function moveIn({ counted, day, books }: Heard): { day: string | null } | null {
+  const later = dayIn(counted, books.today, 'next');
+  const said = later.rest;
+  if (!isMove(said) || (later.value !== null && !isNotice(said))) return null;
+  if (!isNotice(said)) return { day };
+  return { day: later.value ?? (saysGoing(said) ? day : null) };
+}
+
+/** Somebody moves, next to something else. */
+const saysMove = ({ typed, rest, tenants }: Heard): boolean =>
+  MOVED_OUT.test(typed) || (tenants.length > 0 && startsWithGoing(rest));
+
+function movesOf(heard: Heard): Reading[] {
+  const { typed, books, picked, isOneTenant } = heard;
+  const move = moveIn(heard);
+  if (!move || !isOneTenant) return [];
+  const leaving = (heard.tenants.length > 0 ? heard.tenants : livingAt(heard))
+    .filter(({ leftOn }) => leftOn === null || leftOn > books.today)
+    .flatMap((lease) => {
+      const last = lastOf(lease, books.leases);
+      return last ? [{ lease, last }] : [];
+    });
   const isToCome = WILL_MOVE.test(typed);
-  const when = isToCome && day === null ? { on: picked.on ?? null, isAsked: true } : whenOf(heard);
-  const { on } = when;
-  return leaving.map((lease): Reading => {
+  const { on, isAsked } =
+    isToCome && move.day === null
+      ? { on: picked.on ?? null, isAsked: true }
+      : whenOf({ ...heard, day: move.day });
+  return leaving.map(({ lease, last }): Reading => {
     const names = namesOf(lease.tenants);
-    const last = lastOf(lease, books.leases);
     const hasLeft = on === null ? !isToCome : on <= books.today;
     return {
       kind: 'moved out',
@@ -173,7 +223,7 @@ function movesOf(heard: Heard): Reading[] | null {
       ),
       save: hasLeft ? t`Yes, they’re out` : t`Yes, write it down`,
       done: hasLeft ? t`${names} moved out.` : t`${names} will move out.`,
-      asks: missing({ day: when.isAsked }),
+      asks: missing({ day: isAsked }),
       where: null,
       spots: [],
       change:
@@ -182,37 +232,33 @@ function movesOf(heard: Heard): Reading[] | null {
   });
 }
 
-/** Small words around who paid and how much. What's left without them says that it was for something else. */
-const AROUND_RENT =
-  /\b(?:paid|pays?|sent|gave|got|received|rent|the|for|from|his|her|their|in|full|of|me|us|we|i|is|has|just|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|early|deposited|transferred|came|come|arrived|was|already|all|today|it|this|that|month|on|time|late|fee|finally|and)\b|[付交]了?|收到了?|房租|租金|[给我的了]|[\s\d,.;:!’'-]/gi;
-const isOnlyRent = (rest: string): boolean => rest.replace(AROUND_RENT, '') === '';
 const I_PAID = String.raw`^(?:(?:i|we|just)\s+)*(?:paid|pay|gave|sent|refunded|reimbursed|venmoed|zelled|transferred)\s+`;
 /** "Paid Marcus 50" and "paid 50 to Marcus" are the other way around. */
 const OWNER_PAID = [
-  new RegExp(String.raw`${I_PAID}(\S+(?:\s+\S+)?)`, 'i'),
-  new RegExp(String.raw`${I_PAID}.*?\bto\s+(\S+(?:\s+\S+)?)`, 'i'),
+  new RegExp(String.raw`${I_PAID}(\S+)`, 'i'),
+  new RegExp(String.raw`${I_PAID}[^,.;]*?\bto\s+(\S+)`, 'i'),
   /^付给\s*(\S+)/,
 ];
-const didOwnerPay = (typed: string): boolean => OWNER_PAID.some((pattern) => pattern.test(typed));
 const isPaidTo = (typed: string, leases: Lease[]): boolean =>
   OWNER_PAID.some((pattern) => tenantsIn(pattern.exec(typed)?.[1] ?? '', leases).value.length > 0);
 
-function rentsOf(heard: Heard): Reading[] | null {
-  const { typed, amount, rest, tenants, books } = heard;
-  const saysPaid = PAID.test(typed);
-  if (amount === null && !SURELY_PAID.test(typed) && !didOwnerPay(typed)) return null;
-  if (tenants.length === 0) {
-    const renters = saysPaid && isOnlyRent(rest) && !didOwnerPay(typed) ? livingAt(heard) : [];
-    return renters.length === 0 ? null : renters.map((lease) => rentOf(lease, heard));
+const TENANT_PAID =
+  /^(?:(?:has|just|already|finally|also|only)\s+)*(?:paid|pays|sent|gave|deposited|transferred|venmoed|zelled)\b/i;
+
+/** Their money, but for something that the words after it say. That's no cost of the owner's. */
+const isTenantPaying = ({ typed, rest, tenants }: Heard): boolean =>
+  tenants.length > 0 && ((TENANT_PAID.test(rest) && !TENANT_PAID.test(typed)) || /\bfrom\b/i.test(typed));
+
+function rentsOf(heard: Heard): Reading[] {
+  const { typed, amount, rest, tenants, isOneTenant, books } = heard;
+  if (isPaidTo(typed, books.leases)) {
+    return amount === null ? [] : [expenseOf(heard, namesOf(tenants[0]?.tenants ?? []))];
   }
-  const rents = tenants.map((lease) => rentOf(lease, heard));
-  const paidTo = isPaidTo(typed, books.leases);
-  // The other way around, and nobody knows how much.
-  if (paidTo && amount === null) return [];
-  if (paidTo) return [expenseOf(heard, namesOf(tenants[0]?.tenants ?? [])), ...rents];
-  if (isOnlyRent(rest) || amount === null)
-    return isOnlyRent(rest) && (saysPaid || amount !== null) ? rents : null;
-  return saysPaid ? [...rents, expenseOf(heard)] : [expenseOf(heard), ...rents];
+  if (!isOneTenant || !isOnlyRent(rest)) return [];
+  if (amount === null && !SURELY_PAID.test(typed)) return [];
+  const isOwnerPaying = TENANT_PAID.test(typed);
+  const renters = tenants.length > 0 ? tenants : PAID.test(typed) && !isOwnerPaying ? livingAt(heard) : [];
+  return renters.map((lease) => rentOf(lease, heard));
 }
 
 function rentOf(lease: Lease, heard: Heard): Reading {
@@ -309,7 +355,20 @@ const OFTEN: [RegExp, EveryMonths][] = [
   [/\b(?:every|each|a|per) year\b|\byearly\b|\bannual(?:ly)?\b|每年/i, 12],
 ];
 const AROUND_DUE =
-  /\b(?:pay|paying|got|received|will|coming|upcoming|needs? to|ha(?:ve|s) to|must|should|remember to|expect(?:s|ed|ing)?|next (?:week|month|year)|is|are|bill|due|on|by|for|of|the|every|each)\b|到期|要[付交]|账单/gi;
+  /\b(?:pay|pays|paying|got|received|will|promise[sd]?|coming|upcoming|needs? to|ha(?:ve|s) to|must|should|remember to|expect(?:s|ed|ing)?|next (?:week|month|year)|is|are|bill|due|on|by|for|of|the|every|each)\b|到期|要[付交]|账单/gi;
+
+const oftenIn = (typed: string): [RegExp, EveryMonths] | undefined =>
+  OFTEN.find(([pattern]) => pattern.test(typed));
+
+/** What a bill is for, without the words around it. */
+function toPayFor({ typed, rest }: Heard): string {
+  const [often] = oftenIn(typed) ?? [];
+  return (often ? rest.replace(often, ' ') : rest)
+    .replace(new RegExp(LATER.source, 'gi'), ' ')
+    .replace(AROUND_DUE, ' ')
+    .replace(/[\s,;:]+/g, ' ')
+    .trim();
+}
 
 /** The same name can be on another tax line in another group of rentals, or not be there at all. */
 function purposeIn(names: ExpenseName[], purpose: Purpose | undefined): Purpose | null {
@@ -319,11 +378,10 @@ function purposeIn(names: ExpenseName[], purpose: Purpose | undefined): Purpose 
 }
 
 function newBillOf(heard: Heard, amount: string): Reading {
-  const { typed, day, rest, books, picked } = heard;
+  const { typed, day, books, picked } = heard;
   const dueOn = day ?? picked.on ?? null;
-  const [often, everyMonths] = OFTEN.find(([pattern]) => pattern.test(typed)) ?? [null, null];
-  const about = (often ? rest.replace(often, ' ') : rest).replace(AROUND_DUE, ' ').replace(/[\s,;:]+/g, ' ');
-  const title = capitalize(about.trim()) || t`A bill`;
+  const everyMonths = oftenIn(typed)?.[1] ?? null;
+  const title = capitalize(toPayFor(heard)) || t`A bill`;
   const { where, isSure, spots } = whereOf(heard, false);
   const guessed = guessCategory(title);
   const names = books.names.filter(({ clusterId }) => where === null || clusterId === where.clusterId);
@@ -348,7 +406,6 @@ function newBillOf(heard: Heard, amount: string): Reading {
   };
 }
 
-const MOVED_AND = /^.*?\b(?:moved|moving) out\b\s*(?:,|and)?\s*/i;
 const SAYS =
   /^(?:(?:just\s+)?(?:says?|said|told (?:me|us)|reports?|reported|texted|called(?: about)?|wrote)\s*:?\s*(?:that\s+)?|has\s+(?=no\b)|说[：:]?)/i;
 
@@ -366,7 +423,7 @@ function tellerIn(typed: string, leases: Lease[], where: Where | null): Tenant |
 function repairsOf(heard: Heard): Reading[] {
   const { typed, rest, amount, tenants, books } = heard;
   if (!isBroken(typed)) return [];
-  const title = capitalize(rest.replace(MOVED_AND, '').replace(SAYS, '').trim());
+  const title = capitalize(rest.replace(SAYS, '').trim());
   if (title === '') return [];
   const { where, isSure, spots } = whereOf(heard, true);
   const teller = SAYS.test(rest) ? tellerIn(typed, tenants, where) : undefined;

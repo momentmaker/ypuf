@@ -103,13 +103,15 @@ function Ask({ what, reading, books, clusters, picked, onPick }: AskingProps & {
     const theirs = books.names.filter(({ clusterId }) => where === null || clusterId === where.clusterId);
     const names = [...new Map(theirs.map((one) => [one.name, one])).values()];
     const { purpose } = picked;
+    // Another rental can be in a group that doesn't have that name.
+    const isStillThere = purpose && (purpose.name === '' || names.some(({ name }) => name === purpose.name));
     return (
       <Field label={t`What for?`}>
         {(ids) => (
           <select
             {...ids}
             required
-            value={purpose ? purpose.name || `${ON_LINE}${purpose.category}` : ''}
+            value={isStillThere ? purpose.name || `${ON_LINE}${purpose.category}` : ''}
             onChange={({ target: { value } }) => {
               const own = names.find(({ name }) => name === value);
               const category = own?.category ?? (value.slice(ON_LINE.length) as CategoryId);
