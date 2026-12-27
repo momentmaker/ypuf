@@ -22,11 +22,9 @@ const MOST_ROWS = 6;
 /** Below something new, only what could be the same thing. */
 const MOST_BELOW = 3;
 
-const FEWEST_WORDS = 4;
-
-/** Long enough to be something that happened, and no question. */
-const isLikeNews = (typed: string): boolean =>
-  typed.trim().split(/\s+/).length >= FEWEST_WORDS && !isQuestion(typed);
+/** Says more than one thing, as in "Marcus paid 1450, will pay the rest Friday". */
+const isTwoThings = (typed: string): boolean =>
+  /\S\s*(?:[,.;，。；]|\b(?:and|but)\b)\s*\S+\s+\S/i.test(typed) && !isQuestion(typed);
 
 interface ResultsProps {
   typed: string;
@@ -57,7 +55,7 @@ export function Results({ typed, books, canWrite, isBelow, onOpen }: ResultsProp
   const found = others.slice(0, most);
   const hasMore = others.length > found.length || (answer?.hasMore.length ?? 0) > 0;
   const isEmpty = pages.length + shown.size + found.length === 0;
-  const hint = canWrite && !isBelow && isCurrent && isLikeNews(typed) && (
+  const hint = canWrite && !isBelow && isCurrent && isTwoThings(typed) && (
     <p className="soft box-hint">{t`To write something down, say one thing at a time.`}</p>
   );
   if (isEmpty) {

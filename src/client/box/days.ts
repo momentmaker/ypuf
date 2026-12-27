@@ -1,5 +1,5 @@
 import { daysAfter, daysBetween } from '../../shared/dates.ts';
-import { type Piece, take } from './piece.ts';
+import { MARK, type Piece, take } from './piece.ts';
 import { amountIn } from './prices.ts';
 
 const MONTHS = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec'.split('|');
@@ -98,25 +98,29 @@ const numberFrom = (said: string): number => {
 const A_SIZE =
   /^\s*(?:"|”|(?:inch(?:es)?|in|hp|tons?|gallons?|gal|cups?|pounds?|lbs?|hours?|day|off|price|month|bath|plywood|drywall|sheetrock|lumber|boards?|osb|pipes?|pvc|pex|copper|conduit|valves?|elbows?|fittings?|bolts?|screws?|nails?|bits?|hose|tubing|trim)\b)/i;
 const isSize = (month: string, day: string, next: string): boolean =>
-  [2, 3, 4, 8].includes(Number(day)) && Number(month) < Number(day) && A_SIZE.test(next);
+  [2, 3, 4, 8, 16, 32].includes(Number(day)) && Number(month) < Number(day) && A_SIZE.test(next);
 const NOT_MORE_DIGITS = '(?!\\d|\\.\\d)';
 const MONTH_AND_DAY = `(?:\\bon\\s+)?\\b${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${NOT_MORE_DIGITS}`;
 const monthFrom = (name = ''): number => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
 /** Further away than this, "Dec 1 2050" may as well be an amount. */
 const MOST_YEARS_AWAY = 2;
 
-/** The last day of a month, or of the one that it is now. */
-function atTheEndOf(month: number | null, today: string, lean: Lean): string | null {
-  const [year = 0, now = 1] = today.split('-').map(Number);
-  const lastOf = (inYear: number, ofMonth: number) =>
-    new Date(Date.UTC(inYear, ofMonth, 0)).toISOString().slice(0, 10);
-  if (month === null) return lastOf(year, now);
+/** The last day of a month, whichever year is meant. */
+const atTheEndOf = (month: number, today: string, lean: Lean): string | null => {
+  const year = Number(today.slice(0, 4));
   return nearest(
-    [-1, 0, 1].map((more) => lastOf(year + more, month)),
+    [-1, 0, 1].map((more) => lastDayOf(year + more, month)),
     today,
     lean,
   );
-}
+};
+
+const lastDayOf = (year: number, month: number): string =>
+  new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+
+/** The last day of this month, or of one before or after it. */
+const atTheEndIn = (months: number, today: string): string =>
+  lastDayOf(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + months);
 
 type DayRule = [RegExp, (match: RegExpExecArray, today: string, lean: Lean, rest: string) => string | null];
 
@@ -139,10 +143,13 @@ const DAY_RULES: DayRule[] = [
       `(?:\\b(?:at|by|until)\\s+)?(?:\\bthe\\s+)?\\bend\\s+of\\s+(?:${MONTH}\\b|(?:the|this)\\s+month\\b)`,
       'i',
     ),
-    ([, name], today, lean) => atTheEndOf(name ? monthFrom(name) : null, today, lean),
+    ([, name], today, lean) => (name ? atTheEndOf(monthFrom(name), today, lean) : atTheEndIn(0, today)),
   ],
   [/(\d{1,2})月底/, ([, month], today, lean) => atTheEndOf(Number(month), today, lean)],
-  [/(?:本|这个)?月底/, (_, today, lean) => atTheEndOf(null, today, lean)],
+  [
+    /(?:([上下])个?|本|这个)?月底/,
+    ([, which], today) => atTheEndIn(which === '上' ? -1 : which === '下' ? 1 : 0, today),
+  ],
   [
     /(?:\bon\s+)?\b(\d{4})-(\d{2})-(\d{2})\b/i,
     ([, year, month, day]) => realDay(Number(year), Number(month), Number(day)),
@@ -175,7 +182,7 @@ const DAY_RULES: DayRule[] = [
         : onThisDay(Number(month), Number(day), today, lean),
   ],
   [
-    /(?:\bon\s+)?\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:floor|bed|bedroom|bath|bathroom|story|storey|level|unit|house|property|rental|door|window|room|one|half|notice|payment|tenant|key|set|coat|time|street|st|avenue|ave)\b)/i,
+    /(?:\bon\s+)?\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:floor|bed|bedroom|bath|bathroom|story|storey|level|unit|house|home(?!\s+depot)|property|rental|door|window|room|one|half|notice|payment|tenant|key|set|coat|time|street|st|avenue|ave)\b)/i,
     ([, day], today, lean) => onThisDayOfTheMonth(Number(day), today, lean),
   ],
   [/(\d{1,2})[日号]/, ([, day], today, lean) => onThisDayOfTheMonth(Number(day), today, lean)],
@@ -194,9 +201,14 @@ const DAY_RULES: DayRule[] = [
   ],
 ];
 
-export function dayIn(words: string, today: string, lean: Lean): Piece<string | null> {
+export function dayIn(
+  words: string,
+  today: string,
+  lean: Lean,
+  mark: typeof MARK.day | typeof MARK.laterDay = MARK.day,
+): Piece<string | null> {
   for (const [pattern, read] of DAY_RULES) {
-    const found = take(words, pattern, (match, rest) => read(match, today, lean, rest));
+    const found = take(words, pattern, mark, (match, rest) => read(match, today, lean, rest));
     if (found) return found;
   }
   return { value: null, rest: words };
@@ -208,5 +220,5 @@ const SOME_TIME =
 
 /** A time that nobody could put a day on. */
 export function someTimeIn(words: string): Piece<boolean> {
-  return take(words, SOME_TIME, () => true) ?? { value: false, rest: words };
+  return take(words, SOME_TIME, MARK.someTime, () => true) ?? { value: false, rest: words };
 }

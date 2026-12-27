@@ -89,7 +89,13 @@ const MORE = [
 
 const readings = (words: string) => understand(words, BOOKS);
 
-const PAYMENTS = ['Marcus paid 1450', '1450 from Marcus', 'got 1450 from Marcus', 'Marcus just paid me 1450'];
+const PAYMENTS = [
+  'Marcus paid 1450',
+  '1450 from Marcus',
+  'got 1450 from Marcus',
+  'Marcus just paid me 1450',
+  'Marcus 付了 1450',
+];
 const together = (starts: string[]) => starts.flatMap((start) => MORE.map((more) => `${start}${more}`));
 
 describe('a payment with something else in the same breath', () => {
@@ -118,4 +124,121 @@ describe('money to a tenant with something else in the same breath', () => {
       expect(readings(words).map(({ kind }) => kind)).not.toContain('rent');
     },
   );
+});
+
+const COSTS = ['84.12 Home Depot, Cedar', 'paid the plumber 240.50, Cedar', 'spent 33.10 on keys for Cedar'];
+
+describe('a cost with something else in the same breath', () => {
+  it.each(together(COSTS))('is never rent, a move, or another price: %s', (words) => {
+    const price = /\d+\.\d+/.exec(words)?.[0];
+    const found = readings(words).filter(({ kind }) => kind !== 'repair');
+    const prices = found.flatMap(({ draft, change }) =>
+      draft ? [draft.amount] : change && 'amount' in change ? [change.amount] : [],
+    );
+    expect([found.filter(({ kind }) => kind === 'rent' || kind === 'moved out'), prices]).toEqual([
+      [],
+      prices.map(() => price),
+    ]);
+  });
+});
+
+describe('a repair with something else in the same breath', () => {
+  it.each(together(['The sink leaks at Cedar', 'Elena says the sink leaks']))(
+    'is never rent or a move: %s',
+    (words) => {
+      const kinds = readings(words).map(({ kind }) => kind);
+      expect(kinds.filter((kind) => kind === 'rent' || kind === 'moved out')).toEqual([]);
+    },
+  );
+});
+
+/** The same words in another order, or with one that changes what it is. */
+describe('who paid whom', () => {
+  it.each([
+    'Marcus paid 1450',
+    'Marcus paid me 1450 yesterday',
+    'yesterday Marcus paid 1450',
+    '1450 Marcus',
+    'Marcus rent 1450',
+    'rent Marcus 1450',
+    'rent from Marcus 1450',
+    'rent came in from Marcus, 1450',
+    'received 1450 from Marcus today',
+    'Marcus paid December’s rent 1450',
+    'Marcus paid last month’s rent 1450',
+    'Marcus paid the January 2027 rent, 1450',
+    'Marcus Bell paid 1450 by Zelle',
+    'Deposited 1450, Unit A',
+    'Unit A paid 1450',
+    'Marcus 交了12月房租 1450',
+    'Marcus 付了12月的房租 1450',
+    '收到 Marcus 1450',
+  ])('is rent from the tenant: %s', (words) => {
+    const { change, kind } = understand(words, BOOKS)[0] ?? {};
+    expect([kind, change]).toEqual(['rent', expect.objectContaining({ leaseId: 'marcus', amount: '1450' })]);
+  });
+
+  it.each([
+    'paid Marcus 50',
+    'paid 50 Marcus',
+    'paid back Marcus 50',
+    'paid Marcus back 50',
+    'paid 50.25 to Marcus for mowing',
+    'I gave Marcus 50 back',
+    'Venmoed Marcus 50 for paint',
+    '付给 Marcus 50',
+  ])('is money to the tenant: %s', (words) => {
+    const { kind, change } = understand(words, BOOKS, { purpose: { name: '', category: 'other' } })[0] ?? {};
+    expect([kind, change]).toEqual([
+      'expense',
+      expect.objectContaining({ draft: expect.objectContaining({ vendor: 'Marcus Bell' }) }),
+    ]);
+  });
+
+  it.each([
+    'Marcus’s balance is 745',
+    'Marcus balance 745',
+    'Marcus remaining 745',
+    'Marcus’s rent is 1450',
+    'Marcus will bring 1450 Friday',
+    'Marcus can pay 1450 January 5',
+    'Marcus says he paid 1450',
+    'Marcus asked for 50',
+    'sent Marcus notice',
+    'Sent Marcus a 30 day notice',
+    'gave Marcus notice',
+  ])('is neither: %s', (words) => {
+    expect(understand(words, BOOKS)).toEqual([]);
+  });
+});
+
+describe('when somebody goes', () => {
+  it.each([
+    ['Elena gave notice on 12/20, leaving January 31', '2027-01-31'],
+    ['Elena gave notice Monday, leaving January 31', '2027-01-31'],
+    ['Elena gave notice yesterday and is moving out on January 31', '2027-01-31'],
+    ['Elena gave notice, out by January 31', '2027-01-31'],
+    ['on January 31 Elena moves out', '2027-01-31'],
+    ['Elena 要搬走 1月31日', '2027-01-31'],
+  ])('is the day in %s', (words, movedOutOn) => {
+    expect(understand(words, BOOKS).map(({ change }) => change)).toEqual([
+      expect.objectContaining({ as: 'moved out', leaseId: 'elena', movedOutOn }),
+    ]);
+  });
+
+  it.each([
+    'Elena gave notice Monday',
+    'Elena plans to be gone',
+    'Elena will be gone',
+    'Elena is going to be gone',
+    'Elena 要退租',
+    'Elena 打算退租',
+  ])('is asked for after %s', (words) => {
+    const [reading] = understand(words, BOOKS);
+    expect([reading?.title, reading?.asks, reading?.change]).toEqual([
+      'Elena Cruz will move out',
+      ['day'],
+      null,
+    ]);
+  });
 });

@@ -3,8 +3,10 @@ import type { Bill, Expense, ExpenseName, Lease } from '../../shared/records.ts'
 import { isRunning, namesOf } from '../rent.ts';
 import { dayIn, type Lean, someTimeIn } from './days.ts';
 import { type Place, placesIn, tenantsIn } from './named.ts';
+import { asTyped, MARK, unmarked, withNames } from './piece.ts';
 import { amountIn, paidWithIn } from './prices.ts';
-import { DONE, DUE, LATER, WILL_MOVE } from './vocabulary.ts';
+import { afterPaidTo, isMoveAhead, shapeOf } from './shape.ts';
+import { DONE, DUE, isBroken, LATER } from './vocabulary.ts';
 
 /** What ypuf knows already, from every group of rentals that the person can add to. */
 export interface Books {
@@ -37,12 +39,16 @@ export interface Picked {
   on?: string | undefined;
 }
 
-/** Somebody's words, with everything that ypuf knows taken out of them. */
+/** Somebody's words, with everything that ypuf knows found in them. */
 export interface Heard {
   typed: string;
   books: Books;
   picked: Picked;
+  /** The sentence in its order, for what has to be understood word for word. */
+  shape: string;
   day: string | null;
+  /** The second one, as in "gave notice yesterday, leaving January 31". */
+  laterDay: string | null;
   /** Such as last week, which is no day. */
   isSomeTime: boolean;
   /** Something to pay, and not something that's paid. */
@@ -51,7 +57,7 @@ export interface Heard {
   /** Something that didn't happen yet, maybe next to something that did. */
   isLater: boolean;
   amount: string | null;
-  /** False when the number could also be how many, or a year. */
+  /** False when the number could also be a year. */
   isPrice: boolean;
   paidWith: string | null;
   spots: Where[];
@@ -60,10 +66,12 @@ export interface Heard {
   isOneTenant: boolean;
   /** What's left once those are out. */
   rest: string;
-  /** The same, with its number. */
-  counted: string;
   /** The same, on each side of the amount. */
   sides: [string, string];
+  /** The same, with its number. */
+  counted: string;
+  /** What comes after "paid Marcus 50", such as "mowing". */
+  paidFor: string;
 }
 
 /** "Paid HOA, due 1/3" is about a bill that's paid, so its day says nothing about when. */
@@ -72,49 +80,61 @@ function withoutDue(words: string, today: string): string {
   return `${before} ${dayIn(after.join(' '), today, 'next').rest}`.trim();
 }
 
-export function hear(typed: string, books: Books, picked: Picked): Heard {
+/** More than this many of something aren't broken at once. */
+const MOST_THINGS = 99;
+
+export function hear(said: string, books: Books, picked: Picked): Heard {
+  const typed = asTyped(said);
   const { today } = books;
   const stores = books.past.flatMap(({ vendor }) => vendor ?? []);
   const isDone = DONE.test(typed);
   const isDue = DUE.test(typed) && !isDone;
-  const paidWith = paidWithIn(DUE.test(typed) && isDone ? withoutDue(typed, today) : typed.trim());
-  const places = placesIn(paidWith.rest, books.places, stores);
-  const tenants = tenantsIn(places.rest, books.leases, stores);
-  const isAboutHome = tenants.value.length > 0 || places.value.length > 0;
+  const way = paidWithIn(DUE.test(typed) && isDone ? withoutDue(typed, today) : typed);
+  const places = placesIn(way.rest, books.places, stores);
+  const people = tenantsIn(places.rest, books.leases, stores);
   // Without the names, because somebody can be called Will.
-  const isLater = LATER.test(tenants.rest);
-  const isMoving = isAboutHome && WILL_MOVE.test(typed);
-  const lean: Lean = isDue ? 'due' : isLater || isMoving ? 'next' : 'past';
-  const day = dayIn(tenants.rest, today, lean);
+  const isLater = LATER.test(people.rest);
+  const isAhead = isMoveAhead(shapeOf(people.rest));
+  const lean: Lean = isDue ? 'due' : (isLater && !isDone) || isAhead ? 'next' : 'past';
+  const day = dayIn(people.rest, today, lean);
   const someTime = someTimeIn(day.rest);
-  const amount = amountIn(someTime.rest);
-  // "Paid January 1 rent" says which rent it was, and not when.
-  const isOtherDay = isDone && !isMoving && day.value !== null && day.value > today;
+  const later = dayIn(someTime.rest, today, 'next', MARK.laterDay);
+  const price = amountIn(someTime.rest);
+  // "2 windows are broken" says how many.
+  const isCount = !price.isClear && !isDone && Number(price.value) <= MOST_THINGS && isBroken(typed);
+  const amount = isCount ? { ...price, value: null, rest: someTime.rest } : price;
+  // "Paid January 1 rent" says which rent it was, and "paid, back on Friday" when somebody comes.
+  const isOtherDay = isDone && !isAhead && day.value !== null && (day.value > today || isLater);
   const spots = places.value.map(
     ({ place, unitId }): Where => ({ clusterId: place.clusterId, propertyId: place.propertyId, unitId }),
   );
+  const words = withNames(amount.rest, people.names);
+  const [before = '', after = ''] = words.split(MARK.amount);
   return {
-    typed: typed.trim(),
+    typed,
     books,
     picked,
+    shape: shapeOf(later.value === null ? amount.rest : amountIn(later.rest).rest),
     day: isOtherDay ? null : day.value,
+    laterDay: later.value,
     isSomeTime: isOtherDay || (day.value === null && someTime.value),
     isDue,
     isDone,
     isLater,
     amount: amount.value,
-    isPrice: amount.isClear,
-    counted: someTime.rest,
-    paidWith: paidWith.value,
+    isPrice: price.isClear,
+    paidWith: way.value,
     spots,
-    tenants: currentOf(tenants.value, spots, today),
+    tenants: currentOf(people.value, spots, today),
     isOneTenant:
-      tenants.isOnePerson &&
+      people.isOnePerson &&
       (spots.length === 0 ||
-        tenants.value.length === 0 ||
-        tenants.value.some((lease) => spots.some((spot) => isAt(lease, spot)))),
-    rest: amount.rest,
-    sides: [amount.before, amount.after],
+        people.value.length === 0 ||
+        people.value.some((lease) => spots.some((spot) => isAt(lease, spot)))),
+    rest: unmarked(words),
+    sides: [unmarked(before), unmarked(after)],
+    counted: unmarked(withNames(someTime.rest, people.names)),
+    paidFor: unmarked(withNames(afterPaidTo(amount.rest), people.names.slice(1))),
   };
 }
 

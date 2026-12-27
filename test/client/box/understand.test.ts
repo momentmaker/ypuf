@@ -144,6 +144,13 @@ describe('rent in the box', () => {
     ]);
   });
 
+  it('knows the whole name, also when somebody else has a part of it', () => {
+    const left = lease('left', ['Marcus Lee'], { leftOn: '2024-06-01', propertyId: 'cedar' });
+    expect(read('Marcus Bell paid 1450', {}, { leases: [MARCUS, left] }).map(({ change }) => change)).toEqual(
+      [expect.objectContaining({ leaseId: 'marcus' })],
+    );
+  });
+
   it('takes the lease that runs, and not the renewal that starts later', () => {
     const renewal = { ...MARCUS, id: 'renewal', startsOn: '2027-02-01' };
     const running = { ...MARCUS, renewedOn: '2027-02-01', renewedById: 'renewal' };
@@ -372,6 +379,19 @@ describe('a repair in the box', () => {
     });
   });
 
+  it.each([
+    ['Cedar has 2 broken windows, handyman coming Friday', '2 broken windows, handyman coming'],
+    ['2 windows need to be fixed at Cedar', '2 windows need to be fixed'],
+    ['2 windows won’t close at Cedar', '2 windows won’t close'],
+    ['AC from 2019 is broken, Cedar', 'AC from 2019 is broken'],
+    ['The 2015 furnace stopped working at Cedar', 'The 2015 furnace stopped working'],
+    ['sink leaks since Elena moved out', 'Sink leaks since Elena moved out'],
+    ['Marcus Bell says Priya’s sink leaks', 'Priya’s sink leaks'],
+  ])('keeps its number and its names: %s', (words, title) => {
+    const { kind, change } = first(words);
+    expect([kind, change]).toEqual(['repair', expect.objectContaining({ title })]);
+  });
+
   it('is what the tenant has', () => {
     expect(first('Priya has no hot water').change).toMatchObject({
       title: 'No hot water',
@@ -547,12 +567,20 @@ describe('an expense in the box', () => {
     expect(first('84.12 Home Depot', picked).change).toMatchObject({ draft: { propertyId: 'shared' } });
   });
 
+  it('may be either when the number could be a year', () => {
+    expect(read('Roof repair 2000, Cedar').map(({ kind }) => kind)).toEqual(['repair', 'expense']);
+  });
+
+  it('is paid, whatever comes later', () => {
+    const { kind, change, draft } = first('paid plumber 240 Cedar, coming back next week');
+    expect([kind, change?.as, draft?.amount, draft?.spentOn]).toEqual(['expense', 'expense', '240', TODAY]);
+  });
+
   it('may also be a repair when something broke', () => {
     expect(read('fix the sink 240 Cedar').map(({ change }) => change?.as)).toEqual(['expense', 'repair']);
   });
 
   it.each([
-    ['Roof repair 2000, Cedar', '2000', 'expense'],
     ['paid 2000 to fix the roof at Cedar', '2000', 'expense'],
     ['paid 85 Williams Glass to fix window, Cedar', '85', 'expense'],
     ['Paid 240 to fix Marcus’s sink', '240', 'expense'],
@@ -564,6 +592,36 @@ describe('an expense in the box', () => {
       change?.as,
       change && 'draft' in change ? change.draft.amount : (change as { amount: string }).amount,
     ]).toEqual([kind, amount]);
+  });
+
+  it.each([
+    ['Cleaning 150 after Elena moved out', '150', 'Cleaning after Elena moved out'],
+    ['move out cleaning 200, Cedar', '200', 'Move out cleaning'],
+    ['paid 1200 insurance for next year, Cedar', '1200', 'Insurance for next year'],
+    ['84.12 from Home Depot for Priya', '84.12', ''],
+    ['7/16 OSB 84 Home Depot, Cedar', '84', '7/16 OSB'],
+    ['3/4 plywood 45 Home Depot 12/20, Cedar', '45', '3/4 plywood'],
+  ])('is a cost, whatever else it mentions: %s', (words, amount, description) => {
+    const { kind, draft } = first(words);
+    expect([kind, draft?.amount, draft?.description]).toEqual(['expense', amount, description]);
+  });
+
+  it('is on the day that it was paid, also when it was for leaves', () => {
+    const { kind, draft } = first('paid 120 for raking leaves on Dec 20, Cedar');
+    expect([kind, draft?.spentOn]).toEqual(['expense', '2026-12-20']);
+  });
+
+  it('is on its day, also with a tenant called May', () => {
+    const may = lease('may', ['May Chen'], { place: 'Cedar townhouse', propertyId: 'cedar' });
+    expect(first('May 5 plumber 120, Oakline', {}, { leases: [may] }).change).toMatchObject({
+      draft: { vendor: 'Plumber', amount: '120', spentOn: '2026-05-05' },
+    });
+  });
+
+  it('goes to a company, also when a tenant has that name', () => {
+    expect(first('paid Bell Plumbing 240, Cedar').change).toMatchObject({
+      draft: { vendor: 'Bell Plumbing' },
+    });
   });
 
   it('is where a tenant lives, when it is for them', () => {
@@ -673,9 +731,10 @@ describe('everything else in the box', () => {
     'home depot refund 20',
     'lockbox code 4471',
     'Marcus is late',
+    '86.42',
+    '$1,450',
     'Marcus paid 700 and 750',
     'Marcus paid 1000, will pay the rest Friday',
-    'paid plumber 240 Cedar, coming back next week',
     'Elena moved out and the sink leaks',
     'Priya and Marcus paid 1450',
     'Elena paid 1450 at Cedar',

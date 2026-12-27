@@ -1,4 +1,4 @@
-import { type Piece, tidy, without } from './piece.ts';
+import { MARK, type Piece, unmarked, without } from './piece.ts';
 import { amountIn } from './prices.ts';
 import { EVERYDAY, isCompanyNext } from './vocabulary.ts';
 
@@ -80,7 +80,7 @@ const isTelling = (word: string): boolean => !Object.hasOwn(SHARED_WORDS, word) 
 /** "At Water" and "45, Water" are about the rental, and "water heater" isn't. */
 function isPointedAt(words: string, { at, end }: Span): boolean {
   const before = words.slice(0, at);
-  const isLast = /^\s*(?:[.,;:!?]|$)/.test(words.slice(end));
+  const isLast = /^\s*(?:[.,;:!?]|$)/.test(unmarked(words.slice(end)));
   return (
     /\bat\s+(?:the\s+)?$/i.test(before) ||
     (isLast && /(?:\b(?:in|for|on|from)\s+(?:the\s+)?|,\s*)$/i.test(before))
@@ -135,7 +135,7 @@ function withoutPlace(words: string, { at, end }: Span): string {
   const lead = BEFORE_PLACE.exec(words.slice(0, at))?.[0] ?? '';
   const isForMore = /^for\b/i.test(lead) && /^\s*\p{L}/u.test(words.slice(end));
   const from = at - lead.length + (isForMore ? 'for '.length : 0);
-  return without(words, from, end - from);
+  return without(words, from, end - from, MARK.where);
 }
 
 /** From the last one to the first, so that each still stands where it was found. */
@@ -144,7 +144,8 @@ const withoutPlaces = (words: string, spans: Span[]): string =>
     .toSorted((a, b) => b.at - a.at)
     .filter(({ at }, i, all) => i === 0 || at !== all[i - 1]?.at)
     .reduce(withoutPlace, words)
-    .replace(/\s+(?:and|&)$/i, '');
+    // "Fourth and Cedar" are one answer to where.
+    .replace(new RegExp(`${MARK.where}(?:\\s*(?:and|&|,|和)\\s*${MARK.where})+`, 'gi'), MARK.where);
 
 const isUnit = (name: string, word: string): boolean =>
   plain(name).replace(/^(unit|apt|apartment)\s+/, '') === plain(word);
@@ -248,11 +249,23 @@ const ALSO_WORDS = new Set(
   ),
 );
 
+const MONTHS = new Set(['april', 'may', 'june', 'august']);
+const MOST_DAYS = 31;
+/** "Van 1450" and "Van’s sink" are about somebody. "Bill 84" is one, and "May 5" is a day. */
+function isNamed(word: string, after: string): boolean {
+  if (/^['’]s\b/i.test(after)) return true;
+  const [, number] = /^\s+\$?(\d+)/.exec(after) ?? [];
+  return number !== undefined && word !== 'bill' && !(MONTHS.has(word) && Number(number) <= MOST_DAYS);
+}
+const PAID_WHOM = /^\s*(?:(?:i|we|just)\s+)*(?:paid|gave|sent|refunded|venmoed|zelled)\s+(?:back\s+)?$/i;
+
 interface Named {
   tenants: { name: string }[];
 }
 
 export interface People<Lease> extends Piece<Lease[]> {
+  /** What stood at each mark, in their order. */
+  names: string[];
   /** False when the words name one person and then another one. */
   isOnePerson: boolean;
 }
@@ -272,11 +285,11 @@ export function tenantsIn<Lease extends Named>(
   const tokens = tokensOf(words).filter(
     (token) => !isInside(token, taken) && !isCompanyNext(words.slice(token.end)),
   );
+  const isFirst = (at: number) => unmarked(words.slice(0, at)) === '';
   const isName = ({ word, at, end }: Token): boolean =>
     !ALSO_WORDS.has(word) ||
-    (at === 0 && WHAT_TENANTS_DO.test(words.slice(end))) ||
-    // "Van 1450" and "Van's sink" are about somebody. "Bill 84" is one.
-    (at === 0 && word !== 'bill' && /^(?:['’]s\b|\s+\$?\d)/i.test(words.slice(end))) ||
+    (isFirst(at) && (WHAT_TENANTS_DO.test(words.slice(end)) || isNamed(word, words.slice(end)))) ||
+    (PAID_WHOM.test(words.slice(0, at)) && /^\s+(?:\$?\d|back\b|for\b)/i.test(words.slice(end))) ||
     /\bfrom\s+$/i.test(words.slice(0, at));
   const spansOf = (name: string): Token[] => {
     if (HAN.test(name)) {
@@ -296,30 +309,34 @@ export function tenantsIn<Lease extends Named>(
     .filter(({ weight }) => weight > 0);
   const most = Math.max(0, ...found.map(({ weight }) => weight));
   const best = found.filter(({ weight }) => weight === most);
-  if (best.length === 0) return { value: [], rest: words, isOnePerson: true };
-  const placesOf = (spans: Token[]) => [...new Set(spans.map(({ at }) => at))].toSorted().join(' ');
-  const spans = [...new Map(found.flatMap((one) => one.spans).map((span) => [span.at, span])).values()];
+  if (best.length === 0) return { value: [], rest: words, names: [], isOnePerson: true };
+  const spans = [...new Map(best.flatMap((one) => one.spans).map((span) => [span.at, span])).values()];
+  const isAt = (one: { spans: Token[] }, { at }: Token) => one.spans.some((span) => span.at === at);
+  const together = joined(words, spans);
   return {
     value: best.map(({ lease }) => lease),
-    rest: withoutNames(words, spans),
-    isOnePerson: found.every((one) => placesOf(one.spans) === placesOf(found[0]?.spans ?? [])),
+    rest: withoutNames(words, together),
+    names: together.map(({ at, end }) => words.slice(at, end)),
+    // A part of the name can fit somebody else. Another name in the sentence is another person.
+    isOnePerson:
+      best.every((one) => spans.every((span) => isAt(one, span))) &&
+      found.every((one) => one.spans.every(({ at }) => spans.some((span) => span.at === at))),
   };
 }
 
-function withoutNames(words: string, spans: Span[]): string {
-  const [first, ...others] = spans.toSorted((a, b) => a.at - b.at);
-  if (!first) return words;
-  const together = [{ at: first.at, end: first.end }];
-  for (const { at, end } of others) {
+/** "Dana and Lee" are one answer to who. */
+function joined(words: string, spans: Span[]): Span[] {
+  const together: Span[] = [];
+  for (const { at, end } of spans.toSorted((a, b) => a.at - b.at)) {
     const last = together.at(-1);
     if (last && /^\s*(?:and|&|,)?\s*$/i.test(words.slice(last.end, at))) last.end = end;
     else together.push({ at, end });
   }
-  return tidy(
-    together.reduceRight((left, { at, end }) => {
-      const lead = /\bfrom\s+$/i.exec(left.slice(0, at))?.[0].length ?? 0;
-      const owner = /^['’]s?(?![a-z])/i.exec(left.slice(end))?.[0].length ?? 0;
-      return without(left, at - lead, end - at + lead + owner);
-    }, words),
-  );
+  return together;
 }
+
+const withoutNames = (words: string, spans: Span[]): string =>
+  spans.reduceRight((left, { at, end }) => {
+    const lead = /\bfrom\s+$/i.exec(left.slice(0, at))?.[0].length ?? 0;
+    return without(left, at - lead, end - at + lead, lead > 0 ? MARK.fromWho : MARK.who);
+  }, words);

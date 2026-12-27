@@ -66,6 +66,9 @@ function startedBy(words: string, known: string[]): string | null {
 const isWhat = (words: string): boolean =>
   !isBusiness(words) && !isStore(words) && (guessCategory(words) !== null || isThing(words));
 
+/** Says more about what it was, and not who got the money. */
+const AND_SO_ON = /^(?:after|before|since|when|while|during|because|until|with|without|as)\b/i;
+
 /** Who got the money and what for, as far as the words say. `past` is newest first. */
 export function dealIn({ rest, sides }: Told, past: Expense[], names: ExpenseName[]): Deal {
   const words = trimmed(rest);
@@ -97,7 +100,14 @@ export function dealIn({ rest, sides }: Told, past: Expense[], names: ExpenseNam
     /^(.*?)\s*\b(?:at|to|from)\s+(.+?)(?:\s+for\s+(.+))?$/i.exec(said) ?? [];
   if (vendor) return { vendor: payeeIn(vendor), name: '', what: trimmed(before) || trimmed(after) };
   const [, payee = '', what] = /^(.*?)\s*\bfor\s+(.+)$/i.exec(said) ?? [];
+  if (what && isWhat(trimmed(payee)))
+    return { vendor: '', name: '', what: `${trimmed(payee)} for ${trimmed(what)}` };
   if (what) return { vendor: payeeIn(payee), name: '', what: trimmed(what) };
+  if (left !== '' && AND_SO_ON.test(right)) {
+    return isWhat(left)
+      ? { vendor: '', name: '', what: words }
+      : { vendor: capitalize(left), name: '', what: right };
+  }
   if (left !== '' && right !== '') {
     const [thing, seller] = isWhat(left) && !isWhat(right) ? [left, right] : [right, left];
     return { vendor: capitalize(seller), name: '', what: thing };

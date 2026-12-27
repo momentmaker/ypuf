@@ -1,5 +1,5 @@
 import { AMOUNT_PATTERN } from '../../shared/money.ts';
-import { type Piece, take, tidy, without } from './piece.ts';
+import { MARK, type Piece, take, without } from './piece.ts';
 
 const AMOUNT =
   /(?<![\w./-]|\d,)(\$\s?)?(?:(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?|(\.\d{2}))(?![\w/%-]|\.\d|,\d)(\s*(?:dollars|bucks|usd)\b|\s*(?:美元|元|块钱?|刀))?/gi;
@@ -21,9 +21,6 @@ const THINGS_NEXT =
 const ONE_THING_NEXT = /^\s+(?!(?:for|at|to|from|on|by|and|in|paid|check|rent|due)\b)[a-z]{2,}/i;
 
 export interface Priced extends Piece<string | null> {
-  /** What stood on each side. "Amazon 23.10 light bulbs" says where, and then what. */
-  before: string;
-  after: string;
   /** False when the only number could also be how many, or a year. */
   isClear: boolean;
 }
@@ -69,12 +66,10 @@ export function amountIn(words: string): Priced {
   const [price] = [...words.matchAll(AMOUNT)]
     .flatMap((match) => priceOf(match, words) ?? [])
     .toSorted((a, b) => b.weight - a.weight);
-  if (!price) return { value: null, rest: words, before: words, after: '', isClear: false };
+  if (!price) return { value: null, rest: words, isClear: false };
   return {
     value: price.amount,
-    rest: without(words, price.at, price.length),
-    before: tidy(words.slice(0, price.at)),
-    after: tidy(words.slice(price.at + price.length)),
+    rest: without(words, price.at, price.length, MARK.amount),
     isClear: price.isClear,
   };
 }
@@ -102,10 +97,10 @@ export function paidWithIn(words: string): Piece<string | null> {
   const check = CHECK.exec(words);
   const [all = '', by, mark, number = ''] = check ?? [];
   if (check) {
-    const rest = without(words, check.index, all.length);
+    const rest = without(words, check.index, all.length, MARK.way);
     const isNumbered = by !== undefined || number.length >= SHORTEST_CHECK;
     if (mark || (isNumbered && amountIn(rest).isClear)) return { value: `check ${number}`, rest };
   }
-  const found = take(words, OTHER_WAY, ([, way, byCheck]) => wayOf(way ?? byCheck));
+  const found = take(words, OTHER_WAY, MARK.way, ([, way, byCheck]) => wayOf(way ?? byCheck));
   return found ?? { value: null, rest: words };
 }

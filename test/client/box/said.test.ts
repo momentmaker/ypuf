@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { dayIn } from '../../../src/client/box/days.ts';
 import { placesIn, tenantsIn } from '../../../src/client/box/named.ts';
+import { type Piece, unmarked } from '../../../src/client/box/piece.ts';
 import { amountIn, paidWithIn } from '../../../src/client/box/prices.ts';
+
+/** The words that are left, without the marks of what stood there. */
+const plain = <Value>({ value, rest }: Piece<Value>) => ({ value, rest: unmarked(rest) });
 
 /** A Saturday. */
 const TODAY = '2026-12-26';
@@ -27,6 +31,8 @@ describe('a day in a few words', () => {
     ['paid 3 days ago', '2026-12-23', 'paid'],
     ['paid two weeks ago', '2026-12-12', 'paid'],
     ['3天前付了', '2026-12-23', '付了'],
+    ['上个月底 Home Depot', '2026-11-30', 'Home Depot'],
+    ['3/4 plywood 45 Home Depot 12/20', '2026-12-20', '3/4 plywood 45 Home Depot'],
     ['paid 1450 Dec 1 2025', '2025-12-01', 'paid 1450'],
     ['moved out Dec 1 2025', '2025-12-01', 'moved out'],
     ['plumber 120 January 5', '2027-01-05', 'plumber 120'],
@@ -41,7 +47,7 @@ describe('a day in a few words', () => {
     ['12月3日付了', '2026-12-03', '付了'],
     ['周一付了', '2026-12-21', '付了'],
   ])('reads %s as %s', (words, day, rest) => {
-    expect(dayIn(words, TODAY, 'past')).toEqual({ value: day, rest });
+    expect(plain(dayIn(words, TODAY, 'past'))).toEqual({ value: day, rest });
   });
 
   it.each([
@@ -51,6 +57,9 @@ describe('a day in a few words', () => {
     ['leaves end of February', '2027-02-28'],
     ['leaves at the end of the month', '2026-12-31'],
     ['1月底搬走', '2027-01-31'],
+    ['下月底到期', '2027-01-31'],
+    ['下个月底到期', '2027-01-31'],
+    ['月底到期', '2026-12-31'],
     ['leaves on the 3rd', '2027-01-03'],
     ['leaves Monday', '2026-12-28'],
     ['leaves tomorrow', '2026-12-27'],
@@ -67,13 +76,16 @@ describe('a day in a few words', () => {
     '2 of 3 keys',
     'a may pole',
     '3/4 plywood 45',
+    '7/16 OSB 84',
+    '5/16 bolts 12.50',
+    'paint the 2nd home 300',
     '3/4 inches copper pipe',
     '1/2 gallon paint',
     'the toilet on the 2nd floor leaks',
     'paint the 2nd bedroom',
     '1/2 inch pipe',
   ])('finds none in %s', (words) => {
-    expect(dayIn(words, TODAY, 'past')).toEqual({ value: null, rest: words });
+    expect(plain(dayIn(words, TODAY, 'past'))).toEqual({ value: null, rest: words });
   });
 });
 
@@ -111,11 +123,7 @@ describe('an amount in a few words', () => {
     ['January 2027 rent 1450', '1450', 'January 2027 rent'],
     ['7 days, 84 dollars', '84', '7 days'],
   ])('reads %s as %s', (words, amount, rest) => {
-    expect(amountIn(words)).toMatchObject({ value: amount, rest });
-  });
-
-  it('keeps what stood on each side of it', () => {
-    expect(amountIn('amazon 23.10 light bulbs')).toMatchObject({ before: 'amazon', after: 'light bulbs' });
+    expect(plain(amountIn(words))).toEqual({ value: amount, rest });
   });
 
   it.each([
@@ -160,7 +168,7 @@ describe('how somebody paid', () => {
     ['check 1050 to Bluebonnet Plumbing 180', 'check 1050', 'to Bluebonnet Plumbing 180'],
     ['paid with check 1042, 1450', 'check 1042', 'paid 1450'],
   ])('reads %s as %s', (words, note, rest) => {
-    expect(paidWithIn(words)).toEqual({ value: note, rest });
+    expect(plain(paidWithIn(words))).toEqual({ value: note, rest });
   });
 });
 
@@ -195,7 +203,7 @@ const OAK = {
 };
 const PLACES = [FOURTH, CEDAR, OAK];
 const found = (words: string, places = PLACES) => {
-  const { value, rest } = placesIn(words, places);
+  const { value, rest } = plain(placesIn(words, places));
   return [value.map(({ place, unitId }) => [place.propertyId, unitId].filter(Boolean).join(' ')), rest];
 };
 
@@ -272,7 +280,7 @@ const JOSE = rents('jose', 'José Núñez');
 const BILL = rents('bill', 'Bill Harris');
 const LEASES = [MARCUS, DANA, JOSE, BILL, rents('wang', '王伟')];
 const named = (words: string, leases = LEASES) => {
-  const { value, rest } = tenantsIn(words, leases);
+  const { value, rest } = plain(tenantsIn(words, leases));
   return [value.map(({ id }) => id), rest];
 };
 
