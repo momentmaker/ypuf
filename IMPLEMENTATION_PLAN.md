@@ -153,6 +153,18 @@ The menu has Home, Rentals, and Money. Search, adding an expense, and "More" sta
 - "More" keeps what belongs to neither: the week, the year, what ypuf does, what an AI did, and settings.
 - **Decided along the way:** a row and its page have the same name, so Listings is now "For rent" and Files is "Photos and files". A lease leads back to its rental. With more than eight rentals in a group, six show at first, so the rows below stay close. A link can say in its state where its page goes back to (`backTo`), such as Rent for a lease that somebody opened there.
 
+### Part 5: one box (built on the branch `one-box`)
+
+One button in the top bar, "Add or find anything", and the fourth tab on a phone. It replaces the search icon, "Add expense", and "More". Rules only, in the browser, so nothing that somebody types goes to an AI.
+
+- **It knows the owner's own books:** tenants, rentals, units, open bills, stores, and their names for costs. "Marcus paid 1450", "84.12 Home Depot, Cedar", "The sink leaks in Unit B", "Elena moved out", "HOA paid", and "Water 84 due January 5", in English or Chinese (`src/client/box/`).
+- **It says what it understood** before it does anything, with what follows from it ("$745 stays open."). Enter goes to the button, and only the button does it. After that a note says what's in the books, with Undo.
+- **It asks for what's missing**, such as which rental or what for, and nothing else. When words can mean two things, the other one is below ("Or").
+- **Everything else is a search**, while somebody types. What's already in the books shows below something new, too, so nobody adds it twice. Pages have names as well: "settings" opens the settings.
+- **Files:** a receipt goes to the mailbox, a lease to the page that reads leases (which says what happens to it before it goes anywhere), and a bank's file to the bank page. A file that somebody drops on a page without a place for files opens the box.
+- **Every old address still works.** `/search` has everything that a search finds, and `/more` leads home with the box open. What was on "More" stands in the empty box.
+- Somebody who can only look at the rentals gets "Find anything".
+
 ---
 
 ## After signing: five ideas the owner likes
