@@ -243,7 +243,9 @@ const ALSO_WORDS = new Set(
   `april art august baker banks bill black brook brooks brown bush carpenter cash chase church cook day dawn drew
    field fields frank gene grant gray green guy hall hill hope june keys king lane light long love mark mason may
    painter park parks pat penny pool price ray rice rich rivers rob rose short stone sue summer waters white will
-   wood woods young`.split(/\s+/),
+   wood woods young an my to do van so no in on at he she we us it is be by go up or if can as am`.split(
+    /\s+/,
+  ),
 );
 
 interface Named {

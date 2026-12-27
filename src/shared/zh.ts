@@ -3839,6 +3839,7 @@ export const zh: Dictionary = {
     'A signed lease': '签好的租约',
     'A file from your bank': '银行的文件',
     'Kept with {0}.': '已放到 {0}。',
+    'Kept {0} of {1} with {2}.': '{1} 个里有 {0} 个已放到 {2}。',
     'Which rentals is this for?': '这是给哪些出租房的？',
     'What are they?': '这些是什么？',
     'Or keep it with a rental': '或者放到一处出租房',

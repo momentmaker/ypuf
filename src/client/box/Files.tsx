@@ -1,15 +1,15 @@
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { Cluster } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { type ApiError, op } from '../api.ts';
 import { carry } from '../carried.ts';
-import { useAction, useRead } from '../data.ts';
+import { refresh, refreshSoon, useAction, useRead } from '../data.ts';
 import { isStatement } from '../dropped-files.ts';
 import { noteDone } from '../just-done.ts';
 import { bankPath } from '../links.ts';
-import { keepingEach, takeBackEach } from '../many.ts';
+import { type Keeping, keepingEach, takeBackEach } from '../many.ts';
 import { keepAndSend } from '../take-receipts.ts';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
@@ -160,23 +160,44 @@ export function WhatIsIt(props: WhatIsItProps) {
 /** For a photo of a rental, or a paper that belongs to it. */
 function KeepWith({ brought: { files }, bringer, books, onClose }: WhatIsItProps) {
   const [propertyId, setPropertyId] = useState('');
-  const place = books?.places.find((one) => one.propertyId === propertyId);
-  const clusterId = place?.clusterId ?? '';
-  // Starts over for another rental. For the same one, what arrived already doesn't go up twice.
-  const keepEach = useMemo(
-    () => keepingEach(async (file) => (await upload(file, { clusterId, propertyId, kind: kindOf(file) })).id),
-    [clusterId, propertyId],
-  );
+  const kept = useRef<{ propertyId: string; keeping: Keeping<string> } | null>(null);
   const keep = useAction(async () => {
+    const place = books?.places.find((one) => one.propertyId === propertyId);
     if (!place) return;
-    const ids = await keepEach(files);
-    noteDone({
-      words: t`Kept with ${place.name}.`,
-      undo: takeBackEach(ids, (fileId) => op('delete_file', { fileId })),
-      to: `/properties/${propertyId}`,
-      ids,
-    });
-  });
+    const { clusterId, name } = place;
+    const remove = (fileId: string) => op('delete_file', { fileId });
+    if (kept.current && kept.current.propertyId !== propertyId) {
+      // Some got to another rental before somebody changed their mind.
+      await takeBackEach(kept.current.keeping.arrived(), remove)();
+      kept.current = null;
+    }
+    kept.current ??= {
+      propertyId,
+      keeping: keepingEach(
+        async (file) => (await upload(file, { clusterId, propertyId, kind: kindOf(file) })).id,
+      ),
+    };
+    const { keeping } = kept.current;
+    const tell = () => {
+      const ids = keeping.arrived();
+      if (ids.length === 0) return;
+      const isAll = ids.length === files.length;
+      noteDone({
+        words: isAll ? t`Kept with ${name}.` : t`Kept ${ids.length} of ${files.length} with ${name}.`,
+        undo: takeBackEach(ids, remove),
+        to: `/properties/${propertyId}`,
+        ids,
+      });
+    };
+    try {
+      await keeping.send(files);
+    } catch (error) {
+      await refresh();
+      throw error;
+    } finally {
+      tell();
+    }
+  }, refreshSoon);
   if (!books || books.places.length === 0) return null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();

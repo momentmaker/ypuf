@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import type { Cluster } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { ApiError } from '../api.ts';
-import { useAction } from '../data.ts';
+import { refreshSoon, useAction } from '../data.ts';
 import { noteDone } from '../just-done.ts';
 import { Problem } from '../ui/Field.tsx';
 import { Asking } from './Asking.tsx';
@@ -31,7 +31,7 @@ export function Answer({ readings, chosen, onChoose, onClose, ...asking }: Answe
   const add = useAction(async ({ change, done }: Reading) => {
     if (!change) throw new ApiError('invalid_input', t`Something is still missing.`);
     noteDone({ words: done, ...(await save(change)) });
-  });
+  }, refreshSoon);
   if (!reading) return null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();

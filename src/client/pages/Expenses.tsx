@@ -92,8 +92,9 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   latestReceipts.current = receipts;
   const { state, search } = useLocation() as { state: { draft?: Draft } | null; search: string };
   const navigate = useNavigate();
-  /** Came from the box while another one was half typed. It gets its turn after that one. */
-  const [upNext, setUpNext] = useState<Draft | null>(null);
+  /** Came from the box while another one was half typed. They get their turn after that one. */
+  const [waiting, setWaiting] = useState<Draft[]>([]);
+  const [upNext] = waiting;
   const brought = state?.draft;
   const latestTyped = useRef(typed);
   latestTyped.current = typed;
@@ -102,7 +103,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     const isInTheMiddle =
       latestReceipts.current.length > 0 ||
       (latestTyped.current !== null && isStarted(latestTyped.current.draft));
-    if (isInTheMiddle) setUpNext(brought);
+    if (isInTheMiddle) setWaiting((all) => [...all, brought]);
     else setTyped({ draft: brought, property: '' });
     setTyping(true);
     // Otherwise it would be there again after somebody added it and came back.
@@ -120,7 +121,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     setReceiptLeft(false);
     setLastAdded(added);
     if (upNext) setTyped({ draft: upNext, property: '' });
-    setUpNext(null);
+    setWaiting(([, ...others]) => others);
   };
   const undo = useAction(async ({ id: expenseId }: Added) => {
     const { receiptsKept } = await op<{ receiptsKept: number }>('delete_expense', {

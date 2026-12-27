@@ -99,7 +99,9 @@ function Ask({ what, reading, books, clusters, picked, onPick }: AskingProps & {
     );
   }
   if (what === 'purpose') {
-    const names = [...new Map(books.names.map((one) => [one.name, one])).values()];
+    const { where } = reading;
+    const theirs = books.names.filter(({ clusterId }) => where === null || clusterId === where.clusterId);
+    const names = [...new Map(theirs.map((one) => [one.name, one])).values()];
     const { purpose } = picked;
     return (
       <Field label={t`What for?`}>

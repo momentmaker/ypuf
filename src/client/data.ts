@@ -113,6 +113,11 @@ export async function refresh(): Promise<void> {
   await Promise.all([...mounted.keys()].map(load));
 }
 
+/** For something that closes once it's saved. The page behind it catches up by itself. */
+export async function refreshSoon(): Promise<void> {
+  void refresh();
+}
+
 /** Something was saved without `useAction`. What is on the screen loads again, and the rest is forgotten. */
 export function freshen(name: keyof Reads, isAbout: (input: Input) => boolean): void {
   for (const key of [...entries.keys()]) {

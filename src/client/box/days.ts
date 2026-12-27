@@ -19,12 +19,21 @@ function realDay(year: number, month: number, day: number): string | null {
 
 const MOST_DAYS_LATE = 60;
 const A_LONG_WAIT = 180;
+const SOON = 45;
+const LONG_AGO = 180;
 
 function nearest(days: (string | null)[], today: string, lean: Lean): string | null {
   const real = days.filter((day) => day !== null).toSorted();
   const last = real.findLast((day) => day <= today) ?? null;
   const next = real.find((day) => day >= today) ?? null;
-  if (lean === 'past') return last;
+  if (lean === 'past') {
+    // On December 26, January 5 is the coming one, and nobody means the one from almost a year ago.
+    const isComing =
+      next !== null &&
+      daysBetween(today, next) <= SOON &&
+      (last === null || daysBetween(last, today) > LONG_AGO);
+    return isComing ? next : last;
+  }
   const isJustGoneBy =
     lean === 'due' &&
     last !== null &&
@@ -85,7 +94,8 @@ const numberFrom = (said: string): number => {
   if (word === '两' || word === 'a couple of') return 2;
   return Math.max(NUMBERS.indexOf(word), CHINESE_NUMBERS.indexOf(word) + 1, 1);
 };
-const A_MEASURE = `(?!\\s*(?:inch|in\\b|"|”|hp\\b|ton))`;
+/** "3/4 plywood" and "1/2 gallon" are sizes. */
+const A_MEASURE = `(?!\\s*(?:"|”|(?:inch|in|hp|tons?|gallons?|gal|cups?|pounds?|lbs?|hours?|day|off|price|month|rent|bath|plywood|drywall|sheetrock|lumber|boards?|osb|pipes?|pvc|pex|copper|conduit|valves?|elbows?|fittings?|bolts?|screws?|nails?|bits?|hose|tubing|trim)\\b))`;
 const NOT_MORE_DIGITS = '(?!\\d|\\.\\d)';
 const MONTH_AND_DAY = `(?:\\bon\\s+)?\\b${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${NOT_MORE_DIGITS}`;
 const monthFrom = (name = ''): number => MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1;
@@ -142,7 +152,7 @@ const DAY_RULES: DayRule[] = [
         : onThisDay(Number(month), Number(day), today, lean),
   ],
   [
-    /(?:\bon\s+)?\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b/i,
+    /(?:\bon\s+)?\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b(?!\s+(?:floor|bed|bath|story|storey|level|unit|house|home|property|rental|door|window|room|one|half|notice|payment|tenant|key|set|coat|time|street|st|avenue|ave))/i,
     ([, day], today, lean) => onThisDayOfTheMonth(Number(day), today, lean),
   ],
   [/(\d{1,2})[日号]/, ([, day], today, lean) => onThisDayOfTheMonth(Number(day), today, lean)],

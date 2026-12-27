@@ -19,9 +19,9 @@ interface Told {
 }
 
 const OWNER_DID =
-  /^(?:(?:i|we|just)\s+)*(?:wrote (?:a )?check|paid|pay|spent|bought|got|ordered|purchased|picked up)\b\s*|^(?:买|花|付|支付)了?\s*/i;
+  /^(?:(?:i|we|just)\s+)*(?:wrote (?:a )?check|sent|gave|paid|pay|spent|bought|got|ordered|purchased|picked up)\b\s*|^(?:买|花|付|支付)了?\s*/i;
 const AT_THE_START = /^(?:\s*(?:\b(?:on|for|at|to|from|and)\b|在|[买花付]了?))+\s*/i;
-const AT_THE_END = /(?:\s*(?:\b(?:on|for|at|to|from|and|paid)|[买花付]了?|在)\s*)+$/i;
+const AT_THE_END = /(?:\s*(?:\b(?:on|for|at|to|from|and|paid|the)|[买花付]了?|在)\s*)+$/i;
 
 const trimmed = (words: string): string =>
   words
@@ -29,6 +29,8 @@ const trimmed = (words: string): string =>
     .replace(AT_THE_START, '')
     .replace(AT_THE_END, '')
     .replace(/^[\s,]+|[\s,]+$/g, '');
+
+const payeeIn = (words: string): string => capitalize(trimmed(words).replace(/^the\s+/i, ''));
 
 const LETTER = /[\p{Script=Latin}\p{N}]/u;
 
@@ -93,10 +95,9 @@ export function dealIn({ rest, sides }: Told, past: Expense[], names: ExpenseNam
   const said = rest.replace(OWNER_DID, '');
   const [, before = '', vendor, after = ''] =
     /^(.*?)\s*\b(?:at|to|from)\s+(.+?)(?:\s+for\s+(.+))?$/i.exec(said) ?? [];
-  if (vendor)
-    return { vendor: capitalize(trimmed(vendor)), name: '', what: trimmed(before) || trimmed(after) };
+  if (vendor) return { vendor: payeeIn(vendor), name: '', what: trimmed(before) || trimmed(after) };
   const [, payee = '', what] = /^(.*?)\s*\bfor\s+(.+)$/i.exec(said) ?? [];
-  if (what) return { vendor: capitalize(trimmed(payee)), name: '', what: trimmed(what) };
+  if (what) return { vendor: payeeIn(payee), name: '', what: trimmed(what) };
   if (left !== '' && right !== '') {
     const [thing, seller] = isWhat(left) && !isWhat(right) ? [left, right] : [right, left];
     return { vendor: capitalize(seller), name: '', what: thing };

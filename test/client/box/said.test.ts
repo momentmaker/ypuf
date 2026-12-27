@@ -29,6 +29,9 @@ describe('a day in a few words', () => {
     ['3天前付了', '2026-12-23', '付了'],
     ['paid 1450 Dec 1 2025', '2025-12-01', 'paid 1450'],
     ['moved out Dec 1 2025', '2025-12-01', 'moved out'],
+    ['plumber 120 January 5', '2027-01-05', 'plumber 120'],
+    ['plumber 120 June 5', '2026-06-05', 'plumber 120'],
+    ['12/20 Home Depot', '2026-12-20', 'Home Depot'],
     ['paid $1,450 on Dec 1 2019', '2019-12-01', 'paid $1,450'],
     ['Marcus 昨天付了', '2026-12-25', 'Marcus 付了'],
     ['12月3日付了', '2026-12-03', '付了'],
@@ -55,6 +58,10 @@ describe('a day in a few words', () => {
     'the sun room',
     '2 of 3 keys',
     'a may pole',
+    '3/4 plywood 45',
+    '1/2 gallon paint',
+    'the toilet on the 2nd floor leaks',
+    'paint the 2nd bedroom',
     '1/2 inch pipe',
   ])('finds none in %s', (words) => {
     expect(dayIn(words, TODAY, 'past')).toEqual({ value: null, rest: words });
@@ -300,6 +307,15 @@ describe('a tenant in a few words', () => {
   it('still knows a tenant who got paid once', () => {
     const { value } = tenantsIn('Marcus Bell paid 1450', LEASES, ['Marcus Bell']);
     expect(value).toEqual([MARCUS]);
+  });
+
+  it.each([
+    ['paid for an outlet 84', []],
+    ['an outlet sparks', []],
+    ['An paid 1450', ['an']],
+    ['An Tran', ['an']],
+  ])('knows a small word from a name in “%s”', (words, ids) => {
+    expect(named(words, [rents('an', 'An Tran')])[0]).toEqual(ids);
   });
 
   it('finds everybody that a name fits', () => {

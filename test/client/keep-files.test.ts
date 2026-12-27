@@ -12,9 +12,9 @@ describe('files that go up in more than one try', () => {
       return name;
     });
     const keep = keepingEach(send);
-    await keep([FRONT, BACK]).catch(() => {});
+    await keep.send([FRONT, BACK]).catch(() => {});
     // #when
-    await keep([FRONT, BACK]);
+    await keep.send([FRONT, BACK]);
     // #then
     expect(send.mock.calls.map(([{ name }]) => name)).toEqual(['front.jpg', 'back.jpg', 'back.jpg']);
   });
@@ -26,11 +26,12 @@ describe('files that go up in more than one try', () => {
       if (name === 'back.jpg' && isDown) throw new Error('No signal');
       return name;
     });
-    await keep([FRONT, BACK]).catch(() => {});
+    await keep.send([FRONT, BACK]).catch(() => {});
+    const before = keep.arrived();
     isDown = false;
     // #when
-    const arrived = await keep([FRONT, BACK]);
+    await keep.send([FRONT, BACK]);
     // #then
-    expect(arrived).toEqual(['front.jpg', 'back.jpg']);
+    expect([before, keep.arrived()]).toEqual([['front.jpg'], ['front.jpg', 'back.jpg']]);
   });
 });

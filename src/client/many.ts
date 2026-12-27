@@ -53,17 +53,22 @@ export function takeBackEach<Item>(
     });
 }
 
-/** Sends files, and only the missing ones when somebody tries again. Resolves to everything that arrived so far. */
-export function keepingEach<Result>(
-  send: (file: File) => Promise<Result>,
-): (files: readonly File[]) => Promise<Result[]> {
+export interface Keeping<Result> {
+  /** Sends only the missing ones when somebody tries again. */
+  send: (files: readonly File[]) => Promise<void>;
+  /** What was made of those that got there so far, from every try. */
+  arrived: () => Result[];
+}
+
+export function keepingEach<Result>(sendOne: (file: File) => Promise<Result>): Keeping<Result> {
   const arrived = new Map<File, Result>();
-  return async (files) => {
-    await sendAll(
-      files.filter((file) => !arrived.has(file)),
-      async (file) => arrived.set(file, await send(file)),
-    );
-    return [...arrived.values()];
+  return {
+    send: (files) =>
+      sendAll(
+        files.filter((file) => !arrived.has(file)),
+        async (file) => arrived.set(file, await sendOne(file)),
+      ),
+    arrived: () => [...arrived.values()],
   };
 }
 

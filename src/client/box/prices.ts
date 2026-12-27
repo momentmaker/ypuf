@@ -18,6 +18,8 @@ const MOST_THINGS = 99;
 const THINGS_NEXT =
   /^\s+(?!(?:for|at|to|from|on|by|and|in|paid|check|rent|due)\b)(?:[a-z]+\s+){0,2}[a-z]{2,}s\b(?!['’])/i;
 
+const ONE_THING_NEXT = /^\s+(?!(?:for|at|to|from|on|by|and|in|paid|check|rent|due)\b)[a-z]{2,}/i;
+
 export interface Priced extends Piece<string | null> {
   /** What stood on each side. "Amazon 23.10 light bulbs" says where, and then what. */
   before: string;
@@ -48,7 +50,9 @@ function priceOf(match: RegExpExecArray, words: string): Price | null {
     ? `0${onlyCents}`
     : `${whole.replaceAll(',', '')}${cents === '' ? '' : cents.padEnd(3, '0')}`;
   if (!AMOUNT_PATTERN.test(amount) || Number(amount) === 0) return null;
-  const isHowMany = Number(whole) <= MOST_THINGS && THINGS_NEXT.test(after);
+  const isHowMany =
+    (Number(whole) <= MOST_THINGS && THINGS_NEXT.test(after)) ||
+    (whole === '1' && ONE_THING_NEXT.test(after));
   const isClear = !(isPlain && (isHowMany || A_YEAR.test(whole)));
   return {
     at: match.index,
