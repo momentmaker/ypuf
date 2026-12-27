@@ -8,11 +8,26 @@ export const PAID =
   /\b(?:paid|pays?|sent|gave|got|received|rent|deposited|transferred|venmoed|zelled)\b|[付交]了?|收到|房租|租金/i;
 /** Money that nobody spent and that isn't rent, or a number that isn't money. Each has a place of its own. */
 export const NOT_SPENT =
-  /\b(?:owes?|charged?|raised?|deposits?|refund(?:s|ed)?|returned|code|password|pin|model|serial|zip)\b|\blate fees?\b|押金|退款|密码|[欠涨]/i;
+  /\b(?:owes?|charged?|raised?|deposits?|refund(?:s|ed)?|(?<!tax )returns?|returned|credits?(?! card)|income|sold|earned|quotes?|quoted|estimates?|offers?|bounced?|reversed|voided|code|password|pin|model|serial|zip)\b|\blate fees?\b|\brent\b.*\b(?:is|was|to)$|押金|退款|退货|收入|卖了|报价|估价|密码|[欠涨]/i;
 export const LATE_FEE_PAID = /\bpaid\b.*\blate fees?\b/i;
 
-/** Already done, so a due date next to it is only which bill it was. */
-export const DONE = /\b(?:paid|sent|gave|got|received|deposited|transferred|venmoed|zelled)\b|[付交]了|收到/i;
+/** Already done, so a due date next to it is only which bill it was. Somebody can also "get" a bill. */
+export const DONE = /\b(?:paid|sent|deposited|transferred|venmoed|zelled)\b|[付交]了/i;
+/** A question is something to look for. */
+const QUESTION =
+  /^\s*(?:how|what|when|who|whose|where|which|why|did|does|has|is|are|was|were|do i|do we|should)\b|[?？]\s*$|吗|多少|几时|谁/i;
+/** Turns what comes after it around. */
+const NOT =
+  /\b(?:not|never|cannot)\b|n['’]t\b|\b(?:did|has|have|does|is|was|wo|ca)nt\b|还没|没[付交搬有收]|未[付交]|不[付交搬]/i;
+const LATE = /\blate\b(?!\s+fees?\b)|\bbehind\b|迟|拖欠/i;
+/** Nothing that happened: a question, the opposite, or rent that isn't there. A repair can still be in it. */
+export const isNoFact = (words: string): boolean =>
+  QUESTION.test(words) || NOT.test(words) || (LATE.test(words) && !DONE.test(words));
+export const isQuestion = (words: string): boolean => QUESTION.test(words);
+/** Said about later. With an amount it's something to pay. */
+export const LATER =
+  /\b(?:will|going to|gonna|needs? to|ha(?:ve|s) to|must|should|plans? to|wants? to|promise[sd]?|coming|upcoming|expect(?:s|ed|ing)?|remember to|next (?:week|month|year))\b|[会得]付|打算|准备[付交]|下(?:周|个?月|星期)(?![一二三四五六日天])/i;
+
 /** Enough without an amount. "Marcus rent" could also be a question. */
 export const SURELY_PAID = /\bpaid\b|\brent\s+(?:from|came|arrived|is in)\b|[付交]了|收到/i;
 export const withoutPaid = (words: string): string => words.replace(new RegExp(PAID.source, 'gi'), ' ');
@@ -23,11 +38,15 @@ const MOVED_OUT = /\b(?:moved|moving|moves|move)\s+(?:out|away)\b|搬(?:走|出|
 /** Only when that's all. "The left burner" is about a burner, and "left her keys" about keys. */
 const LEFT =
   /^(?:(?:has|have|is|are|just|already|finally|will|be)\s+)*(?:left|leaves|leave|leaving|gone)(?:\s+(?:the|their|his|her)\s+(?:unit|apartment|apt|house|home|place|rental))?$/i;
+const NOTICE = /^gave\s+(?:(?:me|us|her|his|their|a)\s+)?(?:\d+[- ]days?['’]?\s+)?notice\b,?\s*(?:and\s+)?/i;
 /** `rest` is without who, where, and when. */
-export const isMoving = (typed: string, rest: string): boolean => MOVED_OUT.test(typed) || LEFT.test(rest);
+export function isMoving(typed: string, rest: string): boolean {
+  const isNotice = NOTICE.test(rest) && ['', 'is'].includes(rest.replace(NOTICE, ''));
+  return MOVED_OUT.test(typed) || isNotice || LEFT.test(rest.replace(NOTICE, ''));
+}
 /** Somebody who hasn't left yet. */
 export const WILL_MOVE =
-  /\b(?:moving|moves|move)\s+(?:out|away)\b|\b(?:leave|leaves|leaving)\b|[要会]搬|打算搬|准备搬|搬[走出家](?!了)/i;
+  /\b(?:moving|moves|move)\s+(?:out|away)\b|\b(?:leave|leaves|leaving)\b|\bgave\b.*\bnotice\b|[要会]搬|打算搬|准备搬|搬[走出家](?!了)/i;
 
 const CANT_WAIT =
   /\bno (?:heat|hot water|water|power|electricity|ac|a\/c|air)\b|\bgas (?:leaks?|smells?)\b|\bsmell\w* (?:like |of )?gas\b|\b(?:over)?flood\w*|\boverflow\w*|\bburst\b|\bsewage\b|\bspark(?:s|ing)\b|\bsmoke\b(?! (?:alarm|detector))|\bon fire\b|\blocked out\b|\bwon.?t lock\b|\bcarbon monoxide\b|没有?(?:热水|暖气|水|电)|煤气味|漏[煤天]|淹|着火|爆/i;
@@ -86,3 +105,10 @@ export const isThing = (words: string): boolean => THINGS.test(words);
 const STORES =
   /\b(?:home depot|lowe.?s|ace hardware|menards|harbor freight|sherwin|walmart|amazon|costco|target|tractor supply|ikea)\b/i;
 export const isStore = (words: string): boolean => STORES.test(words);
+
+/** Words for things that break or cost money. Alone, they are about that, and not about Water Street. */
+export const EVERYDAY = new Set(
+  `water gas power light lights lock key keys door doors window windows garage gate fence roof pool yard lawn garden
+   tree trees wood stone brick rock paint blue red green white black brown gray grey yellow back front side rear main
+   upper lower new old little store market bank fire bill floor kitchen bath`.split(/\s+/),
+);

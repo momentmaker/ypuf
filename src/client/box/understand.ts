@@ -6,21 +6,24 @@ import { daysAfter } from '../../shared/dates.ts';
 import { guessCategory } from '../../shared/expense-words.ts';
 import { capitalize, dayName, longDay } from '../../shared/format.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
-import type { Bill, Lease } from '../../shared/records.ts';
+import type { Bill, Lease, Tenant } from '../../shared/records.ts';
 import type { JobId, Urgency } from '../../shared/repairs.ts';
 import { t } from '../../shared/translate.ts';
 import { type Draft, emptyDraft, SHARED, typeDraftName, typeVendor } from '../draft.ts';
 import { namesOf } from '../rent.ts';
 import { dealIn } from './deal.ts';
-import { type Books, type Heard, hear, livingAt, type Picked, type Where, whereOf } from './heard.ts';
+import { type Books, type Heard, hear, livingAt, type Picked, type Where, whenOf, whereOf } from './heard.ts';
 import { tenantsIn } from './named.ts';
 import {
   DONE,
   isBroken,
   isMoving,
+  isNoFact,
+  isQuestion,
   isStore,
   jobIn,
   LATE_FEE_PAID,
+  LATER,
   NOT_SPENT,
   PAID,
   SURELY_PAID,
@@ -79,24 +82,25 @@ export interface Reading {
   draft?: Draft;
 }
 
-const MOST_READINGS = 3;
-
 /** The best guess first. Empty when it's nothing that ypuf could write down, so it's something to look for. */
 export function understand(typed: string, books: Books, picked: Picked = {}): Reading[] {
   const heard = hear(typed, books, picked);
-  if (heard.typed === '' || isElsewhere(heard)) return [];
   const { amount, tenants } = heard;
+  if (heard.typed === '' || isQuestion(typed) || isElsewhere(heard)) return [];
+  if (isNoFact(typed)) return repairsOf(heard);
   const moves = movesOf(heard);
-  if (moves) return [...moves, ...repairsOf(heard)].slice(0, MOST_READINGS);
-  if (amount !== null && isToPay(heard)) {
+  if (moves) return [...moves, ...repairsOf(heard)];
+  const isLater = LATER.test(typed);
+  if (amount === null && isLater) return repairsOf(heard);
+  if (amount !== null && (isLater || isToPay(heard))) {
     // "Marcus pays 1450 next Friday" is nothing yet.
-    return tenants.length > 0 && PAID.test(typed) ? [] : [newBillOf(heard, amount)];
+    return tenants.length > 0 && (isLater || PAID.test(typed)) ? [] : [newBillOf(heard, amount)];
   }
-  return (
-    billsOf(heard) ??
-    rentsOf(heard) ??
-    (amount === null ? repairsOf(heard) : [expenseOf(heard), ...repairsOf(heard)])
-  ).slice(0, MOST_READINGS);
+  const known = billsOf(heard) ?? rentsOf(heard);
+  if (known) return known;
+  // "Rent 1450" says neither from whom nor what for.
+  const isJustRent = /\brent\b|房租|租金/i.test(typed) && isOnlyRent(heard.rest);
+  return amount === null || isJustRent ? repairsOf(heard) : [expenseOf(heard), ...repairsOf(heard)];
 }
 
 /** Something that nobody paid yet, or that comes again and again. */
@@ -138,10 +142,11 @@ function movesOf(heard: Heard): Reading[] | null {
   );
   if (leaving.length === 0) return null;
   const isToCome = WILL_MOVE.test(typed);
-  const on = day ?? (isToCome ? (picked.on ?? null) : books.today);
+  const when = isToCome && day === null ? { on: picked.on ?? null, isAsked: true } : whenOf(heard);
+  const { on } = when;
   return leaving.map((lease): Reading => {
     const names = namesOf(lease.tenants);
-    const hasLeft = on !== null && on <= books.today;
+    const hasLeft = on === null ? !isToCome : on <= books.today;
     return {
       kind: 'moved out',
       title: hasLeft ? t`${names} moved out` : t`${names} will move out`,
@@ -153,7 +158,7 @@ function movesOf(heard: Heard): Reading[] | null {
       ),
       save: hasLeft ? t`Yes, they’re out` : t`Yes, write it down`,
       done: hasLeft ? t`${names} moved out.` : t`${names} will move out.`,
-      asks: day === null && isToCome ? ['day'] : [],
+      asks: missing({ day: when.isAsked }),
       where: null,
       spots: [],
       change:
@@ -189,17 +194,18 @@ function rentsOf(heard: Heard): Reading[] | null {
   return saysPaid ? [...rents, expenseOf(heard)] : [expenseOf(heard), ...rents];
 }
 
-function rentOf(lease: Lease, { amount, day, paidWith, books: { today } }: Heard): Reading {
+function rentOf(lease: Lease, heard: Heard): Reading {
+  const { amount, paidWith, books } = heard;
+  const { on, isAsked } = whenOf(heard);
   const open = toCents(lease.balance);
   const paid = amount ?? (open > 0 ? lease.balance : lease.rent);
   const left = open - toCents(paid);
-  const paidOn = day ?? today;
   const names = namesOf(lease.tenants);
   return {
     kind: 'rent',
     title: t`Rent from ${names}, ${dollars(paid)}`,
     about: sentences(
-      sentence(placeWords(lease.place), onDay(paidOn, today), paidWith),
+      sentence(placeWords(lease.place), on !== null && onDay(on, books.today), paidWith),
       left > 0
         ? t`${dollars(fromCents(left))} stays open.`
         : left === 0
@@ -208,10 +214,10 @@ function rentOf(lease: Lease, { amount, day, paidWith, books: { today } }: Heard
     ),
     save: t`Put it in the books`,
     done: t`${dollars(paid)} from ${names} is in the books.`,
-    asks: [],
+    asks: missing({ day: isAsked }),
     where: null,
     spots: [],
-    change: { as: 'rent', leaseId: lease.id, paidOn, amount: paid, note: paidWith },
+    change: on === null ? null : { as: 'rent', leaseId: lease.id, paidOn: on, amount: paid, note: paidWith },
   };
 }
 
@@ -245,27 +251,28 @@ function billsOf(heard: Heard): Reading[] | null {
   return [...next.map((bill) => paidBillOf(bill, heard)), ...(amount === null ? [] : [expenseOf(heard)])];
 }
 
-function paidBillOf(bill: Bill, { amount, day, picked, books }: Heard): Reading {
+function paidBillOf(bill: Bill, heard: Heard): Reading {
+  const { amount, picked, books } = heard;
+  const { on, isAsked } = whenOf(heard);
   const known = amount ?? bill.amount;
   const paid = known ?? picked.amount ?? null;
-  const paidOn = day ?? books.today;
   const place = placeName(bill.propertyId, books);
   return {
     kind: 'paid bill',
     title: paid === null ? t`${bill.title}, paid` : t`${bill.title}, ${dollars(paid)} paid`,
     about: sentences(
-      sentence(place, onDay(paidOn, books.today)),
+      sentence(place, on !== null && onDay(on, books.today)),
       bill.everyMonths !== null && t`The next one goes on your list.`,
     ),
     save: t`Put it in the books`,
     done: t`${bill.title} is in the books.`,
-    asks: known === null ? ['amount'] : [],
+    asks: missing({ amount: known === null, day: isAsked }),
     where: null,
     spots: [],
     change:
-      paid === null
+      paid === null || on === null
         ? null
-        : { as: 'paid bill', billId: bill.id, clusterId: bill.clusterId, paidOn, amount: paid },
+        : { as: 'paid bill', billId: bill.id, clusterId: bill.clusterId, paidOn: on, amount: paid },
   };
 }
 
@@ -280,7 +287,8 @@ const OFTEN: [RegExp, EveryMonths][] = [
   [/\bevery (?:6|six) months\b|\btwice a year\b|每半年/i, 6],
   [/\b(?:every|each|a|per) year\b|\byearly\b|\bannual(?:ly)?\b|每年/i, 12],
 ];
-const AROUND_DUE = /\b(?:pay|paying|is|are|bill|due|on|by|for|of|the|every|each)\b|到期|要[付交]|账单/gi;
+const AROUND_DUE =
+  /\b(?:pay|paying|got|received|will|coming|upcoming|needs? to|ha(?:ve|s) to|must|should|remember to|expect(?:s|ed|ing)?|next (?:week|month|year)|is|are|bill|due|on|by|for|of|the|every|each)\b|到期|要[付交]|账单/gi;
 
 function newBillOf(heard: Heard, amount: string): Reading {
   const { typed, day, rest, books, picked } = heard;
@@ -313,7 +321,18 @@ function newBillOf(heard: Heard, amount: string): Reading {
 
 const MOVED_AND = /^.*?\b(?:moved|moving) out\b\s*(?:,|and)?\s*/i;
 const SAYS =
-  /^(?:(?:just\s+)?(?:says?|said|told (?:me|us)|reports?|reported|texted|called(?: about)?|wrote)\s*:?\s*(?:that\s+)?|说[：:]?)/i;
+  /^(?:(?:just\s+)?(?:says?|said|told (?:me|us)|reports?|reported|texted|called(?: about)?|wrote)\s*:?\s*(?:that\s+)?|has\s+(?=no\b)|说[：:]?)/i;
+
+/** Who said so. Nobody, when two people on the lease could have. */
+function tellerIn(typed: string, leases: Lease[], where: Where | null): Tenant | undefined {
+  const [lease, ...others] = leases.filter(
+    ({ propertyId }) => leases.length === 1 || propertyId === where?.propertyId,
+  );
+  if (!lease || others.length > 0) return undefined;
+  const each = lease.tenants.map((tenant) => ({ tenant, tenants: [tenant] }));
+  const [said, ...more] = tenantsIn(typed, each).value;
+  return more.length > 0 ? undefined : said?.tenant;
+}
 
 function repairsOf(heard: Heard): Reading[] {
   const { typed, rest, amount, tenants, books } = heard;
@@ -321,8 +340,7 @@ function repairsOf(heard: Heard): Reading[] {
   const title = capitalize(rest.replace(MOVED_AND, '').replace(SAYS, '').trim());
   if (title === '') return [];
   const { where, isSure, spots } = whereOf(heard, true);
-  const [lease] = tenants;
-  const teller = SAYS.test(rest) ? lease?.tenants[0] : undefined;
+  const teller = SAYS.test(rest) ? tellerIn(typed, tenants, where) : undefined;
   const urgency = urgencyOf(typed);
   const unit = books.places
     .find(({ propertyId }) => propertyId === where?.propertyId)
@@ -359,7 +377,8 @@ function repairsOf(heard: Heard): Reading[] {
 }
 
 function expenseOf(heard: Heard, paidTo?: string): Reading {
-  const { amount, day, rest, sides, paidWith, picked, books } = heard;
+  const { amount, rest, sides, paidWith, picked, books } = heard;
+  const { on, isAsked } = whenOf(heard);
   const { where, isSure, spots } = whereOf(heard, false);
   const isTheirs = ({ clusterId }: { clusterId: string }) => where === null || clusterId === where.clusterId;
   const past = books.past.filter(isTheirs);
@@ -367,9 +386,8 @@ function expenseOf(heard: Heard, paidTo?: string): Reading {
   const deal = dealIn({ rest, sides }, past, names);
   const vendor = paidTo ?? deal.vendor;
   const what = capitalize(paidTo === undefined ? deal.what : deal.what || deal.vendor);
-  const spentOn = day ?? books.today;
   const start: Draft = {
-    ...emptyDraft(spentOn, where === null ? '' : (where.propertyId ?? SHARED)),
+    ...emptyDraft(on ?? '', where === null ? '' : (where.propertyId ?? SHARED)),
     looksLike: guessCategory(what) ?? guessCategory(vendor) ?? (isStore(vendor) ? 'supplies' : ''),
     description: [what, paidWith].filter(Boolean).join(t`, `),
     amount: amount ?? '',
@@ -388,16 +406,18 @@ function expenseOf(heard: Heard, paidTo?: string): Reading {
       sentence(
         purpose !== title && purpose,
         where && placeName(where.propertyId, books),
-        onDay(spentOn, books.today),
+        on !== null && onDay(on, books.today),
       ),
     ),
     save: t`Add the expense`,
     done: t`${title}, ${dollars(amount ?? '0')}, is in the books.`,
-    asks: missing({ where: !isSure, purpose: asksPurpose }),
+    asks: missing({ where: !isSure, purpose: asksPurpose, day: isAsked }),
     where,
     spots,
     change:
-      where !== null && draft.category !== '' ? { as: 'expense', clusterId: where.clusterId, draft } : null,
+      where !== null && draft.category !== '' && on !== null
+        ? { as: 'expense', clusterId: where.clusterId, draft }
+        : null,
     draft,
   };
 }

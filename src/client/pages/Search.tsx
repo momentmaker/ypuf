@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { listOf } from '../../shared/format.ts';
 import { FOUND_KINDS, type Found, type FoundKind } from '../../shared/search.ts';
@@ -25,9 +25,18 @@ export function SearchPage() {
   const asked = (state as Asked | null)?.query ?? '';
   const [typed, setTyped] = useState(asked);
   const query = typed.trim();
+  const lastAsked = useRef(asked);
   useEffect(() => {
+    // Somebody came here again with other words, from the box.
+    if (asked !== lastAsked.current) {
+      lastAsked.current = asked;
+      setTyped(asked);
+      return;
+    }
     const timer = setTimeout(() => {
-      if (query !== asked) navigate('.', { replace: true, state: { query } satisfies Asked });
+      if (query === asked) return;
+      lastAsked.current = query;
+      navigate('.', { replace: true, state: { query } satisfies Asked });
     }, MS_BEFORE_LOOKING);
     return () => clearTimeout(timer);
   }, [query, asked, navigate]);

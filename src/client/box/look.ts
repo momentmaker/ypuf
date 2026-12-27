@@ -36,7 +36,7 @@ const SMALL_WORDS =
 
 /** The search wants every word to be there, so the small ones of a question are in its way. */
 export function searchWords(typed: string): string {
-  const words = (/\d/.test(typed) ? typed : typed.replace(SMALL_WORDS, ' ')).replace(/[?!,;]+(?=\s|$)/g, ' ');
+  const words = typed.replace(SMALL_WORDS, ' ').replace(/[?!,;]+(?=\s|$)/g, ' ');
   return words.replace(/\s+/g, ' ').trim() || typed.trim();
 }
 

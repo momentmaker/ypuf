@@ -156,6 +156,30 @@ describe('rent in the box', () => {
     ]);
   });
 
+  it('gives everybody in the building', () => {
+    const four = ['A', 'B', 'C', 'D', 'E'].map((unit) =>
+      lease(unit, [`Tenant ${unit}`], {
+        unitId: `big-${unit}`,
+        propertyId: 'big',
+        place: `Big Oak, Unit ${unit}`,
+      }),
+    );
+    const big = place('big', 'Big Oak', '1 Big Oak', ['A', 'B', 'C', 'D', 'E']);
+    expect(read('Big Oak paid 1450', {}, { leases: four, places: [big, CEDAR] })).toHaveLength(5);
+  });
+
+  it('asks for the day when it was some time last week', () => {
+    const { asks, change } = first('Marcus paid 1450 last week');
+    expect([asks, change]).toEqual([['day'], null]);
+  });
+
+  it('takes the day that the owner picks for it', () => {
+    expect(first('Marcus paid 1450 last week', { on: '2026-12-18' }).change).toMatchObject({
+      amount: '1450',
+      paidOn: '2026-12-18',
+    });
+  });
+
   it('knows when the owner paid a tenant', () => {
     const readings = read('paid Marcus 50 for mowing, Cedar');
     expect(readings.map(({ change }) => change?.as)).toEqual(['expense', 'rent']);
@@ -169,6 +193,7 @@ describe('somebody who moves', () => {
     ['Elena left on the 20th', '2026-12-20'],
     ['Elena is moving out January 15', '2027-01-15'],
     ['Elena leaves on the 31st', '2026-12-31'],
+    ['Elena gave notice, leaving January 31', '2027-01-31'],
     ['Unit D moved out', '2026-12-26'],
     ['Elena 昨天搬走了', '2026-12-25'],
     ['Elena 1月15日搬走', '2027-01-15'],
@@ -181,10 +206,21 @@ describe('somebody who moves', () => {
     });
   });
 
-  it('asks for the day when it is still to come', () => {
-    const { asks, change } = first('Elena is moving out');
-    expect([asks, change]).toEqual([['day'], null]);
+  it('was a few days ago', () => {
+    expect(first('Elena moved out 3 days ago').change).toMatchObject({ movedOutOn: '2026-12-23' });
   });
+
+  it('asks for the day when it was some time last week', () => {
+    expect(first('Elena moved out last week').asks).toEqual(['day']);
+  });
+
+  it.each(['Elena is moving out', 'Elena gave notice', 'Elena gave her 30 days notice'])(
+    'asks for the day when it is still to come: %s',
+    (words) => {
+      const { asks, change } = first(words);
+      expect([asks, change]).toEqual([['day'], null]);
+    },
+  );
 
   it('is sooner than planned', () => {
     const planned = { ...ELENA, leftOn: '2027-01-15', movedOutOn: '2027-01-15' };
@@ -271,6 +307,33 @@ describe('a repair in the box', () => {
     },
   );
 
+  it('is what the tenant has', () => {
+    expect(first('Priya has no hot water').change).toMatchObject({
+      title: 'No hot water',
+      reportedBy: 'Priya Shah',
+    });
+  });
+
+  it('is from the one who said so', () => {
+    const both = {
+      ...DANA,
+      tenants: [
+        { name: 'Dana Ruiz', email: null, phone: '512-555-0101' },
+        { name: 'Lee Ruiz', email: null, phone: '512-555-0102' },
+      ],
+    };
+    expect(first('Lee says the sink leaks', {}, { leases: [both] }).change).toMatchObject({
+      reportedBy: 'Lee Ruiz',
+      reportedContact: '512-555-0102',
+    });
+  });
+
+  it('asks where, when two tenants have that name', () => {
+    const other = lease('other', ['Marcus Lee'], { propertyId: 'cedar', place: 'Cedar townhouse' });
+    const { asks, spots } = first('Marcus says the sink leaks', {}, { leases: [MARCUS, other] });
+    expect([asks, spots.map(({ propertyId }) => propertyId)]).toEqual([['where'], ['fourth', 'cedar']]);
+  });
+
   it('asks where, when nobody said', () => {
     const { asks, change } = first('the sink leaks');
     expect([asks, change]).toEqual([['where'], null]);
@@ -334,6 +397,7 @@ describe('an expense in the box', () => {
     ['lone star 60 Cedar', { vendor: 'Lone Star Mowing', name: 'Yard guy' }],
     ['plumber 180 for the Cedar toilet', { vendor: 'Plumber', description: 'Toilet', category: 'repairs' }],
     ['repaint Cedar 650', { category: 'repairs' }],
+    ['Tax return 300 Cedar', { category: 'legal_professional' }],
     ['12 Corner Store, hardware, Cedar', { vendor: 'Corner Store', name: 'Hardware', description: '' }],
     ['yard guy 60 mulch Cedar', { vendor: 'Lone Star Mowing', name: 'Yard guy', description: 'Mulch' }],
     ['Lowe’s $120 Cedar', { vendor: 'Lowe’s', category: 'supplies' }],
@@ -348,6 +412,20 @@ describe('an expense in the box', () => {
   it('says what it is, where, and when', () => {
     const { title, about } = first('home depot 84.12 smoke alarms Cedar');
     expect([title, about]).toEqual(['Home Depot, $84.12', 'Smoke alarms. Hardware, Cedar townhouse, today.']);
+  });
+
+  it('doesn’t take a short name for a part of something else', () => {
+    const past = [expense('Water', { category: 'utilities' })];
+    expect(first('water heater 900 Cedar', {}, { past, bills: [] }).change).toMatchObject({
+      draft: { vendor: '', description: 'Water heater', category: 'improvement' },
+    });
+  });
+
+  it('still knows the short name on its own', () => {
+    const past = [expense('Water', { category: 'utilities' })];
+    expect(first('water bill 84 Cedar', {}, { past, bills: [] }).change).toMatchObject({
+      draft: { vendor: 'Water', category: 'utilities' },
+    });
   });
 
   it('asks which rental and what for, when nobody said', () => {
@@ -449,6 +527,11 @@ describe('a bill in the box', () => {
       'insurance 900 due 2/1 every year at Cedar',
       { title: 'Insurance', dueOn: '2027-02-01', everyMonths: 12 },
     ],
+    ['got the electric bill 84 due January 5, Cedar', { title: 'Electric', dueOn: '2027-01-05' }],
+    ['received tax bill 3200 due 1/31, Cedar', { title: 'Tax', dueOn: '2027-01-31', category: 'taxes' }],
+    ['gas 40 due 12/20 Cedar', { dueOn: '2026-12-20' }],
+    ['plumber coming Friday 200 Cedar', { title: 'Plumber', dueOn: '2027-01-01' }],
+    ['need to pay insurance 900 by January 5, Cedar', { title: 'Insurance', dueOn: '2027-01-05' }],
   ])('writes down one that is still to pay: %s', (words, change) => {
     expect(first(words).change).toMatchObject({ as: 'bill', where: IN_CEDAR, ...change });
   });
@@ -491,6 +574,32 @@ describe('everything else in the box', () => {
     'home depot refund 20',
     'lockbox code 4471',
     'Marcus is late',
+    'Marcus hasn’t paid 1450',
+    'Marcus hasnt paid',
+    'Marcus never paid 1450',
+    'Marcus did not pay 1450',
+    'has Marcus paid 1450',
+    'did Marcus pay?',
+    'rent from Marcus is late',
+    'Marcus is late with 1450',
+    'Marcus will pay 1450 Friday',
+    'Marcus is going to pay 1450 on the 5th',
+    'Marcus promised 1450',
+    'Elena isn’t moving out',
+    'is Elena moving out',
+    'Marcus 还没付 1450',
+    'Marcus 付了多少',
+    'how much did I spend at Home Depot in 2026',
+    'Home Depot return 20 Cedar',
+    'Home Depot credit 20 Cedar',
+    'laundry income 40 Cedar',
+    'sold the fridge 200 Cedar',
+    '退货 20 Cedar',
+    'plumber quote 240 Cedar',
+    'roof estimate 9000 Cedar',
+    'Marcus’s check bounced 1450',
+    'rent for unit A is 1500',
+    'paid $12345678901',
     'paid Marcus',
     'gave Marcus new keys',
     'Marcus rent',

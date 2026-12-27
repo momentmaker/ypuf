@@ -9,7 +9,7 @@ import { useAction, useRead } from '../data.ts';
 import { isStatement } from '../dropped-files.ts';
 import { noteDone } from '../just-done.ts';
 import { bankPath } from '../links.ts';
-import { keepingEach } from '../many.ts';
+import { keepingEach, takeBackEach } from '../many.ts';
 import { keepAndSend } from '../take-receipts.ts';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
@@ -172,7 +172,7 @@ function KeepWith({ brought: { files }, bringer, books, onClose }: WhatIsItProps
     const ids = await keepEach(files);
     noteDone({
       words: t`Kept with ${place.name}.`,
-      undo: () => Promise.all(ids.map((fileId) => op('delete_file', { fileId }))),
+      undo: takeBackEach(ids, (fileId) => op('delete_file', { fileId })),
       to: `/properties/${propertyId}`,
       ids,
     });

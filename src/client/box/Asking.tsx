@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { unitWords } from '../../shared/buildings.ts';
 import { CATEGORY_IDS, type CategoryId } from '../../shared/categories.ts';
 import { readAmount } from '../../shared/format.ts';
-import { toCents } from '../../shared/money.ts';
+import { AMOUNT_PATTERN, toCents } from '../../shared/money.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { lineLabel } from '../ui/ExpenseInputs.tsx';
@@ -150,7 +150,8 @@ function Ask({ what, reading, books, clusters, picked, onPick }: AskingProps & {
             onChange={({ target: { value } }) => {
               setAmount(value);
               const read = readAmount(value);
-              onPick({ ...picked, amount: read !== null && toCents(read) > 0 ? read : undefined });
+              const isAmount = read !== null && AMOUNT_PATTERN.test(read) && toCents(read) > 0;
+              onPick({ ...picked, amount: isAmount ? read : undefined });
             }}
           />
         )}

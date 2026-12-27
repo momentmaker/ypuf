@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { dayIn } from '../../../src/client/box/days.ts';
 import { placesIn, tenantsIn } from '../../../src/client/box/named.ts';
-import { amountIn, dayIn, paidWithIn } from '../../../src/client/box/said.ts';
+import { amountIn, paidWithIn } from '../../../src/client/box/prices.ts';
 
 /** A Saturday. */
 const TODAY = '2026-12-26';
@@ -23,6 +24,12 @@ describe('a day in a few words', () => {
     ['comes next Friday', '2027-01-01', 'comes'],
     ['下周五来', '2027-01-01', '来'],
     ['周六付了', '2026-12-26', '付了'],
+    ['paid 3 days ago', '2026-12-23', 'paid'],
+    ['paid two weeks ago', '2026-12-12', 'paid'],
+    ['3天前付了', '2026-12-23', '付了'],
+    ['paid 1450 Dec 1 2025', '2025-12-01', 'paid 1450'],
+    ['moved out Dec 1 2025', '2025-12-01', 'moved out'],
+    ['paid $1,450 on Dec 1 2019', '2019-12-01', 'paid $1,450'],
     ['Marcus 昨天付了', '2026-12-25', 'Marcus 付了'],
     ['12月3日付了', '2026-12-03', '付了'],
     ['周一付了', '2026-12-21', '付了'],
@@ -37,6 +44,7 @@ describe('a day in a few words', () => {
     ['leaves Monday', '2026-12-28'],
     ['leaves tomorrow', '2026-12-27'],
     ['due 1/5', '2027-01-05'],
+    ['due Feb 1 2028', '2028-02-01'],
   ])('looks ahead when that is what is meant: %s', (words, day) => {
     expect(dayIn(words, TODAY, 'next').value).toBe(day);
   });
@@ -53,6 +61,17 @@ describe('a day in a few words', () => {
   });
 });
 
+describe('the day of a bill', () => {
+  it.each([
+    ['HOA due 12/20', '2026-12-20'],
+    ['HOA due 1/5', '2027-01-05'],
+    ['HOA due September 1', '2027-09-01'],
+    ['HOA due the 20th', '2027-01-20'],
+  ])('can have just gone by: %s', (words, day) => {
+    expect(dayIn(words, TODAY, 'due').value).toBe(day);
+  });
+});
+
 describe('an amount in a few words', () => {
   it.each([
     ['Marcus paid 1450', '1450', 'Marcus paid'],
@@ -66,6 +85,9 @@ describe('an amount in a few words', () => {
     ['It was 84.12.', '84.12', 'It was'],
     ['灯泡 23.5', '23.50', '灯泡'],
     ['3 keys 12', '12', '3 keys'],
+    ['.99 screws', '0.99', 'screws'],
+    ['HOA 2026 320', '320', 'HOA 2026'],
+    ['paid 2026', '2026', 'paid'],
     ['2 filters 30 Lowe’s', '30', '2 filters Lowe’s'],
     ['45 for 2 keys', '45', 'for 2 keys'],
     ['4 smoke alarms 60', '60', '4 smoke alarms'],
@@ -92,6 +114,12 @@ describe('an amount in a few words', () => {
     '5125550110',
     'plumber 5125550110',
     'rent for January 2027',
+    'Home Depot in 2026',
+    'property tax 2026',
+    '84,12 Home Depot',
+    '1,50',
+    '$12345678901',
+    '12,345,678,901',
     '3 months',
   ])('finds none in %s', (words) => {
     expect(amountIn(words).value).toBeNull();
@@ -111,6 +139,8 @@ describe('how somebody paid', () => {
     ['HVAC check 89', null, 'HVAC check 89'],
     ['paid by check 1200', 'check', 'paid 1200'],
     ['paid check #1042', 'check 1042', 'paid'],
+    ['plumber check 1042 240', 'check 1042', 'plumber 240'],
+    ['HVAC check 89 2 units', null, 'HVAC check 89 2 units'],
     ['check 1050 to Bluebonnet Plumbing 180', 'check 1050', 'to Bluebonnet Plumbing 180'],
     ['paid with check 1042, 1450', 'check 1042', 'paid 1450'],
   ])('reads %s as %s', (words, note, rest) => {
@@ -163,6 +193,8 @@ describe('a rental in a few words', () => {
     ['Oakline upstairs leaks', ['oak up'], 'leaks'],
     ['the sink leaks in Apt. A', ['fourth a'], 'the sink leaks'],
     ['unit B leaks', ['fourth b', 'oak b2'], 'leaks'],
+    ['AC unit leaks at Fourth Street unit B', ['fourth b'], 'AC unit leaks'],
+    ['AC unit broke in unit A', ['fourth a'], 'AC unit broke'],
     ['plumber for unit A toilet', ['fourth a'], 'plumber for toilet'],
     ['yard work at Fourth and Cedar', ['fourth', 'cedar'], 'yard work'],
     ['Fourth Street B漏水', ['fourth b'], '漏水'],

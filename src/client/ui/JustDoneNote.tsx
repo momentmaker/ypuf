@@ -11,7 +11,7 @@ export function JustDoneNote() {
   const done = useJustDone();
   const undo = useAction(async (what: JustDone) => {
     await what.undo();
-    forgetJustDone();
+    forgetJustDone(what);
   });
   return (
     <div className="just-done" role="status">
@@ -22,9 +22,13 @@ export function JustDoneNote() {
             {undo.isBusy ? t`One moment…` : t`Undo`}
           </button>
           {done.to !== undefined && (
-            <Link to={done.to} className="text-button" onClick={forgetJustDone}>{t`Open it`}</Link>
+            <Link
+              to={done.to}
+              className="text-button"
+              onClick={() => forgetJustDone(done)}
+            >{t`Open it`}</Link>
           )}
-          <button type="button" className="just-done-close" onClick={forgetJustDone}>
+          <button type="button" className="just-done-close" onClick={() => forgetJustDone(done)}>
             <Icon name="close" size={18} />
             <span className="unseen">{t`Close`}</span>
           </button>

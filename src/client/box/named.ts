@@ -1,5 +1,6 @@
-import { amountIn, type Piece, tidy, without } from './said.ts';
-import { isCompanyNext } from './vocabulary.ts';
+import { type Piece, tidy, without } from './piece.ts';
+import { amountIn } from './prices.ts';
+import { EVERYDAY, isCompanyNext } from './vocabulary.ts';
 
 export interface Place {
   propertyId: string;
@@ -76,13 +77,6 @@ const SHARED_WORDS: Record<string, string> = Object.fromEntries(
 const sameWord = (word: string): string => SHARED_WORDS[word] ?? word;
 const isTelling = (word: string): boolean => !Object.hasOwn(SHARED_WORDS, word) && !/^\d+$/.test(word);
 
-/** Words for things that break or cost money. Alone, they are about that, and not about Water Street. */
-const EVERYDAY = new Set(
-  `water gas power light lights lock key keys door doors window windows garage gate fence roof pool yard lawn garden
-   tree trees wood stone brick rock paint blue red green white black brown gray grey yellow back front side rear main
-   upper lower new old little store market bank fire bill floor kitchen bath`.split(/\s+/),
-);
-
 /** "At Water" and "45, Water" are about the rental, and "water heater" isn't. */
 function isPointedAt(words: string, { at, end }: Span): boolean {
   const before = words.slice(0, at);
@@ -134,7 +128,7 @@ function runOf(name: string, words: string, tokens: Token[]): Run | null {
 
 const BEFORE_PLACE = /(?:\b(?:at|in|for|on|from)\s+)?(?:\bthe\s+)?(?:在)?$/i;
 const UNIT =
-  /(?:\b(?:unit|apt\.?|apartment|suite|ste\.?)\s*#?|#)\s*([a-z0-9]+)(?![a-z0-9])|(?<![a-z0-9])([a-z0-9]+)\s*(?:单元|室|号房)|单元\s*([a-z0-9]+)/i;
+  /(?:\b(?:unit|apt\.?|apartment|suite|ste\.?)\s*#?|#)\s*([a-z0-9]+)(?![a-z0-9])|(?<![a-z0-9])([a-z0-9]+)\s*(?:单元|室|号房)|单元\s*([a-z0-9]+)/gi;
 
 /** Takes out what stands there, with the small words that lead to it. "For unit B toilet" is still for the toilet. */
 function withoutPlace(words: string, { at, end }: Span): string {
@@ -179,10 +173,10 @@ function unitsIn(words: string, places: Place[], after: number | null): { span: 
     places.flatMap((place) =>
       place.units.filter((unit) => isUnit(unit.name, name)).map(({ id }) => ({ place, unitId: id })),
     );
-  const written = UNIT.exec(words);
-  const spots = spotsOf(written?.[1] ?? written?.[2] ?? written?.[3] ?? '');
-  if (written && spots.length > 0) {
-    return { span: { at: written.index, end: written.index + written[0].length }, spots };
+  // The first one can be the AC unit.
+  for (const { 0: all, index: at, ...said } of words.matchAll(UNIT)) {
+    const spots = spotsOf(said[1] ?? said[2] ?? said[3] ?? '');
+    if (spots.length > 0) return { span: { at, end: at + all.length }, spots };
   }
   const next = after === null ? undefined : tokensOf(words).find(({ at }) => at >= after);
   if (next && after !== null && /^[\s,]*$/.test(words.slice(after, next.at)) && isUnitAfter(words, next)) {

@@ -1,9 +1,10 @@
 import type { CategoryId } from '../../shared/categories.ts';
 import type { Bill, Expense, ExpenseName, Lease } from '../../shared/records.ts';
 import { isRunning, namesOf } from '../rent.ts';
+import { dayIn, type Lean, someTimeIn } from './days.ts';
 import { type Place, placesIn, tenantsIn } from './named.ts';
-import { amountIn, dayIn, type Lean, paidWithIn } from './said.ts';
-import { DONE, DUE, WILL_MOVE } from './vocabulary.ts';
+import { amountIn, paidWithIn } from './prices.ts';
+import { DONE, DUE, LATER, WILL_MOVE } from './vocabulary.ts';
 
 /** What ypuf knows already, from every group of rentals that the person can add to. */
 export interface Books {
@@ -42,6 +43,8 @@ export interface Heard {
   books: Books;
   picked: Picked;
   day: string | null;
+  /** Such as last week, which is no day. */
+  isSomeTime: boolean;
   /** Something to pay, and not something that's paid. */
   isDue: boolean;
   amount: string | null;
@@ -69,9 +72,11 @@ export function hear(typed: string, books: Books, picked: Picked): Heard {
   const places = placesIn(paidWith.rest, books.places, stores);
   const tenants = tenantsIn(places.rest, books.leases, stores);
   const isAboutHome = tenants.value.length > 0 || places.value.length > 0;
-  const lean: Lean = isDue || (isAboutHome && WILL_MOVE.test(typed)) ? 'next' : 'past';
+  const isLater = LATER.test(typed) || (isAboutHome && WILL_MOVE.test(typed));
+  const lean: Lean = isDue ? 'due' : isLater ? 'next' : 'past';
   const day = dayIn(tenants.rest, today, lean);
-  const amount = amountIn(day.rest);
+  const someTime = someTimeIn(day.rest);
+  const amount = amountIn(someTime.rest);
   const spots = places.value.map(
     ({ place, unitId }): Where => ({ clusterId: place.clusterId, propertyId: place.propertyId, unitId }),
   );
@@ -80,6 +85,7 @@ export function hear(typed: string, books: Books, picked: Picked): Heard {
     books,
     picked,
     day: day.value,
+    isSomeTime: day.value === null && someTime.value,
     isDue,
     amount: amount.value,
     paidWith: paidWith.value,
@@ -103,6 +109,12 @@ function currentOf(leases: Lease[], spots: Where[], today: string): Lease[] {
 const isAt = (lease: Lease, { propertyId, unitId }: Where): boolean =>
   lease.propertyId === propertyId && (unitId === null || lease.unitId === null || lease.unitId === unitId);
 
+/** The day it happened. Today, unless the words say something else. */
+export function whenOf({ day, isSomeTime, picked, books }: Heard): { on: string | null; isAsked: boolean } {
+  if (day !== null) return { on: day, isAsked: false };
+  return isSomeTime ? { on: picked.on ?? null, isAsked: true } : { on: books.today, isAsked: false };
+}
+
 /** Whoever lives where the words say. */
 export const livingAt = ({ books, spots }: Heard): Lease[] =>
   books.leases.filter(
@@ -114,9 +126,7 @@ export function whereOf(
   { picked, spots, tenants, books }: Heard,
   isWithUnits: boolean,
 ): { where: Where | null; isSure: boolean; spots: Where[] } {
-  const lived = tenants
-    .slice(0, 1)
-    .map(({ clusterId, propertyId, unitId }) => ({ clusterId, propertyId, unitId }));
+  const lived = tenants.map(({ clusterId, propertyId, unitId }) => ({ clusterId, propertyId, unitId }));
   const only = books.places.length === 1 ? books.places : [];
   const all = [
     spots,

@@ -91,6 +91,7 @@ describe('what the box looks for', () => {
     ['how much did I spend at Home Depot?', 'Home Depot'],
     ['Home Depot, Cedar', 'Home Depot Cedar'],
     ['show me the water bills', 'water bills'],
+    ['how much did I spend at Home Depot in 2026', 'Home Depot 2026'],
     ['86.42', '86.42'],
     ['$1,450.00', '$1,450.00'],
     ['(512) 555-0110', '(512) 555-0110'],

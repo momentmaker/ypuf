@@ -1,7 +1,7 @@
 import { guessCategory } from '../../shared/expense-words.ts';
 import { capitalize } from '../../shared/format.ts';
 import type { Expense, ExpenseName } from '../../shared/records.ts';
-import { isBusiness, isStore, isThing } from './vocabulary.ts';
+import { EVERYDAY, isBusiness, isStore, isThing } from './vocabulary.ts';
 
 export interface Deal {
   /** Who got the money. */
@@ -45,10 +45,11 @@ function knownIn(words: string, known: string[]): { one: string; rest: string } 
     );
   if (!found) return null;
   const { one, at } = found;
-  return {
-    one,
-    rest: trimmed(`${words.slice(0, at).trimEnd()} ${words.slice(at + one.length).trimStart()}`),
-  };
+  const rest = trimmed(`${words.slice(0, at).trimEnd()} ${words.slice(at + one.length).trimStart()}`);
+  const isAlone = /^(?:bills?|payment)?$/i.test(rest);
+  // "Water" alone is who sends that bill. In "water heater" it's a part of something else.
+  if (EVERYDAY.has(one.toLowerCase()) && !isAlone) return null;
+  return { one, rest: isAlone ? '' : rest };
 }
 
 const SHORTEST_START = 4;

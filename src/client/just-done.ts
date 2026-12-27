@@ -28,11 +28,16 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** What was done a moment ago, on whichever page. */
-export const useJustDone = (): JustDone | null => useSyncExternalStore(subscribe, () => last);
+export const lastDone = (): JustDone | null => last;
+
+export const useJustDone = (): JustDone | null => useSyncExternalStore(subscribe, lastDone);
 
 export const noteDone = (done: JustDone): void => set(done);
 
-export const forgetJustDone = (): void => set(null);
+/** Something newer stays. */
+export function forgetJustDone(done: JustDone): void {
+  if (last === done) set(null);
+}
 
 /** Takes the note away when it was about one of these. */
 export function forgetAbout(ids: readonly string[]): void {
