@@ -258,6 +258,8 @@ export const TABLES: Record<TableName, Table> = {
       due_day: whole,
       count_from: day,
       grace_days: whole,
+      first_rent_cents: maybeWhole,
+      last_rent_cents: maybeWhole,
       deposit_cents: whole,
       renews_id: maybeId,
       rekeyed_on: maybeDay,

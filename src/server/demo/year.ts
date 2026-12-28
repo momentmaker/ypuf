@@ -3,6 +3,7 @@ import { daysAfter } from '../../shared/dates.ts';
 import type { AssetKind } from '../../shared/depreciation.ts';
 import { fromCents } from '../../shared/money.ts';
 import type { BankLineList } from '../../shared/records.ts';
+import { usualParts } from '../../shared/rent.ts';
 import {
   dueDayAgo,
   type Homes,
@@ -11,6 +12,7 @@ import {
   MARCUS_PAID_AFTER,
   marcusWasLate,
   PAID_DAYS,
+  TOM_CAME_DAYS_AGO,
   TOM_LEFT_DAYS_AGO,
 } from './homes.ts';
 import type { Do, Stage } from './stage.ts';
@@ -316,7 +318,7 @@ const dateIn = (month: string, dayOfMonth: number) => `${month}-${String(dayOfMo
 function rentLines(leases: Leases, months: string[], day: (days: number) => string): AnsweredLine[] {
   const payers: { lease: keyof Leases; name: string; amount: string; dueDay: number; until: string }[] = [
     { lease: 'dana', name: 'DANA RUIZ', amount: '2350.00', dueDay: 1, until: day(0) },
-    { lease: 'tom', name: 'TOM OKAFOR', amount: '1450.00', dueDay: 1, until: day(-TOM_LEFT_DAYS_AGO) },
+    { lease: 'tom', name: 'TOM OKAFOR', amount: '1450.00', dueDay: 1, until: day(1 - TOM_LEFT_DAYS_AGO) },
     ...(['elena', 'grace'] as const).map((lease) => ({
       lease,
       name: { elena: 'ELENA CRUZ', grace: 'GRACE LINDGREN' }[lease],
@@ -332,6 +334,9 @@ function rentLines(leases: Leases, months: string[], day: (days: number) => stri
       until: day(-LATE_DAYS[lease] - 5),
     })),
   ];
+  const tomLeftOn = day(-TOM_LEFT_DAYS_AGO);
+  const tomsStay = { startsOn: day(-TOM_CAME_DAYS_AGO), endsOn: tomLeftOn, movedOutOn: tomLeftOn };
+  const tomsLastRent = fromCents(usualParts({ ...tomsStay, isRenewal: false }, 145_000).last ?? 145_000);
   const whole = payers.flatMap(({ lease, name, amount, dueDay, until }) =>
     months
       .map((month) => dateIn(month, dueDay))
@@ -339,7 +344,7 @@ function rentLines(leases: Leases, months: string[], day: (days: number) => stri
       .map((due, i) => ({
         postedOn: daysAfter(due, lease === 'marcus' && due === marcusWasLate(day) ? MARCUS_PAID_AFTER : 1),
         description: `ZELLE FROM ${name} REF ${40100 + i}`,
-        amount,
+        amount: lease === 'tom' && due.slice(0, 7) === tomLeftOn.slice(0, 7) ? tomsLastRent : amount,
         answer: { as: 'rent', leaseId: leases[lease] },
       })),
   );

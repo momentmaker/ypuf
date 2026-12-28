@@ -10,7 +10,7 @@ import type { Bill, ExpenseName, Lease, Tenant } from '../../shared/records.ts';
 import type { JobId, Urgency } from '../../shared/repairs.ts';
 import { t } from '../../shared/translate.ts';
 import { type Draft, emptyDraft, SHARED, typeDraftName, typeVendor } from '../draft.ts';
-import { namesOf } from '../rent.ts';
+import { namesOf, nextRent } from '../rent.ts';
 import { dealIn } from './deal.ts';
 import {
   type Books,
@@ -220,7 +220,7 @@ function rentOf(lease: Lease, heard: Heard): Reading {
   const { amount, paidWith, books } = heard;
   const { on, isAsked } = whenOf(heard);
   const open = toCents(lease.balance);
-  const paid = amount ?? (open > 0 ? lease.balance : lease.rent);
+  const paid = amount ?? (open > 0 ? lease.balance : nextRent(lease, books.today));
   const left = open - toCents(paid);
   const names = namesOf(lease.tenants);
   return {

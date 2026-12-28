@@ -1,6 +1,9 @@
 import { homeAt } from '../shared/address.ts';
+import { readAmount } from '../shared/format.ts';
 import { LEASE_FIELDS, type LeaseField, type LeaseRead } from '../shared/lease-reading.ts';
+import { fromCents, toCents } from '../shared/money.ts';
 import type { Lease, Tenant } from '../shared/records.ts';
+import { firstPart, lastPart, type RentDays, usualParts } from '../shared/rent.ts';
 import type { Doubt } from './receipt-draft.ts';
 import { typedPrice } from './rent.ts';
 
@@ -19,6 +22,8 @@ export interface TypedLease {
   startsOn: string;
   endsOn: string;
   rent: string;
+  /** For the month they move in, when that isn't a whole one. Empty for their share by days. */
+  firstRent: string;
   dueDay: string;
   graceDays: string;
   deposit: string;
@@ -33,12 +38,44 @@ export const emptyLease = (): TypedLease => ({
   startsOn: '',
   endsOn: '',
   rent: '',
+  firstRent: '',
   dueDay: '1',
   graceDays: String(USUAL_GRACE_DAYS),
   deposit: '',
   rekeyedOn: '',
   notes: '',
 });
+
+/** A part of a month, and what it comes to by days. */
+export interface PartOfMonth {
+  days: RentDays;
+  amount: string;
+}
+
+const rentIn = (typed: string): number => toCents(readAmount(typed) ?? '0');
+
+/** The month that new tenants move in, once the form says when and for how much. Null when it's a whole one. */
+export function firstMonth({ startsOn, rent }: Pick<TypedLease, 'startsOn' | 'rent'>): PartOfMonth | null {
+  const cents = rentIn(rent);
+  if (startsOn === '' || cents <= 0) return null;
+  const stay = { startsOn, endsOn: null, movedOutOn: null, isRenewal: false };
+  const days = firstPart(stay);
+  return days && { days, amount: fromCents(usualParts(stay, cents).first ?? cents) };
+}
+
+/** The month that tenants leave. The amount is all of it when their lease runs on. Null when nothing changes. */
+export function lastMonth(
+  lease: Pick<Lease, 'startsOn' | 'endsOn' | 'renewsId' | 'rent' | 'countFrom'>,
+  movedOutOn: string,
+): PartOfMonth | null {
+  if (movedOutOn === '' || movedOutOn < lease.countFrom) return null;
+  const stay = { ...lease, movedOutOn, isRenewal: lease.renewsId !== null };
+  const cents = toCents(lease.rent);
+  const days = lastPart(stay);
+  return days && { days, amount: fromCents(usualParts(stay, cents).last ?? cents) };
+}
+
+const usualFirstRent = (lease: Lease): string | null => firstMonth(lease)?.amount ?? null;
 
 export const typedLease = (lease: Lease): TypedLease => ({
   tenants: lease.tenants.map(({ name, email, phone }) => ({
@@ -50,12 +87,26 @@ export const typedLease = (lease: Lease): TypedLease => ({
   startsOn: lease.startsOn,
   endsOn: lease.endsOn ?? '',
   rent: lease.rent,
+  firstRent: lease.firstRent === usualFirstRent(lease) ? '' : (lease.firstRent ?? ''),
   dueDay: String(lease.dueDay),
   graceDays: String(lease.graceDays),
   deposit: lease.deposit === '0.00' ? '' : lease.deposit,
   rekeyedOn: lease.rekeyedOn ?? '',
   notes: lease.notes ?? '',
 });
+
+/** Whether these books ask for the month they moved in. Older ones don't, until somebody corrects the first day. */
+export const asksForFirstMonth = (lease: Lease, { startsOn }: Pick<TypedLease, 'startsOn'>): boolean =>
+  lease.renewsId === null &&
+  lease.countFrom <= startsOn &&
+  (lease.firstRent !== null || startsOn !== lease.startsOn);
+
+/** What the form asks for in the month they move in. Nothing when that is a whole one. */
+export function firstRentField(typed: TypedLease): { firstRent?: string } {
+  const first = firstMonth(typed);
+  if (!first) return {};
+  return { firstRent: typed.firstRent.trim() === '' ? first.amount : typedPrice(typed.firstRent, 'rent') };
+}
 
 const textOrNull = (typed: string) => typed.trim() || null;
 

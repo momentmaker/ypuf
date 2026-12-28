@@ -19,10 +19,14 @@ import type {
 import {
   type LedgerEntry,
   nextRentDay,
+  partsOf,
   type RentEntryKind,
   type RentTerms,
+  rentLines,
   type Standing,
+  type Stay,
   standingOf,
+  usualParts,
 } from '../../shared/rent.ts';
 import type { LeaseBooks } from '../../shared/rent-history.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
@@ -81,6 +85,11 @@ const optionalFields = {
     .describe(
       'The first rent ypuf should expect. Leave out to start with this month, or with the lease if it starts later. Everything before it counts as settled',
     ),
+  firstRent: price
+    .optional()
+    .describe(
+      'What new tenants pay for the month they move in, when that isn’t a whole one. It is due on the first day. Leave out for their share of the rent by days',
+    ),
   deposit: price.optional().describe('Security deposit held, in dollars as text'),
   notes: paragraph.nullable().optional(),
 };
@@ -110,6 +119,9 @@ export interface LeaseRow {
   dueDay: number;
   countFrom: string;
   graceDays: number;
+  /** What they pay for the month they moved in, and for the one they leave. Null for a whole one. */
+  firstRentCents: number | null;
+  lastRentCents: number | null;
   depositCents: number;
   renewsId: string | null;
   renewedById: string | null;
@@ -145,7 +157,8 @@ export const SELECT_LEASE = `
   SELECT l.id, l.cluster_id AS clusterId, l.property_id AS propertyId, p.street, p.city, p.nickname, p.state,
          l.unit_id AS unitId, u.name AS unit, (SELECT count(*) FROM units WHERE property_id = p.id) AS unitCount,
          l.tenants_json AS tenantsJson, l.starts_on AS startsOn, l.ends_on AS endsOn, l.rent_cents AS rentCents,
-         l.due_day AS dueDay, l.count_from AS countFrom, l.grace_days AS graceDays, l.deposit_cents AS depositCents,
+         l.due_day AS dueDay, l.count_from AS countFrom, l.grace_days AS graceDays,
+         l.first_rent_cents AS firstRentCents, l.last_rent_cents AS lastRentCents, l.deposit_cents AS depositCents,
          l.renews_id AS renewsId, (SELECT id FROM leases WHERE renews_id = l.id) AS renewedById,
          (SELECT starts_on FROM leases WHERE renews_id = l.id) AS renewedOn,
          (WITH RECURSIVE line (id, left_on) AS (
@@ -163,7 +176,8 @@ export const SELECT_LEASE = `
            WITH RECURSIVE ${TENANCY_OF('l.id')}
            SELECT json_group_array(json_object(
              'rentCents', one.rent_cents, 'dueDay', one.due_day, 'countFrom', one.count_from, 'graceDays', one.grace_days,
-             'endsOn', one.ends_on, 'movedOutOn', one.moved_out_on,
+             'firstRentCents', one.first_rent_cents, 'lastRentCents', one.last_rent_cents, 'renewsId', one.renews_id,
+             'startsOn', one.starts_on, 'endsOn', one.ends_on, 'movedOutOn', one.moved_out_on,
              'renewedById', (SELECT id FROM leases WHERE renews_id = one.id),
              'renewalLeftOn', (SELECT moved_out_on FROM leases WHERE renews_id = one.id),
              'entries', (SELECT json_group_array(json_object('kind', kind, 'on', happened_on, 'cents', amount_cents))
@@ -250,10 +264,14 @@ type TermsRow = Pick<
   | 'dueDay'
   | 'countFrom'
   | 'graceDays'
+  | 'firstRentCents'
+  | 'lastRentCents'
+  | 'startsOn'
+  | 'endsOn'
   | 'movedOutOn'
+  | 'renewsId'
   | 'renewedById'
   | 'renewalLeftOn'
-  | 'endsOn'
 >;
 
 function lastDayOf({ movedOutOn, renewedById, renewalLeftOn, endsOn }: TermsRow): string | null {
@@ -262,9 +280,27 @@ function lastDayOf({ movedOutOn, renewedById, renewalLeftOn, endsOn }: TermsRow)
   return ends.toSorted()[0] ?? null;
 }
 
+const stayOf = ({
+  startsOn,
+  endsOn,
+  movedOutOn,
+  renewsId,
+}: Pick<LeaseRow, 'startsOn' | 'endsOn' | 'movedOutOn' | 'renewsId'>): Stay => ({
+  startsOn,
+  endsOn,
+  movedOutOn,
+  isRenewal: renewsId !== null,
+});
+
 export function termsOf(row: TermsRow): RentTerms {
-  const { rentCents, dueDay, countFrom, graceDays } = row;
-  return { rentCents, dueDay, countFrom, graceDays, lastDay: lastDayOf(row) };
+  const { rentCents, dueDay, countFrom, graceDays, firstRentCents, lastRentCents } = row;
+  const parts = partsOf({
+    ...stayOf(row),
+    dueDay,
+    firstCents: firstRentCents,
+    lastCents: lastRentCents,
+  });
+  return { rentCents, dueDay, countFrom, graceDays, lastDay: lastDayOf(row), parts };
 }
 
 export const standing = (row: LeaseRow, day: string): Standing =>
@@ -320,7 +356,9 @@ type SignedRow = Omit<MoveInFacts['papers'][number], 'isSigned' | 'hasBooklet'> 
 function isFirstRentPaid(row: LeaseRow, day: string): boolean {
   const { owed, balanceCents } = standing(row, day);
   const first = owed.find(({ kind }) => kind === 'rent');
-  return first ? first.paidCents >= first.cents : -balanceCents >= row.rentCents;
+  if (first) return first.paidCents >= first.cents;
+  const [next] = rentLines(termsOf(row), daysAfter(row.countFrom, 62));
+  return next !== undefined && -balanceCents >= next.cents;
 }
 
 /** A paper from longer before the day they left is about another time, when they stayed after all. */
@@ -392,6 +430,8 @@ function present(row: LeaseRow, day: string): Lease {
     unitCount: _unitCount,
     tenantsJson: _tenants,
     rentCents,
+    firstRentCents,
+    lastRentCents,
     depositCents,
     deductionsJson,
     moveInJson: _moveIn,
@@ -407,6 +447,8 @@ function present(row: LeaseRow, day: string): Lease {
     place: placeOf(row),
     tenants: tenantsOf(row),
     rent: fromCents(rentCents),
+    firstRent: firstRentCents === null ? null : fromCents(firstRentCents),
+    lastRent: lastRentCents === null ? null : fromCents(lastRentCents),
     deposit: fromCents(depositCents),
     deductions: (JSON.parse(deductionsJson) as { what: string; cents: number }[]).map(({ what, cents }) => ({
       what,
@@ -461,6 +503,7 @@ function toColumns(fields: LeaseFields): Row {
     due_day: fields.dueDay,
     count_from: fields.countFrom,
     grace_days: fields.graceDays,
+    first_rent_cents: fields.firstRent === undefined ? undefined : toCents(fields.firstRent),
     deposit_cents: fields.deposit === undefined ? undefined : toCents(fields.deposit),
     rekeyed_on: fields.rekeyedOn,
     notes: fields.notes,
@@ -475,6 +518,27 @@ function requireOrder(startsOn: string, endsOn: string | null | undefined): void
 function usualCountFrom(startsOn: string, day: string): string {
   const thisMonth = `${day.slice(0, 7)}-01`;
   return startsOn > thisMonth ? startsOn : thisMonth;
+}
+
+const newStay = ({ startsOn, endsOn = null }: Pick<Stay, 'startsOn'> & LeaseFields): Stay => ({
+  startsOn,
+  endsOn,
+  movedOutOn: null,
+  isRenewal: false,
+});
+
+/** A part of a month follows a corrected day or rent, unless the owner said how much it is. */
+function recounted(before: LeaseRow, { startsOn, endsOn, rent }: LeaseFields): Row {
+  const stay = stayOf(before);
+  const was = usualParts(stay, before.rentCents);
+  const is = usualParts(
+    { ...stay, startsOn: startsOn ?? stay.startsOn, endsOn: endsOn === undefined ? stay.endsOn : endsOn },
+    rent === undefined ? before.rentCents : toCents(rent),
+  );
+  return withoutUndefined({
+    first_rent_cents: before.firstRentCents === was.first ? is.first : undefined,
+    last_rent_cents: before.lastRentCents === was.last ? is.last : undefined,
+  });
 }
 
 /** Messages that aren't sent yet go to the new addresses, except one that a person is being asked about. */
@@ -664,11 +728,12 @@ export const leaseOperations = [
       )?.on;
       return {
         ...present(row, day),
-        ledger: owed.toReversed().map(({ kind, on, cents, paidCents }) => ({
+        ledger: owed.toReversed().map(({ kind, on, cents, paidCents, days }) => ({
           kind,
           on,
           amount: fromCents(cents),
           paid: fromCents(paidCents),
+          days,
           note: kind === 'rent' ? null : (booked.find((e) => e.kind === kind && e.on === on)?.note ?? null),
         })),
         entries: booked.map(({ cents, ...entry }): RentEntry => ({ ...entry, amount: fromCents(cents) })),
@@ -722,6 +787,7 @@ export const leaseOperations = [
         due_day: 1,
         grace_days: USUAL_GRACE_DAYS,
         count_from: usualCountFrom(fields.startsOn, dayFor(ctx, day)),
+        first_rent_cents: usualParts(newStay(fields), toCents(fields.rent)).first,
         ...toColumns(fields),
         created_at: createdAt,
         updated_at: createdAt,
@@ -755,8 +821,8 @@ export const leaseOperations = [
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     access: 'write',
     async change(ctx, { leaseId, ...fields }) {
-      const { set, values } = assignments(toColumns(fields));
       const before = await findLease(ctx, leaseId);
+      const { set, values } = assignments({ ...recounted(before, fields), ...toColumns(fields) });
       const now = ctx.now.toISOString();
       requireOrder(
         fields.startsOn ?? before.startsOn,
@@ -845,15 +911,28 @@ export const leaseOperations = [
     input: z.strictObject({
       leaseId: id,
       movedOutOn: date.nullable(),
+      lastRent: price
+        .optional()
+        .describe(
+          'What they pay for the month they leave, when that isn’t a whole one. Leave out for their share of the rent by days, up to the end of the lease when they leave before it',
+        ),
       forwardingAddress: line(300).nullable().optional().describe('Where to send the deposit'),
     }),
     role: 'manager',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     access: 'write',
-    async change(ctx, { leaseId, movedOutOn, forwardingAddress }) {
+    async change(ctx, { leaseId, movedOutOn, lastRent, forwardingAddress }) {
       const before = await findLease(ctx, leaseId);
+      const isSameDay = movedOutOn === before.movedOutOn;
+      const usual = isSameDay
+        ? before.lastRentCents
+        : usualParts({ ...stayOf(before), movedOutOn }, before.rentCents).last;
       const { set, values } = assignments(
-        withoutUndefined({ moved_out_on: movedOutOn, forwarding_address: forwardingAddress }),
+        withoutUndefined({
+          moved_out_on: movedOutOn,
+          last_rent_cents: lastRent === undefined || movedOutOn === null ? usual : toCents(lastRent),
+          forwarding_address: forwardingAddress,
+        }),
       );
       const names = tenantNames(tenantsOf(before));
       return {

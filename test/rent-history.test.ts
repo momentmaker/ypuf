@@ -13,6 +13,7 @@ const books = (
     countFrom: '2026-10-01',
     graceDays: 3,
     lastDay: null,
+    parts: [],
     ...overrides,
   },
   entries,
@@ -42,6 +43,21 @@ describe('rent for a judge', () => {
       false,
       177_500,
       '2026-12-01',
+    ]);
+  });
+
+  it('counts a part of a month as rent, and knows which days it is for', () => {
+    // #given
+    const part = { from: '2026-11-15', through: '2026-11-30', on: '2026-11-15', cents: 98_667 };
+    // #when
+    const { lines, unpaidCents } = rentHistory([books({ countFrom: '2026-11-15', parts: [part] })], TODAY);
+    // #then
+    expect([lines.map(({ cents, days }) => [cents, days?.from ?? null]), unpaidCents]).toEqual([
+      [
+        [98_667, '2026-11-15'],
+        [185_000, null],
+      ],
+      283_667,
     ]);
   });
 

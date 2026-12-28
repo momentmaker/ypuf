@@ -1,11 +1,14 @@
 import type { FormEvent, ReactNode } from 'react';
 import { ordinal } from '../../shared/dates.ts';
+import { daysWords } from '../../shared/format.ts';
 import type { LeaseField } from '../../shared/lease-reading.ts';
+import { dollars } from '../../shared/money.ts';
 import { t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
-import { type Found, newTenant, type TypedLease, type TypedTenant } from '../lease-draft.ts';
+import { type Found, firstMonth, newTenant, type TypedLease, type TypedTenant } from '../lease-draft.ts';
 import { DoubtMark } from './DoubtMark.tsx';
 import { Field, Problem } from './Field.tsx';
+import { PartMonth } from './PartMonth.tsx';
 
 const DUE_DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
 
@@ -22,12 +25,26 @@ interface LeaseFormProps {
   showPage?: (page: number) => ReactNode;
   /** What comes before the tenants, such as which rental it is for. */
   children?: ReactNode;
+  /** Whether the books ask for the month they move in. */
+  asksForFirst: boolean;
   /** Fields that only one of the two forms has, at the end. */
   more?: ReactNode;
 }
 
 export function LeaseForm(props: LeaseFormProps) {
-  const { typed, onChange, save, onSave, waitWords, found = {}, showPage, children, more } = props;
+  const {
+    typed,
+    onChange,
+    save,
+    onSave,
+    waitWords,
+    found = {},
+    showPage,
+    asksForFirst,
+    children,
+    more,
+  } = props;
+  const first = asksForFirst ? firstMonth(typed) : null;
   const saving = useAction(onSave);
   const change = (part: Partial<TypedLease>) => onChange({ ...typed, ...part });
   const from = (field: LeaseField) => {
@@ -105,6 +122,16 @@ export function LeaseForm(props: LeaseFormProps) {
           {(ids) => <input {...ids} {...typeInto('graceDays')} type="number" min={0} max={28} required />}
         </Field>
       </div>
+      {first && (
+        <PartMonth
+          part={first}
+          typed={typed.firstRent}
+          onChange={(firstRent) => change({ firstRent })}
+          fieldClass="half"
+        >
+          {t`${daysWords(first.days)} comes to ${dollars(first.amount)}, due on the first day.`}
+        </PartMonth>
+      )}
       {more}
       <Field label={t`Notes`}>{(ids) => <textarea {...ids} {...typeInto('notes')} maxLength={5000} />}</Field>
       <Problem error={saving.error} />

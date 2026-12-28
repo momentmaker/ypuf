@@ -415,7 +415,7 @@ function rentParts(answers: Answers): { title: string; blocks: Block[] }[] {
       title: 'Rent',
       blocks: [
         text(
-          `Rent is ${amountOrBlank(rent)} a month. It is due on the ${dueDay ? ordinal(Number(dueDay)) : BLANK} of each month. If the first or last month isn’t a whole one, Tenant pays for the days in it.`,
+          `Rent is ${amountOrBlank(rent)} a month. It is due on the ${dueDay ? ordinal(Number(dueDay)) : BLANK} of each month. If the first or last month isn’t a whole one, Tenant pays for the days in it. For the first month, that is due on the first day of the lease.`,
         ),
         ...payingBy(answers),
       ],

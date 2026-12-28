@@ -6,7 +6,7 @@ import type { RentEntryKind } from '../../shared/rent.ts';
 import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction } from '../data.ts';
-import { typedPrice } from '../rent.ts';
+import { nextPayment, typedPrice } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { Field, Problem } from './Field.tsx';
 
@@ -26,7 +26,7 @@ interface EntryFormProps {
 export function EntryForm({ lease, today, what, onClose }: EntryFormProps) {
   const isPayment = what === 'payment';
   const [kind, setKind] = useState<keyof typeof CHARGES>('charge');
-  const [amount, setAmount] = useState(isPayment ? lease.rent : '');
+  const [amount, setAmount] = useState(isPayment ? nextPayment(lease, today) : '');
   const [on, setOn] = useState(today);
   const [note, setNote] = useState('');
   const save = useAction(async () => {

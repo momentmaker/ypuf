@@ -134,6 +134,15 @@ describe('ticking off a step', () => {
     });
   });
 
+  it('ticks off the first rent by itself once the days of that month are paid', async () => {
+    // #given
+    const { call, leaseId, stepOf } = await setUp();
+    // #when
+    await call('record_payment', { leaseId, paidOn: '2026-12-22', amount: '1730.65' });
+    // #then
+    expect(await stepOf('rent')).toMatchObject({ isDone: true, isTicked: false });
+  });
+
   it('can be taken back, without touching the others', async () => {
     // #given
     const { call, leaseId, steps } = await setUp();

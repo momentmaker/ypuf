@@ -1,5 +1,5 @@
 import { daysBetween, longDate } from '../dates.ts';
-import { dayOf, listOf } from '../format.ts';
+import { dayOf, daysWords, listOf } from '../format.ts';
 import { dollars, fromCents, toCents } from '../money.ts';
 import { DETAIL_WORDS, type Notice, WAY_WORDS } from '../notices.ts';
 import {
@@ -156,9 +156,9 @@ export const rentPaper = ({ history, charges, today }: Proof): Paper =>
         kind: 'table',
         head: ['Date', 'What', 'Due', 'Paid', 'Still open'],
         shares: [0.24, 0.34, 0.14, 0.14, 0.14],
-        rows: history.lines.map(({ on, what, cents, note, balanceCents }) => [
+        rows: history.lines.map(({ on, what, cents, note, days, balanceCents }) => [
           longDate(on),
-          withNote(LINE_WORDS[what], note),
+          withNote(LINE_WORDS[what], days ? daysWords(days) : note),
           what === 'rent' ? money(cents) : '',
           what === 'rent' ? '' : money(cents),
           money(balanceCents),

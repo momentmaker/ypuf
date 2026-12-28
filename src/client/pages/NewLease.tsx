@@ -13,6 +13,7 @@ import {
   asWritten,
   emptyLease,
   fillInLease,
+  firstRentField,
   foundInLease,
   homeInLease,
   leaseFields,
@@ -148,6 +149,7 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
     ? unitIn(written, units)
     : units.find(({ id }) => id === chosen.unitId);
   const unit = units.find(({ id }) => id === laterUnitId) ?? usualUnit;
+  const startedEarlier = typed.startsOn !== '' && typed.startsOn < `${today.slice(0, 7)}-01`;
   const inTheWay = stillThere(leases ?? [], { propertyId, unitId: unit?.id ?? null }, typed.startsOn, today);
   const takeIn = (found: ReadPaper) => {
     const says = asWritten(start, found.read);
@@ -199,6 +201,7 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
         typed={typed}
         onChange={setTyped}
         save={t`Add the lease`}
+        asksForFirst={!isPaidUp || !startedEarlier}
         waitWords={isReading ? t`Reading the lease…` : undefined}
         {...(paper?.read.problem === null && {
           found: foundInLease(typed, start, paper.read),
@@ -212,6 +215,7 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
             propertyId,
             ...(unit ? { unitId: unit.id } : {}),
             ...leaseFields(typed),
+            ...firstRentField(typed),
             ...(isPaidUp ? {} : { countFrom: typed.startsOn }),
             today,
           });
@@ -220,7 +224,7 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
         }}
         more={
           <>
-            {typed.startsOn !== '' && typed.startsOn < `${today.slice(0, 7)}-01` && (
+            {startedEarlier && (
               <label className="check">
                 <input
                   type="checkbox"

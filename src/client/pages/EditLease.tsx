@@ -6,7 +6,7 @@ import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useRead } from '../data.ts';
-import { leaseFields, typedLease } from '../lease-draft.ts';
+import { asksForFirstMonth, firstRentField, leaseFields, typedLease } from '../lease-draft.ts';
 import { namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
@@ -28,6 +28,7 @@ function EditLease({ lease }: { lease: LeaseDetail }) {
   const { canWrite, isAdmin } = useRole(clusterId);
   const navigate = useNavigate();
   const [typed, setTyped] = useState(() => typedLease(lease));
+  const asksForFirst = asksForFirstMonth(lease, typed);
   const here = { to: `/leases/${leaseId}`, label: namesOf(tenants) };
   if (!canWrite) {
     return (
@@ -42,8 +43,14 @@ function EditLease({ lease }: { lease: LeaseDetail }) {
         typed={typed}
         onChange={setTyped}
         save={t`Save`}
+        asksForFirst={asksForFirst}
         onSave={async () => {
-          await op('update_lease', { leaseId, ...leaseFields(typed), rekeyedOn: typed.rekeyedOn || null });
+          await op('update_lease', {
+            leaseId,
+            ...leaseFields(typed),
+            ...(asksForFirst && firstRentField(typed)),
+            rekeyedOn: typed.rekeyedOn || null,
+          });
           navigate(here.to);
         }}
         more={

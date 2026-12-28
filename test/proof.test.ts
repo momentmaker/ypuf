@@ -207,6 +207,17 @@ describe('a notice that they got', () => {
     ]);
   });
 
+  it('is over once they paid for the part of a month that they moved in', async () => {
+    // #given
+    const { call, leaseId, give, pay } = await setUp({ startsOn: '2026-12-15', countFrom: '2026-12-15' });
+    await give({ givenOn: '2026-12-20', answers: { ...TO_PAY, owed: '1014.52' } });
+    // #when
+    await pay('2026-12-22', '1014.52');
+    // #then
+    const { notices } = await call('get_lease', { leaseId, today: TODAY });
+    expect(notices[0].isOver).toBe(true);
+  });
+
   it('is over when they pay on the very day that they got it', async () => {
     // #given
     const { call, leaseId, give, pay } = await setUp({ countFrom: '2026-12-01' });

@@ -1,5 +1,5 @@
 import { daysAfter, daysBetween } from './dates.ts';
-import { type LedgerEntry, type RentTerms, rentDays } from './rent.ts';
+import { type LedgerEntry, type RentDays, type RentTerms, rentLines } from './rent.ts';
 
 /** One line of what a judge sees: rent that came due, or money that came in. Amounts are cents. */
 export interface HistoryLine {
@@ -7,6 +7,8 @@ export interface HistoryLine {
   what: 'rent' | 'payment' | 'credit';
   cents: number;
   note: string | null;
+  /** Which days of the month the rent is for. Null for all of them. */
+  days: RentDays | null;
   /** Rent that is open after this line. Negative when they are ahead. */
   balanceCents: number;
 }
@@ -46,11 +48,7 @@ const isMoneyIn = (
 export function rentHistory(leases: readonly LeaseBooks[], today: string): RentHistory {
   const due = leases
     .flatMap(({ terms }) =>
-      rentDays(terms, daysAfter(today, -1)).map((on) => ({
-        on,
-        cents: terms.rentCents,
-        grace: terms.graceDays,
-      })),
+      rentLines(terms, daysAfter(today, -1)).map((line) => ({ ...line, grace: terms.graceDays })),
     )
     .toSorted((a, b) => a.on.localeCompare(b.on));
   const paid = leases
@@ -60,8 +58,8 @@ export function rentHistory(leases: readonly LeaseBooks[], today: string): RentH
 
   let balanceCents = 0;
   const lines = [
-    ...due.map(({ on, cents }) => ({ on, what: 'rent' as const, cents, note: null })),
-    ...paid.map(({ on, kind, cents, note }) => ({ on, what: kind, cents, note })),
+    ...due.map(({ on, cents, days }) => ({ on, what: 'rent' as const, cents, note: null, days })),
+    ...paid.map(({ on, kind, cents, note }) => ({ on, what: kind, cents, note, days: null })),
   ]
     .toSorted((a, b) => a.on.localeCompare(b.on))
     .map((line): HistoryLine => {
@@ -94,7 +92,7 @@ export function rentHistory(leases: readonly LeaseBooks[], today: string): RentH
 
 /** Whether rent was open on the morning of that day, before anything that they paid on it. */
 export function owedRentOn(leases: readonly LeaseBooks[], day: string): boolean {
-  const due = leases.reduce((sum, { terms }) => sum + rentDays(terms, day).length * terms.rentCents, 0);
+  const due = leases.flatMap(({ terms }) => rentLines(terms, day)).reduce((sum, { cents }) => sum + cents, 0);
   const paid = leases
     .flatMap(({ entries }) => entries.filter(isMoneyIn))
     .filter(({ on }) => on < day)

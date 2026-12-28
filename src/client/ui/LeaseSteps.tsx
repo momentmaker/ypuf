@@ -1,16 +1,18 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { daysAfter } from '../../shared/dates.ts';
-import { readAmount } from '../../shared/format.ts';
+import { dayName, daysWords, monthName, readAmount } from '../../shared/format.ts';
 import { depositLetter } from '../../shared/letters.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { type Action, useAction } from '../data.ts';
+import { lastMonth } from '../lease-draft.ts';
 import { typedPrice } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { Field, Problem } from './Field.tsx';
+import { PartMonth } from './PartMonth.tsx';
 
 interface StepProps {
   lease: LeaseDetail;
@@ -103,9 +105,12 @@ export function RenewForm({ lease, today, newRent, onClose }: StepProps & { newR
 export function MoveOutForm({ lease, today, onClose }: StepProps) {
   const [movedOutOn, setMovedOutOn] = useState(today);
   const [address, setAddress] = useState('');
+  const [lastRent, setLastRent] = useState('');
+  const last = lastMonth(lease, movedOutOn);
   const save = useAction(async () => {
     const forwardingAddress = address.trim() || null;
-    await op('end_lease', { leaseId: lease.id, movedOutOn, forwardingAddress });
+    const agreed = last && lastRent.trim() !== '' ? { lastRent: typedPrice(lastRent, 'rent') } : {};
+    await op('end_lease', { leaseId: lease.id, movedOutOn, ...agreed, forwardingAddress });
     onClose();
   });
   return (
@@ -132,6 +137,13 @@ export function MoveOutForm({ lease, today, onClose }: StepProps) {
           />
         )}
       </Field>
+      {last && (
+        <PartMonth part={last} typed={lastRent} onChange={setLastRent} fieldClass="wide">
+          {last.amount === lease.rent && lease.endsOn !== null
+            ? t`They still owe ${dollars(last.amount)} for ${monthName(movedOutOn)}, because the lease runs until ${dayName(lease.endsOn, today)}.`
+            : t`${daysWords(last.days)} comes to ${dollars(last.amount)}.`}
+        </PartMonth>
+      )}
     </StepForm>
   );
 }

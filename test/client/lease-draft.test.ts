@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  asksForFirstMonth,
   asWritten,
   emptyLease,
   fillInLease,
+  firstMonth,
+  firstRentField,
   foundInLease,
   homeInLease,
+  lastMonth,
   leaseFields,
   type TypedLease,
+  typedLease,
 } from '../../src/client/lease-draft.ts';
 import type { LeaseRead } from '../../src/shared/lease-reading.ts';
+import type { Lease } from '../../src/shared/records.ts';
 
 const READ: LeaseRead = {
   problem: null,
@@ -135,5 +141,69 @@ describe('the home on a lease', () => {
     [{ street: null }, undefined],
   ])('is found among theirs: %o', (read, expected) => {
     expect(homeInLease({ ...READ, ...read }, homes)?.id).toBe(expected);
+  });
+});
+
+describe('a month that isn’t a whole one, in the form', () => {
+  const typed = { ...start, startsOn: '2027-01-15', rent: '1850' };
+  const saved = {
+    tenants: [],
+    startsOn: '2027-01-15',
+    endsOn: '2028-01-14',
+    rent: '1850.00',
+    firstRent: '1014.52',
+    countFrom: '2027-01-15',
+    renewsId: null,
+    deposit: '0.00',
+  } as unknown as Lease;
+
+  it('says which days new tenants pay for, and how much', () => {
+    expect(firstMonth(typed)).toEqual({
+      days: { from: '2027-01-15', through: '2027-01-31' },
+      amount: '1014.52',
+    });
+  });
+
+  it.each([
+    ['a whole month', { startsOn: '2027-01-01' }],
+    ['no day yet', { startsOn: '' }],
+    ['no rent yet', { rent: '' }],
+  ])('says nothing with %s', (_, missing) => {
+    expect(firstMonth({ ...typed, ...missing })).toBeNull();
+  });
+
+  it.each([
+    ['the days', '', '1014.52'],
+    ['what the owner typed', '$1,000', '1000'],
+  ])('saves the amount for %s', (_, firstRent, amount) => {
+    expect(firstRentField({ ...typed, firstRent })).toEqual({ firstRent: amount });
+  });
+
+  it('only shows a saved amount as typed when it isn’t the one by days', () => {
+    const shown = ['1014.52', '900.00', null].map(
+      (firstRent) => typedLease({ ...saved, firstRent }).firstRent,
+    );
+    expect(shown).toEqual(['', '900.00', '']);
+  });
+
+  it.each([
+    ['asks', 'that has one', {}, true],
+    ['doesn’t ask', 'from before ypuf counted days', { firstRent: null }, false],
+    ['asks', 'once its first day is corrected', { firstRent: null, startsOn: '2027-01-10' }, true],
+    ['doesn’t ask', 'whose books begin later', { countFrom: '2027-02-01' }, false],
+    ['doesn’t ask', 'that renews another', { renewsId: 'r' }, false],
+  ])('%s in a lease %s', (_asks, _which, fields, expected) => {
+    expect(asksForFirstMonth({ ...saved, ...fields } as Lease, saved)).toBe(expected);
+  });
+
+  it.each([
+    ['the days until they leave', '2028-01-14', '835.48'],
+    ['the whole month when the lease runs on', '2027-06-10', '1850.00'],
+  ])('asks tenants who leave for %s', (_, movedOutOn, amount) => {
+    expect(lastMonth(saved, movedOutOn)?.amount).toBe(amount);
+  });
+
+  it('says nothing about a last month before the books begin', () => {
+    expect(lastMonth({ ...saved, countFrom: '2027-07-01' }, '2027-06-10')).toBeNull();
   });
 });

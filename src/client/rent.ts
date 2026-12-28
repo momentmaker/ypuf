@@ -1,5 +1,5 @@
 import { placeWords } from '../shared/buildings.ts';
-import { dayName, listOf, readAmount } from '../shared/format.ts';
+import { dayName, daysWords, listOf, readAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Lease, LeaseDetail, Tenant } from '../shared/records.ts';
 import type { RentEntryKind } from '../shared/rent.ts';
@@ -124,7 +124,13 @@ export interface StatementRow {
 export function statementOf({ ledger, entries }: Pick<LeaseDetail, 'ledger' | 'entries'>): StatementRow[] {
   const rents = ledger
     .filter(({ kind }) => kind === 'rent')
-    .map(({ on, amount }) => ({ entryId: null, kind: 'rent' as const, on, amount, note: null }));
+    .map(({ on, amount, days }) => ({
+      entryId: null,
+      kind: 'rent' as const,
+      on,
+      amount,
+      note: days && daysWords(days),
+    }));
   const isOwed = (kind: keyof typeof ENTRY_WORDS) => kind !== 'payment' && kind !== 'credit';
   let cents = 0;
   return [...rents, ...entries.map(({ id, ...entry }) => ({ entryId: id, ...entry }))]
@@ -143,6 +149,21 @@ export function statementOf({ ledger, entries }: Pick<LeaseDetail, 'ledger' | 'e
       };
     })
     .reverse();
+}
+
+/** What they pay once nothing is open: the part of a month that they move in, and then the usual rent. */
+export const nextRent = (
+  { rent, firstRent, startsOn }: Pick<Lease, 'rent' | 'firstRent' | 'startsOn'>,
+  today: string,
+): string => (startsOn > today && firstRent !== null && toCents(firstRent) > 0 ? firstRent : rent);
+
+/** What somebody most likely paid: the oldest rent that is open, or the next one. */
+export function nextPayment(
+  lease: Pick<LeaseDetail, 'ledger' | 'rent' | 'firstRent' | 'startsOn'>,
+  today: string,
+): string {
+  const oldest = lease.ledger.findLast(({ kind, amount, paid }) => kind === 'rent' && paid !== amount);
+  return oldest ? fromCents(toCents(oldest.amount) - toCents(oldest.paid)) : nextRent(lease, today);
 }
 
 /** Reads an amount someone typed in a form, or says what is wrong with it. */

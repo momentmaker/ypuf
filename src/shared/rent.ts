@@ -1,4 +1,4 @@
-import { daysAfter } from './dates.ts';
+import { daysAfter, daysBetween, monthsAfter } from './dates.ts';
 
 export const RENT_ENTRY_KINDS = ['payment', 'late_fee', 'charge', 'credit'] as const;
 
@@ -13,6 +13,27 @@ export interface RentTerms {
   graceDays: number;
   /** The last day rent can come due. Null while the tenant stays, even past the end of the lease. */
   lastDay: string | null;
+  /** The month they moved in and the one they leave, when they don't pay for all of it. */
+  parts: PartMonth[];
+}
+
+/** Some days of one month, with the first and the last. */
+export interface RentDays {
+  from: string;
+  through: string;
+}
+
+export interface PartMonth extends RentDays {
+  /** The day it is due. */
+  on: string;
+  cents: number;
+}
+
+export interface RentLine {
+  on: string;
+  cents: number;
+  /** Null for a whole month. */
+  days: RentDays | null;
 }
 
 export interface LedgerEntry {
@@ -27,6 +48,7 @@ export interface OwedLine {
   on: string;
   cents: number;
   paidCents: number;
+  days: RentDays | null;
 }
 
 export interface Standing {
@@ -39,23 +61,97 @@ export interface Standing {
   isLate: boolean;
 }
 
-/** Every day rent comes due, up to and including `until`. */
-export function rentDays({ dueDay, countFrom, lastDay }: RentTerms, until: string): string[] {
-  const end = lastDay !== null && lastDay < until ? lastDay : until;
-  const days: string[] = [];
-  let year = Number(countFrom.slice(0, 4));
-  let month = Number(countFrom.slice(5, 7));
-  while (true) {
-    const day = `${year}-${String(month).padStart(2, '0')}-${String(dueDay).padStart(2, '0')}`;
-    if (day > end) return days;
-    if (day >= countFrom) days.push(day);
-    year += Math.floor(month / 12);
-    month = (month % 12) + 1;
-  }
+const monthOf = (day: string): string => day.slice(0, 7);
+const endOfMonth = (day: string): string => monthsAfter(day, 0, 31);
+const isFirst = (day: string): boolean => day.endsWith('-01');
+const earlier = (one: string, other: string): string => [one, other].toSorted()[0] ?? one;
+const isLast = (day: string): boolean => day === endOfMonth(day);
+
+const dayIn = (month: string, day: number): string => `${month}-${String(day).padStart(2, '0')}`;
+
+export interface Stay {
+  startsOn: string;
+  endsOn: string | null;
+  movedOutOn: string | null;
+  isRenewal: boolean;
 }
 
+/** The days that new tenants pay for in the month they move in. Null when it's all of it. */
+export const firstPart = ({ startsOn, isRenewal }: Stay): RentDays | null =>
+  isRenewal || isFirst(startsOn) ? null : { from: startsOn, through: endOfMonth(startsOn) };
+
+/** The days that they pay for in the month they leave, up to the end of the lease. Null when leaving changes nothing. */
+export function lastPart({ startsOn, endsOn, movedOutOn, isRenewal }: Stay): RentDays | null {
+  if (movedOutOn === null || movedOutOn < startsOn || isLast(movedOutOn)) return null;
+  const isSameMonth = monthOf(startsOn) === monthOf(movedOutOn);
+  // The lease before it asks for that month.
+  if (isSameMonth && isRenewal && !isFirst(startsOn)) return null;
+  const until = endsOn !== null && endsOn > movedOutOn ? endsOn : movedOutOn;
+  const end = endOfMonth(movedOutOn);
+  return { from: isSameMonth ? startsOn : `${monthOf(movedOutOn)}-01`, through: earlier(until, end) };
+}
+
+/** What these days of a month come to, rounded to a cent. */
+export function shareOf(rentCents: number, { from, through }: RentDays): number {
+  const daysInMonth = Number(endOfMonth(from).slice(8));
+  return Math.round((rentCents * (daysBetween(from, through) + 1)) / daysInMonth);
+}
+
+/** What the first and the last month come to by days. Null for one that is asked for like any other. */
+export function usualParts(stay: Stay, rentCents: number): { first: number | null; last: number | null } {
+  const [first, last] = [firstPart(stay), lastPart(stay)];
+  return {
+    first: first && shareOf(rentCents, first),
+    last: last && !isLast(last.through) ? shareOf(rentCents, last) : null,
+  };
+}
+
+interface AskedFor extends Stay {
+  dueDay: number;
+  /** What the owner asks for in the month they moved in. Null for a whole month. */
+  firstCents: number | null;
+  /** The same for the month they leave. */
+  lastCents: number | null;
+}
+
+/** The first one is due on the day they move in. The last one is due on the usual day, or when they leave before it. */
+export function partsOf(stay: AskedFor): PartMonth[] {
+  const { movedOutOn, dueDay, firstCents, lastCents } = stay;
+  const [first, last] = [firstPart(stay), lastPart(stay)];
+  const parts: PartMonth[] = [];
+  if (first && firstCents !== null) parts.push({ ...first, on: first.from, cents: firstCents });
+  if (last && movedOutOn !== null && lastCents !== null) {
+    const usual = dayIn(monthOf(movedOutOn), dueDay);
+    const isFirstToo = first !== null && monthOf(first.from) === monthOf(movedOutOn);
+    parts.push({
+      from: last.from,
+      through: isLast(last.through) ? movedOutOn : last.through,
+      on: isFirstToo ? first.from : earlier(usual, movedOutOn),
+      cents: lastCents,
+    });
+  }
+  return parts;
+}
+
+/** All rent that came due, up to and including `until`. */
+export function rentLines(terms: RentTerms, until: string): RentLine[] {
+  const { rentCents, dueDay, countFrom, lastDay, parts } = terms;
+  const end = lastDay !== null && lastDay < until ? lastDay : until;
+  const lines: RentLine[] = [];
+  for (let first = `${monthOf(countFrom)}-01`; first <= end; first = monthsAfter(first, 1)) {
+    const month = monthOf(first);
+    const part = parts.findLast(({ from }) => monthOf(from) === month);
+    const { on, cents } = part ?? { on: dayIn(month, dueDay), cents: rentCents };
+    if (on < countFrom || on > end || cents === 0) continue;
+    lines.push({ on, cents, days: part && cents !== rentCents ? daysOf(part) : null });
+  }
+  return lines;
+}
+
+const daysOf = ({ from, through }: RentDays): RentDays => ({ from, through });
+
 export function nextRentDay(terms: RentTerms, today: string): string | null {
-  return rentDays(terms, daysAfter(today, 62)).find((day) => day > today) ?? null;
+  return rentLines(terms, daysAfter(today, 62)).find(({ on }) => on > today)?.on ?? null;
 }
 
 const isOwed = (entry: LedgerEntry): entry is LedgerEntry & { kind: 'late_fee' | 'charge' } =>
@@ -63,16 +159,19 @@ const isOwed = (entry: LedgerEntry): entry is LedgerEntry & { kind: 'late_fee' |
 
 export function standingOf(terms: RentTerms, entries: LedgerEntry[], today: string): Standing {
   const lines: Omit<OwedLine, 'paidCents'>[] = [
-    ...rentDays(terms, today).map((on) => ({ kind: 'rent' as const, on, cents: terms.rentCents })),
-    ...entries.filter(isOwed).filter(({ on }) => on <= today),
+    ...rentLines(terms, today).map((line) => ({ kind: 'rent' as const, ...line })),
+    ...entries
+      .filter(isOwed)
+      .filter(({ on }) => on <= today)
+      .map((entry) => ({ ...entry, days: null })),
   ];
   let money = entries.filter((entry) => !isOwed(entry)).reduce((sum, { cents }) => sum + cents, 0);
   const owed = lines
     .toSorted((a, b) => a.on.localeCompare(b.on))
-    .map(({ kind, on, cents }): OwedLine => {
+    .map(({ kind, on, cents, days }): OwedLine => {
       const paidCents = Math.min(money, cents);
       money -= paidCents;
-      return { kind, on, cents, paidCents };
+      return { kind, on, cents, paidCents, days };
     });
   const open = owed.filter(({ cents, paidCents }) => paidCents < cents);
   const openSince = open[0]?.on ?? null;

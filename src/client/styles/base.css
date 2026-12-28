@@ -327,6 +327,13 @@ input[type="checkbox"]:checked {
   font-size: 0.9375rem;
 }
 
+/* In the middle of a sentence, with room for a finger but without pushing the lines apart. */
+.hint > .text-button {
+  min-height: 0;
+  margin-block: -10px;
+  padding-block: 10px;
+}
+
 .problem {
   color: var(--danger);
   font-weight: 500;
@@ -345,6 +352,11 @@ input[type="checkbox"]:checked {
 
 .form-row > * {
   min-width: 0;
+}
+
+/* As wide as one of two fields in a row. */
+.field.half {
+  max-width: calc(50% - 8px);
 }
 
 .form-actions {

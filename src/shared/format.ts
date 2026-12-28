@@ -87,6 +87,13 @@ export function longDay(date: string, today: string): string {
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;
 }
 
+/** Such as "January 15 to 31", for days of one month. */
+export function daysWords({ from, through }: { from: string; through: string }): string {
+  const [first, last] = [longDay(from, from), longDay(through, from)];
+  if (!isEnglish()) return t`${first} to ${last}`;
+  return from === through ? first : `${first} to ${Number(through.slice(8))}`;
+}
+
 /** With its year, for a day that somebody could take for another one. */
 export function wholeDay(date: string): string {
   const { year, month, day } = parts(date);

@@ -513,6 +513,16 @@ describe('the sample on any day of the year', () => {
     60_000,
   );
 
+  it.each(['2027-01-13', ...DAYS])(
+    'has a tenant who left, and paid for exactly the days until then, on %s',
+    async (day) => {
+      const { clusterId, read } = await sampleOn(day);
+      const leases = (await read('list_leases', { clusterId })) as Lease[];
+      expect(leases.find(({ movedOutOn }) => movedOutOn !== null)?.balance).toBe('0.00');
+    },
+    60_000,
+  );
+
   it.each(['2026-12-25', '2027-01-04', ...DAYS])(
     'has a week worth reading about on %s',
     async (day) => {

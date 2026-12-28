@@ -1,11 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { decisionFor, NO_ANSWER, suggestedAnswer, withoutSettled } from '../../src/client/bank.ts';
-import { leaseAt, newAddressWords, standingWords, statementOf, stillThere } from '../../src/client/rent.ts';
+import {
+  leaseAt,
+  newAddressWords,
+  nextPayment,
+  standingWords,
+  statementOf,
+  stillThere,
+} from '../../src/client/rent.ts';
 import { depositLetter, repairLetter, writeLetter } from '../../src/shared/letters.ts';
-import type { BankLineRecord } from '../../src/shared/records.ts';
+import type { BankLineRecord, RentLine } from '../../src/shared/records.ts';
 
 const TODAY = '2026-12-24';
 const person = (name: string) => ({ name, email: null, phone: null });
+const rent = (on: string, more: Partial<RentLine> = {}): RentLine => ({
+  kind: 'rent',
+  on,
+  amount: '1850.00',
+  paid: '0.00',
+  note: null,
+  days: null,
+  ...more,
+});
 
 describe('where the tenants stand', () => {
   it.each([
@@ -31,7 +47,6 @@ describe('where the tenants stand', () => {
 describe('the statement', () => {
   it('runs a balance through rent, fees, and payments, newest first', () => {
     // #given
-    const rent = (on: string) => ({ kind: 'rent' as const, on, amount: '1850.00', paid: '0.00', note: null });
     const entry = { note: null };
     // #when
     const rows = statementOf({
@@ -50,6 +65,34 @@ describe('the statement', () => {
       ['Payment', '0.00'],
       ['Rent', '1850.00'],
     ]);
+  });
+});
+
+describe('the statement of a month that isn’t whole', () => {
+  it('says which days the rent is for', () => {
+    const days = { from: '2026-12-15', through: '2026-12-31' };
+    const [row] = statementOf({ ledger: [rent('2026-12-15', { amount: '1014.52', days })], entries: [] });
+    expect(row?.note).toBe('December 15 to 31');
+  });
+});
+
+describe('what a payment is likely to be', () => {
+  const lease = { rent: '1850.00', firstRent: '1014.52', startsOn: '2026-12-15', ledger: [] };
+
+  it.each([
+    [
+      'what is left of the oldest rent',
+      [rent('2026-12-15', { amount: '1014.52', paid: '14.52' })],
+      '1000.00',
+    ],
+    ['one month when several are open', [rent('2026-12-01'), rent('2026-11-01')], '1850.00'],
+    ['the usual rent when nothing is open', [rent('2026-12-01', { paid: '1850.00' })], '1850.00'],
+  ])('is %s', (_, ledger, amount) => {
+    expect(nextPayment({ ...lease, ledger }, TODAY)).toBe(amount);
+  });
+
+  it('is the part of a month before they move in', () => {
+    expect(nextPayment(lease, '2026-12-01')).toBe('1014.52');
   });
 });
 

@@ -24,6 +24,7 @@ const TERMS = {
   countFrom: '2026-09-01',
   graceDays: 2,
   lastDay: null,
+  parts: [],
 };
 const paid = (on: string, cents = 185_000) => ({ kind: 'payment' as const, on, cents, note: null });
 const NOTICE: Notice = {
@@ -185,6 +186,19 @@ describe('the first page', () => {
 });
 
 describe('the parts', () => {
+  it('says which days a part of a month is for', () => {
+    // #given
+    const part = { from: '2026-12-15', through: '2026-12-31', on: '2026-12-15', cents: 101_452 };
+    const history = rentHistory(
+      [{ terms: { ...TERMS, countFrom: '2026-12-15', parts: [part] }, entries: [] }],
+      TODAY,
+    );
+    // #when
+    const lines = linesOf(rentPaper(proof({ history })));
+    // #then
+    expect(lines).toContain('December 15, 2026 | Rent. December 15 to 31 | $1,014.52 |  | $1,014.52');
+  });
+
   it('has rent alone, with fees apart from it', () => {
     const charges = [{ on: '2026-12-04', what: 'late_fee' as const, amount: '50.00', note: null }];
     expect(linesOf(rentPaper(proof({ charges })))).toEqual(

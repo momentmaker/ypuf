@@ -14,7 +14,7 @@ import type { FilledBox, Mark } from './own-papers.ts';
 import type { Paper } from './papers/paper.ts';
 import type { Playbook } from './playbook.ts';
 import type { ReceiptRead } from './receipt-reading.ts';
-import type { RentEntryKind } from './rent.ts';
+import type { RentDays, RentEntryKind } from './rent.ts';
 import type { Repair } from './repairs.ts';
 import type { Role } from './roles.ts';
 import type { Deadline } from './state-rules.ts';
@@ -254,6 +254,10 @@ export interface Lease {
   /** Null when it goes from month to month. */
   endsOn: string | null;
   rent: string;
+  /** What they pay for the month they moved in, when that isn't a whole one. */
+  firstRent: string | null;
+  /** The same for the month they leave. */
+  lastRent: string | null;
   dueDay: number;
   /** The first rent that ypuf expects. */
   countFrom: string;
@@ -292,6 +296,8 @@ export interface RentLine {
   amount: string;
   paid: string;
   note: string | null;
+  /** Which days of the month the rent is for. Null for all of them. */
+  days: RentDays | null;
 }
 
 export interface RentEntry {

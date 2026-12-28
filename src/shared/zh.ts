@@ -2854,6 +2854,12 @@ export const zh: Dictionary = {
     'Last day': '最后一天',
     'Leave empty if it’s month to month.': '按月续租就留空。',
     'Rent a month': '每月房租',
+    '{0} comes to {1}, due on the first day.': '{0}按天算是 {1}，入住当天交。',
+    '{0} comes to {1}.': '{0}按天算是 {1}。',
+    'They still owe {0} for {1}, because the lease runs until {2}.':
+      '{1}的房租还是 {0}，因为租约到{2}才结束。',
+    'Rent for {0}': '{0}的房租',
+    'Leave it empty for {0}.': '留空就是 {0}。',
     'Deposit you hold': '你收的押金',
     'Rent is due on the': '房租每月几号到期',
     'Days before you call it late': '晚几天才算逾期',
