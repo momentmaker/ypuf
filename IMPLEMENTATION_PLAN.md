@@ -101,6 +101,14 @@ Owner (2026-12-25): "we should rewrite all of the documents", with nine PDFs, "m
 
 ---
 
+## A walk through everything (2026-12-28)
+
+The owner asked for end-to-end testing of every scenario. New landlords with empty accounts, their tenants, applicants, a helper, and an AI went through ypuf in a browser: signing in, rentals, leases, rent, the bank, bills, receipts, tax time, papers signed by everyone, the yard sign, repairs, the sticker, property tax, sharing, backups, being offline, Chinese, phones, and the demo. Real clicks and touches this time, at the place on the screen where somebody would tap.
+
+- **What broke:** with two homes or more, the houses' stacking order leaked out over the question on Home, so its buttons did nothing with a mouse. Earlier checks called a button's click by name, which skips whatever lies on top of it.
+- **What the demo hid:** no name yet, one rental, amounts typed without cents, two clusters with the same name.
+- **Not tried with a clock:** what waits for days or for an hour of the day, such as reminders after 3 days. Those have automated tests only.
+
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
