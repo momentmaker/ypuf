@@ -111,7 +111,9 @@ The owner asked for end-to-end testing of every scenario. New landlords with emp
 
 ### Three ideas after the walk (2026-12-28)
 
-The owner wanted all three. Built and reviewed on the same day.
+The owner wanted all three. Built and reviewed on the same day, and live on both sites since then (`0045_part_months.sql`).
+
+The first run on GitHub found one more: a button stayed busy until the National Weather Service answered, up to 6 seconds on a bad day, and "Undo" brought the question back only then. Now only the page about a freeze waits for it, because that says who was told.
 
 - **A browser test on GitHub** (`e2e`, `pnpm e2e`). Playwright is a new development tool, because ordinary tests can't see that one thing lies on top of another. Four walks go through signing in, the first lease, the home screen with three homes, a report from the sticker, and signing a paper. One more follows every link of the demo and looks at each page once. All of it runs on a computer (Chrome) and as an iPhone (WebKit). On its first run it found that the heading of an AI's question lay on top of "Email it" and "No", because the calm home had used the same class name, `ask`.
 - **An email when a tenant can't wait.** A report from the sticker about water, heat, power, or safety goes to everyone who manages the place, right away and at any hour. There is no switch, because nobody wants to miss that one. Five an hour per sticker at most.

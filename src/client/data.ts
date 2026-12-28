@@ -108,8 +108,19 @@ export function useReadEach<Name extends keyof Reads>(
   });
 }
 
-/** Loads everything on the screen again. Finishes when the screen is up to date. */
+const WEATHER_KEY = keyOf('get_weather', {});
+
+/**
+ * Loads everything on the screen again. Finishes when the screen is up to date, except for the weather: that asks the
+ * National Weather Service, which can take many seconds.
+ */
 export async function refresh(): Promise<void> {
+  const loading = [...mounted.keys()].map((key) => ({ key, isDone: load(key) }));
+  await Promise.all(loading.filter(({ key }) => key !== WEATHER_KEY).map(({ isDone }) => isDone));
+}
+
+/** For what `get_weather` itself says, such as who was told about a freeze. */
+export async function refreshWithWeather(): Promise<void> {
   await Promise.all([...mounted.keys()].map(load));
 }
 

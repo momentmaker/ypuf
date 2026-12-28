@@ -3,7 +3,7 @@ import { dayName, dayOf, listOf, localDate } from '../../shared/format.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { coldest, freezeNight, freezeSpan, type ToWarn } from '../../shared/weather.ts';
 import { op } from '../api.ts';
-import { useAction, useRead } from '../data.ts';
+import { refreshWithWeather, useAction, useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
 import { SayToAi } from '../ui/CopyText.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -72,7 +72,7 @@ function Warn({ tenants }: { tenants: ToWarn[] }) {
   const reachable = waiting.filter(canEmail);
   const emailAll = useAction(async () => {
     for (const { leaseId } of reachable) await send(leaseId, 'send_message');
-  });
+  }, refreshWithWeather);
   return (
     <Section
       title={waiting.length > 0 ? t`${plural(waiting.length, 'home')} to tell` : t`Everyone knows`}
@@ -96,8 +96,8 @@ function Warn({ tenants }: { tenants: ToWarn[] }) {
 
 function Home({ home }: { home: ToWarn }) {
   const { leaseId, place, tenants, letter, toldAt } = home;
-  const email = useAction(() => send(leaseId, 'send_message'));
-  const text = useAction(() => send(leaseId, 'text_message'));
+  const email = useAction(() => send(leaseId, 'send_message'), refreshWithWeather);
+  const text = useAction(() => send(leaseId, 'text_message'), refreshWithWeather);
   const phones = tenants.flatMap(({ name, phone }) => (phone ? [{ name, phone }] : []));
   const noPhone = phones.length > 0 ? tenants.filter(({ phone }) => !phone).map(({ name }) => name) : [];
   return (
