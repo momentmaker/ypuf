@@ -57,7 +57,7 @@ export function PrivacyPage() {
                 {tx`${<strong>{t`Cloudflare`}</strong>} runs our servers and stores everything, in the United States.`}
               </li>
               <li>
-                {tx`${<strong>{t`Resend`}</strong>} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, what you send to tenants, papers to sign with the signed copies, and what goes back and forth about an application. If it can’t, Cloudflare does.`}
+                {tx`${<strong>{t`Resend`}</strong>} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, what a tenant reports that can’t wait, what you send to tenants, papers to sign with the signed copies, and what goes back and forth about an application. If it can’t, Cloudflare does.`}
               </li>
               <li>
                 {tx`${<strong>{t`The National Weather Service`}</strong>} gives us the forecast. We ask about the area around your rentals, by the first three digits of the ZIP code. Never an address or a name.`}

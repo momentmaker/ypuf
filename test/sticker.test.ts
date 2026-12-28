@@ -1,8 +1,16 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
-import { browser } from './browser.ts';
+import { browser, ORIGIN, sentEmails, UNDELIVERABLE } from './browser.ts';
 import { HTML, JPEG } from './samples.ts';
-import { asAgent, asPerson, createUser, errorCode, errorMessage, propertyInput } from './support.ts';
+import {
+  addMember,
+  asAgent,
+  asPerson,
+  createUser,
+  errorCode,
+  errorMessage,
+  propertyInput,
+} from './support.ts';
 
 const SHUTOFFS = {
   waterShutoff: 'Under the kitchen sink, back left. Turn the red handle clockwise.',
@@ -361,6 +369,83 @@ describe('reporting from a sticker', () => {
     // #then
     expect(status).toBe(404);
     expect(await repairs()).toEqual([]);
+  });
+});
+
+describe('a report that can’t wait', () => {
+  const emailsTo = (email: string) => sentEmails.filter(({ to }) => to === email);
+
+  it('reaches the landlord by email right away, with what it is and how to call back', async () => {
+    // #given
+    const { sam, report, repairs } = await withSticker(['B']);
+
+    // #when
+    await report({ details: 'It started an hour ago.', name: 'Dana', contact: '512-555-0142' });
+
+    // #then
+    const [{ id }] = await repairs();
+    expect(emailsTo(sam.email)).toMatchObject([
+      {
+        subject: 'Can’t wait: Water under the sink at 100 Test Creek Dr, Unit B',
+        text: [
+          'Dana reported this at 100 Test Creek Dr, Unit B, and says that it can’t wait:',
+          '“Water under the sink”',
+          'It started an hour ago.',
+          'How to reach them: 512-555-0142',
+          `See it: ${ORIGIN}/repairs/${id}`,
+        ].join('\n\n'),
+      },
+    ]);
+  });
+
+  it('says so when they left no name and no number', async () => {
+    const { sam, report } = await withSticker();
+    await report();
+    const [{ text } = { text: '' }] = emailsTo(sam.email);
+    expect([text.includes('Somebody reported this'), text.includes('How to reach them')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it('reaches everyone who can do something about it, each in their language', async () => {
+    // #given
+    const { clusterId, report } = await withSticker();
+    const [helper, viewer] = await Promise.all([createUser('Helper'), createUser('Viewer')]);
+    await addMember(clusterId, helper, 'manager');
+    await addMember(clusterId, viewer, 'viewer');
+    await asPerson(helper)('set_language', { language: 'zh' });
+
+    // #when
+    await report();
+
+    // #then
+    const subjects = [helper, viewer].map(({ email }) => emailsTo(email).map(({ subject }) => subject));
+    expect(subjects).toEqual([['不能等：100 Test Creek Dr，Water under the sink'], []]);
+  });
+
+  it('is there even when no email goes out', async () => {
+    // #given
+    const { sam, report, repairs } = await withSticker();
+    await env.DB.prepare('UPDATE "user" SET email = ? WHERE id = ?').bind(UNDELIVERABLE, sam.id).run();
+
+    // #when
+    const { status } = await report();
+
+    // #then
+    expect([status, (await repairs()).length]).toEqual([201, 1]);
+  });
+
+  it('is the only kind that sends an email', async () => {
+    const { sam, report } = await withSticker();
+    await report({ isUrgent: false });
+    expect(emailsTo(sam.email)).toEqual([]);
+  });
+
+  it('sends none once the sticker had too many', async () => {
+    const { sam, report } = await withSticker();
+    for (let i = 0; i < 6; i++) await report();
+    expect(emailsTo(sam.email)).toHaveLength(5);
   });
 });
 

@@ -56,6 +56,7 @@ function ByItself({ clusterId }: { clusterId: string }) {
           <Books clusterId={clusterId} habits={habits} canWrite={canWrite} />
           <h2>{t`For you`}</h2>
           <ForYou />
+          <p className="rule-lead">{t`When somebody reports from a sticker that something can’t wait, everyone who manages the place gets an email right away.`}</p>
           <p className="rule-lead">{t`It also puts the next bill on your list once you paid one, adds each year’s property tax with a good guess, and keeps a signed lease in your records. When you do something the same way three times, it offers to take over.`}</p>
           <p className="rule-lead">{t`It never signs, pays, or moves money by itself, and it never writes to a court or a county.`}</p>
           <AiRules rules={rules} isAdmin={isAdmin} />

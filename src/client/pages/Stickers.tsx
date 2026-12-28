@@ -34,7 +34,7 @@ export function StickersPage() {
       back={{ to: `/properties/${propertyId}`, label: nameOf(property) }}
       house={houseOf(property)}
     >
-      <p className="sticker-intro">{t`Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor sees how to stop it, and can tell you what broke, with photos. It can also answer what they text you about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never see your name or anything else you keep here.`}</p>
+      <p className="sticker-intro">{t`Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor sees how to stop it, and can tell you what broke, with photos. If it can’t wait, you get an email right away. It can also answer what they text you about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never see your name or anything else you keep here.`}</p>
       <Problem error={stickersError} />
       {stickers && <Stickers property={property} stickers={stickers} />}
     </Page>

@@ -1671,7 +1671,7 @@ export const zh: Dictionary = {
       '读一遍，打印出来，在第一页签名。要由你寄出，ypuf 不会寄。',
     'Every packet': '全部申诉材料',
     'Nothing here is worth protesting.': '这里没有值得申诉的。',
-    'December 25, 2026': '2026 年 12 月 25 日',
+    'December 28, 2026': '2026 年 12 月 28 日',
     'Whoever runs this ypuf hasn’t written one. Ask them before you put anything in.':
       '运营这个 ypuf 的人还没有写。放任何东西进来之前，先问问他们。',
     'Go to ypuf': '去 ypuf',
@@ -2034,8 +2034,8 @@ export const zh: Dictionary = {
     'Send it again': '再发一次',
     'Use another email': '换一个邮箱',
     Stickers: '贴纸',
-    'Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor sees how to stop it, and can tell you what broke, with photos. It can also answer what they text you about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never see your name or anything else you keep here.':
-      '给每个家打印一张，贴在厨房柜门内侧。谁发现地上有水，一看就知道怎么关水，还能带照片报修。平时他们会发短信问你的事它也能回答：收垃圾的日子、Wi-Fi、停车、怎么付房租。他们不用注册，也绝不会看到你的名字或你放在这里的其他东西。',
+    'Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor sees how to stop it, and can tell you what broke, with photos. If it can’t wait, you get an email right away. It can also answer what they text you about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never see your name or anything else you keep here.':
+      '给每个家打印一张，贴在厨房柜门内侧。谁发现地上有水，一看就知道怎么关水，还能带照片报修。要是不能等，你会马上收到邮件。平时他们会发短信问你的事它也能回答：收垃圾的日子、Wi-Fi、停车、怎么付房租。他们不用注册，也绝不会看到你的名字或你放在这里的其他东西。',
     'Print all {0}': '打印全部 {0}',
     'It doesn’t say where the water shuts off. That’s the part that saves the floor.':
       '它还没有写水阀在哪里。能保住地板的就是这一条。',
@@ -2490,6 +2490,12 @@ export const zh: Dictionary = {
     'For your tenants': '给租客',
     'In your books': '记账',
     'For you': '给你',
+    'When somebody reports from a sticker that something can’t wait, everyone who manages the place gets an email right away.':
+      '有人扫贴纸报修并说不能等的时候，管理这处房子的每个人都会马上收到邮件。',
+    'Can’t wait: {0} at {1}': '不能等：{1}，{0}',
+    '{0} reported this at {1}, and says that it can’t wait:': '{0}在{1}报修，说不能等：',
+    'How to reach them: {0}': '联系方式：{0}',
+    Somebody: '有人',
     'It also puts the next bill on your list once you paid one, adds each year’s property tax with a good guess, and keeps a signed lease in your records. When you do something the same way three times, it offers to take over.':
       '你付完一笔账单，它会把下一笔放进清单；每年会先估好房产税；签好的租约也会存进你的记录。同一件事你用同样的方式做了三次，它就会问要不要交给它。',
     'It never signs, pays, or moves money by itself, and it never writes to a court or a county.':
@@ -3624,8 +3630,8 @@ export const zh: Dictionary = {
     'Open it here': '在这里打开',
     'When you apply for a home from the sign in its yard, whoever rents it out gets what you write, with the time, your network address, and the kind of browser. The people who help them run their rentals can read it, too, and so can their AI, if they use one. Please leave out your Social Security number: ypuf has no place for it. If you apply with somebody else, they don’t see what you wrote. Your link shows your application for 90 days. ypuf deletes it 2 years after the answer, because that’s how long you both may need to show what was decided and why.':
       '你通过院子里的招牌申请租房时，出租人会收到你写的内容、时间、你的网络地址和浏览器类型。帮他们管理出租房的人也能看到，如果他们用 AI，AI 也能看到。请不要写社会安全号码，ypuf 没有放它的地方。如果你和别人一起申请，对方看不到你写的内容。你的链接在 90 天内能看到申请。答复两年后 ypuf 会删除它，因为在这段时间里，你们双方都可能需要说明当时的决定和原因。',
-    '{0} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, what you send to tenants, papers to sign with the signed copies, and what goes back and forth about an application. If it can’t, Cloudflare does.':
-      '{0}负责发送我们的邮件：登录验证码、邀请、你的周一报告、别人要的提醒、你发给租客的内容、要签的文件和签好的副本，以及租房申请的往来邮件。它发不了的时候，由 Cloudflare 来发。',
+    '{0} delivers our emails: sign-in codes, invitations, your Monday report, the reminders people ask for, what a tenant reports that can’t wait, what you send to tenants, papers to sign with the signed copies, and what goes back and forth about an application. If it can’t, Cloudflare does.':
+      '{0}负责发送我们的邮件：登录验证码、邀请、你的周一报告、别人要的提醒、租客报来的急事、你发给租客的内容、要签的文件和签好的副本，以及租房申请的往来邮件。它发不了的时候，由 Cloudflare 来发。',
     'The sign in the yard': '院子里的招牌',
     'This home has no sign yet. It gets one when you take applications.':
       '这套房子还没有招牌。开始接受申请时就会有。',

@@ -1,10 +1,15 @@
 import { z } from 'zod';
+import { placeWords } from '../shared/buildings.ts';
 import { MS_PER_HOUR } from '../shared/dates.ts';
 import { MOST_REPORT_PHOTOS, type ReportReceived, type ScannedSticker } from '../shared/repairs.ts';
-import { type AccountContext, STICKER_NAME } from './context.ts';
+import { type Language, t } from '../shared/translate.ts';
+import { type AccountContext, type EmailMessage, STICKER_NAME } from './context.ts';
+import { letter } from './email.ts';
 import { AppError } from './errors.ts';
 import { hashToken, readUpTo } from './files.ts';
+import { inLanguage } from './language.ts';
 import { line } from './operations/fields.ts';
+import { placeOf } from './operations/leases.ts';
 import { insertMany } from './operations/sql.ts';
 import { applyChange } from './run.ts';
 
@@ -50,7 +55,9 @@ const Report = z.strictObject({
   photos: z.number().int().min(0).max(MOST_REPORT_PHOTOS),
 });
 
-async function readReport(body: ReadableStream<Uint8Array> | null): Promise<z.infer<typeof Report>> {
+type Report = z.infer<typeof Report>;
+
+async function readReport(body: ReadableStream<Uint8Array> | null): Promise<Report> {
   const bytes = await readUpTo(body, MAX_REPORT_BYTES);
   const parsed = z
     .string()
@@ -89,6 +96,62 @@ function findSender(db: D1Database, token: string): Promise<Sender | null> {
     .first<Sender>();
 }
 
+interface Reader {
+  email: string;
+  language: Language;
+  street: string;
+  nickname: string | null;
+  unit: string | null;
+}
+
+/** Tells everyone who can do something about it. The report counts whether or not an email goes out. */
+async function tellAtOnce(
+  base: Base,
+  { stickerId }: Sender,
+  report: Report,
+  repairId: string,
+): Promise<void> {
+  const { results } = await base.db
+    .prepare(
+      `SELECT person.email, COALESCE(l.language, 'en') AS language, p.street, p.nickname, u.name AS unit
+       FROM stickers s JOIN properties p ON p.id = s.property_id LEFT JOIN units u ON u.id = s.unit_id
+       JOIN memberships m ON m.cluster_id = s.cluster_id AND m.role IN ('manager', 'admin')
+       JOIN "user" person ON person.id = m.user_id LEFT JOIN account_languages l ON l.user_id = person.id
+       WHERE s.id = ?`,
+    )
+    .bind(stickerId)
+    .all<Reader>();
+  const url = new URL(`/repairs/${repairId}`, base.settings.appUrl).toString();
+  const sent = await Promise.allSettled(
+    results.map((reader) =>
+      base.sendEmail(inLanguage(reader.language, () => cantWaitEmail(reader, report, url))),
+    ),
+  );
+  for (const one of sent) {
+    if (one.status === 'fulfilled') continue;
+    const reason = one.reason instanceof Error ? one.reason.name : 'unknown';
+    console.error('An email about an urgent report did not go out', reason);
+  }
+}
+
+function cantWaitEmail(reader: Reader, { title, details, name, contact }: Report, url: string): EmailMessage {
+  const place = placeWords(placeOf(reader));
+  const who = name ?? t`Somebody`;
+  return {
+    to: reader.email,
+    subject: t`Can’t wait: ${title} at ${place}`,
+    ...letter(
+      [
+        t`${who} reported this at ${place}, and says that it can’t wait:`,
+        t`“${title}”`,
+        ...(details ? [details] : []),
+        ...(contact ? [t`How to reach them: ${contact}`] : []),
+      ],
+      { url, label: t`See it` },
+    ),
+  };
+}
+
 /** Takes a report from someone who is not signed in. All they have is the code on the sticker. */
 export async function receiveReport(
   base: Base,
@@ -97,7 +160,8 @@ export async function receiveReport(
 ): Promise<ReportReceived> {
   const sender = await findSender(base.db, token);
   if (!sender) throw notInUse();
-  const { title, details, isUrgent, name, contact, photos } = await readReport(body);
+  const report = await readReport(body);
+  const { title, details, isUrgent, name, contact, photos } = report;
   const { db, now } = base;
   const repairId = crypto.randomUUID();
   const createdAt = now.toISOString();
@@ -153,6 +217,7 @@ export async function receiveReport(
       ),
       summary: `Add repair ${title}`,
       targetId: repairId,
+      ...(isUrgent && { afterwards: () => tellAtOnce(base, sender, report, repairId) }),
       result: null,
     },
     sender.clusterId,
