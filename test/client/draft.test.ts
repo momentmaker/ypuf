@@ -59,9 +59,12 @@ describe('reading a typed amount', () => {
     expect(readAmount(typed)).toBe(amount);
   });
 
-  it.each(['', 'forty', '12.345', '1.2.3', '1 2', '12,5', '1,23.00'])('does not guess at “%s”', (typed) => {
-    expect(readAmount(typed)).toBeNull();
-  });
+  it.each(['', 'forty', '12.345', '1.2.3', '1 2', '12,5', '1,23.00', '4510000000'])(
+    'does not guess at “%s”',
+    (typed) => {
+      expect(readAmount(typed)).toBeNull();
+    },
+  );
 });
 
 describe('typing a vendor', () => {
@@ -215,6 +218,10 @@ describe('a receipt that is filed already', () => {
     ['no store', { spentOn: '2026-12-20', vendor: '' }],
   ])('is not one with %s', (_, fields) => {
     expect(findFiled(filled(fields), [filed])).toBeUndefined();
+  });
+
+  it('is nothing while the amount is too long to be one', () => {
+    expect(findFiled(filled({ spentOn: '2026-12-20', amount: '4510000000' }), [filed])).toBeUndefined();
   });
 
   it('is not an expense that still waits for its receipt', () => {

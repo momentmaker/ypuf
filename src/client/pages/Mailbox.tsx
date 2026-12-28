@@ -278,7 +278,10 @@ function FileReceipt(props: FileReceiptProps) {
     await attachTo(created.current);
     onFiled(nextDraft(draft));
   });
+  /** From then on, the expense it went to has a receipt: this one. */
+  const [isAttached, setAttached] = useState(false);
   const attach = useAction(async (expenseId: string) => {
+    setAttached(true);
     await attachTo(expenseId);
     onFiled(nextDraft(draft));
   });
@@ -326,7 +329,7 @@ function FileReceipt(props: FileReceiptProps) {
             >{t`Attach it to that one`}</button>
           </div>
         )}
-        {filed && !created.current && (
+        {filed && !created.current && !isAttached && (
           <div className="twin">
             <p>{tx`You already filed ${dollars(filed.paymentTotal ?? filed.amount)} to ${filed.vendor} on ${dayName(filed.spentOn, today)}, with its receipt. If this is the same one, throw it away.`}</p>
           </div>

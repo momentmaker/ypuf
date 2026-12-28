@@ -24,6 +24,7 @@ const BILL: Bill = {
   paysItself: false,
   loan: null,
   expenseId: null,
+  previousId: null,
   createdAt: '',
   updatedAt: '',
 };
@@ -93,7 +94,7 @@ describe('a usual month', () => {
   it('counts a bill once, even when two of its days are open', () => {
     // #given
     const lawn = { ...BILL, id: 'now', title: 'Lawn care', amount: '60.00', everyMonths: 1 as const };
-    const next = { ...lawn, id: 'next', dueOn: '2027-02-05' };
+    const next = { ...lawn, id: 'next', dueOn: '2027-02-05', previousId: 'now' };
 
     // #when
     const total = monthlyTotal([lawn, next]);
@@ -102,12 +103,12 @@ describe('a usual month', () => {
     expect(total).toBe('60.00');
   });
 
-  it('counts the same bill of two rentals twice', () => {
+  it('counts two bills that look the same, such as the water of two units', () => {
     // #given
-    const lawn = { ...BILL, title: 'Lawn care', amount: '60.00', everyMonths: 1 as const };
+    const water = { ...BILL, title: 'Water', amount: '60.00', everyMonths: 1 as const };
 
     // #when
-    const total = monthlyTotal([lawn, { ...lawn, id: 'other', propertyId: 'p2' }]);
+    const total = monthlyTotal([water, { ...water, id: 'other' }]);
 
     // #then
     expect(total).toBe('120.00');

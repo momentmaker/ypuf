@@ -223,6 +223,8 @@ export interface Bill {
   loan: BillLoan | null;
   /** Set once the bill is paid. */
   expenseId: string | null;
+  /** The one before it, whose payment put this one on the list. */
+  previousId: string | null;
   createdAt: string;
   updatedAt: string;
 }

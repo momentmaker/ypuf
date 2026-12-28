@@ -18,7 +18,7 @@ export const hasLeft = ({ leftOn }: Pick<Lease, 'leftOn'>, today: string): boole
 export const isRunning = (lease: Running, today: string): boolean =>
   lease.startsOn <= today && !hasLeft(lease, today) && (lease.renewedOn === null || lease.renewedOn > today);
 
-type Staying = Pick<Lease, 'propertyId' | 'unitId' | 'startsOn' | 'endsOn' | 'leftOn' | 'renewedById'>;
+type Staying = Pick<Lease, 'propertyId' | 'unitId' | 'startsOn' | 'endsOn' | 'leftOn' | 'renewedOn'>;
 
 /** Whose lease is in the way of a new one, as far as ypuf knows. */
 export function stillThere<T extends Staying>(
@@ -27,9 +27,10 @@ export function stillThere<T extends Staying>(
   startsOn: string,
   today: string,
 ): T | undefined {
-  return leases.find(({ propertyId, unitId, endsOn, leftOn, renewedById, startsOn: since }) => {
+  return leases.find(({ propertyId, unitId, endsOn, leftOn, renewedOn, startsOn: since }) => {
     const isSameHome = propertyId === home.propertyId && (unitId === null || unitId === home.unitId);
-    if (!isSameHome || renewedById !== null || startsOn === '' || since > startsOn) return false;
+    if (!isSameHome || startsOn === '' || since > startsOn) return false;
+    if (renewedOn !== null && renewedOn <= startsOn) return false;
     if (leftOn !== null) return leftOn > startsOn;
     return endsOn === null || endsOn >= startsOn || endsOn < today;
   });

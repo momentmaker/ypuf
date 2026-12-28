@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { namesUnit, unitIn } from '../../shared/address.ts';
 import { unitWords } from '../../shared/buildings.ts';
@@ -131,7 +131,15 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
   const propertyId = leaseHomeId ?? chosen.propertyId;
   const { data: property } = useRead('get_property', { propertyId });
   const place = places.find(({ id }) => id === propertyId);
-  const { data: leases } = useRead('list_leases', place ? { clusterId: place.clusterId, today } : null);
+  const { data: leases, reload: lookAgain } = useRead(
+    'list_leases',
+    place ? { clusterId: place.clusterId, today } : null,
+  );
+  // Their lease opens in another tab, so that nothing typed here is lost.
+  useEffect(() => {
+    window.addEventListener('focus', lookAgain);
+    return () => window.removeEventListener('focus', lookAgain);
+  }, [lookAgain]);
   const units = property?.units ?? [];
   const home = paper ? homeInLease(paper.read, places) : undefined;
   // Another building can have a unit with the same name.
@@ -225,7 +233,7 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
             {inTheWay && (
               <p className="hint doubt" role="status">
                 <LitWindow />
-                <span>{tx`${namesOf(inTheWay.tenants)} will still live there by then, as far as ypuf knows. Did they leave? Note it on ${<Link to={`/leases/${inTheWay.id}`}>{t`their lease`}</Link>} first, so ypuf stops counting their rent.`}</span>
+                <span>{tx`${namesOf(inTheWay.tenants)} will still live there by then, as far as ypuf knows. Did they leave? Note it on ${<a href={`/leases/${inTheWay.renewedById ?? inTheWay.id}`} target="_blank" rel="noreferrer">{t`their lease`}</a>} first, so ypuf stops counting their rent.`}</span>
               </p>
             )}
           </>

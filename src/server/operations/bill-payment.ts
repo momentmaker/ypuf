@@ -21,6 +21,7 @@ export interface BillRow {
   loanBalanceCents: number | null;
   loanEscrowCents: number | null;
   expenseId: string | null;
+  previousId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -29,7 +30,7 @@ export const SELECT_BILL = `
   SELECT id, cluster_id AS clusterId, property_id AS propertyId, title, vendor, category, amount_cents AS amountCents,
          estimate_cents AS estimateCents, due_on AS dueOn, due_day AS dueDay, every_months AS everyMonths, pays_itself AS paysItself,
          loan_rate AS loanRate, loan_balance_cents AS loanBalanceCents, loan_escrow_cents AS loanEscrowCents,
-         expense_id AS expenseId, created_at AS createdAt, updated_at AS updatedAt
+         expense_id AS expenseId, previous_id AS previousId, created_at AS createdAt, updated_at AS updatedAt
   FROM bills`;
 
 interface Payment {

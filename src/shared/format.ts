@@ -1,6 +1,6 @@
 import { CATEGORIES, type CategoryId } from './categories.ts';
 import { daysBetween } from './dates.ts';
-import { dollars } from './money.ts';
+import { AMOUNT_PATTERN, dollars } from './money.ts';
 import { isEnglish, pageLocale, plural, say, t } from './translate.ts';
 
 const MONTHS = [
@@ -29,7 +29,8 @@ export function readAmount(typed: string): string | null {
     .replace('$', '');
   const [, sign = '', whole = '', cents = ''] = TYPED_AMOUNT.exec(text) ?? [];
   if (!whole && !cents) return null;
-  return `${sign}${whole.replaceAll(',', '') || '0'}${cents}`;
+  const amount = `${sign}${whole.replaceAll(',', '') || '0'}${cents}`;
+  return AMOUNT_PATTERN.test(amount) ? amount : null;
 }
 
 function parts(date: string): { year: string; month: string; day: number } {

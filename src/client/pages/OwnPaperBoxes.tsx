@@ -233,10 +233,16 @@ function WhatWasFound({ found: { count, canRead, isSigned } }: { found: Found })
 function Overall({ own, count, onClear }: { own: OwnPaperDetail; count: number; onClear: () => void }) {
   const navigate = useNavigate();
   const [name, setName] = useState(own.name);
-  const rename = useAction(() => op('save_own_paper', { ownPaperId: own.id, name: name.trim() }));
+  const rename = useAction((to: string) => op('save_own_paper', { ownPaperId: own.id, name: to }));
   const saveName = () => {
-    if (name.trim() !== '' && name.trim() !== own.name) void rename.run();
+    if (name.trim() !== '' && name.trim() !== own.name) void rename.run(name.trim());
   };
+  const saveLatest = useRef(saveName);
+  useEffect(() => {
+    saveLatest.current = saveName;
+  });
+  // Tapping a box takes this form away before the name loses the focus.
+  useEffect(() => () => saveLatest.current(), []);
   return (
     <div className="own-overall">
       <p>{t`Tap a box to change what goes in it. Drag it to move it, and drag its corner to make it bigger.`}</p>

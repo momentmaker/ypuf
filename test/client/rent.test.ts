@@ -224,7 +224,7 @@ describe('who still lives in a home that gets a new lease', () => {
     startsOn: '2026-02-01',
     endsOn: '2027-01-31' as string | null,
     leftOn: null as string | null,
-    renewedById: null as string | null,
+    renewedOn: null as string | null,
   };
   const home = { propertyId: 'willow', unitId: 'a' };
 
@@ -233,6 +233,7 @@ describe('who still lives in a home that gets a new lease', () => {
     ['theirs goes from month to month', { ...lease, endsOn: null }, '2027-06-01'],
     ['they leave after it starts', { ...lease, leftOn: '2027-01-20' }, '2027-01-15'],
     ['theirs is for the whole place', { ...lease, unitId: null }, '2027-01-15'],
+    ['they renewed it, for later', { ...lease, renewedOn: '2027-02-01' }, '2027-01-15'],
     ['theirs ended, but nobody noted that they left', { ...lease, endsOn: '2026-11-30' }, '2027-01-15'],
   ])('is them when %s', (_, theirs, startsOn) => {
     expect(stillThere([theirs], home, startsOn, TODAY)).toBe(theirs);
@@ -241,7 +242,7 @@ describe('who still lives in a home that gets a new lease', () => {
   it.each([
     ['their lease ends before', lease, '2027-02-01'],
     ['they left', { ...lease, leftOn: '2026-12-02' }, '2027-01-15'],
-    ['another lease took over from theirs', { ...lease, renewedById: 'next' }, '2027-01-15'],
+    ['another lease took over from theirs', { ...lease, renewedOn: '2027-01-01' }, '2027-01-15'],
     ['they live in another unit', { ...lease, unitId: 'b' }, '2027-01-15'],
     ['they live in another rental', { ...lease, propertyId: 'pecan' }, '2027-01-15'],
     ['theirs starts after this one', { ...lease, startsOn: '2027-03-01' }, '2027-01-15'],

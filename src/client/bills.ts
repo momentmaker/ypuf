@@ -131,12 +131,12 @@ export function splitWords({ loan }: Bill, typed: string): string | null {
 
 /** What the open bills come to in a usual month. Null when none of them repeats. */
 export function monthlyTotal(bills: Bill[]): string | null {
-  const sameThings = ['title', 'propertyId', 'vendor', 'amount', 'everyMonths'] as const;
-  const isSame = (one: Bill, other: Bill) => sameThings.every((what) => one[what] === other[what]);
-  // The next one is on the list already when somebody took back a payment.
-  const repeating = bills
-    .filter((bill) => bill.everyMonths !== null && bill.amount !== null)
-    .filter((bill, i, all) => all.findIndex((other) => isSame(bill, other)) === i);
+  // When somebody takes back a payment, the bill that came after it is on the list, too.
+  const open = new Set(bills.map(({ id }) => id));
+  const repeating = bills.filter(
+    ({ everyMonths, amount, previousId }) =>
+      everyMonths !== null && amount !== null && !(previousId !== null && open.has(previousId)),
+  );
   if (repeating.length === 0) return null;
   const cents = repeating.reduce(
     (sum, { amount, everyMonths }) => sum + toCents(amount ?? '0') / (everyMonths ?? 1),
