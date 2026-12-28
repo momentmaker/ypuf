@@ -109,6 +109,14 @@ The owner asked for end-to-end testing of every scenario. New landlords with emp
 - **What the demo hid:** no name yet, one rental, amounts typed without cents, two clusters with the same name.
 - **Not tried with a clock:** what waits for days or for an hour of the day, such as reminders after 3 days. Those have automated tests only.
 
+### Three ideas after the walk (2026-12-28)
+
+The owner wanted all three.
+
+- **A browser test on GitHub** (`e2e`, `pnpm e2e`). Playwright is a new development tool, because ordinary tests can't see that one thing lies on top of another. Four walks go through signing in, the first lease, the home screen with three homes, a report from the sticker, and signing a paper. One more follows every link of the demo and looks at each page once. All of it runs on a computer (Chrome) and as an iPhone (WebKit). On its first run it found that the heading of an AI's question lay on top of "Email it" and "No", because the calm home had used the same class name, `ask`.
+- **An email when a tenant can't wait.** A report from the sticker about water, heat, power, or safety goes to everyone who manages the place, right away and at any hour. There is no switch, because nobody wants to miss that one. Five an hour per sticker at most.
+- **A month that isn't a whole one.** New tenants owe the days of the first month on their first day. Tenants who leave owe the days until then, or until the end of the lease when they leave before it, because without that a lease from the 15th to the 14th would ask for half a month too much. The amount is on the lease (`first_rent_cents`, `last_rent_cents`), so the owner can agree on something else, and books from before stay as they are. Our lease now says that the first part is due on the first day. **For the lawyer:** is that sentence right?
+
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
