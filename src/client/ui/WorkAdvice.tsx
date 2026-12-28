@@ -102,7 +102,7 @@ function Questions({ cost, onChoose, onClose }: WorkAdviceProps & { onClose: () 
         ))}
       </ul>
       <div className="advice" role="status">
-        <p className="ask">{say(advice.headline)}</p>
+        <p className="advice-what">{say(advice.headline)}</p>
         <p>
           {say(advice.because)}
           {advice.rule && t` The IRS’s word for it is ${say(advice.rule)}.`}

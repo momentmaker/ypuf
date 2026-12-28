@@ -9,6 +9,10 @@ dist/
 *.tsbuildinfo
 coverage/
 
+# What a failed browser test leaves behind
+/test-results/
+/playwright-report/
+
 # One install's own settings and secrets
 /hosting.json
 /hosting.*.json

@@ -83,6 +83,7 @@ Then open http://localhost:8787. Emails aren't sent while developing. The sign-i
 | -------------------------------------------- | ------------------------------------ |
 | `pnpm demo`                                  | Run the demo on your computer        |
 | `pnpm check`                                 | Lint, types, tests, and build        |
+| `pnpm e2e`                                   | Walk through it in real browsers     |
 | `pnpm db:local`                              | Update the database on your computer |
 | `pnpm db:remote`                             | Update the hosted database           |
 | `pnpm counties`                              | Load what a county says about homes  |
@@ -99,6 +100,8 @@ Sign-in emails go through [Resend](https://resend.com) when you give it a key, w
 ## How it fits together
 
 Everything ypuf can do is one list of operations in `src/server/operations`. The website and agents both call that list, so permissions, approvals, and the activity log work the same for both. The website is in `src/client`, and what both sides share is in `src/shared`.
+
+`pnpm e2e` presses real buttons in Chrome and in WebKit, which Safari is made of. It opens every page of the demo, so a new page is covered as soon as something links to it. Get the browsers once with `pnpm exec playwright install --only-shell chromium webkit`. GitHub runs it on every change.
 
 What counties say about homes lives in a database of its own (`counties/migrations`). [docs/self-hosting.md](docs/self-hosting.md#property-taxes) says how to fill it. To try the tax pages with homes that don't exist, run `pnpm counties made-up scripts/counties/made-up.example.json --local`, and add a property at one of the addresses in that file.
 

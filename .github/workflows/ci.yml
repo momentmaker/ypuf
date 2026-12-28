@@ -21,3 +21,32 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm types
       - run: pnpm check
+
+  # What a landlord, a tenant, and a visitor of the demo do, in a real browser with a real mouse and finger.
+  browser:
+    name: browser (${{ matrix.site }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [landlord, demo]
+    env:
+      DEMO: ${{ matrix.site == 'demo' && 'on' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps --only-shell chromium webkit
+      - run: echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > .dev.vars
+      - run: pnpm exec playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-${{ matrix.site }}
+          path: test-results
+          retention-days: 7

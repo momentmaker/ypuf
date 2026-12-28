@@ -107,7 +107,7 @@ function Decide({ approval }: { approval: ApprovalDetail }) {
       {...(home ? { house: houseOf(home) } : {})}
     >
       <div className="decide">
-        <h2 className="ask">{say(summary)}</h2>
+        <h2 className="decide-what">{say(summary)}</h2>
         <About approval={approval} propertyName={home && nameOf(home)} today={today} />
         {approval.toSign && <PaperToSend toSign={approval.toSign} />}
         {approval.letters.map(({ to, subject, body }) => (
