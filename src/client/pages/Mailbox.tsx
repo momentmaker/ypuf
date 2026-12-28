@@ -10,8 +10,8 @@ import { plural, say, t } from '../../shared/translate.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { type Draft, emptyDraft, findTwin, nextDraft, toFields } from '../draft.ts';
-import { useHomes, usePropertyNames } from '../properties.ts';
+import { type Draft, emptyDraft, findFiled, findTwin, nextDraft, toFields } from '../draft.ts';
+import { onlyId, useHomes, usePropertyNames } from '../properties.ts';
 import { type Doubt, type Doubts, doubtsAbout, fillIn } from '../receipt-draft.ts';
 import { tx } from '../rich.tsx';
 import { MailboxOnStrip } from '../street/scenes.tsx';
@@ -202,7 +202,7 @@ function ReceiptsToFile({ cluster, title, today }: { cluster: Cluster; title: st
       <FileReceipt
         key={current.id}
         file={current}
-        start={start ?? emptyDraft(today, (properties.length === 1 && properties[0]?.id) || '')}
+        start={start ?? emptyDraft(today, onlyId(properties))}
         properties={properties}
         homes={homes.filter((home) => home.clusterId === clusterId)}
         past={expenses.expenses}
@@ -251,6 +251,7 @@ function FileReceipt(props: FileReceiptProps) {
   }
   const doubts: Doubts = read?.problem === null ? doubtsAbout(draft, start, read, homes) : {};
   const twin = findTwin(draft, past);
+  const filed = twin ? undefined : findFiled(draft, past);
   /** Kept so that trying again after a lost connection does not add the expense twice. */
   const created = useRef<string | null>(null);
   const attachTo = (expenseId: string) => op('update_file', { fileId: file.id, expenseId });
@@ -323,6 +324,11 @@ function FileReceipt(props: FileReceiptProps) {
               disabled={attach.isBusy}
               onClick={() => attach.run(twin.id)}
             >{t`Attach it to that one`}</button>
+          </div>
+        )}
+        {filed && !created.current && (
+          <div className="twin">
+            <p>{tx`You already filed ${dollars(filed.paymentTotal ?? filed.amount)} to ${filed.vendor} on ${dayName(filed.spentOn, today)}, with its receipt. If this is the same one, throw it away.`}</p>
           </div>
         )}
         <div className="form-actions">

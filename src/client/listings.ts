@@ -3,6 +3,7 @@ import type { Listing, ListingDetail, ListingPhoto, Unit } from '../shared/recor
 import { plural, t } from '../shared/translate.ts';
 import type { WordingFlag } from '../shared/wording.ts';
 import { ApiError } from './api.ts';
+import { plainAmount } from './rent.ts';
 
 const TEXT_FIELDS = [
   'headline',
@@ -56,6 +57,17 @@ export function listingFields(typed: TypedListing) {
     throw new ApiError('invalid_input', t`Write the amount like 1850 or 1850.50.`);
   }
   return fields;
+}
+
+/** Whether these are the words that are saved, however somebody typed the amounts. */
+export function isSavedListing(typed: TypedListing, listing: Listing): boolean {
+  const plain = (words: TypedListing) =>
+    JSON.stringify({
+      ...readListing(words),
+      rent: plainAmount(words.rent),
+      deposit: plainAmount(words.deposit),
+    });
+  return plain(typed) === plain(typedListing(listing));
 }
 
 /** The listing as it would be if the person saved now, for the preview. */

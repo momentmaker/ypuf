@@ -7,7 +7,7 @@ import type { BankLineRecord, Cluster } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useWritableClusters } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
-import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer } from '../bank.ts';
+import { type Answer, decisionFor, NO_ANSWER, suggestedAnswer, withoutSettled } from '../bank.ts';
 import { useCarried } from '../carried.ts';
 import { useAction, useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
@@ -82,7 +82,7 @@ function Bank({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const settle = useAction(async () => {
     const now = decisions.slice(0, ANSWERS_AT_ONCE);
     await op('settle_bank_lines', { clusterId, decisions: now });
-    setAnswers({});
+    setAnswers((all) => withoutSettled(all, now));
     setWords(t`${plural(now.length, 'line')} done.`);
   });
   const known = data?.lines.filter(({ suggestion }) => suggestion?.isSure) ?? [];

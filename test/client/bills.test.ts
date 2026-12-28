@@ -89,6 +89,29 @@ describe('a usual month', () => {
   it('says nothing when no bill repeats', () => {
     expect(monthlyTotal([BILL])).toBeNull();
   });
+
+  it('counts a bill once, even when two of its days are open', () => {
+    // #given
+    const lawn = { ...BILL, id: 'now', title: 'Lawn care', amount: '60.00', everyMonths: 1 as const };
+    const next = { ...lawn, id: 'next', dueOn: '2027-02-05' };
+
+    // #when
+    const total = monthlyTotal([lawn, next]);
+
+    // #then
+    expect(total).toBe('60.00');
+  });
+
+  it('counts the same bill of two rentals twice', () => {
+    // #given
+    const lawn = { ...BILL, title: 'Lawn care', amount: '60.00', everyMonths: 1 as const };
+
+    // #when
+    const total = monthlyTotal([lawn, { ...lawn, id: 'other', propertyId: 'p2' }]);
+
+    // #then
+    expect(total).toBe('120.00');
+  });
 });
 
 describe('the bill that goes away when the lender pays', () => {

@@ -3,6 +3,7 @@ import type { HouseRules } from '../shared/house-rules.ts';
 import { AMOUNT_PATTERN, toCents } from '../shared/money.ts';
 import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
+import { plainAmount } from './rent.ts';
 
 /** What an AI may do, as it is being typed. */
 export interface TypedRules {
@@ -48,13 +49,8 @@ export function toRules(typed: TypedRules, before: HouseRules) {
 
 /** Whether these are the rules that are saved, however somebody wrote them. A limit counts only with repairs allowed. */
 export function isSaved(typed: TypedRules, rules: HouseRules): boolean {
-  // Runs while somebody types, so it must not throw, whatever that is.
-  const plainLimit = (limit: string) => {
-    const amount = readAmount(limit);
-    return amount === null ? limit : Number(amount).toFixed(2);
-  };
   const plain = ({ books, limit, vendorIds, notes }: TypedRules) =>
-    JSON.stringify([books && [plainLimit(limit), vendorIds.toSorted()], notes.trim()]);
+    JSON.stringify([books && [plainAmount(limit), vendorIds.toSorted()], notes.trim()]);
   return plain(typed) === plain(startRules(rules));
 }
 

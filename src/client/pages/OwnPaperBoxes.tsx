@@ -234,6 +234,9 @@ function Overall({ own, count, onClear }: { own: OwnPaperDetail; count: number; 
   const navigate = useNavigate();
   const [name, setName] = useState(own.name);
   const rename = useAction(() => op('save_own_paper', { ownPaperId: own.id, name: name.trim() }));
+  const saveName = () => {
+    if (name.trim() !== '' && name.trim() !== own.name) void rename.run();
+  };
   return (
     <div className="own-overall">
       <p>{t`Tap a box to change what goes in it. Drag it to move it, and drag its corner to make it bigger.`}</p>
@@ -241,7 +244,7 @@ function Overall({ own, count, onClear }: { own: OwnPaperDetail; count: number; 
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void rename.run();
+          saveName();
         }}
       >
         <Field label={t`What you call it`}>
@@ -252,16 +255,10 @@ function Overall({ own, count, onClear }: { own: OwnPaperDetail; count: number; 
               maxLength={100}
               value={name}
               onChange={(event) => setName(event.target.value)}
+              onBlur={saveName}
             />
           )}
         </Field>
-        {name.trim() !== own.name && (
-          <div className="form-actions">
-            <button type="submit" className="button quiet" disabled={rename.isBusy || name.trim() === ''}>
-              {rename.isBusy ? t`Saving…` : t`Rename it`}
-            </button>
-          </div>
-        )}
         <Problem error={rename.error} />
       </form>
       <div className="own-last">

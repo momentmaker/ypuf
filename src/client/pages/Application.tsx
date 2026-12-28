@@ -326,7 +326,7 @@ function HowTo({
   if (what === 'id') return t`Only look at it. Don’t keep a copy.`;
   if (what === 'income') return about && t`They wrote: ${about.incomeFrom}`;
   if (what === 'landlord') {
-    if (!about?.landlord) return t`They wrote that they have none.`;
+    if (!about?.landlord) return t`They left this empty.`;
     const { clusterId, propertyId, unitId } = application;
     const questions = new URLSearchParams({
       cluster: clusterId,

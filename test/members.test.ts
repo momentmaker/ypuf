@@ -16,8 +16,25 @@ describe('invitations', () => {
     ]);
     await asPerson(ana)('accept_invitation', { invitationId: invitation.id });
     const { clusters, invitations } = await asPerson(ana)('get_account');
-    expect(clusters).toContainEqual({ id: sam.clusterId, name: 'My rentals', role: 'manager' });
+    expect(clusters).toContainEqual({
+      id: sam.clusterId,
+      name: 'My rentals',
+      role: 'manager',
+      sharedBy: 'Sam',
+    });
     expect(invitations).toEqual([]);
+  });
+
+  it('leaves out who shares a cluster for the person who made it', async () => {
+    // #given
+    const sam = await createUser();
+    await addMember(sam.clusterId, await createUser('Ana'), 'admin');
+
+    // #when
+    const { clusters } = await asPerson(sam)('get_account');
+
+    // #then
+    expect(clusters).toEqual([{ id: sam.clusterId, name: 'My rentals', role: 'admin', sharedBy: null }]);
   });
 
   it('emails the invited person without a secret link', async () => {

@@ -16,7 +16,7 @@ export const accountOperations = [
   accountRead({
     name: 'get_account',
     description:
-      'Start here. Returns the signed-in person, the language they read ypuf in, their clusters (shared groups of properties) with their role in each, waiting invitations, and how many properties and how much storage they may use.',
+      'Start here. Returns the signed-in person, the language they read ypuf in, their clusters (shared groups of properties) with their role in each and who shares it, waiting invitations, and how many properties and how much storage they may use.',
     input: z.strictObject({}),
     async read(ctx): Promise<Account> {
       const { userId } = ctx.actor;
@@ -29,7 +29,12 @@ export const accountOperations = [
           .bind(userId),
         ctx.db
           .prepare(
-            `SELECT c.id, c.name, m.role FROM memberships m JOIN clusters c ON c.id = m.cluster_id
+            `SELECT c.id, c.name, m.role, (
+                 SELECT COALESCE(NULLIF(u.name, ''), u.email) FROM memberships o JOIN "user" u ON u.id = o.user_id
+                 WHERE o.cluster_id = m.cluster_id AND o.role = 'admin'
+                   AND (o.created_at, o.rowid) < (m.created_at, m.rowid)
+                 ORDER BY o.created_at, o.rowid LIMIT 1) AS sharedBy
+             FROM memberships m JOIN clusters c ON c.id = m.cluster_id
              WHERE m.user_id = ? ORDER BY c.created_at, c.rowid`,
           )
           .bind(userId),

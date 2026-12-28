@@ -1953,7 +1953,12 @@ export const zh: Dictionary = {
     'Receipts by email': '用邮件收收据',
     You: '你',
     'Your name': '你的名字',
-    'People you share with see it.': '跟你共享的人会看到。',
+    'Tenants see it under what you write to them, and so do people you share with.':
+      '你写给租客的内容下面会署这个名字，跟你共享的人也会看到。',
+    'What’s your name?': '你叫什么名字？',
+    'Your tenants see it under what you write to them, and on their papers.':
+      '你写给租客的内容和文件上，都会署这个名字。',
+    'That’s me': '就是我',
     'You’re trying the demo. This account is gone a day after you opened it.':
       '你在试用演示版。打开一天后，这个账号就会消失。',
     'Signed in as {0}.': '已用 {0} 登录。',
@@ -2869,6 +2874,14 @@ export const zh: Dictionary = {
     'Settle it': '结清',
     'Send back {0} of {1}. Normal wear is not something you can keep money for.':
       '{1} 里退还 {0}。正常磨损不能扣钱。',
+    'That’s {0} more than the deposit. Keep {1} at most, and add the rest under Rent as something they owe.':
+      '比押金多了 {0}。最多只能扣 {1}，其余的记在“租金”里，算作对方欠的钱。',
+    'They left this empty.': '对方没有填。',
+    'You already filed {0} to {1} on {2}, with its receipt. If this is the same one, throw it away.':
+      '你在 {2} 已经归档了付给 {1} 的 {0}，收据也在。如果是同一张，就把它扔掉。',
+    '{0} will still live there by then, as far as ypuf knows. Did they leave? Note it on {1} first, so ypuf stops counting their rent.':
+      '按 ypuf 的记录，{0} 到那时还住在那里。已经搬走了吗？请先在{1}上记下来，ypuf 就不再算他们的房租。',
+    'their lease': '他们的租约',
     'What you keep money for': '为什么扣钱',
     'Keep some of it': '扣留一部分',
     'Keep something else': '再扣一项',
@@ -3357,7 +3370,6 @@ export const zh: Dictionary = {
     'Each tenant and landlord can have boxes to sign in. Whoever has none signs on a page at the end.':
       '每位租客和房东都可以有自己的签字框。没有的人在最后加的一页上签。',
     'What you call it': '文件名称',
-    'Rename it': '改名',
     'Remove all boxes': '清除所有框',
     'Remove all {0} boxes?': '清除全部 {0} 个框？',
     'The PDF itself stays.': 'PDF 本身会保留。',
@@ -3535,7 +3547,6 @@ export const zh: Dictionary = {
     'Read the screening report': '看过背景审核报告',
     'Only look at it. Don’t keep a copy.': '只看一眼，不要留副本。',
     'They wrote: {0}': '他们写的是：{0}',
-    'They wrote that they have none.': '他们写的是没有房东。',
     'Ten questions to ask': '要问的十个问题',
     'A service asks them for their Social Security number, and never shows it to you. {0} only needs their email.':
       '由审核服务向他们要社会安全号码，绝不会给你看。{0} 只需要他们的邮箱。',

@@ -4,6 +4,7 @@ import { plural, t } from '../shared/translate.ts';
 import { AccountProvider, useAccount } from './account.tsx';
 import { type ApiError, op } from './api.ts';
 import { BoxProvider } from './box/BoxProvider.tsx';
+import { tellApart } from './cluster-names.ts';
 import { useRead } from './data.ts';
 import { DemoAi } from './demo/DemoAi.tsx';
 import { followAccount } from './language.ts';
@@ -72,6 +73,7 @@ import { UnitPage } from './pages/Unit.tsx';
 import { WelcomePage } from './pages/Welcome.tsx';
 import { YardSignPage } from './pages/YardSign.tsx';
 import { YearPage } from './pages/Year.tsx';
+import { YourNamePage } from './pages/YourName.tsx';
 import { tx } from './rich.tsx';
 import { SiteProvider, useSite } from './site.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
@@ -195,9 +197,10 @@ function SignedIn() {
   // The account can arrive while the camera is open. A new screen or another language would lose the photo.
   if (isTaking) return <OnTheWay error={error} reload={reload} isTaking onTaking={setTaking} />;
   if (error?.code === 'unauthenticated') return <SignedOut />;
+  if (account?.user.name === '') return <YourNamePage />;
   if (account) {
     return (
-      <AccountProvider value={account}>
+      <AccountProvider value={{ ...account, clusters: tellApart(account.clusters) }}>
         {site?.isDemo === false && <OnThisDevice />}
         <SendWaitingReceipts />
         <WeatherWatch />

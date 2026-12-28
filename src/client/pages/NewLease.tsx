@@ -20,7 +20,10 @@ import {
 } from '../lease-draft.ts';
 import { sendAll } from '../many.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
+import { namesOf, stillThere } from '../rent.ts';
+import { tx } from '../rich.tsx';
 import { Field } from '../ui/Field.tsx';
+import { LitWindow } from '../ui/Icon.tsx';
 import { LeaseForm } from '../ui/LeaseForm.tsx';
 import { LeasePage } from '../ui/LeasePage.tsx';
 import { LeaseRemarks } from '../ui/LeaseRemarks.tsx';
@@ -128,6 +131,7 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
   const propertyId = leaseHomeId ?? chosen.propertyId;
   const { data: property } = useRead('get_property', { propertyId });
   const place = places.find(({ id }) => id === propertyId);
+  const { data: leases } = useRead('list_leases', place ? { clusterId: place.clusterId, today } : null);
   const units = property?.units ?? [];
   const home = paper ? homeInLease(paper.read, places) : undefined;
   // Another building can have a unit with the same name.
@@ -136,6 +140,7 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
     ? unitIn(written, units)
     : units.find(({ id }) => id === chosen.unitId);
   const unit = units.find(({ id }) => id === laterUnitId) ?? usualUnit;
+  const inTheWay = stillThere(leases ?? [], { propertyId, unitId: unit?.id ?? null }, typed.startsOn, today);
   const takeIn = (found: ReadPaper) => {
     const says = asWritten(start, found.read);
     const was = untouched.current;
@@ -206,17 +211,24 @@ function NewLease({ places, startAt, startUnit, startWith, back }: NewLeaseProps
           navigate(`/leases/${id}`, { state: { paperProblem: problem } });
         }}
         more={
-          typed.startsOn !== '' &&
-          typed.startsOn < `${today.slice(0, 7)}-01` && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={isPaidUp}
-                onChange={(event) => setPaidUp(event.target.checked)}
-              />
-              {t`Everything before this month is paid`}
-            </label>
-          )
+          <>
+            {typed.startsOn !== '' && typed.startsOn < `${today.slice(0, 7)}-01` && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={isPaidUp}
+                  onChange={(event) => setPaidUp(event.target.checked)}
+                />
+                {t`Everything before this month is paid`}
+              </label>
+            )}
+            {inTheWay && (
+              <p className="hint doubt" role="status">
+                <LitWindow />
+                <span>{tx`${namesOf(inTheWay.tenants)} will still live there by then, as far as ypuf knows. Did they leave? Note it on ${<Link to={`/leases/${inTheWay.id}`}>{t`their lease`}</Link>} first, so ypuf stops counting their rent.`}</span>
+              </p>
+            )}
+          </>
         }
       >
         {places.length > 1 && (

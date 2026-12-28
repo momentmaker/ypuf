@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isSavedListing,
   listingFields,
   markFlags,
   movePhoto,
@@ -153,5 +154,49 @@ describe('where a listing stands, in a few words', () => {
   it('says how long a post was up', () => {
     expect(postDays(post('Zillow'), TODAY)).toBe('Since Dec 3');
     expect(postDays(post('Zillow', '2026-12-20'), TODAY)).toBe('Dec 3 to Dec 20');
+  });
+});
+
+describe('whether an ad is saved', () => {
+  const saved = listing({ rent: '2150.00', deposit: '2150.00', description: 'Two bedrooms.' });
+  const typed = typedListing(saved);
+
+  it.each([
+    ['2150', 'without cents'],
+    ['$2,150', 'with a dollar sign and a comma'],
+    [' 2150.00 ', 'with spaces around it'],
+  ])('is, with the rent typed as %j', (rent) => {
+    // #when
+    const isSaved = isSavedListing({ ...typed, rent }, saved);
+
+    // #then
+    expect(isSaved).toBe(true);
+  });
+
+  it('is not, with another rent', () => {
+    // #when
+    const isSaved = isSavedListing({ ...typed, rent: '2200' }, saved);
+
+    // #then
+    expect(isSaved).toBe(false);
+  });
+
+  it('is not, while the rent is something that is not an amount', () => {
+    // #given
+    const withoutRent = listing({ rent: null });
+
+    // #when
+    const isSaved = isSavedListing({ ...typedListing(withoutRent), rent: 'soon' }, withoutRent);
+
+    // #then
+    expect(isSaved).toBe(false);
+  });
+
+  it('is not, with other words', () => {
+    // #when
+    const isSaved = isSavedListing({ ...typed, description: 'Three bedrooms.' }, saved);
+
+    // #then
+    expect(isSaved).toBe(false);
   });
 });

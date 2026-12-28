@@ -18,6 +18,23 @@ export const hasLeft = ({ leftOn }: Pick<Lease, 'leftOn'>, today: string): boole
 export const isRunning = (lease: Running, today: string): boolean =>
   lease.startsOn <= today && !hasLeft(lease, today) && (lease.renewedOn === null || lease.renewedOn > today);
 
+type Staying = Pick<Lease, 'propertyId' | 'unitId' | 'startsOn' | 'endsOn' | 'leftOn' | 'renewedById'>;
+
+/** Whose lease is in the way of a new one, as far as ypuf knows. */
+export function stillThere<T extends Staying>(
+  leases: T[],
+  home: { propertyId: string; unitId: string | null },
+  startsOn: string,
+  today: string,
+): T | undefined {
+  return leases.find(({ propertyId, unitId, endsOn, leftOn, renewedById, startsOn: since }) => {
+    const isSameHome = propertyId === home.propertyId && (unitId === null || unitId === home.unitId);
+    if (!isSameHome || renewedById !== null || startsOn === '' || since > startsOn) return false;
+    if (leftOn !== null) return leftOn > startsOn;
+    return endsOn === null || endsOn >= startsOn || endsOn < today;
+  });
+}
+
 /** For the end of a line, once somebody said that they will leave. */
 export const leavingWords = ({ leftOn }: Pick<Lease, 'leftOn'>, today: string): string =>
   leftOn !== null && leftOn > today ? t`. Moving out ${dayName(leftOn, today)}` : '';
@@ -134,4 +151,10 @@ export function typedPrice(typed: string, what: string): string {
     throw new ApiError('invalid_input', t`Write the ${what} like 1850 or 1850.50.`);
   }
   return amount;
+}
+
+/** One way to write an amount, so that "2150" and "$2,150.00" are the same. What isn't an amount stays as typed. */
+export function plainAmount(typed: string): string {
+  const amount = readAmount(typed);
+  return amount === null ? typed.trim() : Number(amount).toFixed(2);
 }

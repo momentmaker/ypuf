@@ -21,6 +21,10 @@ export function useHomes() {
   return { homes: data?.homes, error, reload };
 }
 
+/** With one rental, nobody has to pick it. Empty when there are more, or none. */
+export const onlyId = (properties: { id: string }[]): string =>
+  properties.length === 1 ? (properties[0]?.id ?? '') : '';
+
 export function usePropertyNames(clusterId: string): { id: string; name: string }[] | undefined {
   const { homes } = useHomes();
   return homes

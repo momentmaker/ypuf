@@ -3,6 +3,7 @@ import {
   type Draft,
   draftOf,
   emptyDraft,
+  findFiled,
   findTwin,
   nextDraft,
   SHARED,
@@ -193,5 +194,30 @@ describe('noticing an expense that is already there', () => {
 
   it('finds nothing until there is an amount', () => {
     expect(findTwin(filled({ amount: '' }), [expense()])).toBeUndefined();
+  });
+});
+
+describe('a receipt that is filed already', () => {
+  const filed = expense({ fileCount: 1, vendor: 'Home Depot', amount: '45.10', spentOn: '2026-12-20' });
+
+  it.each([
+    ['on the same day', { spentOn: '2026-12-20' }],
+    ['a few days apart, because the day was hard to read', { spentOn: TODAY }],
+    ['with the store written another way', { spentOn: '2026-12-20', vendor: ' home depot ' }],
+  ])('is found %s', (_, fields) => {
+    expect(findFiled(filled(fields), [filed])).toBe(filed);
+  });
+
+  it.each([
+    ['another store', { spentOn: '2026-12-20', vendor: 'Lowe’s' }],
+    ['another amount', { spentOn: '2026-12-20', amount: '45.11' }],
+    ['a month later, such as the lawn', { spentOn: '2027-01-20' }],
+    ['no store', { spentOn: '2026-12-20', vendor: '' }],
+  ])('is not one with %s', (_, fields) => {
+    expect(findFiled(filled(fields), [filed])).toBeUndefined();
+  });
+
+  it('is not an expense that still waits for its receipt', () => {
+    expect(findFiled(filled({ spentOn: '2026-12-20' }), [{ ...filed, fileCount: 0 }])).toBeUndefined();
   });
 });

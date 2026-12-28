@@ -33,6 +33,15 @@ export function suggestedAnswer({ suggestion }: BankLineRecord): Answer | null {
   }
 }
 
+/** What somebody chose for the lines that aren't saved yet, maybe because something is still missing. */
+export function withoutSettled(
+  answers: Record<string, Answer>,
+  settled: { lineId: string }[],
+): Record<string, Answer> {
+  const done = new Set(settled.map(({ lineId }) => lineId));
+  return Object.fromEntries(Object.entries(answers).filter(([lineId]) => !done.has(lineId)));
+}
+
 /** The answer to send, or null while something is still missing. */
 export function decisionFor(lineId: string, { what, propertyId, category, name, vendor }: Answer) {
   const [as, id] = what.split(' ');

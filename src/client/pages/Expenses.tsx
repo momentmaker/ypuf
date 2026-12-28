@@ -10,7 +10,7 @@ import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, emptyDraft, isStarted, SHARED } from '../draft.ts';
 import { NO_NAME } from '../links.ts';
-import { usePropertyNames } from '../properties.ts';
+import { onlyId, usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { TableOfReceipts } from '../street/scenes.tsx';
 import { keepAndSend } from '../take-receipts.ts';
@@ -154,10 +154,9 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
     ...(nameId === NO_NAME ? [t`without a name of yours`] : []),
   ];
   const years = [...new Set([Number(year) || thisYear, ...previousYears(thisYear)])].sort((a, b) => b - a);
-  const onlyProperty = properties?.length === 1 ? properties[0]?.id : undefined;
   // What somebody typed stays, with its receipts, whichever property the list shows.
   const isTheirs = typed !== null && (typed.property === property || isStarted(typed.draft));
-  const draft = isTheirs ? typed.draft : emptyDraft(today, property || onlyProperty || '');
+  const draft = isTheirs ? typed.draft : emptyDraft(today, property || onlyId(properties ?? []));
   const belongsToTyped = isStarted(draft) || receipts.length > 0;
 
   return (

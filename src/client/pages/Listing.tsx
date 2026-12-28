@@ -9,7 +9,7 @@ import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { newLeasePath } from '../links.ts';
-import { listingFields, type TypedListing, typedListing, withTyped } from '../listings.ts';
+import { isSavedListing, listingFields, type TypedListing, typedListing, withTyped } from '../listings.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { Applications } from '../ui/Applications.tsx';
@@ -39,7 +39,7 @@ function OneListing({ listing, property }: { listing: ListingDetail; property: P
   const today = localDate(new Date());
   const [typed, setTyped] = useState(() => typedListing(listing));
   const preview = withTyped(listing, typed, property.units);
-  const isSaved = JSON.stringify(typed) === JSON.stringify(typedListing(listing));
+  const isSaved = isSavedListing(typed, listing);
   const name = [nameOf(property), listing.unit && unitWords(listing.unit)].filter(Boolean).join(t`, `);
   return (
     <Page

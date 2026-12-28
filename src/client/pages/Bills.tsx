@@ -5,7 +5,7 @@ import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { monthlyTotal } from '../bills.ts';
 import { useRead } from '../data.ts';
-import { usePropertyNames } from '../properties.ts';
+import { onlyId, usePropertyNames } from '../properties.ts';
 import { BillForm } from '../ui/BillForm.tsx';
 import { BillRows } from '../ui/Bills.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
@@ -50,7 +50,7 @@ function EveryBill({ cluster: { id: clusterId } }: { cluster: Cluster }) {
       {isAdding && properties && (
         <BillForm
           clusterId={clusterId}
-          propertyId=""
+          propertyId={onlyId(properties)}
           properties={properties}
           onClose={() => setAdding(false)}
         />

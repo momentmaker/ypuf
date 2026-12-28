@@ -1,4 +1,5 @@
 import type { CategoryId } from '../shared/categories.ts';
+import { daysBetween } from '../shared/dates.ts';
 import type { AssetKind } from '../shared/depreciation.ts';
 import { guessCategory } from '../shared/expense-words.ts';
 import { readAmount } from '../shared/format.ts';
@@ -135,6 +136,23 @@ export function toFields(draft: Draft) {
       ? { inServiceOn: draft.inServiceOn || null, depreciatesAs: draft.depreciatesAs }
       : {}),
   };
+}
+
+/** Something bought again within a few days for the same price is rarer than the same receipt twice. */
+const SAME_RECEIPT_DAYS = 7;
+
+/** An expense that this receipt may already be filed under, such as when it came by email, too. */
+export function findFiled(draft: Draft, past: Expense[]): Expense | undefined {
+  const amount = readAmount(draft.amount);
+  const store = draft.vendor.trim().toLowerCase();
+  if (amount === null || store === '' || draft.spentOn === '') return undefined;
+  return past.find(
+    (expense) =>
+      expense.fileCount > 0 &&
+      expense.vendor?.trim().toLowerCase() === store &&
+      toCents(expense.paymentTotal ?? expense.amount) === toCents(amount) &&
+      Math.abs(daysBetween(expense.spentOn, draft.spentOn)) <= SAME_RECEIPT_DAYS,
+  );
 }
 
 export function findTwin(draft: Draft, past: Expense[]): Expense | undefined {

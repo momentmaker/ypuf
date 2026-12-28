@@ -33,7 +33,7 @@ function OneCluster({ cluster }: { cluster: Cluster }) {
     <Page title={cluster.name} back={{ to: '/settings', label: t`Settings` }}>
       <div className="settings">
         <People cluster={cluster} isAdmin={isAdmin} />
-        {isAdmin && <Rename cluster={cluster} />}
+        {isAdmin && <Rename clusterId={cluster.id} />}
         <Owners cluster={cluster} isAdmin={isAdmin} />
         <Changes clusterId={cluster.id} />
         <Goodbye cluster={cluster} isAdmin={isAdmin} />
@@ -164,9 +164,12 @@ function Invite({ clusterId }: { clusterId: string }) {
   );
 }
 
-function Rename({ cluster }: { cluster: Cluster }) {
-  const [name, setName] = useState(cluster.name);
-  const rename = useAction(() => op('rename_cluster', { clusterId: cluster.id, name: name.trim() }));
+function Rename({ clusterId }: { clusterId: string }) {
+  // The name alone, without who shares it.
+  const { data: account } = useRead('get_account');
+  const saved = account?.clusters.find(({ id }) => id === clusterId)?.name ?? '';
+  const [name, setName] = useState(saved);
+  const rename = useAction(() => op('rename_cluster', { clusterId, name: name.trim() }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void rename.run();
@@ -185,7 +188,7 @@ function Rename({ cluster }: { cluster: Cluster }) {
             />
           )}
         </Field>
-        {name.trim() !== cluster.name && (
+        {name.trim() !== saved && (
           <button type="submit" className="button" disabled={rename.isBusy}>
             {rename.isBusy ? t`Saving…` : t`Save`}
           </button>

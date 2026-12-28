@@ -43,6 +43,8 @@ export interface Cluster {
   id: string;
   name: string;
   role: Role;
+  /** Who let this person in. Null for a cluster of their own. */
+  sharedBy: string | null;
 }
 
 export interface Account {

@@ -149,6 +149,7 @@ export function DepositForm({ lease, today, sender, onClose }: StepProps & { sen
   const [kept, setKept] = useState<Kept[]>([]);
   const [hasLetter, setLetter] = useState(true);
   const typedCents = kept.reduce((sum, { amount }) => sum + toCents(readAmount(amount) ?? '0'), 0);
+  const leftCents = toCents(lease.deposit) - typedCents;
   const change = (key: string, part: Partial<Kept>) =>
     setKept((all) => all.map((one) => (one.key === key ? { ...one, ...part } : one)));
   const save = useAction(async () => {
@@ -164,7 +165,11 @@ export function DepositForm({ lease, today, sender, onClose }: StepProps & { sen
   });
   return (
     <StepForm save={save} label={t`Settle it`} onClose={onClose}>
-      <p className="wide">{tx`Send back ${<strong>{dollars(fromCents(toCents(lease.deposit) - typedCents))}</strong>} of ${dollars(lease.deposit)}. Normal wear is not something you can keep money for.`}</p>
+      <p className="wide">
+        {leftCents < 0
+          ? tx`That’s ${<strong>{dollars(fromCents(-leftCents))}</strong>} more than the deposit. Keep ${dollars(lease.deposit)} at most, and add the rest under Rent as something they owe.`
+          : tx`Send back ${<strong>{dollars(fromCents(leftCents))}</strong>} of ${dollars(lease.deposit)}. Normal wear is not something you can keep money for.`}
+      </p>
       {kept.map(({ key, what, amount }) => (
         <div key={key} className="wide kept">
           <Field label={t`What you keep money for`}>

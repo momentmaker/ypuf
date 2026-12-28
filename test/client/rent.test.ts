@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decisionFor, NO_ANSWER, suggestedAnswer } from '../../src/client/bank.ts';
-import { leaseAt, newAddressWords, standingWords, statementOf } from '../../src/client/rent.ts';
+import { decisionFor, NO_ANSWER, suggestedAnswer, withoutSettled } from '../../src/client/bank.ts';
+import { leaseAt, newAddressWords, standingWords, statementOf, stillThere } from '../../src/client/rent.ts';
 import { depositLetter, repairLetter, writeLetter } from '../../src/shared/letters.ts';
 import type { BankLineRecord } from '../../src/shared/records.ts';
 
@@ -200,5 +200,53 @@ describe('where the deposit goes', () => {
     ['there is only one tenant', { tenants: [person('Dana Ruiz')], newAddresses: [dana] }, ['9 New St']],
   ])('says it when %s', (_, more, words) => {
     expect(newAddressWords({ ...lease, ...more })).toEqual(words);
+  });
+});
+
+describe('bank lines that are saved', () => {
+  it('leave the answers alone that still miss something', () => {
+    // #given
+    const started = { ...NO_ANSWER, what: 'expense', name: 'Paint' };
+    const answers = { one: { ...NO_ANSWER, what: 'ignore' }, two: started };
+
+    // #when
+    const left = withoutSettled(answers, [{ lineId: 'one' }]);
+
+    // #then
+    expect(left).toEqual({ two: started });
+  });
+});
+
+describe('who still lives in a home that gets a new lease', () => {
+  const lease = {
+    propertyId: 'willow',
+    unitId: 'a' as string | null,
+    startsOn: '2026-02-01',
+    endsOn: '2027-01-31' as string | null,
+    leftOn: null as string | null,
+    renewedById: null as string | null,
+  };
+  const home = { propertyId: 'willow', unitId: 'a' };
+
+  it.each([
+    ['their lease hasn’t ended by then', lease, '2027-01-15'],
+    ['theirs goes from month to month', { ...lease, endsOn: null }, '2027-06-01'],
+    ['they leave after it starts', { ...lease, leftOn: '2027-01-20' }, '2027-01-15'],
+    ['theirs is for the whole place', { ...lease, unitId: null }, '2027-01-15'],
+    ['theirs ended, but nobody noted that they left', { ...lease, endsOn: '2026-11-30' }, '2027-01-15'],
+  ])('is them when %s', (_, theirs, startsOn) => {
+    expect(stillThere([theirs], home, startsOn, TODAY)).toBe(theirs);
+  });
+
+  it.each([
+    ['their lease ends before', lease, '2027-02-01'],
+    ['they left', { ...lease, leftOn: '2026-12-02' }, '2027-01-15'],
+    ['another lease took over from theirs', { ...lease, renewedById: 'next' }, '2027-01-15'],
+    ['they live in another unit', { ...lease, unitId: 'b' }, '2027-01-15'],
+    ['they live in another rental', { ...lease, propertyId: 'pecan' }, '2027-01-15'],
+    ['theirs starts after this one', { ...lease, startsOn: '2027-03-01' }, '2027-01-15'],
+    ['nobody said yet when it starts', lease, ''],
+  ])('is nobody when %s', (_, theirs, startsOn) => {
+    expect(stillThere([theirs], home, startsOn, TODAY)).toBeUndefined();
   });
 });

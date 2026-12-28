@@ -69,7 +69,10 @@ function You({ isDemo }: { isDemo: boolean }) {
   return (
     <Section title={t`You`}>
       <form className="one-line" onSubmit={submit}>
-        <Field label={t`Your name`} hint={t`People you share with see it.`}>
+        <Field
+          label={t`Your name`}
+          hint={t`Tenants see it under what you write to them, and so do people you share with.`}
+        >
           {(ids) => (
             <input
               {...ids}
