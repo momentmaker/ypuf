@@ -139,7 +139,7 @@ export function MoveOutForm({ lease, today, onClose }: StepProps) {
       </Field>
       {last && (
         <PartMonth part={last} typed={lastRent} onChange={setLastRent} fieldClass="wide">
-          {last.amount === lease.rent && lease.endsOn !== null
+          {last.runsOn && lease.endsOn !== null
             ? t`They still owe ${dollars(last.amount)} for ${monthName(movedOutOn)}, because the lease runs until ${dayName(lease.endsOn, today)}.`
             : t`${daysWords(last.days)} comes to ${dollars(last.amount)}.`}
         </PartMonth>

@@ -45,7 +45,12 @@ export type Asks = 'where' | 'purpose' | 'amount' | 'day';
 export type Change =
   | { as: 'rent'; leaseId: string; paidOn: string; amount: string; note: string | null }
   /** `before` is the day that was planned, for when somebody takes it back. */
-  | { as: 'moved out'; leaseId: string; movedOutOn: string; before: string | null }
+  | {
+      as: 'moved out';
+      leaseId: string;
+      movedOutOn: string;
+      before: Pick<Lease, 'movedOutOn' | 'lastRent'>;
+    }
   | { as: 'paid bill'; billId: string; clusterId: string; paidOn: string; amount: string }
   | { as: 'bill amount'; billId: string; clusterId: string; amount: string; before: string | null }
   | { as: 'expense'; clusterId: string; draft: Draft }
@@ -205,7 +210,14 @@ function movesOf(heard: Heard): Reading[] {
       where: null,
       spots: [],
       change:
-        on === null ? null : { as: 'moved out', leaseId: last.id, movedOutOn: on, before: last.movedOutOn },
+        on === null
+          ? null
+          : {
+              as: 'moved out',
+              leaseId: last.id,
+              movedOutOn: on,
+              before: { movedOutOn: last.movedOutOn, lastRent: last.lastRent },
+            },
     };
   });
 }

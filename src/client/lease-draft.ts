@@ -3,7 +3,15 @@ import { readAmount } from '../shared/format.ts';
 import { LEASE_FIELDS, type LeaseField, type LeaseRead } from '../shared/lease-reading.ts';
 import { fromCents, toCents } from '../shared/money.ts';
 import type { Lease, Tenant } from '../shared/records.ts';
-import { firstPart, lastPart, type RentDays, usualParts } from '../shared/rent.ts';
+import {
+  firstPart,
+  isLastOfMonth,
+  lastPart,
+  movedCountFrom,
+  type RentDays,
+  shareOf,
+  usualParts,
+} from '../shared/rent.ts';
 import type { Doubt } from './receipt-draft.ts';
 import { typedPrice } from './rent.ts';
 
@@ -58,21 +66,28 @@ const rentIn = (typed: string): number => toCents(readAmount(typed) ?? '0');
 export function firstMonth({ startsOn, rent }: Pick<TypedLease, 'startsOn' | 'rent'>): PartOfMonth | null {
   const cents = rentIn(rent);
   if (startsOn === '' || cents <= 0) return null;
-  const stay = { startsOn, endsOn: null, movedOutOn: null, isRenewal: false };
-  const days = firstPart(stay);
-  return days && { days, amount: fromCents(usualParts(stay, cents).first ?? cents) };
+  const days = firstPart({ startsOn, endsOn: null, movedOutOn: null, isRenewal: false });
+  return days && { days, amount: fromCents(shareOf(cents, days)) };
 }
 
-/** The month that tenants leave. The amount is all of it when their lease runs on. Null when nothing changes. */
+/** The month that tenants leave. They owe the rest of it, too, when their lease runs on. Null when nothing changes. */
 export function lastMonth(
-  lease: Pick<Lease, 'startsOn' | 'endsOn' | 'renewsId' | 'rent' | 'countFrom'>,
+  lease: Pick<Lease, 'startsOn' | 'endsOn' | 'renewsId' | 'rent' | 'firstRent' | 'dueDay' | 'countFrom'>,
   movedOutOn: string,
-): PartOfMonth | null {
+): (PartOfMonth & { runsOn: boolean }) | null {
   if (movedOutOn === '' || movedOutOn < lease.countFrom) return null;
   const stay = { ...lease, movedOutOn, isRenewal: lease.renewsId !== null };
-  const cents = toCents(lease.rent);
   const days = lastPart(stay);
-  return days && { days, amount: fromCents(usualParts(stay, cents).last ?? cents) };
+  if (!days) return null;
+  const isAlsoFirst = firstPart(stay)?.from === days.from;
+  if (isAlsoFirst && lease.firstRent === null) return null;
+  const { last } = usualParts(stay, { rentCents: toCents(lease.rent), dueDay: lease.dueDay });
+  const whole = isAlsoFirst && lease.firstRent !== null ? lease.firstRent : lease.rent;
+  return {
+    days,
+    amount: last === null ? whole : fromCents(last),
+    runsOn: isLastOfMonth(days.through),
+  };
 }
 
 const usualFirstRent = (lease: Lease): string | null => firstMonth(lease)?.amount ?? null;
@@ -96,9 +111,14 @@ export const typedLease = (lease: Lease): TypedLease => ({
 });
 
 /** Whether these books ask for the month they moved in. Older ones don't, until somebody corrects the first day. */
-export const asksForFirstMonth = (lease: Lease, { startsOn }: Pick<TypedLease, 'startsOn'>): boolean =>
+export const asksForFirstMonth = (
+  lease: Lease,
+  { startsOn }: Pick<TypedLease, 'startsOn'>,
+  today: string,
+): boolean =>
+  startsOn !== '' &&
   lease.renewsId === null &&
-  lease.countFrom <= startsOn &&
+  movedCountFrom(lease, startsOn, today) <= startsOn &&
   (lease.firstRent !== null || startsOn !== lease.startsOn);
 
 /** What the form asks for in the month they move in. Nothing when that is a whole one. */

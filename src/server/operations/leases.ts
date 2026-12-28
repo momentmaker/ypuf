@@ -17,7 +17,9 @@ import type {
   Tenant,
 } from '../../shared/records.ts';
 import {
+  firstPart,
   type LedgerEntry,
+  movedCountFrom,
   nextRentDay,
   partsOf,
   type RentEntryKind,
@@ -527,16 +529,17 @@ const newStay = ({ startsOn, endsOn = null }: Pick<Stay, 'startsOn'> & LeaseFiel
   isRenewal: false,
 });
 
-/** A part of a month follows a corrected day or rent, unless the owner said how much it is. */
-function recounted(before: LeaseRow, { startsOn, endsOn, rent }: LeaseFields): Row {
-  const stay = stayOf(before);
-  const was = usualParts(stay, before.rentCents);
-  const is = usualParts(
-    { ...stay, startsOn: startsOn ?? stay.startsOn, endsOn: endsOn === undefined ? stay.endsOn : endsOn },
-    rent === undefined ? before.rentCents : toCents(rent),
-  );
+/** The books and a part of a month follow a corrected day or rent, unless the owner said how much the part is. */
+function recounted(before: LeaseRow, fields: LeaseFields, day: string): Row {
+  const old = stayOf(before);
+  const { startsOn = old.startsOn, endsOn = old.endsOn, rent, dueDay = before.dueDay } = fields;
+  const stay = { ...old, startsOn, endsOn };
+  const was = usualParts(old, before);
+  const is = usualParts(stay, { rentCents: rent === undefined ? before.rentCents : toCents(rent), dueDay });
+  const isWholeNow = firstPart(stay) === null;
   return withoutUndefined({
-    first_rent_cents: before.firstRentCents === was.first ? is.first : undefined,
+    count_from: startsOn === old.startsOn ? undefined : movedCountFrom(before, startsOn, day),
+    first_rent_cents: before.firstRentCents === was.first || isWholeNow ? is.first : undefined,
     last_rent_cents: before.lastRentCents === was.last ? is.last : undefined,
   });
 }
@@ -787,7 +790,10 @@ export const leaseOperations = [
         due_day: 1,
         grace_days: USUAL_GRACE_DAYS,
         count_from: usualCountFrom(fields.startsOn, dayFor(ctx, day)),
-        first_rent_cents: usualParts(newStay(fields), toCents(fields.rent)).first,
+        first_rent_cents: usualParts(newStay(fields), {
+          rentCents: toCents(fields.rent),
+          dueDay: fields.dueDay ?? 1,
+        }).first,
         ...toColumns(fields),
         created_at: createdAt,
         updated_at: createdAt,
@@ -822,7 +828,10 @@ export const leaseOperations = [
     access: 'write',
     async change(ctx, { leaseId, ...fields }) {
       const before = await findLease(ctx, leaseId);
-      const { set, values } = assignments({ ...recounted(before, fields), ...toColumns(fields) });
+      const { set, values } = assignments({
+        ...recounted(before, fields, dayFor(ctx, undefined)),
+        ...toColumns(fields),
+      });
       const now = ctx.now.toISOString();
       requireOrder(
         fields.startsOn ?? before.startsOn,
@@ -912,9 +921,10 @@ export const leaseOperations = [
       leaseId: id,
       movedOutOn: date.nullable(),
       lastRent: price
+        .nullable()
         .optional()
         .describe(
-          'What they pay for the month they leave, when that isn’t a whole one. Leave out for their share of the rent by days, up to the end of the lease when they leave before it',
+          'What they pay for the month they leave, when that isn’t a whole one. Leave out for their share of the rent by days, up to the end of the lease when they leave before it. Null for the usual rent',
         ),
       forwardingAddress: line(300).nullable().optional().describe('Where to send the deposit'),
     }),
@@ -926,11 +936,12 @@ export const leaseOperations = [
       const isSameDay = movedOutOn === before.movedOutOn;
       const usual = isSameDay
         ? before.lastRentCents
-        : usualParts({ ...stayOf(before), movedOutOn }, before.rentCents).last;
+        : usualParts({ ...stayOf(before), movedOutOn }, before).last;
       const { set, values } = assignments(
         withoutUndefined({
           moved_out_on: movedOutOn,
-          last_rent_cents: lastRent === undefined || movedOutOn === null ? usual : toCents(lastRent),
+          last_rent_cents:
+            lastRent === undefined || movedOutOn === null ? usual : lastRent && toCents(lastRent),
           forwarding_address: forwardingAddress,
         }),
       );

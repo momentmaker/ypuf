@@ -28,7 +28,7 @@ function EditLease({ lease }: { lease: LeaseDetail }) {
   const { canWrite, isAdmin } = useRole(clusterId);
   const navigate = useNavigate();
   const [typed, setTyped] = useState(() => typedLease(lease));
-  const asksForFirst = asksForFirstMonth(lease, typed);
+  const asksForFirst = asksForFirstMonth(lease, typed, localDate(new Date()));
   const here = { to: `/leases/${leaseId}`, label: namesOf(tenants) };
   if (!canWrite) {
     return (

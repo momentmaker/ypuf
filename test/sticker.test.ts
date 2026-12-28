@@ -436,6 +436,22 @@ describe('a report that can’t wait', () => {
     expect([status, (await repairs()).length]).toEqual([201, 1]);
   });
 
+  it('is there even when ypuf can’t find out whom to tell', async () => {
+    // #given
+    const { report, repairs } = await withSticker();
+    const prepare = (sql: string) => {
+      if (sql.includes('"user" person')) throw new Error('The database is away');
+      return env.DB.prepare(sql);
+    };
+    const DB = { prepare, batch: env.DB.batch.bind(env.DB) } as unknown as D1Database;
+
+    // #when
+    const { status, body } = await report({ photos: 1 }, { DB });
+
+    // #then
+    expect([status, body.photoUploads.length, (await repairs()).length]).toEqual([201, 1, 1]);
+  });
+
   it('is the only kind that sends an email', async () => {
     const { sam, report } = await withSticker();
     await report({ isUrgent: false });

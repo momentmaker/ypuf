@@ -104,7 +104,7 @@ interface Reader {
   unit: string | null;
 }
 
-/** Tells everyone who can do something about it. The report counts whether or not an email goes out. */
+/** Tells everyone who can do something about it. */
 async function tellAtOnce(
   base: Base,
   { stickerId }: Sender,
@@ -122,17 +122,18 @@ async function tellAtOnce(
     .bind(stickerId)
     .all<Reader>();
   const url = new URL(`/repairs/${repairId}`, base.settings.appUrl).toString();
-  const sent = await Promise.allSettled(
+  await Promise.all(
     results.map((reader) =>
-      base.sendEmail(inLanguage(reader.language, () => cantWaitEmail(reader, report, url))),
+      base.sendEmail(inLanguage(reader.language, () => cantWaitEmail(reader, report, url))).catch(notSent),
     ),
   );
-  for (const one of sent) {
-    if (one.status === 'fulfilled') continue;
-    const reason = one.reason instanceof Error ? one.reason.name : 'unknown';
-    console.error('An email about an urgent report did not go out', reason);
-  }
 }
+
+const notSent = (error: unknown): void =>
+  console.error(
+    'An email about an urgent report did not go out',
+    error instanceof Error ? error.name : 'unknown',
+  );
 
 function cantWaitEmail(reader: Reader, { title, details, name, contact }: Report, url: string): EmailMessage {
   const place = placeWords(placeOf(reader));
@@ -217,7 +218,8 @@ export async function receiveReport(
       ),
       summary: `Add repair ${title}`,
       targetId: repairId,
-      ...(isUrgent && { afterwards: () => tellAtOnce(base, sender, report, repairId) }),
+      // The report counts whether or not an email goes out.
+      ...(isUrgent && { afterwards: () => tellAtOnce(base, sender, report, repairId).catch(notSent) }),
       result: null,
     },
     sender.clusterId,

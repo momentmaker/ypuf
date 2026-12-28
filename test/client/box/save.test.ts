@@ -35,9 +35,14 @@ const CASES: [string, Change, unknown[], unknown[], string][] = [
   ],
   [
     'a move',
-    { as: 'moved out', leaseId: 'l', movedOutOn: '2026-12-26', before: '2027-01-15' },
+    {
+      as: 'moved out',
+      leaseId: 'l',
+      movedOutOn: '2026-12-26',
+      before: { movedOutOn: '2027-01-15', lastRent: '500.00' },
+    },
     ['end_lease', { leaseId: 'l', movedOutOn: '2026-12-26' }],
-    ['end_lease', { leaseId: 'l', movedOutOn: '2027-01-15' }],
+    ['end_lease', { leaseId: 'l', movedOutOn: '2027-01-15', lastRent: '500.00' }],
     '/leases/l',
   ],
   [

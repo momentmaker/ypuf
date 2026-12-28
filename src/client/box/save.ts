@@ -26,7 +26,7 @@ export async function save(change: Change, send: Send = op): Promise<Saved> {
     case 'moved out': {
       const { leaseId, movedOutOn, before } = change;
       await send('end_lease', { leaseId, movedOutOn });
-      return { undo: () => send('end_lease', { leaseId, movedOutOn: before }), to: `/leases/${leaseId}` };
+      return { undo: () => send('end_lease', { leaseId, ...before }), to: `/leases/${leaseId}` };
     }
     case 'paid bill': {
       const { billId, clusterId, paidOn, amount } = change;

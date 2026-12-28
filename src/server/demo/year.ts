@@ -336,7 +336,9 @@ function rentLines(leases: Leases, months: string[], day: (days: number) => stri
   ];
   const tomLeftOn = day(-TOM_LEFT_DAYS_AGO);
   const tomsStay = { startsOn: day(-TOM_CAME_DAYS_AGO), endsOn: tomLeftOn, movedOutOn: tomLeftOn };
-  const tomsLastRent = fromCents(usualParts({ ...tomsStay, isRenewal: false }, 145_000).last ?? 145_000);
+  const tomsLastRent = fromCents(
+    usualParts({ ...tomsStay, isRenewal: false }, { rentCents: 145_000, dueDay: 1 }).last ?? 145_000,
+  );
   const whole = payers.flatMap(({ lease, name, amount, dueDay, until }) =>
     months
       .map((month) => dateIn(month, dueDay))

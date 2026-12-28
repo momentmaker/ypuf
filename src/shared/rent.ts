@@ -65,8 +65,10 @@ const monthOf = (day: string): string => day.slice(0, 7);
 const endOfMonth = (day: string): string => monthsAfter(day, 0, 31);
 const isFirst = (day: string): boolean => day.endsWith('-01');
 const earlier = (one: string, other: string): string => [one, other].toSorted()[0] ?? one;
-const isLast = (day: string): boolean => day === endOfMonth(day);
+export const isLastOfMonth = (day: string): boolean => day === endOfMonth(day);
 
+const isSameMonth = (one: string | undefined, other: string): boolean =>
+  one !== undefined && monthOf(one) === monthOf(other);
 const dayIn = (month: string, day: number): string => `${month}-${String(day).padStart(2, '0')}`;
 
 export interface Stay {
@@ -82,13 +84,13 @@ export const firstPart = ({ startsOn, isRenewal }: Stay): RentDays | null =>
 
 /** The days that they pay for in the month they leave, up to the end of the lease. Null when leaving changes nothing. */
 export function lastPart({ startsOn, endsOn, movedOutOn, isRenewal }: Stay): RentDays | null {
-  if (movedOutOn === null || movedOutOn < startsOn || isLast(movedOutOn)) return null;
-  const isSameMonth = monthOf(startsOn) === monthOf(movedOutOn);
+  if (movedOutOn === null || movedOutOn < startsOn || isLastOfMonth(movedOutOn)) return null;
+  const isAlsoFirst = isSameMonth(startsOn, movedOutOn);
   // The lease before it asks for that month.
-  if (isSameMonth && isRenewal && !isFirst(startsOn)) return null;
+  if (isAlsoFirst && isRenewal && !isFirst(startsOn)) return null;
   const until = endsOn !== null && endsOn > movedOutOn ? endsOn : movedOutOn;
   const end = endOfMonth(movedOutOn);
-  return { from: isSameMonth ? startsOn : `${monthOf(movedOutOn)}-01`, through: earlier(until, end) };
+  return { from: isAlsoFirst ? startsOn : `${monthOf(movedOutOn)}-01`, through: earlier(until, end) };
 }
 
 /** What these days of a month come to, rounded to a cent. */
@@ -97,13 +99,39 @@ export function shareOf(rentCents: number, { from, through }: RentDays): number 
   return Math.round((rentCents * (daysBetween(from, through) + 1)) / daysInMonth);
 }
 
+type Asked = Pick<RentTerms, 'rentCents' | 'dueDay'>;
+
 /** What the first and the last month come to by days. Null for one that is asked for like any other. */
-export function usualParts(stay: Stay, rentCents: number): { first: number | null; last: number | null } {
+export function usualParts(
+  stay: Stay,
+  { rentCents, dueDay }: Asked,
+): { first: number | null; last: number | null } {
   const [first, last] = [firstPart(stay), lastPart(stay)];
   return {
     first: first && shareOf(rentCents, first),
-    last: last && !isLast(last.through) ? shareOf(rentCents, last) : null,
+    last: last && !isLastOfMonth(last.through) ? shareOf(rentCents, last) : wholeLastMonth(),
   };
+
+  /** The usual day never comes when they leave before it, but they owe the month if their lease runs on. */
+  function wholeLastMonth(): number | null {
+    const { movedOutOn } = stay;
+    if (last === null || movedOutOn === null || isSameMonth(first?.from, movedOutOn)) return null;
+    return dayIn(monthOf(movedOutOn), dueDay) > movedOutOn ? rentCents : null;
+  }
+}
+
+/**
+ * The first rent to count once the first day is corrected. Books that began with the lease still do, but not with a
+ * month before the one that they or today are in. Whatever came earlier counts as settled.
+ */
+export function movedCountFrom(
+  { startsOn, countFrom }: { startsOn: string; countFrom: string },
+  newStart: string,
+  today: string,
+): string {
+  if (countFrom !== startsOn) return countFrom;
+  const earliest = `${monthOf(earlier(countFrom, today))}-01`;
+  return newStart > earliest ? newStart : earliest;
 }
 
 interface AskedFor extends Stay {
@@ -122,11 +150,10 @@ export function partsOf(stay: AskedFor): PartMonth[] {
   if (first && firstCents !== null) parts.push({ ...first, on: first.from, cents: firstCents });
   if (last && movedOutOn !== null && lastCents !== null) {
     const usual = dayIn(monthOf(movedOutOn), dueDay);
-    const isFirstToo = first !== null && monthOf(first.from) === monthOf(movedOutOn);
     parts.push({
       from: last.from,
-      through: isLast(last.through) ? movedOutOn : last.through,
-      on: isFirstToo ? first.from : earlier(usual, movedOutOn),
+      through: isLastOfMonth(last.through) ? movedOutOn : last.through,
+      on: first && isSameMonth(first.from, movedOutOn) ? first.from : earlier(usual, movedOutOn),
       cents: lastCents,
     });
   }

@@ -34,6 +34,8 @@ const lease = (id: string, names: string[], { place: at = '', ...more }: Partial
     renewedById: null,
     renewsId: null,
     rent: '1450',
+    firstRent: null,
+    lastRent: null,
     balance: '0',
     isLate: false,
     deposit: '1450',
@@ -227,7 +229,7 @@ describe('somebody who moves', () => {
       as: 'moved out',
       leaseId: 'elena',
       movedOutOn,
-      before: null,
+      before: { movedOutOn: null, lastRent: null },
     });
   });
 
@@ -283,10 +285,10 @@ describe('somebody who moves', () => {
   });
 
   it('is sooner than planned', () => {
-    const planned = { ...ELENA, leftOn: '2027-01-15', movedOutOn: '2027-01-15' };
+    const planned = { ...ELENA, leftOn: '2027-01-15', movedOutOn: '2027-01-15', lastRent: '700.00' };
     expect(first('Elena moved out', {}, { leases: [planned] }).change).toMatchObject({
       movedOutOn: TODAY,
-      before: '2027-01-15',
+      before: { movedOutOn: '2027-01-15', lastRent: '700.00' },
     });
   });
 

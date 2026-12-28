@@ -193,7 +193,7 @@ describe('a month that isn’t a whole one, in the form', () => {
     ['doesn’t ask', 'whose books begin later', { countFrom: '2027-02-01' }, false],
     ['doesn’t ask', 'that renews another', { renewsId: 'r' }, false],
   ])('%s in a lease %s', (_asks, _which, fields, expected) => {
-    expect(asksForFirstMonth({ ...saved, ...fields } as Lease, saved)).toBe(expected);
+    expect(asksForFirstMonth({ ...saved, ...fields } as Lease, saved, '2026-12-24')).toBe(expected);
   });
 
   it.each([
@@ -201,6 +201,14 @@ describe('a month that isn’t a whole one, in the form', () => {
     ['the whole month when the lease runs on', '2027-06-10', '1850.00'],
   ])('asks tenants who leave for %s', (_, movedOutOn, amount) => {
     expect(lastMonth(saved, movedOutOn)?.amount).toBe(amount);
+  });
+
+  it('asks for no more than the first part of tenants who leave in the month they came', () => {
+    expect(lastMonth(saved, '2027-01-20')).toMatchObject({ amount: '1014.52', runsOn: true });
+  });
+
+  it('asks again for the month they move in once the first day is corrected to an earlier one', () => {
+    expect(asksForFirstMonth(saved, { startsOn: '2027-01-10' }, '2026-12-24')).toBe(true);
   });
 
   it('says nothing about a last month before the books begin', () => {

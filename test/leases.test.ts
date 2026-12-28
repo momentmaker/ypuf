@@ -239,6 +239,36 @@ describe('leases', () => {
       ]);
     });
 
+    it.each([
+      [
+        'an earlier day',
+        '2026-12-10',
+        [['2026-12-10', '1312.90', { from: '2026-12-10', through: '2026-12-31' }]],
+      ],
+      ['the 1st', '2026-12-01', [['2026-12-01', '1850.00', null]]],
+      [
+        'a day long ago, with everything before this month settled',
+        '2025-03-10',
+        [['2026-12-01', '1850.00', null]],
+      ],
+    ])('starts the books again when the first day is corrected to %s', async (_, startsOn, expected) => {
+      const { call, leaseId, seen } = await setUp({ ...movingIn, today: '2026-12-24' });
+      await call('update_lease', { leaseId, startsOn });
+      expect(rents(await seen())).toEqual(expected);
+    });
+
+    it('starts the books again when a lease begins a month earlier than somebody typed', async () => {
+      const { call, leaseId, seen } = await setUp({ ...movingIn, startsOn: '2027-02-15', endsOn: null });
+      await call('update_lease', { leaseId, startsOn: '2027-01-20' });
+      expect((await seen()).nextRentOn).toBe('2027-01-20');
+    });
+
+    it('forgets what the owner said about a month that is a whole one now', async () => {
+      const { call, leaseId, seen } = await setUp({ ...movingIn, firstRent: '900.00' });
+      await call('update_lease', { leaseId, startsOn: '2027-01-01' });
+      expect((await seen()).firstRent).toBeNull();
+    });
+
     it('keeps what the owner said when something else is corrected', async () => {
       const { call, leaseId, seen } = await setUp({ ...movingIn, firstRent: '900.00' });
       await call('update_lease', { leaseId, rent: '1550.00' });
@@ -289,6 +319,24 @@ describe('leases', () => {
       const { call, leaseId, seen } = await setUp({ ...early });
       await call('end_lease', { leaseId, movedOutOn: '2026-12-14', lastRent });
       expect(rents(await seen())).toEqual(expected);
+    });
+
+    it('asks for the whole month when they leave before its rent is due and the lease runs on', async () => {
+      const { call, leaseId, seen } = await setUp({ ...early, dueDay: 15 });
+      await call('end_lease', { leaseId, movedOutOn: '2026-12-10' });
+      expect(rents(await seen())).toEqual([['2026-12-10', '1850.00', null]]);
+    });
+
+    it('asks for no more than the first part when they leave in the month they came', async () => {
+      const { call, leaseId, seen } = await setUp({ ...movingIn });
+      await call('end_lease', { leaseId, movedOutOn: '2026-12-20' });
+      expect(rents(await seen())).toEqual([['2026-12-15', '1014.52', firstDays]]);
+    });
+
+    it('takes a whole last month back as it was', async () => {
+      const { call, leaseId, seen } = await setUp({ ...leaving });
+      await call('end_lease', { leaseId, movedOutOn: '2026-12-14', lastRent: null });
+      expect(rents(await seen())).toEqual([['2026-12-01', '1850.00', null]]);
     });
 
     it('keeps what the owner said when only the new address is added', async () => {
