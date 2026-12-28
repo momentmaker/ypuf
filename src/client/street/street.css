@@ -85,6 +85,8 @@
 .street {
   position: absolute;
   inset: 0;
+  /* Each house lies over the next one, and none of them over the question below. */
+  isolation: isolate;
   display: flex;
   align-items: flex-end;
   justify-content: safe center;

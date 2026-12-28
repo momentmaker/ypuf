@@ -36,3 +36,22 @@ describe('every page’s stylesheet is global', () => {
     expect(reached).toEqual([]);
   });
 });
+
+describe('the houses on the street', () => {
+  it('keep their order among themselves, so none lies over the buttons below', () => {
+    // #given
+    const [street = ''] = Object.values(
+      import.meta.glob<string>('../../src/client/street/street.css', {
+        query: '?raw',
+        import: 'default',
+        eager: true,
+      }),
+    );
+
+    // #when
+    const rule = /^\.street \{([^}]*)\}/m.exec(street)?.[1];
+
+    // #then
+    expect(rule).toContain('isolation: isolate;');
+  });
+});
