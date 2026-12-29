@@ -2575,7 +2575,7 @@ export const zh: Dictionary = {
     '{0} paper': '{0} 份文件',
     Money: '收支',
     'The house': '房子',
-    'Getting empty? {0}.': '快空出来了？{0}。',
+    'Looking for a tenant? {0}.': '在找租客吗？{0}。',
     'Needs you': '等你处理',
     '{0} move out on {1}.': '{0} {1}搬走。',
     '{0} moves out on {1}.': '{0} {1}搬走。',

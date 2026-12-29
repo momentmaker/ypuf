@@ -173,7 +173,7 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
       </Folds>
       {canWrite && listings && !isForRent && !isLand && (
         <p className="fold-also">
-          {tx`Getting empty? ${<Link to={`/listings?for=${id}`}>{t`Write a listing`}</Link>}.`}
+          {tx`Looking for a tenant? ${<Link to={`/listings?for=${id}`}>{t`Write a listing`}</Link>}.`}
         </p>
       )}
     </>
