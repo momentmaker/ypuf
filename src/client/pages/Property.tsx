@@ -452,6 +452,7 @@ function Files({ property, files, error, canWrite }: FilesProps) {
   const { id: propertyId, clusterId } = property;
   return (
     <FileSection
+      id="files"
       title={t`Photos and papers`}
       clusterId={clusterId}
       files={files}

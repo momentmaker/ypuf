@@ -42,4 +42,7 @@ test('a paper goes out by email, and everyone signs it', async ({ browser }) => 
   await expect(page.getByRole('link', { name: 'Open the signed PDF' })).toBeVisible();
   await tenant.reload();
   await expect(tenant.getByRole('heading', { name: 'Everyone has signed' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Photos and papers' }).click();
+  await expect(page.getByRole('link', { name: /^Pet agreement, .* signed .*pdf/ })).toBeVisible();
 });

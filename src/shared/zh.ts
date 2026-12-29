@@ -3258,6 +3258,7 @@ export const zh: Dictionary = {
     'It isn’t your turn yet': '还没轮到你',
     'Your copy went out by email, too. Please keep it.': '你的那份也已经用邮件发出，请保存好。',
     'Open the signed PDF': '打开签好的 PDF',
+    'It’s saved in {0} at {1}.': '已保存在{1}的“{0}”里。',
     'Somebody said no to it, so nobody needs to sign. Write to {0} at {1} with any questions.':
       '有人不同意签，所以大家都不用签了。有问题请写信给 {0}：{1}。',
     'Ask {0} at {1} to send it again.': '请联系 {0}（{1}）重新发一次。',

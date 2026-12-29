@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { daysAfter } from '../../shared/dates.ts';
 import { dayName, dayOf, localDate } from '../../shared/format.ts';
@@ -16,6 +16,7 @@ import { useRole } from '../account.tsx';
 import { op, type Signature } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, useHomes } from '../properties.ts';
+import { tx } from '../rich.tsx';
 import { isExpired, signingWords } from '../signing.ts';
 import { Confirm } from '../ui/Confirm.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
@@ -81,11 +82,16 @@ function Follow({ signing }: { signing: SigningDetail }) {
           </p>
         )}
         {fileId && (
-          <p className="after">
-            <a className="button" href={fileUrl(fileId)} target="_blank" rel="noreferrer">
-              {t`Open the signed PDF`}
-            </a>
-          </p>
+          <>
+            <p className="after">
+              <a className="button" href={fileUrl(fileId)} target="_blank" rel="noreferrer">
+                {t`Open the signed PDF`}
+              </a>
+            </p>
+            <p className="after">
+              {tx`It’s saved in ${<Link to={`/properties/${signing.propertyId}#files`}>{t`Photos and papers`}</Link>} at ${placeWords(signing.place)}.`}
+            </p>
+          </>
         )}
         {signing.booklet !== null && status !== 'taken_back' && (
           <p className="after">
