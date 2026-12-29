@@ -567,6 +567,18 @@ describe('once everyone has signed', () => {
     expect(attached).toEqual(['application/pdf', 'application/pdf', 'application/pdf']);
   });
 
+  it('sends the owner’s own copy from ypuf, and not from the owner', async () => {
+    const { dana, sam, mailTo } = await finished();
+    const senders = [dana, sam.email].map((to) => {
+      const { fromName, replyTo } = mailTo(to).at(-1) ?? {};
+      return { fromName, replyTo };
+    });
+    expect(senders).toEqual([
+      { fromName: 'Sam', replyTo: sam.email },
+      { fromName: undefined, replyTo: undefined },
+    ]);
+  });
+
   it('starts the new term in the records', async () => {
     const { call, clusterId } = await finished();
     const leases = await call('list_leases', { clusterId, today: '2027-02-02' });

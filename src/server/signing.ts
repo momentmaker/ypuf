@@ -675,11 +675,12 @@ function copyEmail(
   { name, email }: { name: string; email: string },
   attachment: Attachment,
 ): EmailMessage {
+  const isToSender = email.toLowerCase() === senderEmail?.toLowerCase();
   return writeIn(null, () => ({
     to: email,
     subject: `Signed by everyone: ${title} for ${street}`,
-    ...(senderName && { fromName: senderName }),
-    ...(senderEmail && { replyTo: senderEmail }),
+    ...(!isToSender && senderName && { fromName: senderName }),
+    ...(!isToSender && senderEmail && { replyTo: senderEmail }),
     attachments: [attachment],
     ...letter([
       `Hi ${firstNameOf(name)},`,
