@@ -29,6 +29,7 @@ import { tx } from '../rich.tsx';
 import { addUp, type SpendingRow } from '../spending.ts';
 import { standingWords } from '../tax-words.ts';
 import { Bills } from '../ui/Bills.tsx';
+import { DeleteProperty } from '../ui/DeleteProperty.tsx';
 import { ExpenseTable } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Fold, Folds } from '../ui/Fold.tsx';
@@ -337,6 +338,7 @@ function roomsOf({ bedrooms, bathrooms }: Pick<Unit, 'bedrooms' | 'bathrooms'>):
 
 function Details({ property, canWrite, today }: PartProps & { today: string }) {
   const { squareFeet, yearBuilt, purchasedOn, purchasePrice, county, notes, owners, units } = property;
+  const { isAdmin } = useRole(property.clusterId);
   const { landSharePercent, inServiceOn } = property;
   const bought = [
     purchasedOn && dayName(purchasedOn, today),
@@ -370,7 +372,12 @@ function Details({ property, canWrite, today }: PartProps & { today: string }) {
     <Section
       title={t`Details`}
       action={
-        canWrite && <Link className="text-button" to={`/properties/${property.id}/edit`}>{t`Edit`}</Link>
+        canWrite && (
+          <span className="head-actions">
+            <Link className="text-button" to={`/properties/${property.id}/edit`}>{t`Edit`}</Link>
+            {isAdmin && <DeleteProperty property={property} label={t`Delete`} isQuiet />}
+          </span>
+        )
       }
     >
       {known.length === 0 ? (

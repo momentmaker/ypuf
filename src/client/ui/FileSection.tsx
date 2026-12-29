@@ -10,7 +10,6 @@ import { FilePicker } from './FilePicker.tsx';
 import { FileShelf } from './FileShelf.tsx';
 import { PickedFiles } from './PickedFiles.tsx';
 import { Section } from './Section.tsx';
-import './file-section.css';
 
 interface FileSectionProps {
   id?: string;

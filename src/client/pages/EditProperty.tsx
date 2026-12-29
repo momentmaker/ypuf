@@ -5,15 +5,15 @@ import { landSharePercent } from '../../shared/depreciation.ts';
 import { readAmount } from '../../shared/format.ts';
 import { toCents } from '../../shared/money.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { ApiError, op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { houseOf, nameOf } from '../properties.ts';
-import { tx } from '../rich.tsx';
 import { type Address, AddressFields } from '../ui/AddressFields.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { SayToAi } from '../ui/CopyText.tsx';
+import { DeleteProperty } from '../ui/DeleteProperty.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { HousePicker } from '../ui/HousePicker.tsx';
 import { OwnerShares } from '../ui/OwnerShares.tsx';
@@ -194,11 +194,6 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
     onChange: (event: { target: { value: string } }) =>
       setTyped((all) => ({ ...all, [part]: event.target.value })),
   });
-  const { data: expenses } = useRead('list_expenses', {
-    clusterId: property.clusterId,
-    propertyId,
-    limit: 1,
-  });
 
   if (!canWrite) {
     return (
@@ -303,15 +298,7 @@ function EditProperty({ property }: { property: PropertyWithOwners }) {
       {isAdmin && (
         <Section title={t`Delete it`}>
           <p>{t`Sold it? Download everything from Settings first, then delete it here.`}</p>
-          <Confirm
-            label={t`Delete ${nameOf(property)}`}
-            question={t`Delete ${nameOf(property)}?`}
-            yes={t`Delete it all`}
-            onYes={async () => {
-              await op('delete_property', { propertyId });
-              navigate('/properties', { replace: true });
-            }}
-          >{tx`Its ${expenses?.count ? plural(expenses.count, 'expense') : t`records`}, bills, receipts, photos, and papers go with it, for good. Save signed leases first, because the law wants some of them kept for years.`}</Confirm>
+          <DeleteProperty property={property} label={t`Delete ${nameOf(property)}`} />
         </Section>
       )}
     </Page>
