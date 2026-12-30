@@ -1,0 +1,113 @@
+.cluster-title {
+  margin-bottom: 6px;
+  color: var(--soft);
+  font: 600 1.0625rem / 1.4 var(--body);
+}
+
+.homes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 34px 0;
+  max-width: 1040px;
+  margin-bottom: 56px;
+}
+
+.homes li {
+  scroll-margin-block: 100px;
+}
+
+.homes a {
+  display: block;
+  height: 100%;
+  text-align: center;
+  text-decoration: none;
+}
+
+.home-ground {
+  display: block;
+  border-bottom: 2px solid var(--line);
+  transition: border-color 0.2s;
+}
+
+.homes a:hover .home-ground {
+  border-color: var(--border);
+}
+
+/* The drawing has some lawn below the house, which goes under the line. */
+.home-ground svg {
+  display: block;
+  width: 216px;
+  height: 211px;
+  margin: 0 auto -27px;
+  overflow: visible;
+}
+
+.home-name {
+  display: block;
+  padding: 14px 8px 0;
+  font: 400 1.5rem / 1.25 var(--display);
+}
+
+.home-marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 16px;
+  padding: 4px 8px 0;
+  color: var(--soft);
+}
+
+.home-marks > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.all-homes {
+  margin: -30px -6px 44px;
+}
+
+.add-rental {
+  margin-top: 44px;
+}
+
+@media (max-width: 760px) {
+  .homes {
+    gap: 0;
+    margin-bottom: 40px;
+  }
+
+  .homes a {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+  }
+
+  .home-ground {
+    border: 0;
+  }
+
+  .home-ground svg {
+    width: 112px;
+    height: 104px;
+    margin: 0;
+  }
+
+  .home-name {
+    padding: 0;
+    font-size: 1.375rem;
+  }
+
+  .home-marks {
+    justify-content: flex-start;
+    padding: 2px 0 0;
+  }
+
+  .all-homes {
+    margin-top: -20px;
+  }
+}

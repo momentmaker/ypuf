@@ -1476,18 +1476,6 @@ form + .section,
   }
 }
 
-/* Everything */
-
-.everything .row {
-  position: relative;
-}
-
-.everything .name::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
 /* Units */
 
 .check {

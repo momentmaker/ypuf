@@ -1,5 +1,6 @@
 import { t } from '../../shared/translate.ts';
 import type { IconName } from './icon-paths.ts';
+import type { ThingName } from './thing-names.ts';
 
 export interface WayBack {
   to: string;
@@ -31,45 +32,52 @@ export const MENU: MenuPlace[] = [
   },
 ];
 
-interface OtherPlace {
-  to: string;
-  label: string;
-  icon: IconName;
-  about: string;
-}
+/** Every page with a drawing. Its name and its drawing are the same wherever something leads to it. */
+export const DRAWN_PAGES = {
+  '/repairs': { label: t`Repairs`, thing: 'toolbox' },
+  '/listings': { label: t`For rent`, thing: 'sign' },
+  '/papers': { label: t`Papers`, thing: 'papers' },
+  '/files': { label: t`Photos`, thing: 'photo' },
+  '/rent': { label: t`Rent`, thing: 'door' },
+  '/rent/bank': { label: t`Bank`, thing: 'bank' },
+  '/bills': { label: t`Bills`, thing: 'envelope' },
+  '/mailbox': { label: t`Mailbox`, thing: 'mailbox' },
+  '/expenses': { label: t`Expenses`, thing: 'receipt' },
+  '/spending': { label: t`Spent on each`, thing: 'bars' },
+  '/taxes': { label: t`Property tax`, thing: 'courthouse' },
+  '/earnings': { label: t`Kept`, thing: 'jar' },
+  '/tax-time': { label: t`Tax time`, thing: 'calculator' },
+  '/freeze': { label: t`Hard freeze`, thing: 'snowflake' },
+  '/report': { label: t`Your week`, thing: 'week' },
+  '/year': { label: t`Your year`, thing: 'street' },
+  '/by-itself': { label: t`By itself`, thing: 'lightSwitch' },
+  '/ai-changes': { label: t`Your AI`, thing: 'checklist' },
+  '/settings': { label: t`Settings`, thing: 'keys' },
+} as const satisfies Record<string, { label: string; thing: ThingName }>;
 
-/** What belongs to no place in the menu. The box leads there. */
-export const OTHER_PLACES: OtherPlace[] = [
+export type DrawnPage = keyof typeof DRAWN_PAGES;
+
+/** What belongs to no place in the menu. Only the map leads there. */
+const OTHER_PAGES: DrawnPage[] = ['/report', '/year', '/by-itself', '/ai-changes', '/settings'];
+
+/** Everything there is, so nobody has to remember which menu something is in. */
+export const MAP: { title: string; pages: DrawnPage[] }[] = [
+  { title: t`Rentals`, pages: ['/repairs', '/listings', '/papers', '/files'] },
   {
-    to: '/report',
-    label: t`Your week`,
-    icon: 'week',
-    about: t`What came in, what went out, and what your AI did. By email on Mondays, if you like`,
+    title: t`Money`,
+    pages: [
+      '/rent',
+      '/rent/bank',
+      '/mailbox',
+      '/bills',
+      '/expenses',
+      '/taxes',
+      '/spending',
+      '/earnings',
+      '/tax-time',
+    ],
   },
-  {
-    to: '/year',
-    label: t`Your year`,
-    icon: 'year',
-    about: t`Everything you handled, and a picture of your street to show around`,
-  },
-  {
-    to: '/by-itself',
-    label: t`What ypuf does`,
-    icon: 'rules',
-    about: t`What goes on by itself, with a switch for each. And what your AI may do`,
-  },
-  {
-    to: '/ai-changes',
-    label: t`What your AI did`,
-    icon: 'undo',
-    about: t`Everything it changed, and a way to take it back`,
-  },
-  {
-    to: '/settings',
-    label: t`Settings`,
-    icon: 'settings',
-    about: t`Your AI, people, backups, and your data`,
-  },
+  { title: t`You`, pages: OTHER_PAGES },
 ];
 
 const isAt = (to: string, pathname: string): boolean => pathname === to || pathname.startsWith(`${to}/`);
@@ -87,7 +95,7 @@ const HOME: WayBack = { to: '/', label: t`Home` };
 /** The way back from a page that one in the menu leads to, or that belongs to none of them. Null on that page's own subpages, which know theirs. */
 export function backFrom(pathname: string, clusterId: string | null): WayBack | null {
   const page = pathname.replace(/\/\d{4}$/, '');
-  if (page === '/more' || OTHER_PLACES.some(({ to }) => to === page)) return HOME;
+  if (page === '/more' || OTHER_PAGES.some((other) => other === page)) return HOME;
   const parent = MENU.find(({ leadsTo }) => leadsTo.includes(page));
   if (!parent) return null;
   const inCluster = clusterId ? `?${new URLSearchParams({ cluster: clusterId })}` : '';

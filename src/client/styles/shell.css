@@ -195,6 +195,27 @@
   }
 }
 
+.strip.with-stage {
+  --below: 84px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+}
+
+.with-stage > .sky {
+  inset: 0 0 var(--below);
+}
+
+.strip-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--below);
+}
+
+.with-stage .page-title {
+  margin-bottom: 26px;
+}
+
 .strip-scene {
   position: absolute;
   right: var(--side);

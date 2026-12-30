@@ -9,6 +9,7 @@ import { tx } from '../rich.tsx';
 import { FoundRow } from '../ui/FoundRow.tsx';
 import { Icon, LitWindow } from '../ui/Icon.tsx';
 import { NotLoaded } from '../ui/NotLoaded.tsx';
+import { Thing } from '../ui/Thing.tsx';
 import { useSettled } from '../ui/useSettled.ts';
 import './box.css';
 import type { Books } from './heard.ts';
@@ -75,9 +76,9 @@ export function Results({ typed, books, canWrite, isBelow, onOpen }: ResultsProp
     >
       {isBelow && <h3>{t`Already in your books`}</h3>}
       <ul className="rows">
-        {pages.map(({ to, label, icon }) => (
+        {pages.map(({ to, label, thing }) => (
           <li key={to} className="row">
-            <Icon name={icon} />
+            <Thing name={thing} size={34} />
             <span className="grow">
               <Link to={to} className="name" onClick={onOpen}>
                 {label}

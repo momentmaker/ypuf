@@ -205,10 +205,21 @@ Houses are SVG in `street/buildings.tsx`, `nature.tsx`, and `shapes.tsx`: flat s
 Use `Field` for the label, hint, and `aria-describedby`, and `Problem` for errors. The owner's own word for a cost comes first, and its tax line sits under it in small `--soft` type (`.on-line`), changeable but never in the way. Focus is a 3px `--link` ring. On the sky the ring takes `--sky-ink`, like the words. On the street's ground it is gold.
 
 ### Navigation
-Three places, in `ui/places.ts`: Home, Rentals, Money. Then one white pill that opens the box, never gold, because nothing in it waits for the owner. What belongs to no place, such as the settings, stands in the empty box and goes back to Home. A new page goes under one of them (`leadsTo`), which gives it a way back and keeps its place lit in the menu. It doesn't get a place of its own. A page goes back to where it belongs, unless the link to it says otherwise (`backTo` in `client/links.ts`). That lasts through a look at the pages under it. Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons.
+Three places, in `ui/places.ts`: Home, Rentals, Money. Then one white pill, Everything, that opens the box, never gold, because it isn't the thing to do now. What belongs to no place, such as the settings, stands in the box and goes back to Home. A new page goes under one of them (`leadsTo`), which gives it a way back and keeps its place lit in the menu. It doesn't get a place of its own. A page goes back to where it belongs, unless the link to it says otherwise (`backTo` in `client/links.ts`). That lasts through a look at the pages under it. Text links in the top bar; the current one is heavier (600) with a 2px underline. Phones use bottom tabs with icons.
+
+### Drawn things
+Every page has a thing from the street (`Thing`, listed in `DRAWN_PAGES`): the toolbox is repairs, the envelope is bills, the courthouse is property tax. A thing means the same everywhere, so somebody learns it once. The mailbox is only for receipts, as on the street. Its name always stands below it.
+
+- `Shelf` puts them next to each other on one ground line, and never in cards. Under the name are two or three words at most (`notes.ts`), and nothing at all when there is nothing to know.
+- The lamp comes on by the same rule as the windows on the street (`lit-pages.ts`). It needs no words of its own, except for screen readers.
+- Things are 64 units wide, stand on y = 64, and have flat colors without outlines. Gold is only for lamps and small metal parts. The line icons (`Icon`) stay for buttons and for the tabs on a phone.
+- `marksOf` says how a rental stands in a few marks instead of a sentence. One of them is lit whenever the house's windows are.
+
+### Front doors
+Money starts with a front door for each tenant (`DoorRow`), who is late first, with the porch light on. The names stand on the ground. A door keeps its color when the rent comes in. More than seven become "6 more", which leads to the rent.
 
 ### The box
-"Add or find anything" (`client/box/`) opens over any page on a computer, and fills the screen from the top on a phone, so that the keyboard never covers what it says. Empty, it shows what to type with the owner's own tenants and rentals in it, the three things that come as a file, and the pages that belong nowhere else. With words in it, it shows only what they mean.
+"Everything" (`client/box/`) opens over any page on a computer, and fills the screen from the top on a phone, so that the keyboard never covers what it says. Empty, it's a map: the three things that come as a file, and every page as its drawing (`EverythingMap`), so that nothing is more than two taps away and nobody has to know which menu something is in. The field has an example with the owner's own tenant in it. With words in it, the box shows only what they mean.
 
 - What ypuf understood is a headline, what follows from it is one line ("$745.00 stays open."), and one gold button writes it down. Enter only goes to the button. Afterwards a note says so, with Undo.
 - It asks only for what the words left out. A second meaning is a row below, never a question first.

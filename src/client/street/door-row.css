@@ -1,0 +1,86 @@
+.door-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  margin: 0 var(--side);
+  color: #ffffff;
+  --focus: #ffffff;
+}
+
+.door-row li {
+  flex: 0 1 138px;
+  min-width: 0;
+}
+
+.door-row a {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.door-row svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.door-words {
+  display: block;
+  height: var(--below);
+  padding: 12px 6px 0;
+  line-height: 1.35;
+}
+
+.door-name,
+.door-owes {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.door-name {
+  font-weight: 600;
+}
+
+.door-row a:hover .door-name {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.is-late .door-owes {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.door-row .door-more {
+  display: grid;
+  align-content: end;
+  height: 100%;
+  padding: 0 12px calc(var(--below) - 36px);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 760px) {
+  .door-row {
+    justify-content: safe center;
+    margin: 0;
+    padding: 0 var(--side);
+    overflow-x: auto;
+    scroll-padding-inline: var(--side);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .door-row li {
+    flex: 0 0 76px;
+    scroll-snap-align: start;
+  }
+
+  .door-words {
+    font-size: 0.9375rem;
+  }
+}

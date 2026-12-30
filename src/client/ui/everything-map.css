@@ -1,0 +1,68 @@
+/* Nine to a row, and short groups share one, so that everything fits on one screen. */
+.everything-map {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 24px 0;
+  max-width: 900px;
+}
+
+.everything-map > section {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.everything-map > section:has(li:nth-child(3):last-child) {
+  grid-column: span 3;
+}
+
+.everything-map > section:has(li:nth-child(4):last-child) {
+  grid-column: span 4;
+}
+
+@media (min-width: 761px) {
+  .everything-map > section:has(li:nth-child(4):last-child):not(:first-child) {
+    margin-left: 24px;
+  }
+}
+
+.everything-map h3 {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+  font-size: 1.1875rem;
+}
+
+.everything-map .shelf {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: 18px;
+}
+
+.everything-map .thing {
+  width: 58px;
+  height: 58px;
+}
+
+.everything-map .shelf-label {
+  padding-inline: 1px;
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 760px) {
+  .everything-map {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .everything-map > section:has(li:nth-child(n)):nth-child(n) {
+    grid-column: 1 / -1;
+  }
+
+  .everything-map .thing {
+    width: 52px;
+    height: 52px;
+  }
+
+  .everything-map .shelf-label {
+    font-size: 0.875rem;
+  }
+}

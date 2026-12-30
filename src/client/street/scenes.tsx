@@ -144,27 +144,38 @@ export interface Porch {
   isLate: boolean;
 }
 
+/** One front of a row, 50 wide, with its left corner at x = 0. */
+export function Front({ nth, isLit }: { nth: number; isLit: boolean }) {
+  const { wall, door } = FRONTS[nth % FRONTS.length] ?? { wall: '#d9cdb8', door: '#8f3f36' };
+  const height = 72 + (nth % 2) * 8;
+  return (
+    <>
+      <Daylit>
+        <Box x={0} y={-height} width={FRONT} height={height} fill={wall} />
+        <Box x={-1} y={-height - 4} width={FRONT + 2} height={6} fill="#f1ede3" />
+        <Door x={13} height={46} color={door} trim="#f1ede3" />
+        <Box x={5} y={-3} width={40} height={3} fill="#d5cdbd" />
+      </Daylit>
+      {isLit && <ellipse cx={25} cy={-58} rx={30} ry={26} fill="url(#window-glow)" />}
+      <Box x={22} y={-62} width={6} height={7} rx={1.5} fill={isLit ? '#ffd27a' : '#5d6880'} />
+      {isLit && <path d="M8 0h34l12 14H-4z" fill="url(#light-on-ground)" />}
+    </>
+  );
+}
+
 /** A front door for every lease. The porch light is on where rent is late. */
 export function FrontDoors({ porches }: { porches: Porch[] }) {
   const shown = porches.toSorted((a, b) => Number(b.isLate) - Number(a.isLate)).slice(0, FRONTS.length);
   const left = 150 - shown.length * FRONT;
-  const fronts = shown.map(({ id, isLate }, i) => {
-    const { wall, door } = FRONTS[i] ?? { wall: '#d9cdb8', door: '#8f3f36' };
-    return (
-      <g key={id} transform={`translate(${left + i * FRONT} 0)`}>
-        <Daylit>
-          <Box x={0} y={-72 - (i % 2) * 8} width={FRONT} height={72 + (i % 2) * 8} fill={wall} />
-          <Box x={-1} y={-76 - (i % 2) * 8} width={FRONT + 2} height={6} fill="#f1ede3" />
-          <Door x={13} height={46} color={door} trim="#f1ede3" />
-          <Box x={5} y={-3} width={40} height={3} fill="#d5cdbd" />
-        </Daylit>
-        {isLate && <ellipse cx={25} cy={-58} rx={30} ry={26} fill="url(#window-glow)" />}
-        <Box x={22} y={-62} width={6} height={7} rx={1.5} fill={isLate ? '#ffd27a' : '#5d6880'} />
-        {isLate && <path d="M8 0h34l12 14H-4z" fill="url(#light-on-ground)" />}
-      </g>
-    );
-  });
-  return <SceneOnStrip>{fronts}</SceneOnStrip>;
+  return (
+    <SceneOnStrip>
+      {shown.map(({ id, isLate }, i) => (
+        <g key={id} transform={`translate(${left + i * FRONT} 0)`}>
+          <Front nth={i} isLit={isLate} />
+        </g>
+      ))}
+    </SceneOnStrip>
+  );
 }
 
 export function SignOnLawn() {

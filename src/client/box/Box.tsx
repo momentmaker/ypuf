@@ -1,11 +1,10 @@
 import { type FormEvent, type RefObject, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { t } from '../../shared/translate.ts';
 import { useAccount, useWritableClusters } from '../account.tsx';
 import { DropFiles } from '../ui/DropFiles.tsx';
+import { EverythingMap } from '../ui/EverythingMap.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { NotLoaded } from '../ui/NotLoaded.tsx';
-import { OTHER_PLACES } from '../ui/places.ts';
 import { Sheet } from '../ui/Sheet.tsx';
 import { Answer } from './Answer.tsx';
 import './box.css';
@@ -25,16 +24,9 @@ interface BoxProps {
 
 /** Finds what's there and adds what isn't. It says what it understood before it writes anything down. */
 export function Box({ isOpen, files, onClose }: BoxProps) {
-  const canWrite = useWritableClusters().length > 0;
   const input = useRef<HTMLInputElement>(null);
   return (
-    <Sheet
-      title={canWrite ? t`Add or find anything` : t`Find anything`}
-      isOpen={isOpen}
-      onClose={onClose}
-      className="box-sheet"
-      startAt={input}
-    >
+    <Sheet title={t`Everything`} isOpen={isOpen} onClose={onClose} className="box-sheet" startAt={input}>
       <Inside files={files} input={input} onClose={onClose} />
     </Sheet>
   );
@@ -63,6 +55,7 @@ function Inside({ files, input, onClose }: InsideProps) {
     );
   const readings = own && canWrite ? understand(typed, own, picked) : [];
   const isEmpty = typed.trim() === '';
+  const example = own && canWrite ? examplesFor(own)[0] : undefined;
   const type = (words: string) => {
     setTyped(words);
     setChosen(0);
@@ -109,7 +102,7 @@ function Inside({ files, input, onClose }: InsideProps) {
           ref={input}
           className="input box-type"
           aria-label={canWrite ? t`Add or find anything` : t`Find anything`}
-          placeholder={canWrite ? t`In your own words` : t`A name, a street, an amount…`}
+          placeholder={example ?? t`A name, a street, an amount…`}
           autoComplete="off"
           enterKeyHint={readings.length > 0 ? 'next' : 'search'}
           maxLength={200}
@@ -120,27 +113,9 @@ function Inside({ files, input, onClose }: InsideProps) {
       <NotLoaded reads={errors} />
       <Problem error={bringer.error} />
       {isEmpty ? (
-        <>
-          {own && canWrite && (
-            <Examples
-              examples={examplesFor(own)}
-              onTry={(words) => {
-                type(words);
-                input.current?.focus();
-              }}
-            />
-          )}
+        <EverythingMap onOpen={onClose}>
           {canWrite && <FileTiles isBusy={bringer.isBusy} onBring={takeIn} onClose={onClose} />}
-          <ul className="box-places">
-            {OTHER_PLACES.map(({ to, label }) => (
-              <li key={to}>
-                <Link to={to} className="text-button" onClick={onClose}>
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </>
+        </EverythingMap>
       ) : (
         <div ref={answer} className="box-answer">
           {own && (
@@ -166,23 +141,5 @@ function Inside({ files, input, onClose }: InsideProps) {
         </div>
       )}
     </>
-  );
-}
-
-function Examples({ examples, onTry }: { examples: string[]; onTry: (words: string) => void }) {
-  if (examples.length === 0) return null;
-  return (
-    <section className="box-examples">
-      <h3>{t`For example`}</h3>
-      <ul>
-        {examples.map((words) => (
-          <li key={words}>
-            <button type="button" className="text-button" onClick={() => onTry(words)}>
-              {words}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

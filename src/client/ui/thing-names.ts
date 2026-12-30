@@ -1,0 +1,23 @@
+/** What `Thing` can draw. */
+export type ThingName =
+  | 'door'
+  | 'bank'
+  | 'envelope'
+  | 'house'
+  | 'snowflake'
+  | 'mailbox'
+  | 'receipt'
+  | 'jar'
+  | 'courthouse'
+  | 'calculator'
+  | 'bars'
+  | 'toolbox'
+  | 'sign'
+  | 'papers'
+  | 'photo'
+  | 'week'
+  | 'street'
+  | 'lightSwitch'
+  | 'checklist'
+  | 'keys'
+  | 'phone';

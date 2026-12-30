@@ -7,24 +7,20 @@ import type { Cluster, Lease, Property } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { coldest, freezeNight } from '../../shared/weather.ts';
 import { hasRoom, useAccount, useWritableClusters } from '../account.tsx';
-import {
-  adsAnswer,
-  outToSignAnswer,
-  type Renters,
-  rentalSentence,
-  rentalsSentence,
-  repairsAnswer,
-} from '../answers.ts';
+import type { Renters } from '../answers.ts';
 import type { Reads } from '../api.ts';
 import { useRead } from '../data.ts';
+import { litPages } from '../lit-pages.ts';
+import { adsNote, marksOf, repairsNote, toSignNote } from '../notes.ts';
 import { houseOf, nameOf, useHomes } from '../properties.ts';
 import { HouseOnLot } from '../street/Lot.tsx';
 import { useSky } from '../street/SkyProvider.tsx';
 import { Gliding } from '../ui/Gliding.tsx';
-import { Lead, Leads } from '../ui/Leads.tsx';
+import { Icon, LitWindow } from '../ui/Icon.tsx';
 import { NotLoaded } from '../ui/NotLoaded.tsx';
+import { PageOnShelf, Shelf } from '../ui/Shelf.tsx';
 import { Page } from '../ui/Shell.tsx';
-import '../ui/fold.css';
+import './rentals.css';
 
 /** With more rentals than this, only the first ones show, and every one that needs the owner. */
 const MOST_AT_FIRST = 8;
@@ -66,7 +62,7 @@ function AddRental({ isFirst = false }: { isFirst?: boolean }) {
   const canAdd = useWritableClusters().length > 0;
   if (!canAdd) return null;
   return (
-    <p className="fold-also">
+    <p className="add-rental">
       {account.contactEmail && !hasRoom(account) ? (
         <a
           href={`mailto:${account.contactEmail}?subject=More%20properties`}
@@ -101,13 +97,10 @@ function ClusterRentals({ cluster, homes: loaded, hasTitle }: ClusterRentalsProp
   };
   const [leases, properties] = [reads.leases.data, reads.properties.data];
   const rentersOf = (id: string) => leases && properties && rentersAt(id, properties, leases);
-  const livable = homes.filter(({ kind }) => kind !== 'land');
-  const all = livable.flatMap(({ id }) => rentersOf(id) ?? []);
   return (
     <section className="section">
       {hasTitle && <h2 className="cluster-title">{name}</h2>}
       {loaded && <NotLoaded reads={Object.values(reads)} />}
-      {all.length > 0 && <p className="sentence">{rentalsSentence(all, today)}</p>}
       {homes.length > 0 && <Homes homes={homes} rentersOf={rentersOf} today={today} />}
       <Around
         clusterId={clusterId}
@@ -179,14 +172,24 @@ function HomeRow({ home, renters, today, wasHere }: HomeRowProps) {
   return (
     <li ref={row} className={isAsking(home) ? '' : 'off'}>
       <Link to={`/properties/${home.id}`}>
-        <Gliding id={home.id}>
-          <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} season={season} />
-        </Gliding>
+        <span className="home-ground">
+          <Gliding id={home.id}>
+            <HouseOnLot house={{ ...houseOf(home), trees: 'none' }} season={season} />
+          </Gliding>
+        </span>
         <span>
           <span className="home-name">{nameOf(home)}</span>
-          <span className="soft">
-            {home.kind === 'land' || !renters ? '' : rentalSentence(renters, today)}
-          </span>
+          {home.kind !== 'land' && renters && (
+            <span className="home-marks">
+              {marksOf(renters, home.needs, today).map(({ words, look }) => (
+                <span key={words}>
+                  {look === 'lit' && <LitWindow />}
+                  {look === 'good' && <Icon name="check" size={18} />}
+                  {words}
+                </span>
+              ))}
+            </span>
+          )}
         </span>
       </Link>
     </li>
@@ -207,18 +210,24 @@ function Around({ clusterId, homes, repairs, listings, signings }: AroundProps) 
   const freeze = coldest(
     weather?.filter(({ propertyIds }) => homes.some(({ id }) => propertyIds.includes(id))) ?? [],
   );
-  const inCluster = `?${new URLSearchParams({ cluster: clusterId })}`;
+  const lit = litPages(homes);
   return (
-    <Leads>
-      <Lead to={`/repairs${inCluster}`} title={t`Repairs`} answer={repairs ? repairsAnswer(repairs) : null} />
-      <Lead to="/listings" title={t`For rent`} answer={listings ? adsAnswer(listings) : null} />
-      <Lead
-        to={`/papers${inCluster}`}
-        title={t`Papers`}
-        answer={signings ? outToSignAnswer(signings, new Date()) : null}
+    <Shelf>
+      <PageOnShelf
+        page="/repairs"
+        clusterId={clusterId}
+        note={repairs ? repairsNote(repairs) : ''}
+        isLit={lit.has('/repairs')}
       />
-      <Lead to={`/files${inCluster}`} title={t`Photos and files`} answer={t`Receipts, photos, and papers`} />
-      {freeze && <Lead to="/freeze" title={t`Hard freeze`} answer={freezeNight(freeze)} />}
-    </Leads>
+      <PageOnShelf page="/listings" note={listings ? adsNote(listings) : ''} isLit={lit.has('/listings')} />
+      <PageOnShelf
+        page="/papers"
+        clusterId={clusterId}
+        note={signings ? toSignNote(signings, new Date()) : ''}
+        isLit={lit.has('/papers')}
+      />
+      <PageOnShelf page="/files" clusterId={clusterId} />
+      {freeze && <PageOnShelf page="/freeze" note={freezeNight(freeze)} />}
+    </Shelf>
   );
 }

@@ -13,7 +13,8 @@ import { type Keeping, keepingEach, takeBackEach } from '../many.ts';
 import { keepAndSend } from '../take-receipts.ts';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
-import { Icon } from '../ui/Icon.tsx';
+import { Shelf, Standing } from '../ui/Shelf.tsx';
+import '../ui/shelf.css';
 import { kindOf, upload } from '../uploads.ts';
 import './box.css';
 import type { Books } from './heard.ts';
@@ -61,36 +62,36 @@ interface FileTilesProps {
 /** The three things that come as a file. */
 export function FileTiles({ isBusy, onBring, onClose }: FileTilesProps) {
   return (
-    <ul className="box-tiles">
-      <li>
-        <FilePicker
-          className="box-tile"
-          isMultiple
-          isBusy={isBusy}
-          onPick={(files) => onBring({ files, as: 'receipt' })}
-        >
-          <Icon name="receipt" />
-          {t`A receipt`}
-        </FilePicker>
-      </li>
-      <li>
-        <Link to="/leases/new" className="box-tile" onClick={onClose}>
-          <Icon name="document" />
-          {t`A signed lease`}
-        </Link>
-      </li>
-      <li>
-        <FilePicker
-          className="box-tile"
-          accept=".csv,text/csv"
-          isMultiple
-          onPick={(files) => onBring({ files, as: 'statement' })}
-        >
-          <Icon name="bills" />
-          {t`A file from your bank`}
-        </FilePicker>
-      </li>
-    </ul>
+    <section>
+      <h3>{t`Bring in`}</h3>
+      <Shelf>
+        <li>
+          <FilePicker
+            className="on-shelf"
+            isMultiple
+            isBusy={isBusy}
+            onPick={(files) => onBring({ files, as: 'receipt' })}
+          >
+            <Standing thing="phone" label={t`A receipt`} />
+          </FilePicker>
+        </li>
+        <li>
+          <Link to="/leases/new" className="on-shelf" onClick={onClose}>
+            <Standing thing="papers" label={t`A signed lease`} />
+          </Link>
+        </li>
+        <li>
+          <FilePicker
+            className="on-shelf"
+            accept=".csv,text/csv"
+            isMultiple
+            onPick={(files) => onBring({ files, as: 'statement' })}
+          >
+            <Standing thing="bank" label={t`A file from your bank`} />
+          </FilePicker>
+        </li>
+      </Shelf>
+    </section>
   );
 }
 

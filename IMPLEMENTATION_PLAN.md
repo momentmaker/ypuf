@@ -119,6 +119,27 @@ The first run on GitHub found one more: a button stayed busy until the National 
 - **An email when a tenant can't wait.** A report from the sticker about water, heat, power, or safety goes to everyone who manages the place, right away and at any hour. There is no switch, because nobody wants to miss that one. Five an hour per sticker at most.
 - **A month that isn't a whole one.** New tenants owe the days of the first month on their first day. Tenants who leave owe the days until then, or until the end of the lease when they leave before it, because without that a lease from the 15th to the 14th would ask for half a month too much. The amount is on the lease (`first_rent_cents`, `last_rent_cents`), so the owner can agree on something else, and books from before stay as they are. Our lease now says that the first part is due on the first day. **For the lawyer:** is that sentence right?
 
+## ypuf in pictures (the owner said "nice i like them all. let's do all 4" on 2026-12-29)
+
+The owner feels that "there is too much text and not enough graphics/icons", and wants it easier to find things. A count on that day: Rentals, Money, Rent, Bills, Papers, and a home's own page had no icons, only arrows. A home's page said up to four times who is late. The empty box led to the settings, but not to repairs or bills.
+
+The owner has a clickable sample of all of it, "ypuf in pictures", on a private page.
+
+| Part              | What changes                                                                                 | Status                             |
+| ----------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 1. Drawn things   | Each page has a thing from the street, with two or three words below it, instead of a row    | Built on the branch `in-pictures`  |
+| 2. One map        | "Everything" shows all pages as their drawings                                               | Built on the branch `in-pictures`  |
+| 3. Front doors    | Money starts with a door for each tenant, with the light on where rent is late               | Built on the branch `in-pictures`  |
+| 4. The open house | A home's page shows its rooms. A lit one needs the owner, and a tap says what for            | Next                               |
+| 5. Inside pages   | The answer is the title, one picture shows the data, and at most one gold button in each row | In the sample, waits for the owner |
+
+**Rules**
+
+- A picture never carries meaning alone: every thing has its name, and every lamp has words close by.
+- Each fact is on a page once.
+- Tables stay for expenses and taxes, where somebody wants to see every number at once.
+- Bills are an envelope and not the mailbox of the sample, because the mailbox on the street is where receipts wait.
+
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.

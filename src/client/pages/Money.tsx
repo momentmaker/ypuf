@@ -2,27 +2,26 @@ import { localDate } from '../../shared/format.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
-import {
-  bankAnswer,
-  billsAnswer,
-  makesAnswer,
-  moneySentence,
-  rentAnswer,
-  spentAnswer,
-  taxesAnswer,
-} from '../answers.ts';
+import { moneySentence } from '../answers.ts';
 import { useRead } from '../data.ts';
+import { doorsOf } from '../doors.ts';
+import { litPages } from '../lit-pages.ts';
+import { bankNote, billsNote, keptNote, rentNote, spentNote, taxesNote } from '../notes.ts';
+import { useHomes } from '../properties.ts';
+import { DoorRow } from '../street/DoorRow.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
-import { Lead, Leads } from '../ui/Leads.tsx';
 import { NotLoaded } from '../ui/NotLoaded.tsx';
+import type { DrawnPage } from '../ui/places.ts';
+import { PageOnShelf, Shelf } from '../ui/Shelf.tsx';
+import '../ui/shelf.css';
 import { Page } from '../ui/Shell.tsx';
-import '../ui/fold.css';
 
 export function MoneyPage() {
   const cluster = useChosenCluster();
+  if (cluster) return <Money key={cluster.id} cluster={cluster} />;
   return (
     <Page title={t`Money`}>
-      {cluster ? <Money key={cluster.id} cluster={cluster} /> : <p>{t`Nothing is shared with you yet.`}</p>}
+      <p>{t`Nothing is shared with you yet.`}</p>
     </Page>
   );
 }
@@ -42,44 +41,55 @@ function Money({ cluster }: { cluster: Cluster }) {
   };
   const [leases, bills, spending] = [reads.leases.data, reads.bills.data, reads.spending.data];
   const [earnings, taxes, bank] = [reads.earnings.data, reads.taxes.data, reads.bank.data];
+  const { homes } = useHomes();
+  const lit = litPages(homes?.filter((home) => home.clusterId === clusterId));
+  const standing = (page: DrawnPage, note = '') => (
+    <PageOnShelf page={page} clusterId={clusterId} note={note} isLit={lit.has(page)} />
+  );
+  const doors = leases ? doorsOf(leases, today) : [];
   const inCluster = `?${new URLSearchParams({ cluster: clusterId })}`;
   return (
-    <>
+    <Page
+      title={t`Money`}
+      heading={leases && moneySentence(leases, today)}
+      stage={
+        doors.length > 0 && <DoorRow doors={doors} more={`/rent${inCluster}`} from={`/money${inCluster}`} />
+      }
+    >
       <ClusterSelect value={clusterId} />
       <NotLoaded reads={Object.values(reads)} />
-      {leases && <p className="sentence">{moneySentence(leases, today)}</p>}
-      <Leads>
-        <Lead to={`/rent${inCluster}`} title={t`Rent`} answer={leases ? rentAnswer(leases, today) : null} />
-        <Lead to={`/bills${inCluster}`} title={t`Bills`} answer={bills ? billsAnswer(bills, today) : null} />
-        <Lead
-          to={`/expenses${inCluster}`}
-          title={t`Expenses`}
-          answer={spending ? spentAnswer(spending, year) : null}
-        />
-        <Lead
-          to={`/earnings${inCluster}`}
-          title={t`What each one makes`}
-          answer={earnings ? makesAnswer(earnings) : null}
-        />
-        <Lead
-          to={`/spending${inCluster}`}
-          title={t`Spent on each`}
-          answer={t`Side by side, like Schedule E`}
-        />
-        <Lead
-          to={`/taxes${inCluster}`}
-          title={t`Property tax`}
-          answer={taxes ? taxesAnswer(taxes.properties) : null}
-        />
-        <Lead to={`/tax-time${inCluster}`} title={t`Tax time`} answer={t`Your year, for your tax preparer`} />
-        {canWrite && (
-          <Lead
-            to={`/rent/bank${inCluster}`}
-            title={t`From your bank`}
-            answer={bank ? bankAnswer(bank.open) : null}
-          />
-        )}
-      </Leads>
-    </>
+      <div className="shelves">
+        <section>
+          <h2>{t`In`}</h2>
+          <Shelf>
+            {standing('/rent', leases && rentNote(leases, today))}
+            {canWrite && (
+              <PageOnShelf
+                page="/rent/bank"
+                clusterId={clusterId}
+                note={bank ? bankNote(bank.open) : ''}
+                isLit={bank !== undefined && bank.open > 0}
+              />
+            )}
+          </Shelf>
+        </section>
+        <section>
+          <h2>{t`Out`}</h2>
+          <Shelf>
+            {standing('/bills', bills && billsNote(bills, today))}
+            {standing('/expenses', spending && spentNote(spending))}
+            {standing('/taxes', taxes && taxesNote(taxes.properties))}
+            {standing('/spending')}
+          </Shelf>
+        </section>
+        <section>
+          <h2>{t`What’s left`}</h2>
+          <Shelf>
+            {standing('/earnings', earnings && keptNote(earnings))}
+            {standing('/tax-time', String(year))}
+          </Shelf>
+        </section>
+      </div>
+    </Page>
   );
 }

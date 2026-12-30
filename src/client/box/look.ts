@@ -2,7 +2,8 @@ import type { Lease } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { newLeasePath } from '../links.ts';
 import { isRunning } from '../rent.ts';
-import type { IconName } from '../ui/icon-paths.ts';
+import { DRAWN_PAGES } from '../ui/places.ts';
+import type { ThingName } from '../ui/thing-names.ts';
 import { type Place, placesIn, tenantsIn } from './named.ts';
 
 interface Known {
@@ -43,7 +44,7 @@ export function searchWords(typed: string): string {
 interface PageToOpen {
   to: string;
   label: string;
-  icon: IconName;
+  thing: ThingName;
   /** Other words for it, in small letters. */
   words: string;
   /** Only for somebody who can add to the rentals. */
@@ -54,63 +55,58 @@ const PAGES: PageToOpen[] = [
   {
     to: '/leases/new',
     label: t`New lease`,
-    icon: 'rent',
+    thing: 'door',
     words: 'add tenant tenants 租约 租客',
     isToAdd: true,
   },
   {
     to: '/properties/new',
     label: t`Add a property`,
-    icon: 'properties',
+    thing: 'house',
     words: 'new rental house 房子',
     isToAdd: true,
   },
-  { to: '/properties', label: t`Rentals`, icon: 'properties', words: 'properties houses 房子' },
-  { to: '/repairs', label: t`Repairs`, icon: 'repairs', words: 'vendors plumber people you call 维修' },
+  { to: '/properties', label: t`Rentals`, thing: 'house', words: 'properties houses 房子' },
+  { ...DRAWN_PAGES['/repairs'], to: '/repairs', words: 'vendors plumber people you call 维修' },
   {
+    ...DRAWN_PAGES['/listings'],
     to: '/listings',
-    label: t`For rent`,
-    icon: 'listings',
     words: 'listings ads vacancy yard sign applications applicants 出租 申请',
   },
   {
+    ...DRAWN_PAGES['/papers'],
     to: '/papers',
-    label: t`Papers`,
-    icon: 'papers',
     words: 'documents forms templates notices sign signing 文件 签字',
   },
-  { to: '/files', label: t`Photos and files`, icon: 'files', words: 'pictures deleted trash 照片' },
-  { to: '/money', label: t`Money`, icon: 'expenses', words: '钱' },
-  { to: '/rent', label: t`Rent`, icon: 'rent', words: 'late payments tenants 房租 租客' },
-  { to: '/bills', label: t`Bills`, icon: 'bills', words: 'due 账单' },
-  { to: '/expenses', label: t`Expenses`, icon: 'expenses', words: 'costs receipts spending 支出' },
-  { to: '/earnings', label: t`What each one makes`, icon: 'earnings', words: 'earnings profit income 赚' },
-  { to: '/spending', label: t`Spent on each`, icon: 'expenses', words: 'spending' },
-  { to: '/taxes', label: t`Property tax`, icon: 'taxes', words: 'taxes protest appraisal county 地税' },
+  { ...DRAWN_PAGES['/files'], to: '/files', words: 'files pictures deleted trash 照片' },
+  { to: '/money', label: t`Money`, thing: 'jar', words: '钱' },
+  { ...DRAWN_PAGES['/rent'], to: '/rent', words: 'late payments tenants 房租 租客' },
+  { ...DRAWN_PAGES['/bills'], to: '/bills', words: 'due 账单' },
+  { ...DRAWN_PAGES['/expenses'], to: '/expenses', words: 'costs receipts spending 支出' },
+  { ...DRAWN_PAGES['/earnings'], to: '/earnings', words: 'makes earnings profit income 赚' },
+  { ...DRAWN_PAGES['/spending'], to: '/spending', words: 'spending' },
+  { ...DRAWN_PAGES['/taxes'], to: '/taxes', words: 'taxes protest appraisal county 地税' },
   {
+    ...DRAWN_PAGES['/tax-time'],
     to: '/tax-time',
-    label: t`Tax time`,
-    icon: 'taxes',
     words: 'schedule e accountant cpa irs taxes 报税 会计',
   },
-  { to: '/rent/bank', label: t`From your bank`, icon: 'bills', words: 'statement csv import 银行' },
-  { to: '/mailbox', label: t`Mailbox`, icon: 'receipt', words: 'receipts 信箱 收据' },
-  { to: '/report', label: t`Your week`, icon: 'week', words: 'report weekly 周报' },
-  { to: '/year', label: t`Your year`, icon: 'year', words: 'review 年' },
+  { ...DRAWN_PAGES['/rent/bank'], to: '/rent/bank', words: 'statement csv import 银行' },
+  { ...DRAWN_PAGES['/mailbox'], to: '/mailbox', words: 'receipts 信箱 收据' },
+  { ...DRAWN_PAGES['/report'], to: '/report', words: 'report weekly 周报' },
+  { ...DRAWN_PAGES['/year'], to: '/year', words: 'review 年' },
   {
+    ...DRAWN_PAGES['/by-itself'],
     to: '/by-itself',
-    label: t`What ypuf does`,
-    icon: 'rules',
-    words: 'automatic rules switches messages itself 自动',
+    words: 'does automatic rules switches messages itself 自动',
   },
-  { to: '/ai-changes', label: t`What your AI did`, icon: 'undo', words: 'undo changes agent' },
+  { ...DRAWN_PAGES['/ai-changes'], to: '/ai-changes', words: 'did undo changes agent' },
   {
+    ...DRAWN_PAGES['/settings'],
     to: '/settings',
-    label: t`Settings`,
-    icon: 'settings',
     words: 'language people invite share export account sign out ai connect claude chatgpt 设置 语言 导出',
   },
-  { to: '/backup', label: t`Weekly backup`, icon: 'settings', words: 'backups restore bucket 备份' },
+  { to: '/backup', label: t`Weekly backup`, thing: 'keys', words: 'backups restore bucket 备份' },
 ];
 
 const wordsIn = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];

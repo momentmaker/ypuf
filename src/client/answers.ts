@@ -1,27 +1,15 @@
-import type { Earnings, PropertyEarnings } from '../shared/earnings.ts';
+import type { PropertyEarnings } from '../shared/earnings.ts';
 import { type Equipment, equipmentName } from '../shared/equipment.ts';
 import { dayName, dayOf, deadline, listOf, longDay, monthName, wholeAmount } from '../shared/format.ts';
 import { firstNamesOf } from '../shared/letters.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
-import type {
-  Bill,
-  FileRecord,
-  Lease,
-  LeaseDetail,
-  ListingDetail,
-  Message,
-  PropertyWithOwners,
-  YearSummary,
-} from '../shared/records.ts';
+import type { Bill, FileRecord, Lease, LeaseDetail, Message, PropertyWithOwners } from '../shared/records.ts';
 import type { Repair } from '../shared/repairs.ts';
 import { isTurnOf, type Signing } from '../shared/signing.ts';
-import type { TaxOverview } from '../shared/taxes.ts';
 import { isEnglish, known, plural, t } from '../shared/translate.ts';
 import { needsLook } from './equipment.ts';
-import { statusWords } from './listings.ts';
 import { hasLeft, isRunning, standingWords } from './rent.ts';
 import { isExpired, signingWords } from './signing.ts';
-import { isWorthProtesting, verdictWords } from './tax-words.ts';
 
 /** Who could live at a rental, and who does. */
 export interface Renters {
@@ -29,7 +17,7 @@ export interface Renters {
   leases: Lease[];
 }
 
-interface Standing {
+export interface Standing {
   /** The leases that run today. */
   here: Lease[];
   /** Whatever these people haven't paid, also on a lease before this one or on the next. */
@@ -41,7 +29,7 @@ interface Standing {
   total: number;
 }
 
-function standingOf({ units, leases }: Renters, today: string): Standing {
+export function standingOf({ units, leases }: Renters, today: string): Standing {
   const here = leases.filter((lease) => isRunning(lease, today));
   const isTheirs = (lease: Lease) =>
     !hasLeft(lease, today) && (lease.startsOn <= today || lease.renewsId !== null);
@@ -57,7 +45,7 @@ function standingOf({ units, leases }: Renters, today: string): Standing {
 }
 
 /** New people, and not a renewal. */
-const nextIn = (leases: Lease[], today: string): Lease | undefined =>
+export const nextIn = (leases: Lease[], today: string): Lease | undefined =>
   leases.find(({ leftOn, renewsId, startsOn }) => leftOn === null && renewsId === null && startsOn > today);
 
 /** Each of them once, also when they have more than one lease. The same name at another rental is somebody else. */
@@ -112,58 +100,23 @@ export function rentalSentence(renters: Renters, today: string): string {
   return isOpen ? t`${live}. The rent isn’t in yet.` : t`${live}, and the rent is in.`;
 }
 
-/** All rentals in one sentence. Each unit counts as a home. */
-export function rentalsSentence(rentals: Renters[], today: string): string {
-  const [first, ...others] = rentals;
-  if (first && others.length === 0) return rentalSentence(first, today);
-  const each = rentals.map((renters) => standingOf(renters, today));
-  const total = each.reduce((sum, one) => sum + one.total, 0);
-  const isBare = ({ here, total: homes }: Standing) => here.length === 0 && homes === 1;
-  const empty = each.reduce((sum, one) => sum + (isBare(one) ? 1 : one.empty), 0);
-  const late = each.flatMap((one) => one.late);
-  if (each.every(({ here }) => here.length === 0)) {
-    return t`Nobody lives in any of your ${total} homes right now.`;
-  }
-  const emptyOnes = empty === 1 ? t`1 of ${total} homes is empty` : t`${empty} of ${total} homes are empty`;
-  if (late.length > 0) {
-    return empty > 0 ? t`${lateWithRent(late)}, and ${emptyOnes}.` : t`${lateWithRent(late)}.`;
-  }
-  const isOpen = each.some(({ owed }) => owed.length > 0);
-  if (empty > 0) return isOpen ? t`${emptyOnes}.` : t`${emptyOnes}. Everybody else’s rent is in.`;
-  return isOpen ? t`All ${total} homes are rented.` : t`All ${total} homes are rented, and the rent is in.`;
-}
-
-/** What came in this month, and who is late. Needs the past leases, too: somebody can pay and then move out or renew. */
+/** What came in this month. Needs the past leases, too: somebody can pay and then move out or renew. */
 export function moneySentence(leases: Lease[], today: string): string {
   const add = (part: 'due' | 'paid') =>
     leases.reduce((cents, { thisMonth }) => cents + toCents(thisMonth[part]), 0);
   const [due, paid] = [add('due'), add('paid')];
   const month = monthName(today);
-  const late = leases.filter((lease) => lease.isLate && !hasLeft(lease, today));
   const hasMoreToCome = leases.some(({ nextRentOn }) => nextRentOn?.slice(0, 7) === today.slice(0, 7));
-  const isIn = () => {
-    if (due === 0) {
-      return hasMoreToCome ? t`No rent has come due in ${month} yet.` : t`No rent is due in ${month}.`;
-    }
-    const all = wholeAmount(fromCents(due));
-    if (paid < due) return t`${wholeAmount(fromCents(paid))} of ${all} is in for ${month}.`;
-    return hasMoreToCome
-      ? t`All the rent due so far in ${month} is in, ${all}.`
-      : t`All the rent for ${month} is in, ${all}.`;
-  };
-  return late.length === 0 ? isIn() : [isIn(), t`${lateWords(late)}.`].join(isEnglish() ? ' ' : '');
+  if (due === 0) {
+    return hasMoreToCome ? t`No rent has come due in ${month} yet.` : t`No rent is due in ${month}.`;
+  }
+  const open = roundly(fromCents(due - paid));
+  if (paid <= 0) return t`${open} isn’t in yet.`;
+  if (paid < due) return t`${roundly(fromCents(paid))} is in. ${open} isn’t.`;
+  return hasMoreToCome ? t`All the rent due so far in ${month} is in.` : t`All the rent for ${month} is in.`;
 }
 
-/** Also counts what people who moved out still owe. */
-export function rentAnswer(leases: Lease[], today: string): string {
-  const open = leases.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0);
-  if (open > 0) return t`${roundly(fromCents(open))} still to come`;
-  return leases.some((lease) => isRunning(lease, today))
-    ? t`Everybody has paid`
-    : t`Nobody lives in your rentals right now`;
-}
-
-function moveInWords(lease: Lease, today: string): string {
+export function moveInWords(lease: Lease, today: string): string {
   const [who, day] = [everybodyIn([lease]), longDay(lease.startsOn, today)];
   return isMany([lease]) ? t`${who} move in on ${day}` : t`${who} moves in on ${day}`;
 }
@@ -187,7 +140,7 @@ export function tenantsAnswer(renters: Renters, today: string): string {
 }
 
 /** Without a sign or cents. */
-const roundly = (amount: string): string =>
+export const roundly = (amount: string): string =>
   wholeAmount(fromCents(Math.abs(Math.round(toCents(amount) / 100) * 100)));
 
 /** `spent` is everything that went out for it that year. */
@@ -320,48 +273,4 @@ export function roomsAnswer(condition: LeaseDetail['condition']): string {
     movedOut > 0 && t`${plural(movedOut, 'room')} at move-out`,
   ].filter((one) => one !== false);
   return words.length === 0 ? t`No photos yet` : words.join(t`, `);
-}
-
-export function adsAnswer(listings: ListingDetail[]): string {
-  const isUp = ({ isOpen, posts }: ListingDetail) =>
-    isOpen || posts.some(({ takenDownOn }) => takenDownOn === null);
-  const open = listings.filter((one) => one.status !== 'closed' || isUp(one));
-  const [only] = open;
-  if (!only) return t`Nothing for rent`;
-  return open.length === 1 ? statusWords(only) : plural(open.length, 'ad');
-}
-
-export function outToSignAnswer(signings: Signing[], now: Date): string {
-  const out = signings.filter((one) => one.status === 'out' && !isExpired(one, now)).length;
-  return out > 0 ? t`${out} out to sign` : t`Leases, notices, and more for Texas`;
-}
-
-export function makesAnswer({ all, year }: Pick<Earnings, 'all' | 'year'>): string {
-  if (all === null) return t`No rent in ${year} yet`;
-  return toCents(all.perMonth) < 0
-    ? t`${roundly(all.perMonth)} a month short, after everything`
-    : t`${roundly(all.perMonth)} a month, after everything`;
-}
-
-export function spentAnswer({ properties }: YearSummary, year: number): string {
-  const cents = properties.reduce(
-    (sum, one) =>
-      sum + toCents(one.deductibleTotal) + toCents(one.improvementTotal) + toCents(one.principalTotal),
-    0,
-  );
-  if (cents === 0) return t`Nothing in ${year} yet`;
-  const amount = roundly(fromCents(cents));
-  return cents < 0 ? t`${amount} back in ${year}` : t`${amount} in ${year}`;
-}
-
-export const bankAnswer = (open: number): string =>
-  open === 0 ? t`Nothing to look at` : t`${plural(open, 'line')} to look at`;
-
-export function taxesAnswer(properties: TaxOverview['properties']): string {
-  const worth = properties.filter(isWorthProtesting).length;
-  if (worth > 0) return t`${worth} worth protesting`;
-  const [first, ...others] = properties.flatMap(({ case: found }) => found ?? []);
-  if (!first) return t`Is the county charging too much?`;
-  const isSame = first.verdict !== 'protest' && others.every(({ verdict }) => verdict === first.verdict);
-  return isSame ? verdictWords(first).title : t`Nothing worth protesting`;
 }

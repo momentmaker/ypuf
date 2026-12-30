@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backFrom, MENU, menuPlaceOf } from '../../src/client/ui/places.ts';
+import { backFrom, MAP, MENU, menuPlaceOf } from '../../src/client/ui/places.ts';
 
 describe('the menu', () => {
   it('has three places', () => {
@@ -40,5 +40,19 @@ describe('the menu', () => {
 
   it('leads back to the same group of rentals', () => {
     expect(backFrom('/bills', 'c2')?.to).toBe('/money?cluster=c2');
+  });
+});
+
+describe('the map of everything', () => {
+  const onTheMap = MAP.flatMap(({ pages }) => pages);
+
+  it('has every page that the menu leads to, apart from single records and warnings', () => {
+    const elsewhere = ['/leases', '/applications', '/freeze'];
+    const inTheMenu = MENU.flatMap(({ leadsTo }) => leadsTo).filter((to) => !elsewhere.includes(to));
+    expect(inTheMenu.filter((to) => !onTheMap.some((page) => page === to))).toEqual([]);
+  });
+
+  it('has each page once', () => {
+    expect(new Set(onTheMap).size).toBe(onTheMap.length);
   });
 });
