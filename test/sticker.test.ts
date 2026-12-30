@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { browser, ORIGIN, sentEmails, UNDELIVERABLE } from './browser.ts';
-import { HTML, JPEG } from './samples.ts';
+import { HTML, JPEG, photoOf } from './samples.ts';
 import {
   addMember,
   asAgent,
@@ -10,6 +10,7 @@ import {
   errorCode,
   errorMessage,
   propertyInput,
+  sendFile,
 } from './support.ts';
 
 const SHUTOFFS = {
@@ -71,6 +72,7 @@ describe('scanning a sticker', () => {
       unit: 'B',
       ...SHUTOFFS,
       ...EVERYDAY,
+      waterPhotoId: null,
     });
   });
 
@@ -152,6 +154,107 @@ describe('making stickers', () => {
     expect(await asPerson(sam)('get_approval', { approvalId: parked.approvalId })).toMatchObject({
       propertyId,
     });
+  });
+});
+
+describe('the photo of the water shutoff', () => {
+  async function withPhotos() {
+    const made = await withSticker();
+    const { call, clusterId, propertyId, stickerId, list, path } = made;
+    const addPhoto = async (kind = 'photo', bytes: Uint8Array<ArrayBuffer> = JPEG) => {
+      const { uploadUrl } = await call('create_upload', { clusterId, propertyId, kind, name: 'valve.jpg' });
+      return (await sendFile(uploadUrl, bytes)).id;
+    };
+    const show = (waterPhotoId: string | null) => call('update_sticker', { stickerId, waterPhotoId });
+    const shown = async () => (await list()).waterPhotoId as string | null;
+    const open = async (id: string) => browser().fetch(`${await path()}/photos/${id}`);
+    const isKept = async (id: string) => (await env.FILES.head(id)) !== null;
+    return { ...made, addPhoto, show, shown, open, isKept };
+  }
+
+  it('opens for whoever scans it, and no other file does', async () => {
+    // #given
+    const { path, addPhoto, show, open } = await withPhotos();
+    const bytes = await photoOf(80, 60);
+    const [valve, private_] = [await addPhoto('photo', bytes), await addPhoto('photo', bytes)];
+    // #when
+    await show(valve);
+    // #then
+    expect(await (await browser().fetch(await path())).json()).toMatchObject({ waterPhotoId: valve });
+    const [answer, other] = [await open(valve), await open(private_)];
+    expect([answer.status, answer.headers.get('content-type'), other.status]).toEqual([
+      200,
+      'image/jpeg',
+      404,
+    ]);
+  });
+
+  it('never goes out the way the phone wrote it', async () => {
+    // #given
+    const { addPhoto, show, open } = await withPhotos();
+    const damaged = new Uint8Array([...JPEG.slice(0, 3), ...new TextEncoder().encode('GPS 30.5, -97.7')]);
+    const id = await addPhoto('photo', damaged);
+    // #when
+    await show(id);
+    // #then
+    expect((await open(id)).status).toBe(404);
+  });
+
+  it('is gone with a sticker that is turned off', async () => {
+    // #given
+    const { call, stickerId, addPhoto, show, open } = await withPhotos();
+    const id = await addPhoto('photo', await photoOf(80, 60));
+    await show(id);
+    // #when
+    await call('update_sticker', { stickerId, isOn: false });
+    // #then
+    expect((await open(id)).status).toBe(404);
+  });
+
+  it('has to be a photo of the same property', async () => {
+    // #given
+    const [mine, theirs] = [await withPhotos(), await withPhotos()];
+    // #then
+    expect(await errorCode(mine.show(await theirs.addPhoto()))).toBe('not_found');
+    expect(await errorCode(mine.show(await mine.addPhoto('receipt')))).toBe('not_found');
+  });
+
+  it('makes room for a new one, unless something else shows it', async () => {
+    // #given
+    const { call, propertyId, addPhoto, show, isKept } = await withPhotos();
+    const [first, inListing, last] = [await addPhoto(), await addPhoto(), await addPhoto()];
+    await call('create_listing', { propertyId, photoIds: [inListing] });
+    // #when
+    for (const id of [first, inListing, last]) await show(id);
+    // #then
+    expect([await isKept(first), await isKept(inListing), await isKept(last)]).toEqual([false, true, true]);
+  });
+
+  it('stays when an agent takes it off, because deleting takes a yes', async () => {
+    // #given
+    const { sam, stickerId, addPhoto, show, shown, isKept } = await withPhotos();
+    const id = await addPhoto();
+    await show(id);
+    // #when
+    await asAgent(sam)('update_sticker', { stickerId, waterPhotoId: null });
+    // #then
+    expect([await shown(), await isKept(id)]).toEqual([null, true]);
+  });
+
+  it('stays on the sticker when equipment stops showing it', async () => {
+    // #given
+    const { call, propertyId, addPhoto, show, isKept } = await withPhotos();
+    const id = await addPhoto();
+    await show(id);
+    const { id: equipmentId } = await call('create_equipment', {
+      propertyId,
+      kind: 'water_heater',
+      photoId: id,
+    });
+    // #when
+    await call('delete_equipment', { equipmentId });
+    // #then
+    expect(await isKept(id)).toBe(true);
   });
 });
 
@@ -253,6 +356,12 @@ describe('reporting from a sticker', () => {
     ]);
   });
 
+  it('knows what kind of work it is when somebody tapped a picture', async () => {
+    const { report, repairs } = await withSticker();
+    await report({ title: 'The sink is clogged', job: 'drain' });
+    expect(await repairs()).toMatchObject([{ title: 'The sink is clogged', job: 'drain' }]);
+  });
+
   it('stops lighting the house once the owner has seen it, unless it is urgent', async () => {
     // #given
     const { call, report, repairs } = await withSticker();
@@ -312,6 +421,7 @@ describe('reporting from a sticker', () => {
   it.each([
     ['no title', { title: '  ' }],
     ['a field it does not know', { propertyId: 'x' }],
+    ['a kind of work it does not know', { job: 'spaceship' }],
     ['too many photos', { photos: 5 }],
     ['a report as long as a book', { details: 'x'.repeat(2001) }],
   ])('refuses %s', async (_, fields) => {

@@ -1,0 +1,85 @@
+.inside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 52px 72px;
+  margin-bottom: 52px;
+}
+
+.inside > .section {
+  margin-top: 0;
+}
+
+/* On a phone, what broke comes before the Wi-Fi. A computer has room for it on the side. */
+@media (min-width: 1101px) {
+  .inside {
+    grid-template: auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+  }
+
+  .inside > :nth-child(2) {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+
+.the-valve {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.the-valve .thing {
+  flex: none;
+}
+
+.valve-photo {
+  display: block;
+  max-width: 520px;
+  margin-bottom: 18px;
+}
+
+.valve-photo img {
+  width: 100%;
+  max-height: 420px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.small-valve {
+  max-width: 52ch;
+  margin-top: 18px;
+}
+
+.first-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-block: 16px 12px;
+}
+
+/* Beside the form it leads to, it would only be in the way. */
+@media (min-width: 1101px) {
+  .to-report {
+    display: none;
+  }
+}
+
+.wifi-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+}
+
+.wifi-password code {
+  font:
+    500 1.0625rem ui-monospace,
+    "SF Mono",
+    Menlo,
+    monospace;
+}
+
+.wifi-guest .qr {
+  max-width: 220px;
+  margin: 4px 0 10px;
+  border-radius: 8px;
+}

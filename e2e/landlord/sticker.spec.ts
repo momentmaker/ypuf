@@ -1,9 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { addRental, emailWith, linkIn, newLandlord, newVisitor, op } from './people.ts';
 
-test('a tenant reports a leak from the sticker, and the landlord hears about it at once', async ({
-  browser,
-}) => {
+test('a tenant taps what broke, and the landlord hears about it at once', async ({ browser }) => {
   const page = await newLandlord(browser);
   const { propertyId, street } = await addRental(page, 'Dana Ruiz');
   await op(page, 'create_sticker', { propertyId, emergencyPhone: '512-555-0100' });
@@ -13,12 +11,32 @@ test('a tenant reports a leak from the sticker, and the landlord hears about it 
 
   const tenant = await newVisitor(browser);
   await tenant.goto(new URL(url).pathname);
-  await tenant.getByLabel('What’s wrong?').fill('Water under the sink');
-  await tenant.getByLabel('No. It’s water, heat, power, or not safe').check();
+  await tenant.getByRole('button', { name: 'Water leak' }).click();
+  await tenant.getByText('From the ceiling').click();
+  await expect(tenant.getByRole('radio', { name: 'It can’t wait' })).toBeChecked();
   await tenant.getByLabel('Your name').fill('Dana');
   await tenant.getByRole('button', { name: 'Send' }).click();
   await expect(tenant.getByRole('heading', { name: 'It’s on their list' })).toBeVisible();
 
   await page.goto(linkIn(await emailWith(street, 'it can’t wait')));
-  await expect(page.getByRole('heading', { name: 'Water under the sink' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Water comes from the ceiling' })).toBeVisible();
+});
+
+test('the landlord’s photo of the valve is the first thing that a tenant sees', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Dana Ruiz');
+  await page.goto(`/properties/${propertyId}/stickers`);
+  await page.getByRole('button', { name: 'Make its sticker' }).click();
+  await page.locator('form input[type="file"]').setInputFiles('public/demo/sink-leak.jpg');
+  await expect(page.getByRole('img', { name: 'Where the water shuts off' })).toBeVisible();
+  await page.getByRole('button', { name: 'Make it' }).click();
+  const url = await page.getByRole('link', { name: 'See what they see' }).getAttribute('href');
+
+  const tenant = await newVisitor(browser);
+  await tenant.goto(new URL(url ?? '').pathname);
+  const photo = tenant.getByRole('img', { name: 'Where the water shuts off' });
+  await expect(photo).toBeVisible();
+  expect(
+    await photo.evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth)),
+  ).toBeGreaterThan(0);
 });

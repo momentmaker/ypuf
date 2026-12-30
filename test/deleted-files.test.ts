@@ -83,6 +83,22 @@ describe('a deleted file', () => {
     expect([photos.map(({ id }: { id: string }) => id), row]).toEqual([[front.id], label.id]);
   });
 
+  it('comes back to the sticker that showed it', async () => {
+    // #given
+    const { call, add, property, clusterId, putBack } = await setUp();
+    const { id: waterPhotoId } = await add({ name: 'valve.jpg' });
+    await call('create_sticker', { propertyId: property.id, waterPhotoId });
+    const shown = async () => (await call('list_stickers', { clusterId }))[0].waterPhotoId;
+    await call('delete_file', { fileId: waterPhotoId });
+    const before = await shown();
+
+    // #when
+    await putBack(waterPhotoId);
+
+    // #then
+    expect([before, await shown()]).toEqual([null, waterPhotoId]);
+  });
+
   it('is gone for good after a while', async () => {
     // #given
     const { call, add, deleted, isStored } = await setUp();

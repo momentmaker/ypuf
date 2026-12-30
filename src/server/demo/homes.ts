@@ -17,7 +17,8 @@ export interface Homes {
   properties: { oakline: string; fourth: string; cedar: string };
   units: { a: string; b: string; c: string; d: string };
   vendors: { plumber: string; air: string; handyman: string };
-  /** The secret part of what the code on the sticker in Unit B opens. */
+  stickerInB: string;
+  /** The secret part of what the code on it opens. */
   tokenInB: string;
 }
 
@@ -137,15 +138,13 @@ export async function buyHomes({ clusterId, day, landlord }: Stage): Promise<Hom
     }),
   ]);
   const stickers = await act<Sticker[]>('list_stickers', { clusterId });
+  const inB = stickers.find(({ unitId }) => unitId === b);
   return {
     properties: { oakline: oakline.id, fourth: fourth.id, cedar: cedar.id },
     units: { a, b, c, d },
     vendors: { plumber: plumber.id, air: air.id, handyman: handyman.id },
-    tokenInB:
-      stickers
-        .find(({ unitId }) => unitId === b)
-        ?.url.split('/')
-        .at(-1) ?? '',
+    stickerInB: inB?.id ?? '',
+    tokenInB: inB?.url.split('/').at(-1) ?? '',
   };
 }
 

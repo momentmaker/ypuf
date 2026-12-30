@@ -20,6 +20,9 @@ export function linkAgain(
     `UPDATE equipment SET photo_id = t.id FROM ${from} t, json_each(t.equipment_json) thing
      WHERE ${isBack} AND equipment.id = thing.value AND equipment.cluster_id = t.cluster_id
        AND equipment.photo_id IS NULL`,
+    `UPDATE stickers SET water_photo_id = t.id FROM ${from} t, json_each(t.stickers_json) sticker
+     WHERE ${isBack} AND stickers.id = sticker.value AND stickers.cluster_id = t.cluster_id
+       AND stickers.water_photo_id IS NULL`,
     ...papers.map(
       (column) =>
         `UPDATE ${tableOf(column)} SET file_id = t.id FROM ${from} t

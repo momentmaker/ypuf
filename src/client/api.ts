@@ -57,6 +57,7 @@ import type {
 import type { RentAdvice } from '../shared/rents.ts';
 import type { Advice, WorkOnBuilding } from '../shared/repair-or-improvement.ts';
 import type {
+  JobId,
   PriceAnswer,
   Repair,
   ReportReceived,
@@ -280,6 +281,7 @@ export const comingFile = {
 
 export interface Report {
   title: string;
+  job?: JobId;
   details?: string;
   isUrgent: boolean;
   name?: string;
@@ -291,6 +293,7 @@ const scanned = (token: string) => `/api/unit/${encodeURIComponent(token)}`;
 /** For whoever scans the sticker inside a rental. They don't sign in. */
 export const sticker = {
   read: (token: string) => send<ScannedSticker>(scanned(token), {}),
+  photo: (token: string, photoId: string) => `${scanned(token)}/photos/${photoId}`,
 
   /** Resolves to how many photos didn't make it. By then the report itself has gone through. */
   async report(token: string, report: Report, photos: Blob[]): Promise<number> {

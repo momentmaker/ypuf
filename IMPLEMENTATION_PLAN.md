@@ -125,13 +125,13 @@ The owner feels that "there is too much text and not enough graphics/icons", and
 
 The owner has a clickable sample of all of it, "ypuf in pictures", on a private page.
 
-| Part              | What changes                                                                                 | Status                   |
-| ----------------- | -------------------------------------------------------------------------------------------- | ------------------------ |
-| 1. Drawn things   | Each page has a thing from the street, with two or three words below it, instead of a row    | On main since 2026-12-30 |
-| 2. One map        | "Everything" shows all pages as their drawings                                               | On main since 2026-12-30 |
-| 3. Front doors    | Money starts with a door for each tenant, with the light on where rent is late               | On main since 2026-12-30 |
-| 4. The open house | A home's page shows its rooms. A lit one needs the owner, and a tap says what for            | On main since 2026-12-30 |
-| 5. Inside pages   | The answer is the title, one picture shows the data, and at most one gold button in each row | On main since 2026-12-30 |
+| Part              | What changes                                                                                 | Status                                |
+| ----------------- | -------------------------------------------------------------------------------------------- | ------------------------------------- |
+| 1. Drawn things   | Each page has a thing from the street, with two or three words below it, instead of a row    | On main and the demo since 2026-12-29 |
+| 2. One map        | "Everything" shows all pages as their drawings                                               | On main and the demo since 2026-12-29 |
+| 3. Front doors    | Money starts with a door for each tenant, with the light on where rent is late               | On main and the demo since 2026-12-29 |
+| 4. The open house | A home's page shows its rooms. A lit one needs the owner, and a tap says what for            | On main and the demo since 2026-12-29 |
+| 5. Inside pages   | The answer is the title, one picture shows the data, and at most one gold button in each row | On main and the demo since 2026-12-29 |
 
 **Rules**
 
@@ -149,8 +149,8 @@ After the inside pages, these were the places where somebody still lands on a li
 
 | Part                  | What changes                                                                                      | Status |
 | --------------------- | ------------------------------------------------------------------------------------------------- | ------ |
-| 1. The sticker page   | A tenant taps a picture of what broke instead of typing, and sees the valve that stops the water  | Next   |
-| 2. One tap deeper     | One repair is the van's road from report to fixed. One lease is the tenant's door with its months | Open   |
+| 1. The sticker page   | A tenant taps a picture of what broke instead of typing, and sees the valve that stops the water  | Built  |
+| 2. One tap deeper     | One repair is the van's road from report to fixed. One lease is the tenant's door with its months | Now    |
 | 3. Tax time           | One question at a time, while the box for the tax preparer fills up                               | Open   |
 | 4. The road ahead     | Bills, leases that end, and the day to protest, in one picture                                    | Open   |
 | 5. Seeing it get done | The porch light goes out when rent comes in, and the van drives off after a repair                | Open   |

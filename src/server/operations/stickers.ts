@@ -3,10 +3,12 @@ import { unitWords } from '../../shared/buildings.ts';
 import { type Sticker, WEEKDAYS } from '../../shared/repairs.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { newToken } from '../sticker.ts';
 import { id, line, paragraph } from './fields.ts';
 import { propertyLabel } from './properties.ts';
+import { deleteUnusedPhoto, requirePhoto } from './shown-photos.ts';
 import { assignments, clusterOf, insertValues, type Row, withoutUndefined } from './sql.ts';
 import { requireUnit } from './units.ts';
 
@@ -25,6 +27,10 @@ const stickerFields = {
     'water shutoff',
     'Under the kitchen sink, back left. Turn the red handle clockwise until it stops.',
   ),
+  waterPhotoId: id
+    .nullable()
+    .optional()
+    .describe('A photo of that shutoff, from create_upload with the same propertyId'),
   breaker: howTo('breaker box', 'In the garage, gray door by the water heater'),
   gasShutoff: howTo('gas shutoff', 'At the meter on the east wall. Quarter turn with a wrench.'),
   emergencyPhone: line(40).nullable().optional().describe('Who to call at any hour'),
@@ -50,7 +56,8 @@ type StickerRow = Omit<Sticker, 'url' | 'isOn'> & {
 
 const SELECT_STICKER = `
   SELECT s.id, s.cluster_id AS clusterId, s.property_id AS propertyId, s.unit_id AS unitId, u.name AS unit, s.token,
-         s.is_on AS isOn, s.water_shutoff AS waterShutoff, s.breaker, s.gas_shutoff AS gasShutoff,
+         s.is_on AS isOn, s.water_shutoff AS waterShutoff,
+         s.water_photo_id AS waterPhotoId, s.breaker, s.gas_shutoff AS gasShutoff,
          s.emergency_phone AS emergencyPhone, s.emergency_notes AS emergencyNotes,
          s.trash_day AS trashDay, s.trash_notes AS trashNotes, s.wifi_name AS wifiName,
          s.wifi_password AS wifiPassword, s.parking, s.how_to_pay AS howToPay,
@@ -93,6 +100,7 @@ function keepPayingToPeople({ actor }: ClusterContext, { howToPay }: StickerFiel
 function toColumns(fields: StickerFields): Row {
   return withoutUndefined({
     water_shutoff: fields.waterShutoff,
+    water_photo_id: fields.waterPhotoId,
     breaker: fields.breaker,
     gas_shutoff: fields.gasShutoff,
     emergency_phone: fields.emergencyPhone,
@@ -161,6 +169,7 @@ export const stickerOperations = [
     async change(ctx, { propertyId, unitId = null, ...fields }) {
       keepPayingToPeople(ctx, fields);
       await requireUnit(ctx, propertyId, unitId);
+      await requirePhoto(ctx, propertyId, fields.waterPhotoId);
       const place = await placeFor(ctx, propertyId, unitId);
       const stickerId = crypto.randomUUID();
       const createdAt = ctx.now.toISOString();
@@ -210,16 +219,23 @@ export const stickerOperations = [
         ...(isOn === undefined ? {} : { is_on: Number(isOn) }),
       });
       const before = await findSticker(ctx, stickerId);
+      const { waterPhotoId } = fields;
+      await requirePhoto(ctx, before.propertyId, waterPhotoId);
+      // An agent has to ask before it deletes a file.
+      const isPhotoReplaced =
+        ctx.actor.agentName === null && waterPhotoId !== undefined && waterPhotoId !== before.waterPhotoId;
       return {
         statements: [
           ctx.db
             .prepare(`UPDATE stickers SET ${set}, updated_at = ? WHERE id = ? AND cluster_id = ?`)
             .bind(...values, ctx.now.toISOString(), stickerId, ctx.clusterId),
+          ...(isPhotoReplaced ? [deleteUnusedPhoto(ctx, before.waterPhotoId)] : []),
         ],
         refused: notFound('sticker'),
         summary: `Edit the sticker for ${placeOf(before)}`,
         targetId: stickerId,
         before: present(ctx, before),
+        afterwards: () => sweepDeletedFiles(ctx.db, ctx.files, ctx.now),
         result: { id: stickerId },
       };
     },

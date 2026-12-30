@@ -216,9 +216,11 @@ export const TABLES: Record<TableName, Table> = {
       wifi_password: maybeText,
       parking: maybeText,
       how_to_pay: maybeText,
+      water_photo_id: maybeId,
       ...madeAndChanged,
     }),
     partOf: { property_id: 'properties', unit_id: 'units' },
+    pointsTo: { water_photo_id: 'files' },
   },
   repairs: {
     columns: z.strictObject({

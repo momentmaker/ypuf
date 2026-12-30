@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Repair } from '../../shared/repairs.ts';
-import { t } from '../../shared/translate.ts';
+import { known, t } from '../../shared/translate.ts';
 import { repairThing } from '../pictures.ts';
 import { AT_DONE, AT_VISIT, needsOwner, progressOf, wayThere } from '../repairs.ts';
 import { Amount, DrawnRow, DrawnRows } from './DrawnRow.tsx';
@@ -33,7 +33,7 @@ export function RepairRows({ repairs, today, canWrite, nameFor }: RepairRowsProp
           <DrawnRow
             key={repair.id}
             picture={<Thing name={repairThing(repair)} />}
-            name={<Link to={`/repairs/${repair.id}`}>{repair.title}</Link>}
+            name={<Link to={`/repairs/${repair.id}`}>{known(repair.title)}</Link>}
             about={
               <>
                 {place.length > 0 && t`${place.join(t`, `)}. `}

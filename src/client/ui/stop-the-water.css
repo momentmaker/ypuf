@@ -1,0 +1,94 @@
+.first-thing {
+  max-width: 32ch;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.look-here,
+.turns {
+  display: grid;
+  gap: 18px 16px;
+  margin-top: 18px;
+  line-height: 1.3;
+}
+
+.look-here {
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  max-width: 560px;
+}
+
+.look-here li {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.turns {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  max-width: 480px;
+}
+
+.turns li {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.turns svg {
+  width: 100%;
+  max-width: 132px;
+}
+
+.turn-arrow {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.turning-wheel,
+.turning-lever {
+  transform-origin: 48px 48px;
+}
+
+/* What it looks like once it's shut, for somebody who asked for less motion, too. */
+.turning-lever {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .turning-wheel {
+    animation: turn-wheel 4s ease-in-out infinite;
+  }
+
+  .turning-lever {
+    animation: turn-lever 4s ease-in-out infinite;
+  }
+}
+
+@keyframes turn-wheel {
+  0%,
+  15% {
+    transform: rotate(0deg);
+  }
+
+  65%,
+  100% {
+    transform: rotate(270deg);
+  }
+}
+
+@keyframes turn-lever {
+  0%,
+  15% {
+    transform: rotate(0deg);
+  }
+
+  55%,
+  100% {
+    transform: rotate(90deg);
+  }
+}

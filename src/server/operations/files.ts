@@ -392,12 +392,13 @@ export const fileOperations = [
         statements: [
           ctx.db
             .prepare(
-              `INSERT OR REPLACE INTO trashed_files (${KEPT_COLUMNS}, listings_json, equipment_json, signing_id,
-                                                    deleted_at)
+              `INSERT OR REPLACE INTO trashed_files (${KEPT_COLUMNS}, listings_json, equipment_json, stickers_json,
+                                                    signing_id, deleted_at)
                SELECT ${KEPT_COLUMNS},
                       (SELECT json_group_array(json_object('listing_id', listing_id, 'position', position))
                        FROM listing_photos WHERE file_id = files.id),
                       (SELECT json_group_array(id) FROM equipment WHERE photo_id = files.id),
+                      (SELECT json_group_array(id) FROM stickers WHERE water_photo_id = files.id),
                       (SELECT id FROM signings WHERE file_id = files.id), ?3
                FROM files WHERE id = ?1 AND cluster_id = ?2 AND ${isOnShow('files')}`,
             )

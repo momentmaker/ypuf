@@ -154,7 +154,7 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
   for (const signing of signings) signing.sent_file_id = null;
   const files = filesToCome(
     (rows.get('files') ?? []).filter((file) => !unsigned.has(file.id ?? null)),
-    { photos, equipment, signings, ownPapers },
+    { photos, equipment, stickers: rows.get('stickers') ?? [], signings, ownPapers },
     {
       folder: input.folder,
       accountId: actor.userId,
@@ -164,6 +164,9 @@ export async function planRestore(ctx: AccountContext, input: BackupInput): Prom
   rows.delete('listing_photos');
   const isComing = new Set(files.map((file) => file.id));
   for (const thing of equipment) if (isComing.has(thing.photo_id ?? null)) thing.photo_id = null;
+  for (const sticker of rows.get('stickers') ?? []) {
+    if (isComing.has(sticker.water_photo_id ?? null)) sticker.water_photo_id = null;
+  }
   for (const signing of signings) if (isComing.has(signing.file_id ?? null)) signing.file_id = null;
   for (const paper of ownPapers) if (isComing.has(paper.file_id ?? null)) paper.file_id = null;
 
@@ -305,13 +308,15 @@ function filesToCome(
   {
     photos,
     equipment,
+    stickers,
     signings,
     ownPapers,
-  }: Record<'photos' | 'equipment' | 'signings' | 'ownPapers', Row[]>,
+  }: Record<'photos' | 'equipment' | 'stickers' | 'signings' | 'ownPapers', Row[]>,
   { folder, accountId }: { folder: string | null; accountId: string },
 ): Row[] {
   const listings = Map.groupBy(photos, (photo) => photo.file_id);
   const things = Map.groupBy(equipment, (thing) => thing.photo_id);
+  const onStickers = Map.groupBy(stickers, (sticker) => sticker.water_photo_id);
   const papers = new Map(signings.map((signing) => [signing.file_id, signing.id]));
   const own = new Map(ownPapers.map((paper) => [paper.file_id, paper.id]));
   return files.map((file) => ({
@@ -322,6 +327,7 @@ function filesToCome(
       (listings.get(file.id) ?? []).map(({ listing_id, position }) => ({ listing_id, position })),
     ),
     equipment_json: JSON.stringify((things.get(file.id ?? null) ?? []).map((thing) => thing.id)),
+    stickers_json: JSON.stringify((onStickers.get(file.id ?? null) ?? []).map((sticker) => sticker.id)),
     signing_id: papers.get(file.id ?? null) ?? null,
     own_paper_id: own.get(file.id ?? null) ?? null,
   }));

@@ -778,13 +778,23 @@ class ClusterExport {
     const { coming, ...data } = this.#data;
     const files = data.files.map(({ read_json: _, ...file }) => ({ ...file, path: this.pathOf(file) }));
     const comingFiles = coming.map(
-      ({ listings_json: _, equipment_json: __, signing_id: ___, own_paper_id: ____, ...file }) => file,
+      ({
+        listings_json: _,
+        equipment_json: __,
+        stickers_json: ___,
+        signing_id: ____,
+        own_paper_id: _____,
+        ...file
+      }) => file,
     );
-    const photoOf = new Map(
-      coming.flatMap(({ id, equipment_json }) =>
-        (JSON.parse(String(equipment_json)) as string[]).map((thing) => [thing, id] as const),
-      ),
-    );
+    /** Which photo is still to come for each record that shows one. */
+    const photoFor = (column: 'equipment_json' | 'stickers_json') =>
+      new Map(
+        coming.flatMap(({ id, [column]: shownBy }) =>
+          (JSON.parse(String(shownBy)) as string[]).map((record) => [record, id] as const),
+        ),
+      );
+    const [labels, valves] = [photoFor('equipment_json'), photoFor('stickers_json')];
     /** Which file is still to come for each row, by the column that says so. */
     const fileFor = (column: 'signing_id' | 'own_paper_id') =>
       new Map(coming.flatMap(({ id, [column]: row }) => (row ? [[String(row), id] as const] : [])));
@@ -802,7 +812,11 @@ class ClusterExport {
       listing_photos: [...data.listing_photos, ...comingPhotos],
       equipment: data.equipment.map((one) => ({
         ...one,
-        photo_id: one.photo_id ?? photoOf.get(String(one.id)) ?? null,
+        photo_id: one.photo_id ?? labels.get(String(one.id)) ?? null,
+      })),
+      stickers: data.stickers.map((one) => ({
+        ...one,
+        water_photo_id: one.water_photo_id ?? valves.get(String(one.id)) ?? null,
       })),
       signings: data.signings.map((one) => ({
         ...one,

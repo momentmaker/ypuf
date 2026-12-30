@@ -1,8 +1,13 @@
 import { type FormEvent, useState } from 'react';
+import type { FileRecord } from '../../shared/records.ts';
 import { type StickerWords, WEEKDAYS, type Weekday } from '../../shared/repairs.ts';
 import { say, t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
+import { useOnlyIfSaved } from '../unsaved-photo.ts';
+import { upload } from '../uploads.ts';
 import { Field, Problem } from './Field.tsx';
+import { ACCEPTED_PHOTOS, FilePicker } from './FilePicker.tsx';
+import { fileUrl } from './FileThumb.tsx';
 
 /** What is likely the same in the next unit. */
 export type SameWords = Pick<
@@ -23,7 +28,7 @@ export function sameWords(last: StickerWords | undefined): SameWords {
   return { emergencyPhone, emergencyNotes, trashDay, trashNotes, parking, howToPay };
 }
 
-type Typed = Record<keyof StickerWords, string>;
+type Typed = Record<Exclude<keyof StickerWords, 'waterPhotoId'>, string>;
 
 const toTyped = (start: Partial<StickerWords>): Typed => ({
   waterShutoff: start.waterShutoff ?? '',
@@ -39,9 +44,11 @@ const toTyped = (start: Partial<StickerWords>): Typed => ({
   howToPay: start.howToPay ?? '',
 });
 
+const later = async (): Promise<void> => {};
+
 const orNull = (typed: string) => typed.trim() || null;
 
-const toWords = (typed: Typed): StickerWords => ({
+const toWords = (typed: Typed): Omit<StickerWords, 'waterPhotoId'> => ({
   waterShutoff: orNull(typed.waterShutoff),
   breaker: orNull(typed.breaker),
   gasShutoff: orNull(typed.gasShutoff),
@@ -56,16 +63,23 @@ const toWords = (typed: Typed): StickerWords => ({
 });
 
 interface StickerFormProps {
+  place: { clusterId: string; propertyId: string };
   start: Partial<StickerWords>;
   yes: string;
   onSave: (words: StickerWords) => Promise<unknown>;
   onClose: () => void;
 }
 
-export function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
+export function StickerForm({ place, start, yes, onSave, onClose }: StickerFormProps) {
   const [typed, setTyped] = useState(() => toTyped(start));
+  const [waterPhotoId, setWaterPhotoId] = useState(start.waterPhotoId ?? null);
+  const keep = useOnlyIfSaved();
+  const take = useAction(async (file: File) => {
+    const { id }: FileRecord = await upload(file, { ...place, kind: 'photo' });
+    if (keep.replace(id)) setWaterPhotoId(id);
+  }, later);
   const save = useAction(async () => {
-    await onSave(toWords(typed));
+    await keep.through(() => onSave({ ...toWords(typed), waterPhotoId }));
     onClose();
   });
   const submit = (event: FormEvent) => {
@@ -93,6 +107,33 @@ export function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
           />
         )}
       </Field>
+      <div className="wide label-photo">
+        {waterPhotoId && (
+          <a href={fileUrl(waterPhotoId)} target="_blank" rel="noreferrer">
+            <img className="thumb" src={fileUrl(waterPhotoId)} alt={t`Where the water shuts off`} />
+          </a>
+        )}
+        <div>
+          <FilePicker
+            className="button quiet"
+            isBusy={take.isBusy}
+            accept={ACCEPTED_PHOTOS}
+            onPick={([file]) => file && take.run(file)}
+          >
+            {waterPhotoId ? t`Take another photo` : t`Take a photo of it`}
+          </FilePicker>
+          {waterPhotoId ? (
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setWaterPhotoId(null)}
+            >{t`Leave it out`}</button>
+          ) : (
+            <p className="hint">{t`With water on the floor, a picture is faster than words.`}</p>
+          )}
+          <Problem error={take.error} />
+        </div>
+      </div>
       <Line label={t`Where’s the breaker box?`} example={t`In the garage, gray door`} {...line('breaker')} />
       <Line
         label={t`Where does the gas shut off?`}
@@ -148,9 +189,9 @@ export function StickerForm({ start, yes, onSave, onClose }: StickerFormProps) {
         isWide
         {...line('howToPay')}
       />
-      <p className="hint">{t`Anyone who scans the sticker can read all of this. Leave out names, door codes, and alarm numbers.`}</p>
+      <p className="hint">{t`Anyone who scans the sticker can see all of this. Leave out names, door codes, and alarm numbers.`}</p>
       <div className="form-actions">
-        <button type="submit" className="button" disabled={save.isBusy}>
+        <button type="submit" className="button" disabled={save.isBusy || take.isBusy}>
           {save.isBusy ? t`Saving…` : yes}
         </button>
         <button type="button" className="text-button" onClick={onClose}>{t`Cancel`}</button>

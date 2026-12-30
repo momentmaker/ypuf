@@ -7,7 +7,7 @@ import { dayName, dayOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
 import { FEWEST_LANDLORDS, JOBS, type Repair } from '../../shared/repairs.ts';
-import { t } from '../../shared/translate.ts';
+import { known, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { amountOrNull } from '../bills.ts';
@@ -69,7 +69,7 @@ function Details({ repair, property }: Pick<PartProps, 'repair' | 'property'>) {
   const place = repair.unit === null ? nameOf(property) : `${unitWords(repair.unit)}, ${nameOf(property)}`;
   return (
     <Page
-      title={repair.title}
+      title={known(repair.title)}
       subtitle={<Link to={`/properties/${property.id}#repairs`}>{place}</Link>}
       back={REPAIRS}
       house={houseOf(property)}
@@ -86,7 +86,7 @@ function Details({ repair, property }: Pick<PartProps, 'repair' | 'property'>) {
       {canWrite && (
         <Confirm
           label={t`Delete this repair`}
-          question={t`Delete “${repair.title}”?`}
+          question={t`Delete “${known(repair.title)}”?`}
           yes={t`Delete it`}
           onYes={async () => {
             await op('delete_repair', { repairId: repair.id });

@@ -96,6 +96,8 @@ export interface Vendor {
 /** What the owner wrote for whoever stands in the rental with water on the floor. */
 export interface Shutoffs {
   waterShutoff: string | null;
+  /** The owner's own photo of it. */
+  waterPhotoId: string | null;
   breaker: string | null;
   gasShutoff: string | null;
   emergencyPhone: string | null;

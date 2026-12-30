@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import {
   EQUIPMENT_KIND_IDS,
   EQUIPMENT_KINDS,
@@ -11,7 +11,8 @@ import {
 import type { FileRecord, Property } from '../../shared/records.ts';
 import { known, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
-import { refresh, useAction, useRead } from '../data.ts';
+import { useAction, useRead } from '../data.ts';
+import { useOnlyIfSaved } from '../unsaved-photo.ts';
 import { upload } from '../uploads.ts';
 import { Confirm } from './Confirm.tsx';
 import { Field, Problem } from './Field.tsx';
@@ -62,46 +63,6 @@ const fillIn = (draft: Draft, { kind, brand, model, serial, madeOn }: LabelRead)
 });
 
 const later = async (): Promise<void> => {};
-
-/** A photo goes up as soon as it's taken. When the form closes without a save, in whatever way, it goes again. */
-function useOnlyIfSaved(): {
-  replace: (photoId: string) => boolean;
-  through: (save: () => Promise<unknown>) => Promise<void>;
-} {
-  const unsaved = useRef<string | null>(null);
-  const isClosed = useRef(false);
-  const drop = (fileId: string | null) => {
-    if (fileId) op('delete_file', { fileId }).then(refresh, console.error);
-  };
-  useEffect(() => {
-    isClosed.current = false;
-    return () => {
-      isClosed.current = true;
-      drop(unsaved.current);
-      unsaved.current = null;
-    };
-  }, []);
-  return {
-    /** False when the form closed while the photo was on its way. */
-    replace(photoId) {
-      drop(isClosed.current ? photoId : unsaved.current);
-      if (!isClosed.current) unsaved.current = photoId;
-      return !isClosed.current;
-    },
-    /** Whatever happens to the form meanwhile, the photo stays unless the save fails. */
-    async through(save) {
-      const photoId = unsaved.current;
-      unsaved.current = null;
-      try {
-        await save();
-      } catch (error) {
-        if (isClosed.current) drop(photoId);
-        else unsaved.current = photoId;
-        throw error;
-      }
-    },
-  };
-}
 
 export function EquipmentForm({ property, equipment, onClose }: EquipmentFormProps) {
   const { id: propertyId, clusterId, units } = property;

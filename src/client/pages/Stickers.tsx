@@ -34,7 +34,7 @@ export function StickersPage() {
       back={{ to: `/properties/${propertyId}`, label: nameOf(property) }}
       house={houseOf(property)}
     >
-      <p className="sticker-intro">{t`Print one for each home and stick it inside a kitchen cabinet door. Whoever finds water on the floor sees how to stop it, and can tell you what broke, with photos. If it can’t wait, you get an email right away. It can also answer what they text you about: trash day, the Wi-Fi, parking, and how to pay rent. They don’t need an account, and they never see your name or anything else you keep here.`}</p>
+      <p className="sticker-intro">{t`Stick it inside a kitchen cabinet. Whoever finds water on the floor sees how to stop it, and tells you what broke with a few taps. If it can’t wait, you get an email right away. They never see your name.`}</p>
       <Problem error={stickersError} />
       {stickers && <Stickers property={property} stickers={stickers} />}
     </Page>
@@ -83,6 +83,7 @@ function Stickers({ property, stickers }: { property: PropertyWithOwners; sticke
               />
             ) : (
               <MissingSticker
+                clusterId={property.clusterId}
                 propertyId={property.id}
                 unitId={unit?.id ?? null}
                 title={title}
@@ -113,6 +114,7 @@ function OneSticker({ sticker, title, place, canWrite, onPrint }: OneStickerProp
     <Section title={title}>
       {isEditing ? (
         <StickerForm
+          place={{ clusterId: sticker.clusterId, propertyId: sticker.propertyId }}
           start={sticker}
           yes={t`Save`}
           onSave={(fields) => op('update_sticker', { stickerId, ...fields })}
@@ -123,7 +125,7 @@ function OneSticker({ sticker, title, place, canWrite, onPrint }: OneStickerProp
           {isOn ? (
             <>
               <PrintedSticker sticker={sticker} place={place} />
-              {sticker.waterShutoff === null && (
+              {sticker.waterShutoff === null && sticker.waterPhotoId === null && (
                 <p className="sticker-hint not-printed">{t`It doesn’t say where the water shuts off. That’s the part that saves the floor.`}</p>
               )}
               {canWrite && alsoKnows(sticker) === null && (
@@ -181,6 +183,7 @@ function OneSticker({ sticker, title, place, canWrite, onPrint }: OneStickerProp
 }
 
 interface MissingStickerProps {
+  clusterId: string;
   propertyId: string;
   unitId: string | null;
   title: string;
@@ -189,7 +192,7 @@ interface MissingStickerProps {
   same: SameWords;
 }
 
-function MissingSticker({ propertyId, unitId, title, canWrite, same }: MissingStickerProps) {
+function MissingSticker({ clusterId, propertyId, unitId, title, canWrite, same }: MissingStickerProps) {
   const [isAdding, setAdding] = useState(false);
   return (
     <Section
@@ -207,6 +210,7 @@ function MissingSticker({ propertyId, unitId, title, canWrite, same }: MissingSt
     >
       {isAdding ? (
         <StickerForm
+          place={{ clusterId, propertyId }}
           start={same}
           yes={t`Make it`}
           onSave={(fields) => op('create_sticker', { propertyId, unitId, ...fields })}

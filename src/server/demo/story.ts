@@ -62,8 +62,14 @@ async function setHouseRules({ clusterId, landlord }: Stage, { vendors }: Homes)
   });
 }
 
-async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }: Homes): Promise<void> {
-  const { day, landlord, agent, reportFromSticker } = stage;
+async function fixThings(
+  stage: Stage,
+  { properties, units, vendors, stickerInB, tokenInB }: Homes,
+): Promise<void> {
+  const { day, landlord, agent, addPicture, reportFromSticker } = stage;
+  const place = { propertyId: properties.fourth };
+  const waterPhotoId = await addPicture('water-shutoff.jpg', 'photo', 'Water shutoff in Unit B', place, 40);
+  await landlord(40)('update_sticker', { stickerId: stickerInB, waterPhotoId });
   const { id: disposal } = await landlord(9)('create_repair', {
     propertyId: properties.fourth,
     unitId: units.d,
@@ -109,6 +115,7 @@ async function fixThings(stage: Stage, { properties, units, vendors, tokenInB }:
     tokenInB,
     {
       title: 'Water under the kitchen sink',
+      job: 'faucet_sink',
       details: 'It drips when the faucet runs. I put a bucket under it.',
       isUrgent: false,
       name: 'Priya',

@@ -162,7 +162,10 @@ describe('what a restore knows about', () => {
 
   it.each(names)('puts back whatever %s hangs on first', (table) => {
     const { partOf = {}, pointsTo = {} } = TABLES[table];
-    const others = [...Object.values(partOf), ...Object.values(pointsTo)].filter((other) => other !== table);
+    // Files come back one by one after everything else, and are linked again as they arrive.
+    const others = [...Object.values(partOf), ...Object.values(pointsTo)].filter(
+      (other) => other !== table && other !== 'files',
+    );
     const before = CLUSTER_TABLES.slice(0, CLUSTER_TABLES.indexOf(table));
     expect(others.filter((other) => !before.includes(other as never))).toEqual([]);
   });
@@ -495,6 +498,26 @@ describe('the files of a backup', () => {
     const photo = await upload('label.jpg');
     await call('create_equipment', { propertyId: property.id, kind: 'refrigerator', photoId: photo.id });
     const photoIds = async () => (await recordsIn(clusterId)).equipment?.map(({ photo_id }) => photo_id);
+    const loseAndRestore = async () => {
+      const backup = await backupOf(sam);
+      await call('delete_cluster', { clusterId });
+      await call('restore_backup', backup);
+    };
+    await loseAndRestore();
+    const before = await photoIds();
+    // #when
+    await loseAndRestore();
+    await receiveFileToCome(personal(sam), photo.id, JPEG);
+    // #then
+    expect([before, await photoIds()]).toEqual([[null], [photo.id]]);
+  });
+
+  it('go back to the sticker that shows them, whether they arrive now or after another backup', async () => {
+    // #given
+    const { sam, call, clusterId, property, upload } = await setUp();
+    const photo = await upload('valve.jpg');
+    await call('create_sticker', { propertyId: property.id, waterPhotoId: photo.id });
+    const photoIds = async () => (await recordsIn(clusterId)).stickers?.map((one) => one.water_photo_id);
     const loseAndRestore = async () => {
       const backup = await backupOf(sam);
       await call('delete_cluster', { clusterId });

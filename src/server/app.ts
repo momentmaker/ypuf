@@ -49,7 +49,7 @@ import {
   signByLink,
 } from './signing.ts';
 import { printPhoto, smallPhoto } from './small-photos.ts';
-import { readSticker, receiveReport } from './sticker.ts';
+import { readSticker, readWaterPhoto, receiveReport } from './sticker.ts';
 import { taxPack } from './tax-pack/pack.ts';
 import { checkAddress } from './taxes/public-check.ts';
 import { worksheetCsv } from './worksheet-csv.ts';
@@ -393,6 +393,12 @@ export function createApp(dependencies: AppDependencies) {
   /** For whoever scans the sticker inside a rental. They have no account. */
   app.get('/api/unit/:token', async (c) => c.json(await readSticker(c.env.DB, c.req.param('token'))));
 
+  app.get('/api/unit/:token/photos/:id', async (c) => {
+    const base = baseContext(c.env, dependencies);
+    const photo = await readWaterPhoto(base, c.req.param('token'), c.req.param('id'));
+    return sendToStranger(c.env, photo, { isDemo: base.settings.isDemo, isSmall: false });
+  });
+
   app.post('/api/unit/:token/reports', async (c) =>
     c.json(await receiveReport(baseContext(c.env, dependencies), c.req.param('token'), c.req.raw.body), 201),
   );
@@ -402,21 +408,11 @@ export function createApp(dependencies: AppDependencies) {
     c.json(await readSign(baseContext(c.env, dependencies), c.req.param('code'))),
   );
 
-  /** Never the photo itself, because it can say where and with which phone it was taken. */
   app.get('/api/home/:code/photos/:id', async (c) => {
     const base = baseContext(c.env, dependencies);
     const photo = await readSignPhoto(base, c.req.param('code'), c.req.param('id'));
-    // The demo's pictures are small already, and say nothing.
-    if (base.settings.isDemo && photo.file.contentType !== 'image/heic') return sendFile(photo);
-    if (c.req.query('small') !== undefined) {
-      const small = await smallPhoto(c.env, photo);
-      if (!small) throw notFound('photo');
-      return sendFile(small);
-    }
-    await photo.body.body.cancel();
-    const large = await printPhoto(c.env, photo.file.id);
-    if (!large) throw notFound('photo');
-    return sendJpeg(large);
+    const isSmall = c.req.query('small') !== undefined;
+    return sendToStranger(c.env, photo, { isDemo: base.settings.isDemo, isSmall });
   });
 
   app.post('/api/home/:code/:listingId', async (c) => {
@@ -591,6 +587,25 @@ function sendFile({ file, body }: FileContent): Response {
       'x-content-type-options': 'nosniff',
     },
   });
+}
+
+/** Never the photo itself, because it can say where and with which phone it was taken. */
+async function sendToStranger(
+  env: Env,
+  photo: FileContent,
+  { isDemo, isSmall }: { isDemo: boolean; isSmall: boolean },
+): Promise<Response> {
+  // The demo's pictures are small already, and say nothing.
+  if (isDemo && photo.file.contentType !== 'image/heic') return sendFile(photo);
+  if (isSmall) {
+    const small = await smallPhoto(env, photo);
+    if (!small) throw notFound('photo');
+    return sendFile(small);
+  }
+  await photo.body.body.cancel();
+  const large = await printPhoto(env, photo.file.id);
+  if (!large) throw notFound('photo');
+  return sendJpeg(large);
 }
 
 const firstSentence = (text: string): string => /^.+?[.!?](?=\s|$)/s.exec(text)?.[0] ?? text;

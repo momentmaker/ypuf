@@ -212,6 +212,107 @@ export const WORK_THINGS: Record<WorkThing, ReactNode> = {
       <path d="M32 36V22M32 36l9 6" fill="none" stroke="#c5533c" strokeWidth={4} strokeLinecap="round" />
     </>
   ),
+  valve: (
+    <>
+      <rect x={0} y={42} width={64} height={13} fill="#b7795a" />
+      <rect x={5} y={39} width={7} height={19} fill="#96604a" rx={1.5} />
+      <rect x={52} y={39} width={7} height={19} fill="#96604a" rx={1.5} />
+      <rect x={22} y={37} width={20} height={23} fill="#a9b1c0" rx={3} />
+      <rect x={28} y={22} width={8} height={16} fill="#8a92a3" />
+      <ellipse cx={32} cy={17} rx={22} ry={8.5} fill="none" stroke="#c5533c" strokeWidth={6} />
+      <path d="M12 17h40" stroke="#c5533c" strokeWidth={5} />
+      <circle cx={32} cy={17} r={4.5} fill="#8f3a29" />
+    </>
+  ),
+  flame: (
+    <>
+      <path
+        d="M33 3c3 12 19 19 19 38a20 22 0 0 1-40 2c0-9 5-13 7-21 4 3 6 6 7 10 6-8 8-17 7-29z"
+        fill="#d9573f"
+      />
+      <path d="M32 63c-8 0-12-6-12-12 0-8 8-11 10-20 7 6 14 12 14 20 0 7-5 12-12 12z" fill="#4f9fce" />
+      <path d="M32 63c-4 0-6-3-6-6 0-4 4-6 5-11 4 4 7 7 7 11 0 3-2 6-6 6z" fill="#bcd3e6" />
+    </>
+  ),
+  bins: (
+    <>
+      <path d="M5 20h25l-3 40H9z" fill="#5f7f68" />
+      <rect x={2} y={13} width={31} height={8} rx={2} fill="#4a6653" />
+      <rect x={12} y={8} width={11} height={5} rx={1.5} fill="#4a6653" />
+      <circle cx={12} cy={60} r={4} fill="#33415f" />
+      <path d="M36 26h23l-3 34H40z" fill="#4b71a8" />
+      <rect x={33} y={20} width={29} height={7} rx={2} fill="#3a5a89" />
+      <path
+        d="M42 46l5-9 5 9zM45 46h4"
+        fill="none"
+        stroke="#dfe5ee"
+        strokeWidth={2.6}
+        strokeLinejoin="round"
+      />
+      <circle cx={43} cy={60} r={4} fill="#33415f" />
+    </>
+  ),
+  wifi: (
+    <>
+      <path d="M13 50 9 22M51 50l4-28" stroke="#6f7a8c" strokeWidth={4.5} strokeLinecap="round" />
+      <rect x={5} y={46} width={54} height={16} rx={4} fill="#33415f" />
+      <circle cx={14} cy={54} r={2.4} fill="#7fc49a" />
+      <circle cx={22} cy={54} r={2.4} fill="#7fc49a" />
+      <path d="M32 54h19" stroke="#6f7a8c" strokeWidth={3} strokeLinecap="round" />
+      <path
+        d="M18 20a20 20 0 0 1 28 0M24 28a12 12 0 0 1 16 0"
+        fill="none"
+        stroke="#4f9fce"
+        strokeWidth={4.5}
+        strokeLinecap="round"
+      />
+      <circle cx={32} cy={36} r={3.4} fill="#4f9fce" />
+    </>
+  ),
+  breaker: (
+    <>
+      <rect x={10} y={3} width={44} height={61} rx={3} fill="#8a92a3" />
+      <rect x={15} y={8} width={34} height={51} rx={1.5} fill="#c3cad8" />
+      <rect x={29} y={13} width={6} height={41} fill="#8492ac" />
+      <g fill="#33415f">
+        <rect x={18} y={14} width={10} height={7} rx={1} />
+        <rect x={18} y={25} width={10} height={7} rx={1} />
+        <rect x={18} y={36} width={10} height={7} rx={1} />
+        <rect x={36} y={14} width={10} height={7} rx={1} />
+        <rect x={36} y={25} width={10} height={7} rx={1} />
+        <rect x={36} y={36} width={10} height={7} rx={1} />
+        <rect x={36} y={47} width={10} height={7} rx={1} />
+        <rect x={18} y={47} width={10} height={7} rx={1} />
+      </g>
+      <g fill="#f6f8fb">
+        <rect x={24} y={15.5} width={3} height={4} />
+        <rect x={24} y={26.5} width={3} height={4} />
+        <rect x={24} y={48.5} width={3} height={4} />
+        <rect x={37} y={15.5} width={3} height={4} />
+        <rect x={37} y={26.5} width={3} height={4} />
+        <rect x={37} y={37.5} width={3} height={4} />
+        <rect x={37} y={48.5} width={3} height={4} />
+      </g>
+      <rect x={19} y={37.5} width={3} height={4} fill="#d9573f" />
+    </>
+  ),
+  lid: (
+    <>
+      <path d="M0 64V48h64v16z" fill="#7f9d6d" />
+      <path d="M6 60 12 40h40l6 20z" fill="#6f7a8c" />
+      <path d="M10 57l5-14h34l5 14z" fill="#8a92a3" />
+      <circle cx={32} cy={50} r={2.2} fill="#33415f" />
+      <path d="M32 6c7 9 9 13 9 17a9 9 0 0 1-18 0c0-4 2-8 9-17z" fill="#4fa8d8" />
+      <path
+        d="M27 23a5 5 0 0 0 4 5"
+        fill="none"
+        stroke="#fff"
+        strokeWidth={2.4}
+        strokeLinecap="round"
+        opacity={0.7}
+      />
+    </>
+  ),
   person: (
     <>
       <circle cx={32} cy={19} r={13} fill="#46598a" />

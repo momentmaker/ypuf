@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { placeWords } from '../shared/buildings.ts';
 import { MS_PER_HOUR } from '../shared/dates.ts';
-import { MOST_REPORT_PHOTOS, type ReportReceived, type ScannedSticker } from '../shared/repairs.ts';
-import { type Language, t } from '../shared/translate.ts';
+import { JOB_IDS, MOST_REPORT_PHOTOS, type ReportReceived, type ScannedSticker } from '../shared/repairs.ts';
+import { known, type Language, t } from '../shared/translate.ts';
 import { type AccountContext, type EmailMessage, STICKER_NAME } from './context.ts';
 import { letter } from './email.ts';
-import { AppError } from './errors.ts';
-import { hashToken, readUpTo } from './files.ts';
+import { AppError, notFound } from './errors.ts';
+import { FileContent, hashToken, readUpTo, type StoredFile } from './files.ts';
 import { inLanguage } from './language.ts';
 import { line } from './operations/fields.ts';
 import { placeOf } from './operations/leases.ts';
@@ -33,7 +33,8 @@ const notInUse = () =>
 export async function readSticker(db: D1Database, token: string): Promise<ScannedSticker> {
   const sticker = await db
     .prepare(
-      `SELECT p.street, p.city, p.state, p.zip, u.name AS unit, s.water_shutoff AS waterShutoff, s.breaker,
+      `SELECT p.street, p.city, p.state, p.zip, u.name AS unit, s.water_shutoff AS waterShutoff,
+              s.water_photo_id AS waterPhotoId, s.breaker,
               s.gas_shutoff AS gasShutoff, s.emergency_phone AS emergencyPhone, s.emergency_notes AS emergencyNotes,
               s.trash_day AS trashDay, s.trash_notes AS trashNotes, s.wifi_name AS wifiName,
               s.wifi_password AS wifiPassword, s.parking, s.how_to_pay AS howToPay
@@ -46,9 +47,30 @@ export async function readSticker(db: D1Database, token: string): Promise<Scanne
   return sticker;
 }
 
+/** The photo that the owner put on this sticker, and no other one. */
+export async function readWaterPhoto(
+  { db, files }: Pick<Base, 'db' | 'files'>,
+  token: string,
+  photoId: string,
+): Promise<FileContent> {
+  const photo = await db
+    .prepare(
+      `SELECT f.id, f.content_type AS contentType, f.size_bytes AS sizeBytes
+       FROM stickers s JOIN files f ON f.id = s.water_photo_id
+       WHERE s.token = ? AND s.is_on = 1 AND f.id = ?`,
+    )
+    .bind(token, photoId)
+    .first<Omit<StoredFile, 'name'>>();
+  const body = photo ? await files.get(photo.id) : null;
+  if (!photo || !body) throw notFound('photo');
+  return new FileContent({ ...photo, name: 'Photo' }, body);
+}
+
 const Report = z.strictObject({
   title: line(120),
   details: z.string().trim().min(1).max(2000).optional(),
+  /** Which kind of work, when they tapped a picture. */
+  job: z.enum(JOB_IDS).optional(),
   isUrgent: z.boolean(),
   name: line(100).optional(),
   contact: line(200).optional(),
@@ -140,11 +162,11 @@ function cantWaitEmail(reader: Reader, { title, details, name, contact }: Report
   const who = name ?? t`Somebody`;
   return {
     to: reader.email,
-    subject: t`Can’t wait: ${title} at ${place}`,
+    subject: t`Can’t wait: ${known(title)} at ${place}`,
     ...letter(
       [
         t`${who} reported this at ${place}, and says that it can’t wait:`,
-        t`“${title}”`,
+        t`“${known(title)}”`,
         ...(details ? [details] : []),
         ...(contact ? [t`How to reach them: ${contact}`] : []),
       ],
@@ -162,7 +184,7 @@ export async function receiveReport(
   const sender = await findSender(base.db, token);
   if (!sender) throw notInUse();
   const report = await readReport(body);
-  const { title, details, isUrgent, name, contact, photos } = report;
+  const { title, details, job, isUrgent, name, contact, photos } = report;
   const { db, now } = base;
   const repairId = crypto.randomUUID();
   const createdAt = now.toISOString();
@@ -191,8 +213,8 @@ export async function receiveReport(
           .prepare(
             `INSERT INTO repairs
                (id, cluster_id, property_id, unit_id, title, details, urgency, reported_by, reported_contact,
-                sticker_id, is_unseen, created_at, updated_at)
-             SELECT ?1, s.cluster_id, s.property_id, s.unit_id, ?2, ?3, ?4, ?5, ?6, s.id, 1, ?7, ?7
+                sticker_id, is_unseen, created_at, updated_at, job)
+             SELECT ?1, s.cluster_id, s.property_id, s.unit_id, ?2, ?3, ?4, ?5, ?6, s.id, 1, ?7, ?7, ?11
              FROM stickers s
              WHERE s.token = ?8 AND s.is_on = 1
                AND (SELECT count(*) FROM repairs WHERE sticker_id = s.id AND created_at > ?9) < ${MOST_REPORTS_AN_HOUR}
@@ -209,6 +231,7 @@ export async function receiveReport(
             token,
             ago(1),
             ago(24),
+            job ?? null,
           ),
         ...(links.length === 0 ? [] : [insertMany(db, 'upload_links', links, WAS_REPORTED)]),
       ],

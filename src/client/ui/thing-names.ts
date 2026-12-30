@@ -46,6 +46,12 @@ export type WorkThing =
   | 'paw'
   | 'boxes'
   | 'clock'
+  | 'valve'
+  | 'flame'
+  | 'bins'
+  | 'wifi'
+  | 'breaker'
+  | 'lid'
   /** The same for everybody, because ypuf doesn't know how anybody looks and must never guess. */
   | 'person';
 
