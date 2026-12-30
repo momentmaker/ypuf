@@ -213,6 +213,8 @@ Every page has a thing from the street (`Thing`, listed in `DRAWN_PAGES`): the t
 - `Shelf` puts them next to each other on one ground line, and never in cards. Under the name are two or three words at most (`notes.ts`), and nothing at all when there is nothing to know.
 - The lamp comes on by the same rule as the windows on the street (`lit-pages.ts`). It needs no words of its own, except for screen readers.
 - Things are 64 units wide, stand on y = 64, and have flat colors without outlines. Gold is only for lamps and small metal parts. The line icons (`Icon`) stay for buttons and for the tabs on a phone.
+- The thing that somebody tapped stands on the horizon of the page it leads to (`drawnPageAt`), and moves there (`Gliding`). A page with its own `scene` keeps that: the mailbox, and the courthouse of the property tax.
+- `work-things.tsx` has what breaks and what money goes to: a sink, a fence, an umbrella for insurance. `pictures.ts` picks one, from the kind of work or the tax line first, and then from the words. When nothing fits, it's the toolbox or the receipt, never a guess that could be wrong.
 - `marksOf` says how a rental stands in a few marks instead of a sentence. One of them is lit whenever the house's windows are.
 
 ### Front doors
@@ -243,8 +245,18 @@ One number among others like it (`ui/Spread.tsx`): a hairline of dollars with a 
 
 On the new-rent page the owner's mark is the number they type, and it slides along as they type it. Words come from the page (`words`).
 
-### A house and its numbers
-On What each one makes, each rental is one row: its house, a sentence with the amount a month, and the short sum behind it. The sentence comes first, so nobody has to read a table to know. Notes under it are `--soft`, and say what the numbers don't: a loan that shrank, weeks without a tenant, what isn't in the books yet.
+### Pages behind a drawing
+Each one says its answer at the top instead of its name (`headings.ts`): "$2,195 isn't in yet.", "3 things to fix.", "Next: $285 by January 6." The browser tab keeps the short name.
+
+- **Rows** are `DrawnRow`: a picture, the name with one line about it, what shows the data, and what to do. The columns stand under each other. At most one gold button in a row, and only when the row needs the owner. A tap anywhere on the row opens it. A tool that an icon says well enough is a `RoundTool`, with its words for screen readers and on hover.
+- **Rent:** twelve windows (`RentMonths`), the newest on the right. Filled is on time, hollow is late but paid, dashed isn't in yet, and lit is late. The key below shows only the looks that are on the page. The door has the same color as on Money.
+- **Repairs:** a road to the house (`Road`). It's dotted while nobody is coming. The van leaves two weeks before the visit and is at the door on the day.
+- **Bills:** each day is a page of a calendar (`DayTile`). The same bill for several homes on the same day is one row that opens. "It's paid" writes it down for today, with Undo. Another day or amount is behind the pencil. What pays itself stands apart.
+- **Kept:** one bar for each home, all to one scale: everyday costs, the loan, what was bought to last, and what's left. The colors are checked for people who don't see all of them, by day and at night, and each has its name and amount below. When a home cost more than its rent, a mark says where the rent ended. What the bar can't say is under "Good to know". What isn't in the books yet is always there, because without it the number looks too good.
+- **Papers:** what went out lies on top as small sheets (`PaperThumb`), with a line for each person. The line is gold only when the owner signs next. Templates stand on a shelf by when somebody needs them.
+- **Photos** are a wall, home by home. Papers, receipts, and what was deleted are folded below.
+- **For rent:** who applied, in the order they came, then the photos of the ad. ypuf puts the numbers next to a name and never a check mark, because that would look like it judges people. Everybody is the same silhouette.
+- **Expenses** start with where the money went, as things. Each one leads to its rows in the table, which is one tap away the whole time (`?view=table`).
 
 ### House book
 Plain rows on the property's page: what it is, what the label says, its age, its warranty. A repair shows the same row again (`ThingsToFix`) with "Still under warranty" in bold before anything else, because that is worth money.
@@ -314,7 +326,7 @@ The sky has the real weather over the first rental (`WeatherWatch`, `Weather`). 
 `OutsideHouse` puts what happens today at the curb: a van on the day of a repair visit, a moving truck, a yard sign while an ad is up, and bins from the evening before trash day. It follows the records, so nobody turns it on. The same thing is always said in words under the house, too.
 
 ### Scenes
-A page that isn't about one property can have something of its own on the horizon (`Page`'s `scene`, drawn in `scenes.tsx`). It shows a fact when there is one: the porch light is on at every door where rent is late, and the van is only on Repairs on the day of a visit.
+A page can have something of its own on the horizon instead of its drawing (`Page`'s `scene`, drawn in `scenes.tsx`), such as the mailbox that comes from the street.
 
 ### Many rentals
 ### One question at a time

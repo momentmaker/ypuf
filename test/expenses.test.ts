@@ -100,6 +100,18 @@ describe('expenses', () => {
     expect({ count, total }).toEqual({ count: 2, total: properties[0].deductibleTotal });
   });
 
+  it('finds whole loan payments, which are on two lines of the form', async () => {
+    // #given
+    const { spend, call, sam } = await setUp();
+    await spend({ category: 'mortgage_interest', amount: '700.00' });
+    await spend({ category: 'principal', amount: '300.00' });
+    await spend({ category: 'taxes', amount: '40.00' });
+    // #when
+    const { count, total } = await call('list_expenses', { clusterId: sam.clusterId, category: 'loans' });
+    // #then
+    expect([count, total]).toEqual([2, '1000.00']);
+  });
+
   it('can show only the shared costs that are not assigned to a property', async () => {
     const { call, sam, spend } = await setUp();
     await spend({ vendor: 'At the house' });

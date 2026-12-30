@@ -11,6 +11,19 @@ export const isOut = (one: Signing, now: Date): boolean => one.status === 'out' 
 export const isMyTurn = ({ signers }: Signing): boolean =>
   signers.some((one) => one.role === 'Landlord' && one.email === null && isTurnOf(one, signers));
 
+/** As many as stand next to each other on a computer. */
+const ON_TOP = 5;
+
+/** What is still open, the owner's turn first, and then the newest signed ones if there is room. */
+export function papersOnTop(signings: Signing[], now: Date): Signing[] {
+  const rank = (one: Signing) => (!isOut(one, now) ? 2 : isMyTurn(one) ? 0 : 1);
+  const open = signings
+    .filter(({ status }) => status !== 'done' && status !== 'taken_back')
+    .toSorted((a, b) => rank(a) - rank(b));
+  const done = signings.filter(({ status }) => status === 'done');
+  return [...open, ...done.slice(0, Math.max(0, ON_TOP - open.length))];
+}
+
 /** Where it stands, in one line. */
 export function signingWords(signing: Signing, now: Date): string {
   const { status, signers, doneAt } = signing;

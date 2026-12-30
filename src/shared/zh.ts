@@ -985,8 +985,6 @@ export const zh: Dictionary = {
     Papers: '文件',
     Kind: '种类',
     'Add files': '添加文件',
-    'Receipts, leases, photos, and tax notices live here once you add them.':
-      '收据、租约、照片和税务通知，加进来就都放在这里。',
     'Not filed yet': '还没归档',
     'Property for {0}': '{0} 属于哪处房产',
     'Which property?': '哪处房产？',
@@ -1112,14 +1110,10 @@ export const zh: Dictionary = {
     'Delete the listing for {0}?': '删除{0}的广告？',
     'The words and where it was posted will be gone for good. The photos stay with the property. Nothing is taken down from other sites.':
       '文字和发布过的地方会永久删除，照片会留在房产里。其他网站上的广告不会被撤下。',
-    'Write the ad for an empty place, and see how it reads. Then post it yourself, or have your AI do it.':
-      '给空着的房子写个广告，看看读起来怎么样。然后自己去发布，或让你的 AI 来。',
     'Write a listing': '写招租广告',
-    'Your listings': '你的招租广告',
     'Which place?': '哪一处？',
     'The whole place': '整套',
     'Start writing': '开始写',
-    'Nothing for rent right now. That’s good.': '现在没有要出租的，挺好。',
     'Empty. The cat checked.': '空的。猫已经检查过了。',
     'Your backup': '你的备份',
     'It needs a look': '需要看一下',
@@ -3236,7 +3230,6 @@ export const zh: Dictionary = {
       '你从链接签文件时，我们会保存你的姓名、签名、你补充的内容、时间、网络地址和浏览器类型，以便日后证明是你签的。这些都写在签好的 PDF 的最后一页，每个签字的人都会收到一份。只是打开链接，不会保存这些。如果你不同意签，你的房东能看到你写的原因。',
     'When people sign a paper here, it’s between them. We pass it along and keep the signed copy. We aren’t part of it, and we don’t check who someone is, other than that the link went to their email address.':
       '大家在这里签的文件，是他们之间的事。我们只负责传递，并保存签好的那一份。我们不是其中一方，也不核实签字人的身份，只知道链接发到了对方的邮箱。',
-    'Out to sign': '等待签字',
     'The PDF hasn’t reached them by email yet. Texas gives you 3 business days, so send it yourself if this stays.':
       'PDF 还没有发到对方邮箱。德州规定要在 3 个工作日内给，如果一直这样，请你自己发给对方。',
     'Typed the name “{0}”': '输入的姓名是“{0}”',
@@ -3698,8 +3691,6 @@ export const zh: Dictionary = {
     'Once they have it, note the day and how. A court asks for both.':
       '他们收到之后，记下日期和送达方式。法院两样都会问。',
     'The proof folder': '证据材料',
-    'The lease, the rent, the notice, and the photos in one PDF for the judge':
-      '租约、房租、通知和照片，合成一份 PDF 给法官看',
     'They don’t pay': '他们不付租',
     'They have to leave': '他们必须搬走',
     'The deposit': '押金',
@@ -3920,6 +3911,25 @@ export const zh: Dictionary = {
     'It’s done': '修好了',
     'Call {0}, {1}': '打电话给 {0}，{1}',
     'Email {0}': '发邮件给 {0}',
+    'Whole loan payments': '整笔贷款还款',
+    'How to show it': '怎么显示',
+    Pictures: '图片',
+    Table: '表格',
+    'Where it went': '花在哪里',
+    Lately: '最近',
+    'More than {0}': '超过 {0}',
+    'Before and after, inside and out. They help when somebody asks later.':
+      '搬进搬出、屋里屋外都拍一拍。以后有人问起就用得上。',
+    'They can come back for 30 days': '30 天内可以恢复',
+    'Earlier ads': '以前的广告',
+    'Open the ad': '打开广告',
+    'Finish the ad': '把广告写完',
+    '{0} times the rent': '收入是房租的 {0} 倍',
+    'No pets': '没有宠物',
+    'Answer {0}': '{0}答复',
+    'Start one': '写一份新的',
+    'Lawyers and accountants': '律师和会计',
+    Loans: '贷款',
   },
   fromServer: {
     'Somebody filed it already.': '已经有人归档了。',

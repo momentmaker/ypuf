@@ -1,20 +1,25 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { dayName, dayOf, fileSize, localDate } from '../../shared/format.ts';
+import { dayName, dayOf, localDate } from '../../shared/format.ts';
 import { FILE_KINDS, type FileKind, type ListedFile } from '../../shared/records.ts';
-import { say, t } from '../../shared/translate.ts';
-import { useAccount, useRole, useWritableClusters } from '../account.tsx';
+import { plural, say, t } from '../../shared/translate.ts';
+import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
+import { photosHeading } from '../headings.ts';
 import { type Picking, usePicking } from '../picking.ts';
 import { usePropertyNames } from '../properties.ts';
+import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { DeletedFiles } from '../ui/DeletedFiles.tsx';
 import { DeleteFile } from '../ui/DeleteFile.tsx';
 import { DropFiles } from '../ui/DropFiles.tsx';
 import type { PropertyChoice } from '../ui/ExpenseInputs.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
+import { FileShelf } from '../ui/FileShelf.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
+import { Fold, Folds } from '../ui/Fold.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { PhotoViewer } from '../ui/PhotoViewer.tsx';
 import { PickedFiles } from '../ui/PickedFiles.tsx';
 import { RenameFile } from '../ui/RenameFile.tsx';
@@ -28,88 +33,86 @@ const MOST_ROWS = 500;
 /** Not a kind of file, but it's where people look for one. */
 const DELETED = 'deleted';
 
-const KINDS: Record<FileKind, string> = {
-  receipt: t`Receipts`,
-  photo: t`Photos`,
-  document: t`Papers`,
-};
+interface Files {
+  clusterId: string;
+  files: ListedFile[] | undefined;
+  properties: PropertyChoice[];
+  canWrite: boolean;
+  /** Undefined when all of them are here. */
+  onMore: (() => void) | undefined;
+}
 
 export function FilesPage() {
-  const { clusters } = useAccount();
-  const canAdd = useWritableClusters().length > 0;
-  const [params, setParams] = useSearchParams();
-  const [limit, setLimit] = useState(PAGE_SIZE);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
-  const { canWrite } = useRole(cluster?.id);
-  const properties = usePropertyNames(cluster?.id ?? '') ?? [];
-  const kind = FILE_KINDS.find((one) => one === params.get('kind'));
-  const property = params.get('property') ?? '';
-  const isDeleted = canWrite && params.get('kind') === DELETED;
-  const { data: files, error } = useRead(
-    'list_files',
-    cluster && !isDeleted
-      ? {
-          clusterId: cluster.id,
-          limit,
-          ...(kind ? { kind } : {}),
-          ...(property ? { propertyId: property } : {}),
-        }
-      : null,
+  const cluster = useChosenCluster();
+  if (cluster) return <Photos key={cluster.id} clusterId={cluster.id} />;
+  return (
+    <Page title={t`Photos`}>
+      <p>{t`Nothing is shared with you yet.`}</p>
+    </Page>
   );
-  const picking = usePicking<ListedFile>(files ?? []);
+}
+
+function Photos({ clusterId }: { clusterId: string }) {
+  const [params, setParams] = useSearchParams();
+  const [limits, setLimits] = useState<Partial<Record<FileKind, number>>>({});
+  const { canWrite } = useRole(clusterId);
+  const properties = usePropertyNames(clusterId) ?? [];
+  const asked = params.get('kind');
+  const property = params.get('property') ?? '';
+  const limitOf = (kind: FileKind) => limits[kind] ?? PAGE_SIZE;
+  const inputFor = (kind: FileKind) => ({
+    clusterId,
+    kind,
+    limit: limitOf(kind),
+    ...(property ? { propertyId: property } : {}),
+  });
+  const reads = {
+    photo: useRead('list_files', inputFor('photo')),
+    document: useRead('list_files', inputFor('document')),
+    receipt: useRead('list_files', inputFor('receipt')),
+  };
   const add = useUploads((file) => ({
-    clusterId: cluster?.id ?? '',
-    kind: kind ?? kindOf(file),
+    clusterId,
+    kind: FILE_KINDS.find((one) => one === asked) ?? kindOf(file),
     ...(property ? { propertyId: property } : {}),
   }));
-  const filterBy = (name: string, value: string) =>
-    setParams(
-      (now) => {
-        const next = new URLSearchParams(now);
-        if (value) next.set(name, value);
-        else next.delete(name);
-        return next;
-      },
-      { replace: true },
-    );
+  const hasMore = (kind: FileKind) => reads[kind].data?.length === limitOf(kind);
+  const filesFor = (kind: FileKind): Files => ({
+    clusterId,
+    files: reads[kind].data,
+    properties,
+    canWrite,
+    onMore:
+      hasMore(kind) && limitOf(kind) < MOST_ROWS
+        ? () => setLimits((now) => ({ ...now, [kind]: MOST_ROWS }))
+        : undefined,
+  });
+  const countOf = (kind: FileKind, one: string): string | null => {
+    const count = reads[kind].data?.length;
+    if (count === undefined) return null;
+    if (count === 0) return t`None yet`;
+    return hasMore(kind) ? t`More than ${plural(count, one)}` : plural(count, one);
+  };
+  const photos = reads.photo.data;
   return (
-    <Page title={t`Photos and files`}>
+    <Page title={t`Photos`} heading={photos && photosHeading(photos.length, hasMore('photo'))}>
       <div className="toolbar">
-        {clusters.length > 1 && (
-          <select
-            aria-label={t`Cluster`}
-            className="input"
-            value={cluster?.id}
-            onChange={(event) => setParams({ cluster: event.target.value }, { replace: true })}
-          >
-            {clusters.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        )}
-        <select
-          aria-label={t`Kind`}
-          className="input"
-          value={isDeleted ? DELETED : (kind ?? '')}
-          onChange={(event) => filterBy('kind', event.target.value)}
-        >
-          <option value="">{t`Everything`}</option>
-          {FILE_KINDS.map((one) => (
-            <option key={one} value={one}>
-              {KINDS[one]}
-            </option>
-          ))}
-          {canWrite && <option value={DELETED}>{t`Deleted`}</option>}
-        </select>
-        {!isDeleted && (
+        <ClusterSelect value={clusterId} />
+        {properties.length > 1 && (
           <select
             aria-label={t`Property`}
             className="input"
             value={property}
-            onChange={(event) => filterBy('property', event.target.value)}
+            onChange={({ target: { value } }) =>
+              setParams(
+                (now) => {
+                  if (value) now.set('property', value);
+                  else now.delete('property');
+                  return now;
+                },
+                { replace: true },
+              )
+            }
           >
             <option value="">{t`All properties`}</option>
             {properties.map(({ id, name }) => (
@@ -119,10 +122,7 @@ export function FilesPage() {
             ))}
           </select>
         )}
-        {canWrite && !isDeleted && files && files.length > 1 && !picking.isOn && (
-          <button type="button" className="text-button" onClick={picking.start}>{t`Pick several`}</button>
-        )}
-        {canAdd && canWrite && !isDeleted && (
+        {canWrite && (
           <FilePicker
             className="button quiet last"
             isBusy={add.isBusy}
@@ -132,24 +132,78 @@ export function FilesPage() {
           >{t`Add files`}</FilePicker>
         )}
       </div>
-      {isDeleted && cluster && <DeletedFiles clusterId={cluster.id} />}
-      {canAdd && canWrite && !isDeleted && (
+      {canWrite && (
         <DropFiles
           where={properties.find(({ id }) => id === property)?.name ?? t`Photos and files`}
           isBusy={add.isBusy}
           onDrop={add.run}
         />
       )}
-      <Problem error={add.error ?? error} />
-      {files?.length === 0 && (
-        <p className="nothing">
-          {kind || property
-            ? t`Nothing matches.`
-            : t`Receipts, leases, photos, and tax notices live here once you add them.`}
-        </p>
+      <Problem error={add.error} />
+      <NotLoaded reads={Object.values(reads)} />
+      {photos?.length === 0 && (
+        <p className="nothing">{t`Before and after, inside and out. They help when somebody asks later.`}</p>
       )}
+      <Wall {...filesFor('photo')} />
+      <div className="after-section">
+        <Folds>
+          <Fold title={t`Papers`} answer={countOf('document', 'paper')} isOpenAtFirst={asked === 'document'}>
+            <FileRows {...filesFor('document')} />
+          </Fold>
+          <Fold
+            title={t`Receipts`}
+            answer={countOf('receipt', 'receipt')}
+            isOpenAtFirst={asked === 'receipt'}
+          >
+            <FileRows {...filesFor('receipt')} />
+          </Fold>
+          {canWrite && (
+            <Fold
+              title={t`Deleted`}
+              answer={t`They can come back for 30 days`}
+              isOpenAtFirst={asked === DELETED}
+            >
+              <DeletedFiles clusterId={clusterId} />
+            </Fold>
+          )}
+        </Folds>
+      </div>
+    </Page>
+  );
+}
+
+/** Photos, home by home. */
+function Wall({ clusterId, files, properties, canWrite, onMore }: Files) {
+  const picking = usePicking<ListedFile>(files ?? []);
+  if (!files || files.length === 0) return null;
+  const byHome = [
+    ...properties.map(({ id, name }) => ({ id, name })),
+    { id: null, name: t`Not filed yet` },
+  ].map((home) => ({ ...home, photos: files.filter(({ propertyId }) => propertyId === home.id) }));
+  const homes = byHome.filter(({ photos }) => photos.length > 0);
+  return (
+    <>
+      <PickSeveral picking={picking} count={files.length} canWrite={canWrite} />
+      {homes.map(({ id, name, photos }) => (
+        <section key={id} className="section">
+          {(homes.length > 1 || id === null) && <h2 className="section-head">{name}</h2>}
+          <FileShelf files={photos} canWrite={canWrite} picking={picking} />
+        </section>
+      ))}
+      <Ending clusterId={clusterId} picking={picking} onMore={onMore} />
+    </>
+  );
+}
+
+function FileRows({ clusterId, files, properties, canWrite, onMore }: Files) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const picking = usePicking<ListedFile>(files ?? []);
+  if (!files) return null;
+  return (
+    <>
+      <PickSeveral picking={picking} count={files.length} canWrite={canWrite} />
       <ul className="rows files">
-        {files?.map((file) => (
+        {files.map((file) => (
           <FileRow
             key={file.id}
             file={file}
@@ -160,25 +214,48 @@ export function FilesPage() {
           />
         ))}
       </ul>
-      {picking.isOn && cluster && <PickedFiles clusterId={cluster.id} picking={picking} />}
       {openId !== null && (
         <PhotoViewer
-          photos={files?.filter(isPicture) ?? []}
+          photos={files.filter(isPicture)}
           startAt={openId}
           canWrite={canWrite}
           onClose={() => setOpenId(null)}
         />
       )}
-      {files?.length === limit && limit < MOST_ROWS && (
+      <Ending clusterId={clusterId} picking={picking} onMore={onMore} />
+    </>
+  );
+}
+
+interface PickSeveralProps {
+  picking: Picking<ListedFile>;
+  count: number;
+  canWrite: boolean;
+}
+
+function PickSeveral({ picking, count, canWrite }: PickSeveralProps) {
+  if (!canWrite || count === 0 || picking.isOn) return null;
+  return (
+    <p className="pick-several">
+      <button type="button" className="text-button" onClick={picking.start}>{t`Pick several`}</button>
+    </p>
+  );
+}
+
+function Ending({
+  clusterId,
+  picking,
+  onMore,
+}: { picking: Picking<ListedFile> } & Pick<Files, 'clusterId' | 'onMore'>) {
+  return (
+    <>
+      {picking.isOn && <PickedFiles clusterId={clusterId} picking={picking} />}
+      {onMore && (
         <p className="nothing">
-          <button
-            type="button"
-            className="button quiet"
-            onClick={() => setLimit(MOST_ROWS)}
-          >{t`Show more`}</button>
+          <button type="button" className="button quiet" onClick={onMore}>{t`Show more`}</button>
         </p>
       )}
-    </Page>
+    </>
   );
 }
 
@@ -199,17 +276,18 @@ function belongsToWords(words: string): string {
 
 function FileRow({ file, properties, canWrite, picking, onOpen }: FileRowProps) {
   const today = localDate(new Date());
-  const canMove = canWrite && file.kind !== 'receipt';
+  const isLost = canWrite && file.kind !== 'receipt' && file.propertyId === null;
   const move = useAction((propertyId: string) => op('update_file', { fileId: file.id, propertyId }));
   const [isRenaming, setRenaming] = useState(false);
+  const day = dayName(dayOf(file.createdAt), today);
   const about = (
     <>
       <FileThumb file={file} />
       <span>
         <span className="name">{file.name}</span>
-        {!canMove && (
-          <span className="soft">{file.belongsTo ? belongsToWords(file.belongsTo) : t`Not filed yet`}</span>
-        )}
+        <span className="soft">
+          {file.belongsTo ? `${belongsToWords(file.belongsTo)}, ${day}` : t`Not filed yet`}
+        </span>
       </span>
     </>
   );
@@ -241,16 +319,13 @@ function FileRow({ file, properties, canWrite, picking, onOpen }: FileRowProps) 
           {about}
         </a>
       )}
-      <span className="soft file-facts">
-        {dayName(dayOf(file.createdAt), today)}, {fileSize(file.sizeBytes)}
-      </span>
       {canWrite && (
         <span className="row-actions">
-          {canMove && (
+          {isLost && (
             <select
               className="input"
               aria-label={t`Property for ${file.name}`}
-              value={file.propertyId ?? ''}
+              value=""
               disabled={move.isBusy}
               onChange={(event) => move.run(event.target.value)}
             >

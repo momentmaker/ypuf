@@ -1,0 +1,9 @@
+.paper-thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px rgb(16 28 64 / 0.1),
+    0 5px 14px rgb(10 20 50 / 0.18);
+}

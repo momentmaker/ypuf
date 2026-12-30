@@ -650,7 +650,7 @@ export const leaseOperations = [
   clusterRead({
     name: 'list_leases',
     description:
-      'List leases with who lives there, the rent, what they owe today, how the last rents came in, and what is due by when. Leaves out tenants who left and leases that a renewal took over, once they are settled, unless includePast is true. A renewal is there before it starts, too. forwardingAddress is only what the owner typed. get_lease also has what the tenants wrote.',
+      'List leases with who lives there, the rent, what they owe, how they paid lately, and what is due by when. Leaves out tenants who left and leases that a renewal took over, once they are settled, unless includePast is true. A renewal is there before it starts. forwardingAddress is only what the owner typed. get_lease also has what the tenants wrote.',
     input: z.strictObject({
       clusterId: id,
       propertyId: id.optional(),

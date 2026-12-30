@@ -2,9 +2,12 @@ import { z } from 'zod';
 import {
   CATEGORIES,
   CATEGORY_IDS,
+  type CategoryFilter,
   type CategoryId,
   DEDUCTIBLE,
   isDeductible,
+  LOAN_CATEGORIES,
+  LOANS,
 } from '../../shared/categories.ts';
 import { ASSET_KINDS } from '../../shared/depreciation.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
@@ -225,8 +228,10 @@ export async function withCategories<Fields extends { category?: CategoryId; nam
   });
 }
 
-const categoriesIn = (filter: CategoryId | typeof DEDUCTIBLE): CategoryId[] =>
-  filter === DEDUCTIBLE ? CATEGORY_IDS.filter(isDeductible) : [filter];
+function categoriesIn(filter: CategoryFilter): readonly CategoryId[] {
+  if (filter === LOANS) return LOAN_CATEGORIES;
+  return filter === DEDUCTIBLE ? CATEGORY_IDS.filter(isDeductible) : [filter];
+}
 
 export interface SummaryRow {
   propertyId: string | null;
@@ -304,9 +309,11 @@ export const expenseOperations = [
       propertyId: id.nullable().optional().describe('Null for shared costs not assigned to a property'),
       year: year.optional(),
       category: z
-        .union([category, z.literal(DEDUCTIBLE)])
+        .union([category, z.literal(DEDUCTIBLE), z.literal(LOANS)])
         .optional()
-        .describe('One category, or "deductible" for everything except improvements and loan principal'),
+        .describe(
+          'One category, "deductible" for everything except improvements and loan principal, or "loans" for whole loan payments',
+        ),
       nameId: id
         .nullable()
         .optional()

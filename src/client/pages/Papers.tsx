@@ -1,18 +1,25 @@
 import { Link, useSearchParams } from 'react-router';
+import { placeWords } from '../../shared/buildings.ts';
 import { longDate } from '../../shared/dates.ts';
 import { PAPER_TERMS_VERSION, PAPERS, PAPERS_CHECKED_ON } from '../../shared/papers/index.ts';
 import { PAPER_IDS, type PaperForm, type PaperId } from '../../shared/papers/paper.ts';
-import { t } from '../../shared/translate.ts';
+import type { Signing } from '../../shared/signing.ts';
+import { known, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
-import { useAction, useRead } from '../data.ts';
+import { useAction, useRead, useReadEach } from '../data.ts';
+import { papersHeading } from '../headings.ts';
 import { tx } from '../rich.tsx';
+import { isMyTurn, papersOnTop, signingWords } from '../signing.ts';
 import { useSite } from '../site.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { OutToSign } from '../ui/OutToSign.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { OwnPapers } from '../ui/OwnPapers.tsx';
-import { Section } from '../ui/Section.tsx';
+import { PaperThumb } from '../ui/PaperThumb.tsx';
+import { Shelf, Standing } from '../ui/Shelf.tsx';
+import '../ui/shelf.css';
 import { Page } from '../ui/Shell.tsx';
+import type { ThingName } from '../ui/thing-names.ts';
 import { Failed } from './Failed.tsx';
 import './papers.css';
 
@@ -23,13 +30,64 @@ const WHEN: Record<PaperForm['when'], string> = {
   trouble: t`When it goes wrong`,
 };
 
+const PICTURES: Record<PaperId, ThingName> = {
+  application: 'checklist',
+  rental_history: 'phone',
+  lease: 'door',
+  pets: 'paw',
+  guaranty: 'person',
+  condition: 'photo',
+  renewal: 'week',
+  pay_or_vacate: 'clock',
+  vacate: 'boxes',
+};
+
 export function PapersPage() {
   const { data: shelf, error, reload } = useRead('list_papers');
+  const { clusters } = useAccount();
+  const reads = useReadEach(
+    'list_signings',
+    clusters.map(({ id }) => ({ clusterId: id })),
+  );
   if (error && !shelf) return <Failed error={error} onRetry={reload} />;
+  const signings = reads.flatMap(({ data }) => data ?? []);
+  const areLoaded = reads.every(({ data }) => data !== undefined);
+  const now = new Date();
   return (
-    <Page title={t`Papers`}>
-      {shelf && (shelf.agreedOn === null ? <BeforeTheFirst /> : <Shelf agreedOn={shelf.agreedOn} />)}
+    <Page
+      title={t`Papers`}
+      heading={areLoaded && signings.length > 0 ? papersHeading(signings, now) : undefined}
+    >
+      <NotLoaded reads={reads} />
+      {shelf && (
+        <>
+          <OnTop signings={papersOnTop(signings, now)} now={now} />
+          {shelf.agreedOn === null ? <BeforeTheFirst /> : <Templates agreedOn={shelf.agreedOn} />}
+        </>
+      )}
     </Page>
+  );
+}
+
+/** The papers that went out, as they lie on the desk. */
+function OnTop({ signings, now }: { signings: Signing[]; now: Date }) {
+  if (signings.length === 0) return null;
+  return (
+    <ul className="papers-on-top">
+      {signings.map((signing) => {
+        const mine = isMyTurn(signing) ? signing.signers.filter(({ email }) => email === null) : [];
+        return (
+          <li key={signing.id}>
+            <Link to={`/signings/${signing.id}`}>
+              <PaperThumb signers={signing.signers} mine={mine.map(({ id }) => id)} />
+              <span className="name">{known(signing.title)}</span>
+              <span className="soft">{placeWords(signing.place)}</span>
+              <span className="soft">{signingWords(signing, now)}</span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -59,7 +117,7 @@ export function BeforeTheFirst() {
   );
 }
 
-function Shelf({ agreedOn }: { agreedOn: string }) {
+function Templates({ agreedOn }: { agreedOn: string }) {
   const [params] = useSearchParams();
   const about = params.size > 0 ? `?${params}` : '';
   const leaseId = params.get('lease');
@@ -67,12 +125,31 @@ function Shelf({ agreedOn }: { agreedOn: string }) {
   const byWhen = Map.groupBy(PAPER_IDS, (id) => PAPERS[id].when);
   return (
     <>
+      <h2>{t`Start one`}</h2>
       <p className="papers-reminder">
         {tx`Templates for Texas, and not a substitute for the advice of an attorney. You read what that means on ${longDate(agreedOn)}.`}
       </p>
-      <div className="papers-out">
-        {clusters.map(({ id }) => (
-          <OutToSign key={id} clusterId={id} />
+      <div className="shelves papers-shelves">
+        {[...byWhen].map(([when, ids]) => (
+          <section key={when}>
+            <h3>{WHEN[when]}</h3>
+            <Shelf>
+              {ids.map((id) => (
+                <li key={id}>
+                  <Link to={`/papers/${id}${about}`} className="on-shelf" title={PAPERS[id].about}>
+                    <Standing thing={PICTURES[id]} label={PAPERS[id].title} />
+                  </Link>
+                </li>
+              ))}
+              {when === 'trouble' && leaseId && (
+                <li>
+                  <Link to={`/leases/${leaseId}/proof`} className="on-shelf">
+                    <Standing thing="courthouse" label={t`The proof folder`} />
+                  </Link>
+                </li>
+              )}
+            </Shelf>
+          </section>
         ))}
       </div>
       {clusters.map((cluster) => (
@@ -83,40 +160,6 @@ function Shelf({ agreedOn }: { agreedOn: string }) {
           hasOthers={clusters.length > 1}
         />
       ))}
-      <div className="papers-shelf">
-        {[...byWhen].map(([when, ids]) => (
-          <Section key={when} title={WHEN[when]}>
-            <ul className="rows">
-              {ids.map((id) => (
-                <PaperRow key={id} id={id} about={about} />
-              ))}
-              {when === 'trouble' && leaseId && (
-                <li className="row">
-                  <span className="grow">
-                    <Link to={`/leases/${leaseId}/proof`} className="name">
-                      {t`The proof folder`}
-                    </Link>
-                    <span className="soft">{t`The lease, the rent, the notice, and the photos in one PDF for the judge`}</span>
-                  </span>
-                </li>
-              )}
-            </ul>
-          </Section>
-        ))}
-      </div>
     </>
-  );
-}
-
-function PaperRow({ id, about }: { id: PaperId; about: string }) {
-  return (
-    <li className="row">
-      <span className="grow">
-        <Link to={`/papers/${id}${about}`} className="name">
-          {PAPERS[id].title}
-        </Link>
-        <span className="soft">{PAPERS[id].about}</span>
-      </span>
-    </li>
   );
 }

@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
+import { LOANS } from '../../shared/categories.ts';
 import type { Earnings, PropertyEarnings, UsualCost } from '../../shared/earnings.ts';
 import { listOf, localDate, wholeAmount } from '../../shared/format.ts';
 import type { HomeProperty } from '../../shared/home.ts';
@@ -94,8 +95,10 @@ interface KeptRowProps {
 
 function KeptRow({ one, home, longest, spentHere }: KeptRowProps) {
   const { parts, total, rentEndsAt } = keptBar(one);
-  const pathOf = (kind: KeptPart): string =>
-    expensesPath(kind === 'last' ? { ...spentHere, category: 'improvement' } : spentHere);
+  const pathOf = (kind: KeptPart): string => {
+    if (kind === 'last') return expensesPath({ ...spentHere, category: 'improvement' });
+    return expensesPath(kind === 'loan' ? { ...spentHere, category: LOANS } : spentHere);
+  };
   const isLoss = toCents(one.perMonth) < 0;
   return (
     <li id={one.propertyId}>

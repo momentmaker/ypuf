@@ -212,4 +212,10 @@ export const WORK_THINGS: Record<WorkThing, ReactNode> = {
       <path d="M32 36V22M32 36l9 6" fill="none" stroke="#c5533c" strokeWidth={4} strokeLinecap="round" />
     </>
   ),
+  person: (
+    <>
+      <circle cx={32} cy={19} r={13} fill="#46598a" />
+      <path d="M8 64c0-17 10-27 24-27s24 10 24 27z" fill="#46598a" />
+    </>
+  ),
 };

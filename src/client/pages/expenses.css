@@ -1,0 +1,17 @@
+.went {
+  max-width: 1200px;
+}
+
+.went h2 {
+  margin-bottom: 14px;
+}
+
+.went + .section {
+  margin-top: 52px;
+}
+
+.went-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

@@ -1,4 +1,4 @@
-import type { CategoryId, DEDUCTIBLE } from '../shared/categories.ts';
+import type { CategoryFilter } from '../shared/categories.ts';
 import { t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 import type { WayBack } from './ui/places.ts';
@@ -55,7 +55,7 @@ interface ExpenseFilter {
   cluster: string;
   year: number | 'all';
   property?: string | null | undefined;
-  category?: CategoryId | typeof DEDUCTIBLE | null | undefined;
+  category?: CategoryFilter | null | undefined;
   /** The id of one of the owner's own names, or `NO_NAME`. */
   name?: string | undefined;
   vendor?: string | undefined;

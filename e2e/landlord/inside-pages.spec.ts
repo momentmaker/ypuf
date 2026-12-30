@@ -1,0 +1,102 @@
+import { expect, test } from '@playwright/test';
+import { addRental, localDay, newLandlord, op } from './people.ts';
+
+test('rent is noted beside its door, and can be taken back', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  await addRental(page, 'Nina Park');
+  await page.goto('/rent');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/ isn’t in yet\.$/);
+
+  await page.getByRole('button', { name: 'It’s paid: Nina Park' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Everybody has paid.');
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'It’s paid: Nina Park' })).toBeVisible();
+});
+
+test('a bill is paid with one tap, and can be taken back', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Nina Park');
+  await op(page, 'create_bill', {
+    propertyId,
+    title: 'Water',
+    category: 'utilities',
+    dueOn: localDay(3),
+    amount: '62.50',
+  });
+  await page.goto('/bills');
+
+  await page.getByRole('button', { name: 'It’s paid: Water' }).click();
+  await expect(page.getByText('Water: paid today.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'It’s paid: Water' })).toBeHidden();
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'It’s paid: Water' })).toBeVisible();
+});
+
+test('a bill that somebody paid on another day still goes in the books that way', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Nina Park');
+  await op(page, 'create_bill', {
+    propertyId,
+    title: 'Water',
+    category: 'utilities',
+    dueOn: localDay(3),
+    amount: '62.50',
+  });
+  await page.goto('/bills');
+
+  await page.getByRole('button', { name: 'Edit Water' }).click();
+  await page.getByRole('button', { name: 'Paid on another day, or another amount?' }).click();
+  await page.getByLabel('Amount paid').fill('60');
+  await page.getByRole('button', { name: 'Mark as paid' }).click();
+
+  await expect(page.getByText('1 paid bill')).toBeVisible();
+});
+
+test('a repair leads from sending somebody to setting the day', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Nina Park');
+  await op(page, 'create_repair', { propertyId, title: 'Sink drips' });
+  await page.goto('/repairs');
+  await expect(page.getByRole('heading', { name: '1 thing to fix.' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Send somebody' }).click();
+  await page.getByLabel('Which day?').fill(localDay());
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Someone comes today')).toBeVisible();
+
+  await page.goto('/repairs');
+  await page.getByRole('link', { name: 'It’s done' }).click();
+  await page.getByRole('button', { name: 'Mark as done' }).click();
+  await expect(page.getByRole('heading', { name: 'Fixed' })).toBeVisible();
+});
+
+test('the pictures of the expenses lead to their rows in the table, and back', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Nina Park');
+  const { clusters } = await op<{ clusters: [{ id: string }] }>(page, 'get_account');
+  const spend = (category: string, amount: string, vendor: string) =>
+    op(page, 'create_expense', {
+      clusterId: clusters[0].id,
+      propertyId,
+      spentOn: localDay(),
+      amount,
+      category,
+      vendor,
+    });
+  await spend('insurance', '900.00', 'Pecan Mutual');
+  await spend('repairs', '75.00', 'Ray Whitlock');
+  await page.goto('/expenses');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\$975 went out/);
+
+  await page
+    .getByRole('link', { name: /^Insurance/ })
+    .first()
+    .click();
+  await expect(page.getByRole('table')).toContainText('Pecan Mutual');
+  await expect(page.getByRole('table')).not.toContainText('Ray Whitlock');
+
+  await page.getByRole('link', { name: 'Pictures' }).click();
+  await expect(page.getByRole('heading', { name: 'Where it went' })).toBeVisible();
+});

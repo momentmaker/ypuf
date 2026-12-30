@@ -6,6 +6,12 @@
   max-width: 62ch;
 }
 
+@media (min-width: 761px) {
+  .own-papers .shelf {
+    grid-template-columns: repeat(auto-fill, 150px);
+  }
+}
+
 .own-papers-add {
   margin-top: 18px;
 }

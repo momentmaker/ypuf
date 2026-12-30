@@ -66,6 +66,14 @@ export const CATEGORY_IDS = Object.keys(CATEGORIES) as [CategoryId, ...CategoryI
 /** Filters expenses down to those on a line of the form, leaving out improvements and loan principal. */
 export const DEDUCTIBLE = 'deductible';
 
+/** Filters expenses down to whole loan payments: interest, principal, and escrow. */
+export const LOANS = 'loans';
+
+/** The loan on a home, and not the one on a truck. */
+export const LOAN_CATEGORIES: readonly CategoryId[] = ['mortgage_interest', 'other_interest', 'principal'];
+
+export type CategoryFilter = CategoryId | typeof DEDUCTIBLE | typeof LOANS;
+
 export const isDeductible = (id: CategoryId): boolean => CATEGORIES[id].scheduleELine !== null;
 
 /** Such as "Line 7, Cleaning and maintenance". */

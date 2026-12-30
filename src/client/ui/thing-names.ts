@@ -45,7 +45,9 @@ export type WorkThing =
   | 'car'
   | 'paw'
   | 'boxes'
-  | 'clock';
+  | 'clock'
+  /** The same for everybody, because ypuf doesn't know how anybody looks and must never guess. */
+  | 'person';
 
 /** What `Thing` can draw. */
 export type ThingName = PageThing | WorkThing;

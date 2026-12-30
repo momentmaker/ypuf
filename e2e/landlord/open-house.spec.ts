@@ -40,5 +40,5 @@ test('everything shows every page, and one tap opens it', async ({ browser }) =>
   await addRental(page, 'Nina Park');
   await page.getByRole('button', { name: 'Everything' }).locator('visible=true').click();
   await page.getByRole('dialog').getByRole('link', { name: 'Repairs' }).click();
-  await expect(page.getByRole('heading', { name: 'Repairs', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Nothing to fix.', level: 1 })).toBeVisible();
 });

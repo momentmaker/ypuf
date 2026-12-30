@@ -54,7 +54,11 @@ export function PaperPage() {
   const { data: shelf, error } = useRead('list_papers');
   if (!isPaper(paperId)) return <NotFoundPage />;
   return (
-    <Page title={PAPERS[paperId].title} back={{ to: '/papers', label: t`Papers` }}>
+    <Page
+      title={PAPERS[paperId].title}
+      subtitle={PAPERS[paperId].about}
+      back={{ to: '/papers', label: t`Papers` }}
+    >
       <Problem error={error} />
       {shelf?.agreedOn === null && <BeforeTheFirst />}
       {shelf && shelf.agreedOn !== null && cluster && <FillIn id={paperId} clusterId={cluster.id} />}

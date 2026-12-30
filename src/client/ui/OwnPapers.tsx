@@ -9,6 +9,8 @@ import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 import { Section } from './Section.tsx';
 import './own-papers.css';
+import { Shelf, Standing } from './Shelf.tsx';
+import './shelf.css';
 
 interface OwnPapersProps {
   cluster: Cluster;
@@ -45,18 +47,21 @@ export function OwnPapers({ cluster: { id: clusterId, name, role }, about, hasOt
             {t`Does your lawyer have a better lease? Add the PDF, say once what goes where, and ypuf fills it in for every tenant and sends it to sign.`}
           </p>
         ) : (
-          <ul className="rows">
+          <Shelf>
             {papers.map((paper) => (
-              <li key={paper.id} className="row">
-                <Link to={`/papers/own/${paper.id}${about}`} className="name grow">
-                  {paper.name}
+              <li key={paper.id}>
+                <Link to={`/papers/own/${paper.id}${about}`} className="on-shelf">
+                  <Standing
+                    thing="papers"
+                    label={paper.name}
+                    note={
+                      paper.boxCount === 0 ? t`Nothing placed yet` : plural(paper.boxCount, 'box', 'boxes')
+                    }
+                  />
                 </Link>
-                <span className="soft">
-                  {paper.boxCount === 0 ? t`Nothing placed yet` : plural(paper.boxCount, 'box', 'boxes')}
-                </span>
               </li>
             ))}
-          </ul>
+          </Shelf>
         )}
         {canAdd && (
           <p className="own-papers-add">

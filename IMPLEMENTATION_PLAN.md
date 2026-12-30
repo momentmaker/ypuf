@@ -125,13 +125,13 @@ The owner feels that "there is too much text and not enough graphics/icons", and
 
 The owner has a clickable sample of all of it, "ypuf in pictures", on a private page.
 
-| Part              | What changes                                                                                 | Status                             |
-| ----------------- | -------------------------------------------------------------------------------------------- | ---------------------------------- |
-| 1. Drawn things   | Each page has a thing from the street, with two or three words below it, instead of a row    | Built on the branch `in-pictures`  |
-| 2. One map        | "Everything" shows all pages as their drawings                                               | Built on the branch `in-pictures`  |
-| 3. Front doors    | Money starts with a door for each tenant, with the light on where rent is late               | Built on the branch `in-pictures`  |
-| 4. The open house | A home's page shows its rooms. A lit one needs the owner, and a tap says what for            | Built on the branch `in-pictures`  |
-| 5. Inside pages   | The answer is the title, one picture shows the data, and at most one gold button in each row | In the sample, waits for the owner |
+| Part              | What changes                                                                                 | Status                            |
+| ----------------- | -------------------------------------------------------------------------------------------- | --------------------------------- |
+| 1. Drawn things   | Each page has a thing from the street, with two or three words below it, instead of a row    | Built on the branch `in-pictures` |
+| 2. One map        | "Everything" shows all pages as their drawings                                               | Built on the branch `in-pictures` |
+| 3. Front doors    | Money starts with a door for each tenant, with the light on where rent is late               | Built on the branch `in-pictures` |
+| 4. The open house | A home's page shows its rooms. A lit one needs the owner, and a tap says what for            | Built on the branch `in-pictures` |
+| 5. Inside pages   | The answer is the title, one picture shows the data, and at most one gold button in each row | Built on the branch `in-pictures` |
 
 **Rules**
 
@@ -140,6 +140,16 @@ The owner has a clickable sample of all of it, "ypuf in pictures", on a private 
 - Tables stay for expenses and taxes, where somebody wants to see every number at once.
 - Tenants are silhouettes that all look the same. The sample gave them skin and hair, but guessing how a real tenant looks has no place in a landlord's app.
 - Bills are an envelope and not the mailbox of the sample, because the mailbox on the street is where receipts wait.
+- Applicants have no check marks next to their income or pets, as they had in the sample. It would look like ypuf judges them.
+- The owner said "yeah looks" to the inside pages on 2026-12-29, and wants all five parts to go live together.
+
+**Ideas for after that** (told to the owner on 2026-12-29, none of them has a yes yet)
+
+1. The page behind the sticker, for tenants: tap a picture of what broke instead of typing, and see the valve that stops the water.
+2. One tap deeper: one repair as the van's road, one lease as the tenant's door with its months.
+3. Tax time as one question at a time, while the box for the tax preparer fills up.
+4. The road ahead: bills, leases that end, and the day to protest, in one picture.
+5. Seeing it get done: the porch light goes out, and the van drives off.
 
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
 

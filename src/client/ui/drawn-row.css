@@ -140,7 +140,8 @@
   }
 
   /* The words say which home it is. */
-  .beside-middle > .drawn-row-middle > .house-minis {
+  .beside-middle > .drawn-row-middle > .house-minis,
+  .beside-side > .drawn-row-middle:has(> .house-minis) {
     display: none;
   }
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CategoryId } from '../../shared/categories.ts';
+import { type CategoryId, LOAN_CATEGORIES } from '../../shared/categories.ts';
 import {
   type Earnings,
   emptyTime,
@@ -14,8 +14,6 @@ import { clusterRead } from '../operation.ts';
 import { date, id, year } from './fields.ts';
 import { dayFor } from './leases.ts';
 import { rentReceived } from './rent.ts';
-
-const LOAN: CategoryId[] = ['mortgage_interest', 'other_interest', 'principal'];
 
 interface PropertyRow {
   id: string;
@@ -111,7 +109,7 @@ function earningsOf({ property, spent, stays, rentCents, year: forYear, today }:
   const { from, months } = counted;
   const escrow = add(spent, ({ isEscrow }) => isEscrow === 1);
   const paidFromEscrow = fromEscrow(spent, escrow, property.lenderPays === 1);
-  const loan = add(spent, ({ category }) => LOAN.includes(category));
+  const loan = add(spent, ({ category }) => LOAN_CATEGORIES.includes(category));
   const bought = spent.find(({ category }) => category === 'improvement');
   const improvements = bought?.cents ?? 0;
   const costs = add(spent) - loan - improvements - paidFromEscrow;

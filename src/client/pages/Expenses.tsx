@@ -1,33 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { CATEGORY_IDS, DEDUCTIBLE } from '../../shared/categories.ts';
-import { listOf, localDate } from '../../shared/format.ts';
-import { dollars } from '../../shared/money.ts';
-import type { Cluster } from '../../shared/records.ts';
+import { CATEGORIES, CATEGORY_IDS, DEDUCTIBLE, LOANS } from '../../shared/categories.ts';
+import { dayName, listOf, localDate } from '../../shared/format.ts';
+import type { HomeProperty } from '../../shared/home.ts';
+import { dollars, toCents } from '../../shared/money.ts';
+import type { Cluster, Expense } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount, useRole, useWritableClusters } from '../account.tsx';
+import { roundly } from '../answers.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { type Draft, emptyDraft, isStarted, SHARED } from '../draft.ts';
-import { NO_NAME } from '../links.ts';
-import { onlyId, usePropertyNames } from '../properties.ts';
+import { spentHeading } from '../headings.ts';
+import { expensesPath, NO_NAME } from '../links.ts';
+import { costThing } from '../pictures.ts';
+import { nameOf, onlyId, useHomes, usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { keepAndSend } from '../take-receipts.ts';
 import { AddReceipt } from '../ui/AddReceipt.tsx';
+import { Amount, DrawnRow, DrawnRows } from '../ui/DrawnRow.tsx';
 import { lineLabel } from '../ui/ExpenseInputs.tsx';
 import { type Added, ExpenseTable, NewExpenseRow } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
+import { HouseMinis } from '../ui/HouseMini.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
+import { Shelf, Standing } from '../ui/Shelf.tsx';
+import '../ui/shelf.css';
 import { Page } from '../ui/Shell.tsx';
+import { Thing } from '../ui/Thing.tsx';
 import { useWaitingReceipts } from '../ui/WaitingReceipts.tsx';
+import { whereItWent } from '../went.ts';
+import './expenses.css';
 
 const PAGE_SIZE = 100;
 /** The most the server sends at once. Also how far back vendors are remembered. */
 const MOST_ROWS = 500;
 const YEARS_BACK = 8;
+/** How many of the newest stand below the pictures. */
+const LATEST = 6;
 const ALL_YEARS = 'all';
 /** Tells a tax line from one of the owner's names in the same list. */
 const ON_LINE = 'line:';
-const FILTERS = ['year', 'property', 'category', 'name', 'vendor', 'receipt'];
+/** Only the table can show these. The pictures are about a year, of all homes or of one. */
+const IN_TABLE = ['category', 'name', 'vendor', 'receipt', 'expense', 'add', 'view'];
+const FILTERS = ['category', 'name', 'vendor', 'receipt'];
 
 export function ExpensesPage() {
   const { clusters } = useAccount();
@@ -142,11 +158,15 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           if (value) next.set(name, value);
           else next.delete(name);
         }
+        if (isTable) next.set('view', 'table');
         return next;
       },
       { replace: true },
     );
   const isFiltered = FILTERS.some((name) => params.has(name));
+  const isTable = isTyping || year === ALL_YEARS || IN_TABLE.some((name) => params.has(name));
+  const here = new URLSearchParams({ cluster: cluster.id, year, ...(property ? { property } : {}) });
+  const table = `?${here}&view=table`;
   const alsoOnly = [
     ...(vendor ? [t`paid to ${vendor}`] : []),
     ...(isMissingReceipt ? [t`without a receipt`] : []),
@@ -159,7 +179,10 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   const belongsToTyped = isStarted(draft) || receipts.length > 0;
 
   return (
-    <Page title={t`Expenses`}>
+    <Page
+      title={t`Expenses`}
+      heading={data && spentHeading(data.total, year === ALL_YEARS ? null : Number(year))}
+    >
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
@@ -200,49 +223,55 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           ))}
           <option value={SHARED}>{t`Shared by all`}</option>
         </select>
-        <select
-          aria-label={t`What for`}
-          className="input what-for"
-          value={category ? `${ON_LINE}${category}` : nameId === NO_NAME ? '' : nameId}
-          onChange={({ target: { value } }) =>
-            filterBy(
-              value.startsWith(ON_LINE)
-                ? { category: value.slice(ON_LINE.length), name: '' }
-                : { category: '', name: value },
-            )
-          }
-        >
-          <option value="">{t`Everything`}</option>
-          {names && names.length > 0 && (
-            <optgroup label={t`In your words`}>
-              {names.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
+        {isTable && (
+          <select
+            aria-label={t`What for`}
+            className="input what-for"
+            value={category ? `${ON_LINE}${category}` : nameId === NO_NAME ? '' : nameId}
+            onChange={({ target: { value } }) =>
+              filterBy(
+                value.startsWith(ON_LINE)
+                  ? { category: value.slice(ON_LINE.length), name: '' }
+                  : { category: '', name: value },
+              )
+            }
+          >
+            <option value="">{t`Everything`}</option>
+            {names && names.length > 0 && (
+              <optgroup label={t`In your words`}>
+                {names.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label={t`On the tax form`}>
+              <option value={`${ON_LINE}${DEDUCTIBLE}`}>{t`All that’s deducted this year`}</option>
+              <option value={`${ON_LINE}${LOANS}`}>{t`Whole loan payments`}</option>
+              {CATEGORY_IDS.map((id) => (
+                <option key={id} value={`${ON_LINE}${id}`}>
+                  {lineLabel(id)}
                 </option>
               ))}
             </optgroup>
-          )}
-          <optgroup label={t`On the tax form`}>
-            <option value={`${ON_LINE}${DEDUCTIBLE}`}>{t`All that’s deducted this year`}</option>
-            {CATEGORY_IDS.map((id) => (
-              <option key={id} value={`${ON_LINE}${id}`}>
-                {lineLabel(id)}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-        {isFiltered && (
-          <Link
-            className="text-button"
-            replace
-            to={clusters.length > 1 ? `?cluster=${cluster.id}` : '?'}
-          >{t`Clear`}</Link>
+          </select>
         )}
-        {data && (
+        {isFiltered && <Link className="text-button" replace to={table}>{t`Clear`}</Link>}
+        {data && isTable && (
           <p className="total">
             {plural(data.count, 'expense')} <strong>{dollars(data.total)}</strong>
           </p>
         )}
+        <nav className={isTable ? 'ways-switch' : 'ways-switch last'} aria-label={t`How to show it`}>
+          <Link
+            to={`?${here}`}
+            replace
+            aria-current={!isTable}
+            onClick={() => setTyping(false)}
+          >{t`Pictures`}</Link>
+          <Link to={table} replace aria-current={isTable}>{t`Table`}</Link>
+        </nav>
       </div>
       <div className="status" role="status">
         {upNext && (
@@ -265,24 +294,26 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
             >{t`Undo`}</button>
           </>
         )}
-        <div className="elsewhere">
-          {canWrite && (
-            <AddReceipt
-              className="text-button"
-              canDrop
-              instead={
-                belongsToTyped
-                  ? {
-                      where: t`the expense you’re typing in`,
-                      take: (files) => setReceipts((all) => [...all, ...files]),
-                    }
-                  : undefined
-              }
-            />
-          )}
-          <Link className="text-button" to={`/expenses/names?cluster=${cluster.id}`}>{t`Your names`}</Link>
-          <Link className="text-button" to={`/tax-time?cluster=${cluster.id}`}>{t`Tax time`}</Link>
-        </div>
+        {isTable && (
+          <div className="elsewhere">
+            {canWrite && (
+              <AddReceipt
+                className="text-button"
+                canDrop
+                instead={
+                  belongsToTyped
+                    ? {
+                        where: t`the expense you’re typing in`,
+                        take: (files) => setReceipts((all) => [...all, ...files]),
+                      }
+                    : undefined
+                }
+              />
+            )}
+            <Link className="text-button" to={`/expenses/names?cluster=${cluster.id}`}>{t`Your names`}</Link>
+            <Link className="text-button" to={`/tax-time?cluster=${cluster.id}`}>{t`Tax time`}</Link>
+          </div>
+        )}
       </div>
       {stuck.length > 0 && !send.isBusy && (
         <p className="hint">
@@ -293,14 +324,35 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
       {error && !data && (
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
-      {canWrite && !isTyping && (
+      {!isTable && data && (
+        <Went
+          clusterId={cluster.id}
+          year={Number(year)}
+          property={property}
+          latest={data.expenses.slice(0, LATEST)}
+          today={today}
+        />
+      )}
+      {!isTable && (
+        <div className="after went-actions">
+          {canWrite && <AddReceipt className="button quiet" canDrop />}
+          {canWrite && (
+            <button
+              type="button"
+              className="button quiet"
+              onClick={() => setTyping(true)}
+            >{t`Type one in`}</button>
+          )}
+        </div>
+      )}
+      {canWrite && isTable && !isTyping && (
         <button
           type="button"
           className="button quiet type-one-in"
           onClick={() => setTyping(true)}
         >{t`Type one in`}</button>
       )}
-      {data && properties && (
+      {isTable && data && properties && (
         <ExpenseTable
           expenses={isBelow ? [...(further?.expenses ?? []), ...data.expenses] : data.expenses}
           properties={properties}
@@ -325,12 +377,12 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           }
         />
       )}
-      {data?.count === 0 && (
+      {isTable && data?.count === 0 && (
         <p className="nothing">
           {isFiltered ? t`Nothing matches.` : t`Nothing spent in ${year} yet. Lucky you.`}
         </p>
       )}
-      {data && data.count > data.expenses.length && (
+      {isTable && data && data.count > data.expenses.length && (
         <p className="nothing">
           {limit < MOST_ROWS ? (
             <button
@@ -344,6 +396,91 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
         </p>
       )}
     </Page>
+  );
+}
+
+interface WentProps {
+  clusterId: string;
+  year: number;
+  /** Empty for all of them. */
+  property: string;
+  latest: Expense[];
+  today: string;
+}
+
+/** Where the money of a year went, as things. Each one leads to its rows in the table. */
+function Went({ clusterId, year, property, latest, today }: WentProps) {
+  const read = useRead('summarize_expenses', { clusterId, year });
+  const { data } = read;
+  const { homes } = useHomes();
+  // Without it, the rows below would jump away from under somebody's finger once it's there.
+  if (!data) return <NotLoaded reads={[read]} />;
+  const propertyId = property === SHARED ? null : property;
+  const went = whereItWent(data.properties.filter((one) => property === '' || one.propertyId === propertyId));
+  const here = { cluster: clusterId, year, ...(property && { property }) };
+  return (
+    <>
+      {went.length > 0 && (
+        <section className="went">
+          <h2>{t`Where it went`}</h2>
+          <Shelf>
+            {went.map(({ category, label, thing, amount }) => (
+              <li key={category ?? 'rest'}>
+                <Link
+                  to={category ? expensesPath({ ...here, category }) : `${expensesPath(here)}&view=table`}
+                  className="on-shelf"
+                >
+                  <Standing
+                    thing={thing}
+                    label={label}
+                    note={toCents(amount) < 0 ? t`${roundly(amount)} back` : roundly(amount)}
+                  />
+                </Link>
+              </li>
+            ))}
+          </Shelf>
+        </section>
+      )}
+      {latest.length > 0 && (
+        <section className="section">
+          <h2>{t`Lately`}</h2>
+          <DrawnRows>
+            {latest.map((expense) => (
+              <LatestRow
+                key={expense.id}
+                expense={expense}
+                homes={homes?.filter(({ id }) => id === expense.propertyId) ?? []}
+                to={expensesPath({ ...here, expense: expense.id })}
+                today={today}
+              />
+            ))}
+          </DrawnRows>
+        </section>
+      )}
+    </>
+  );
+}
+
+interface LatestRowProps {
+  expense: Expense;
+  homes: HomeProperty[];
+  to: string;
+  today: string;
+}
+
+function LatestRow({ expense, homes, to, today }: LatestRowProps) {
+  const { category, name, vendor, description, spentOn, amount } = expense;
+  const what = description || name || CATEGORIES[category].label;
+  const about = [vendor, homes.map(nameOf)[0] ?? t`Shared by all`, dayName(spentOn, today)];
+  return (
+    <DrawnRow
+      picture={<Thing name={costThing(category, [name, description].filter(Boolean).join(' '))} />}
+      name={<Link to={to}>{what}</Link>}
+      about={about.filter(Boolean).join(t`, `)}
+      middle={<HouseMinis homes={homes} />}
+      beside="side"
+      side={<Amount>{dollars(amount)}</Amount>}
+    />
   );
 }
 
