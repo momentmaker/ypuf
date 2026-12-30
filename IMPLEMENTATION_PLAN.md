@@ -155,7 +155,7 @@ After the inside pages, these were the places where somebody still lands on a li
 | 4. The road ahead     | Bills, leases that end, and the day to protest, in one picture                                    | Built  |
 | 5. Seeing it get done | The porch light goes out when rent comes in, and the van drives off after a repair                | Built  |
 
-Status: all five are built on the branch `picture-parts` since 2026-12-29. It isn't on main or on any site yet, and needs the owner's OK for that. It has two migrations: `0046_water_photo` and `0047_tax_answers`.
+Status: all five are on main and on demo.ypuf.com since 2026-12-30. They aren't on ypuf.com yet, which needs the owner's OK. They have two migrations: `0046_water_photo` and `0047_tax_answers`.
 
 **Rules**
 
