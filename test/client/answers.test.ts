@@ -184,6 +184,7 @@ describe('the sentence at the top of the money', () => {
     ['$2,350 is in. $1,450 isn’t.', [month('2350.00', '2350.00'), month('1450.00', '0.00', LATE)]],
     ['$2,350 is in. $1,450 isn’t.', [month('2350.16', '2350.16'), month('1450.00', '0.00', LATE)]],
     ['All the rent for December is in.', [month('2350.00', '2350.00')]],
+    ['$1,032 is in. $0.26 isn’t.', [month('1032.26', '1032.00')]],
     ['$1,450 isn’t in yet.', [month('1450.00', '0.00')]],
     ['No rent is due in December.', []],
   ])('%s', (words, leases) => {

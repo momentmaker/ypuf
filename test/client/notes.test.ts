@@ -44,6 +44,7 @@ describe('what stands under a drawing', () => {
     ['$2,195 unpaid', [lease('1450.00'), lease('745.00')]],
     ['$1,450 unpaid', [lease('0.00'), lease('1450.00', { leftOn: '2026-12-20' })]],
     ['All in', [lease('0.00'), lease('-20.00')]],
+    ['$0.26 unpaid', [lease('0.26')]],
     ['', []],
   ])('for rent: %s', (words, leases) => {
     expect(rentNote(leases, TODAY)).toBe(words);
@@ -133,6 +134,15 @@ describe('the marks under a house', () => {
   it.each<[string, string[], Renters, Asked[]]>([
     ['nothing to do', ['good: Rent is in'], { units: [], leases: [lives(null)] }, []],
     ['one tenant who is late', ['lit: Late'], { units: [], leases: [lives(null, late)] }, [need('rent')]],
+    [
+      'one household that is late on two leases',
+      ['lit: 1 late', 'plain: 2 empty'],
+      {
+        units,
+        leases: [lives('A', { ...late, renewedOn: '2026-12-01' }), lives('A', { ...late, renewsId: 'r' })],
+      },
+      [need('rent')],
+    ],
     [
       'somebody late who got a reminder yesterday',
       ['plain: Late'],

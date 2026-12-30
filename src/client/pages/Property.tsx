@@ -1,9 +1,9 @@
 import { type ComponentProps, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
 import type { Equipment } from '../../shared/equipment.ts';
 import { dayName, listOf, localDate, wholeAmount } from '../../shared/format.ts';
-import type { HomeProperty } from '../../shared/home.ts';
+import type { Asked, HomeProperty } from '../../shared/home.ts';
 import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import { needWords } from '../../shared/need-words.ts';
 import { isAsking, withoutOffers } from '../../shared/questions.ts';
@@ -39,6 +39,7 @@ import { Gliding } from '../ui/Gliding.tsx';
 import { HouseBook } from '../ui/HouseBook.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { PropertyRepairs } from '../ui/PropertyRepairs.tsx';
 import { Renting } from '../ui/Renting.tsx';
 import { RoomCard } from '../ui/RoomCard.tsx';
@@ -91,6 +92,17 @@ interface OpenPropertyProps {
   home: HomeProperty | undefined;
 }
 
+const NEED_HASH = '#need-';
+
+/** The room that a link asks for, or the first one with its light on. */
+function startIn({ rooms, rest }: ReturnType<typeof insideOf>, hash: string): string {
+  const isAskedFor = ({ id }: Asked) => hash === `${NEED_HASH}${id}`;
+  if (rest.some(isAskedFor)) return ATTIC;
+  const lit =
+    rooms.find(({ needs }) => needs.some(isAskedFor)) ?? rooms.find(({ needs }) => needs.length > 0);
+  return lit?.id ?? (rest.length > 0 ? ATTIC : (rooms[0]?.id ?? ''));
+}
+
 /** The front of the house comes off once ypuf knows who lives in it. */
 function OpenProperty({ about, place, property, home }: OpenPropertyProps) {
   const { id: propertyId, clusterId } = place;
@@ -98,20 +110,27 @@ function OpenProperty({ about, place, property, home }: OpenPropertyProps) {
   const { season } = useSky();
   const { canWrite } = useRole(clusterId);
   const here = { clusterId, propertyId };
-  const { data: leases } = useRead('list_leases', { ...here, today });
-  const { data: repairs } = useRead('list_repairs', here);
-  const { data: listings } = useRead('list_listings', here);
+  const reads = [useRead('list_leases', { ...here, today }), useRead('list_repairs', here)] as const;
+  const [{ data: leases }, { data: repairs }] = reads;
+  const { homes, error: homesError } = useHomes();
+  const { hash } = useLocation();
   const [picked, setPicked] = useState<string | null>(null);
   const house = houseOf(place);
   const inside =
-    property && home && leases && repairs && listings
-      ? insideOf({ units: property.units, leases, repairs, listings, needs: home.needs, today })
+    property && home && leases && repairs
+      ? insideOf({ units: property.units, leases, repairs, needs: home.needs, today })
       : null;
-  const first = inside?.rooms.find(({ needs }) => needs.length > 0);
-  const chosen = picked ?? first?.id ?? (inside?.rest.length ? ATTIC : (inside?.rooms[0]?.id ?? ''));
+  const [wasAskedFor, setAskedFor] = useState('');
+  const chosen = picked ?? (inside ? startIn(inside, hash) : '');
   const room = inside?.rooms.find(({ id }) => id === chosen) ?? null;
   // Somebody opened a room before its light went out, so it stays open.
-  if (inside && picked === null && chosen) setPicked(chosen);
+  if (inside && picked === null) setPicked(chosen);
+  if (inside && hash !== wasAskedFor) {
+    setAskedFor(hash);
+    if (hash.startsWith(NEED_HASH)) setPicked(startIn(inside, hash));
+  }
+  const all = [...reads, { data: homes, error: homesError }];
+  const isStuck = !inside && all.some(({ data, error }) => error !== undefined && data === undefined);
   return (
     <Page
       {...about}
@@ -148,7 +167,8 @@ function OpenProperty({ about, place, property, home }: OpenPropertyProps) {
         )
       }
     >
-      {property && <Property property={property} needs={home?.needs ?? []} />}
+      {isStuck && <NotLoaded reads={all} />}
+      {property && <Property property={property} needs={home?.needs ?? []} hasList={isStuck} />}
     </Page>
   );
 }

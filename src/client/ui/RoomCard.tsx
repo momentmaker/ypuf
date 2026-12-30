@@ -3,12 +3,12 @@ import { Link } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { Asked } from '../../shared/home.ts';
 import { firstNamesOf } from '../../shared/letters.ts';
-import { dollars } from '../../shared/money.ts';
-import { needPath, needWords } from '../../shared/need-words.ts';
+import { needPath } from '../../shared/need-words.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
+import { moveInWords } from '../answers.ts';
 import { useAction } from '../data.ts';
-import type { Room } from '../inside.ts';
+import { needInCard, type Room } from '../inside.ts';
 import { newLeasePath, newListingPath } from '../links.ts';
 import { standingWords } from '../rent.ts';
 import { Problem } from './Field.tsx';
@@ -51,8 +51,10 @@ export function RoomCard({ property, room, needs, today, canWrite }: RoomCardPro
     setDone(null);
   });
   const lease = room?.lease;
+  const next = lease ? undefined : room?.next;
+  const link = lease ?? next;
   const unit = room?.name == null ? null : unitWords(room.name);
-  const owesNow = needs.some(({ kind }) => kind === 'rent');
+  const owesNow = needs.some((need) => need.kind === 'rent' && need.recordId === lease?.id);
   return (
     <section className="room-card" aria-live="polite">
       <h2>{room === null ? t`The house` : lease ? firstNamesOf(lease.tenants) : (unit ?? t`Empty`)}</h2>
@@ -60,19 +62,20 @@ export function RoomCard({ property, room, needs, today, canWrite }: RoomCardPro
         <p className="soft">
           {lease
             ? [unit, !owesNow && standingWords(lease, today)].filter(Boolean).join('. ')
-            : t`Nobody lives here right now.`}
+            : next
+              ? t`${moveInWords(next, today)}.`
+              : t`Nobody lives here right now.`}
         </p>
       )}
       <ul>
         {needs.map((need) => {
-          const { what, amount, when } = needWords(need, today);
-          const isRent = need.kind === 'rent' && need.amount !== null;
+          const { name, about } = needInCard(need, room, today);
           return (
-            <li key={need.id} className="room-need">
+            <li key={need.id} id={`need-${need.id}`} className="room-need">
               <Thing name={THING_OF[need.kind]} size={46} />
               <p>
-                <span className="name">{isRent ? dollars(need.amount ?? '0.00') : what}</span>
-                <span className="soft">{[!isRent && amount, when].filter(Boolean).join(', ')}</span>
+                <span className="name">{name}</span>
+                <span className="soft">{about}</span>
               </p>
               <div className="room-do">
                 {canWrite ? (
@@ -84,7 +87,7 @@ export function RoomCard({ property, room, needs, today, canWrite }: RoomCardPro
                     isAsked
                     onFinish={setDone}
                   />
-                ) : (
+                ) : need.kind === 'receipt' ? null : (
                   <Link className="text-button" to={needPath(need, property.id)}>{t`See it`}</Link>
                 )}
               </div>
@@ -108,8 +111,8 @@ export function RoomCard({ property, room, needs, today, canWrite }: RoomCardPro
       <Problem error={undo.error} />
       {room !== null && (
         <p className="room-links">
-          {lease && <Link className="text-button" to={`/leases/${lease.id}`}>{t`See the lease`}</Link>}
-          {!lease && canWrite && (
+          {link && <Link className="text-button" to={`/leases/${link.id}`}>{t`See the lease`}</Link>}
+          {!link && canWrite && (
             <>
               <Link
                 className="text-button"

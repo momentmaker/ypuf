@@ -8,7 +8,7 @@ import type { Signing } from '../shared/signing.ts';
 import type { TaxOverview } from '../shared/taxes.ts';
 import { plural, t } from '../shared/translate.ts';
 import { moveInWords, nextIn, type Renters, roundly, standingOf } from './answers.ts';
-import { isRunning } from './rent.ts';
+import { householdOf, isRunning } from './rent.ts';
 import { isExpired } from './signing.ts';
 import { isWorthProtesting } from './tax-words.ts';
 
@@ -93,7 +93,8 @@ export function marksOf(
   const add = (words: string, about?: Asked['kind']) =>
     marks.push({ words, look: about && asking.includes(about) ? 'lit' : 'plain', ...(about && { about }) });
 
-  if (late.length > 0) add(total === 1 ? t`Late` : t`${late.length} late`, 'rent');
+  const households = new Set(late.map(householdOf)).size;
+  if (households > 0) add(total === 1 ? t`Late` : t`${households} late`, 'rent');
   const toFix = asking.filter((kind) => kind === 'repair').length;
   if (toFix > 0) add(t`${toFix} to fix`, 'repair');
   if (here.length === 0 && next) add(moveInWords(next, today));

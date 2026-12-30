@@ -18,7 +18,7 @@ export function houseOf({ house, building, kind, id }: Drawn): House {
 /** The same request as the home screen makes, so coming from there it is already loaded. */
 export function useHomes() {
   const { data, error, reload } = useRead('get_home', { today: localDate(new Date()) });
-  return { homes: data?.homes, error, reload };
+  return { homes: data?.homes, mailbox: data?.mailbox, error, reload };
 }
 
 /** With one rental, nobody has to pick it. Empty when there are more, or none. */

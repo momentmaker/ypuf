@@ -3,7 +3,7 @@ import { finishedWords, invitationLine, keepOrder } from '../../src/client/stree
 import { asDone, count, dayName, deadline, fileSize, listOf, recordWords } from '../../src/shared/format.ts';
 import type { BillNeed, Need, PageNeed, ReceiptNeed, RequestNeed } from '../../src/shared/home.ts';
 import { dollars } from '../../src/shared/money.ts';
-import { mailLines, needWords } from '../../src/shared/need-words.ts';
+import { mailLines, needPath, needWords } from '../../src/shared/need-words.ts';
 
 const TODAY = '2026-12-23';
 
@@ -271,5 +271,12 @@ describe('the change log', () => {
     const forgotten = [...new Set(verbs)].filter((verb) => asDone(verb) === verb).toSorted();
     const sameEitherWay = ['Put', 'Set'];
     expect([verbs.length > 50, forgotten]).toEqual([true, sameEitherWay]);
+  });
+});
+
+describe('where a need leads', () => {
+  it('says which receipt it’s about, so the page opens the right room', () => {
+    expect(needPath({ ...receipt, waitsUntil: null }, 'p1')).toBe('/properties/p1#need-r');
+    expect(needPath({ ...receipt, waitsUntil: '2027-01-02' }, 'p1')).toBe('/properties/p1#receipts');
   });
 });

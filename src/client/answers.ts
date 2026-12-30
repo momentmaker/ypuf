@@ -115,9 +115,12 @@ export function moveInWords(lease: Lease, today: string): string {
   return isMany([lease]) ? t`${who} move in on ${day}` : t`${who} moves in on ${day}`;
 }
 
-/** Without a sign or cents. */
-export const roundly = (amount: string): string =>
-  wholeAmount(fromCents(Math.abs(Math.round(toCents(amount) / 100) * 100)));
+/** Without a sign or cents, unless cents are all there is. */
+export function roundly(amount: string): string {
+  const cents = Math.abs(toCents(amount));
+  const whole = Math.round(cents / 100) * 100;
+  return wholeAmount(fromCents(whole === 0 ? cents : whole));
+}
 
 export function countOfFiles(files: Pick<FileRecord, 'kind'>[]): string {
   const photos = files.filter(({ kind }) => kind === 'photo').length;

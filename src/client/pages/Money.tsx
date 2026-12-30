@@ -1,5 +1,6 @@
 import { localDate } from '../../shared/format.ts';
 import type { Cluster } from '../../shared/records.ts';
+import { yearToWorkOn } from '../../shared/tax-time.ts';
 import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
 import { moneySentence } from '../answers.ts';
@@ -41,8 +42,11 @@ function Money({ cluster }: { cluster: Cluster }) {
   };
   const [leases, bills, spending] = [reads.leases.data, reads.bills.data, reads.spending.data];
   const [earnings, taxes, bank] = [reads.earnings.data, reads.taxes.data, reads.bank.data];
-  const { homes } = useHomes();
-  const lit = litPages(homes?.filter((home) => home.clusterId === clusterId));
+  const { homes, mailbox } = useHomes();
+  const lit = litPages(
+    homes?.filter((home) => home.clusterId === clusterId),
+    mailbox && { ...mailbox, bills: mailbox.bills.filter(({ id }) => bills?.some((bill) => bill.id === id)) },
+  );
   const standing = (page: DrawnPage, note = '') => (
     <PageOnShelf page={page} clusterId={clusterId} note={note} isLit={lit.has(page)} />
   );
@@ -86,7 +90,7 @@ function Money({ cluster }: { cluster: Cluster }) {
           <h2>{t`What’s left`}</h2>
           <Shelf>
             {standing('/earnings', earnings && keptNote(earnings))}
-            {standing('/tax-time', String(year))}
+            {standing('/tax-time', String(yearToWorkOn(today)))}
           </Shelf>
         </section>
       </div>

@@ -115,8 +115,10 @@ export function needPath(need: Need & { waitsUntil?: string | null }, propertyId
   if (need.kind === 'request') return `/approvals/${need.id}`;
   if (need.kind === 'offer') return '/by-itself';
   if (need.kind === 'bill') return `/properties/${propertyId}#bills`;
-  // One that needs the owner now is at the top of the page already.
-  if (need.kind === 'receipt') return `/properties/${propertyId}${need.waitsUntil ? '#receipts' : ''}`;
+  // One that needs the owner now is in the card beside the house, which has to know which one to open.
+  if (need.kind === 'receipt') {
+    return `/properties/${propertyId}#${need.waitsUntil ? 'receipts' : `need-${need.id}`}`;
+  }
   return NEED_PAGES[need.kind].path(need.recordId);
 }
 

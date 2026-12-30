@@ -58,6 +58,20 @@ describe('a page by its name', () => {
     pagesFor(words, { ...BOOKS, canWrite }).map(({ to }) => to);
 
   it.each([
+    ['What each one makes', '/earnings'],
+    ['Photos and files', '/files'],
+    ['From your bank', '/rent/bank'],
+    ['What ypuf does', '/by-itself'],
+    ['What your AI did', '/ai-changes'],
+    ['照片和文件', '/files'],
+    ['文件', '/files'],
+    ['每套赚多少', '/earnings'],
+    ['银行流水', '/rent/bank'],
+  ])('finds a page by the name at its top: %s', (words, to) => {
+    expect(pagesFor(words, { ...BOOKS, canWrite: true }).map((page) => page.to)).toContain(to);
+  });
+
+  it.each([
     ['settings', '/settings'],
     ['sett', '/settings'],
     ['language', '/settings'],

@@ -13,8 +13,8 @@ interface EverythingMapProps {
 
 /** Every page as its drawing. */
 export function EverythingMap({ children, onOpen }: EverythingMapProps) {
-  const { homes } = useHomes();
-  const lit = litPages(homes);
+  const { homes, mailbox } = useHomes();
+  const lit = litPages(homes, mailbox);
   return (
     <div className="everything-map">
       {children}

@@ -18,6 +18,26 @@ export const hasLeft = ({ leftOn }: Pick<Lease, 'leftOn'>, today: string): boole
 export const isRunning = (lease: Running, today: string): boolean =>
   lease.startsOn <= today && !hasLeft(lease, today) && (lease.renewedOn === null || lease.renewedOn > today);
 
+type Household = Pick<Lease, 'propertyId' | 'unitId' | 'tenants'>;
+
+/** The same for a lease and its renewal. The same name in another home is somebody else. */
+export const householdOf = ({ propertyId, unitId, tenants }: Household): string =>
+  JSON.stringify([propertyId, unitId, tenants.map(({ name }) => name)]);
+
+/** The lease with what the same people still owe on their others, so that nobody who owes something looks paid up. */
+export function withAllOwed(lease: Lease, leases: Lease[]): Lease {
+  const isTheirs = (one: Lease) => one.id !== lease.id && householdOf(one) === householdOf(lease);
+  const others = leases.filter((one) => isTheirs(one) && toCents(one.balance) > 0);
+  if (others.length === 0) return lease;
+  const all = [lease, ...others];
+  return {
+    ...lease,
+    balance: fromCents(all.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0)),
+    openSince: all.flatMap(({ openSince }) => openSince ?? []).toSorted()[0] ?? null,
+    isLate: all.some(({ isLate }) => isLate),
+  };
+}
+
 type Staying = Pick<Lease, 'propertyId' | 'unitId' | 'startsOn' | 'endsOn' | 'leftOn' | 'renewedOn'>;
 
 /** Whose lease is in the way of a new one, as far as ypuf knows. */
