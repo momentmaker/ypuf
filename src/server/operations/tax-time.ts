@@ -26,7 +26,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { filesOf, type SummaryRow, summarizeProperty } from './expenses.ts';
-import { id, price, year } from './fields.ts';
+import { id, line, price, year } from './fields.ts';
 import { propertyLabel } from './properties.ts';
 import { rentReceived } from './rent.ts';
 import { clusterOf } from './sql.ts';
@@ -262,8 +262,14 @@ export const taxTimeOperations = [
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
     async read(ctx, { year: inYear }): Promise<YearEndCheck[]> {
-      const taxYear = await loadTaxYear(ctx, inYear);
-      return checkYear({
+      const [taxYear, answers] = await Promise.all([
+        loadTaxYear(ctx, inYear),
+        ctx.db
+          .prepare('SELECT question FROM tax_answers WHERE cluster_id = ? AND year = ?')
+          .bind(ctx.clusterId, inYear)
+          .all<{ question: string }>(),
+      ]);
+      const records = {
         year: inYear,
         today: ctx.now.toISOString().slice(0, 10),
         properties: taxYear.properties.map((property) => ({
@@ -280,7 +286,37 @@ export const taxTimeOperations = [
           noReceipt: noReceipt === 1,
           isPartOfPayment: paymentId !== null,
         })),
-      });
+      };
+      return checkYear(records, new Set(answers.results.map(({ question }) => question)));
+    },
+  }),
+
+  clusterChange({
+    name: 'answer_tax_question',
+    description: 'Say that something from check_tax_year is fine the way it is, or take that back.',
+    input: forOneYear.extend({ questionId: line(500), isFine: z.boolean() }),
+    role: 'manager',
+    findCluster: async (_db, input) => input.clusterId,
+    access: 'person',
+    async change({ db, clusterId, now }, { year: inYear, questionId, isFine }) {
+      return {
+        statements: [
+          isFine
+            ? db
+                .prepare(
+                  `INSERT INTO tax_answers (cluster_id, year, question, answered_at) VALUES (?, ?, ?, ?)
+                   ON CONFLICT DO UPDATE SET answered_at = excluded.answered_at`,
+                )
+                .bind(clusterId, inYear, questionId, now.toISOString())
+            : db
+                .prepare('DELETE FROM tax_answers WHERE cluster_id = ? AND year = ? AND question = ?')
+                .bind(clusterId, inYear, questionId),
+        ],
+        refused: notFound('question'),
+        summary: null,
+        targetId: clusterId,
+        result: { isFine },
+      };
     },
   }),
 

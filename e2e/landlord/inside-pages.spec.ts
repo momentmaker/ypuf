@@ -91,6 +91,38 @@ test('a month is a window in the tenant’s building, and says how its rent came
   await expect(page.getByRole('cell', { name: 'Payment', exact: true })).toBeVisible();
 });
 
+test('each answer at tax time puts a paper in the box, and the last one closes it', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Nina Park');
+  const { clusters } = await op<{ clusters: [{ id: string }] }>(page, 'get_account');
+  const year = Number(localDay().slice(0, 4)) - 1;
+  await op(page, 'create_expense', {
+    clusterId: clusters[0].id,
+    propertyId,
+    category: 'taxes',
+    amount: '900.00',
+    spentOn: `${year}-06-01`,
+  });
+  await page.goto(`/tax-time/${year}`);
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText(`3 questions before ${year} is ready.`);
+
+  await page.getByRole('button', { name: 'Skip it for now' }).click();
+  await expect(page.getByRole('heading', { name: /no insurance/ })).toBeVisible();
+  await page.getByRole('button', { name: 'That’s right' }).click();
+  await expect(heading).toHaveText(`2 questions before ${year} is ready.`);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(heading).toHaveText(`3 questions before ${year} is ready.`);
+
+  // The one that was skipped comes last.
+  for (const answer of ['That’s right', 'No driving', 'My tax preparer does that']) {
+    await page.getByRole('button', { name: answer }).click();
+    await expect(page.getByRole('button', { name: answer })).toBeHidden();
+  }
+  await expect(heading).toHaveText(`${year} is ready for your tax preparer.`);
+  await expect(page.getByRole('link', { name: 'Get the tax pack' })).toBeVisible();
+});
+
 test('the pictures of the expenses lead to their rows in the table, and back', async ({ browser }) => {
   const page = await newLandlord(browser);
   const { propertyId } = await addRental(page, 'Nina Park');

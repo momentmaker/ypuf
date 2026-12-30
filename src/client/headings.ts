@@ -85,3 +85,11 @@ export function spentHeading(total: string, year: number, home: string | null): 
     ? t`${amount} came back for ${home} in ${year}.`
     : t`${amount} went out for ${home} in ${year}.`;
 }
+
+/** Until the year is over, more can still happen in it. */
+export function taxHeading(left: number, year: number, today: string): string {
+  if (left > 0) return t`${plural(left, 'question')} before ${year} is ready.`;
+  return Number(today.slice(0, 4)) > year
+    ? t`${year} is ready for your tax preparer.`
+    : t`${year} is ready so far.`;
+}

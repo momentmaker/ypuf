@@ -4,7 +4,16 @@ import type { TaxColumn, TaxWorksheet } from '../src/shared/tax-time.ts';
 import { FORM_LINES, receiptPercent, sumOfAmounts, yearToWorkOn } from '../src/shared/tax-time.ts';
 import type { YearEndCheck } from '../src/shared/year-end.ts';
 import { JPEG } from './samples.ts';
-import { asPerson, createUser, errorCode, leaseInput, propertyInput, sendFile } from './support.ts';
+import {
+  addMember,
+  asAgent,
+  asPerson,
+  createUser,
+  errorCode,
+  leaseInput,
+  propertyInput,
+  sendFile,
+} from './support.ts';
 
 const HOUSE = {
   nickname: 'Creek house',
@@ -36,6 +45,66 @@ async function setUp(house: Record<string, unknown> = HOUSE) {
   const checks = (): Promise<YearEndCheck[]> => call('check_tax_year', { clusterId, year: 2026 });
   return { sam, clusterId, call, propertyId, spend, worksheet, column, checks };
 }
+
+describe('the questions before a tax return', () => {
+  const answer = async ({ call, clusterId, checks }: Awaited<ReturnType<typeof setUp>>, isFine = true) => {
+    const [first] = await checks();
+    await call('answer_tax_question', { clusterId, year: 2026, questionId: first?.id, isFine });
+    return first?.id;
+  };
+  const answered = (checks: YearEndCheck[]) =>
+    checks.filter(({ isAnswered }) => isAnswered).map(({ id }) => id);
+
+  it('stay answered for everybody in the account, until somebody takes that back', async () => {
+    // #given
+    const mine = await setUp();
+    const helper = await createUser('Helper');
+    await addMember(mine.clusterId, helper, 'manager');
+    // #when
+    const id = await answer(mine);
+    // #then
+    const theirs = await asPerson(helper)('check_tax_year', { clusterId: mine.clusterId, year: 2026 });
+    expect([answered(await mine.checks()), answered(theirs)]).toEqual([[id], [id]]);
+    await answer(mine, false);
+    expect(answered(await mine.checks())).toEqual([]);
+  });
+
+  it('come back once they say something else', async () => {
+    // #given
+    const { spend, checks, ...rest } = await setUp();
+    await spend({ category: 'improvement', amount: '4000.00' });
+    const without = async () => (await checks()).find(({ kind }) => kind === 'no_receipt');
+    const before = await without();
+    await rest.call('answer_tax_question', {
+      clusterId: rest.clusterId,
+      year: 2026,
+      questionId: before?.id,
+      isFine: true,
+    });
+    const isAnswered = (await without())?.isAnswered;
+    // #when
+    await spend({ category: 'improvement', amount: '5000.00' });
+    // #then
+    expect([isAnswered, (await without())?.isAnswered]).toEqual([true, false]);
+  });
+
+  it('are asked again the next year', async () => {
+    // #given
+    const mine = await setUp({ ...HOUSE, purchasedOn: null });
+    await answer(mine);
+    // #when
+    const nextYear = await mine.call('check_tax_year', { clusterId: mine.clusterId, year: 2027 });
+    // #then
+    expect(answered(nextYear)).toEqual([]);
+  });
+
+  it('are for a person to answer, not for an AI', async () => {
+    const { sam, clusterId, checks } = await setUp();
+    const [first] = await checks();
+    const input = { clusterId, year: 2026, questionId: first?.id, isFine: true };
+    expect(await errorCode(asAgent(sam)('answer_tax_question', input))).toBe('forbidden');
+  });
+});
 
 describe('the tax worksheet', () => {
   it('fills in line 18 from the price, the land, and the day', async () => {

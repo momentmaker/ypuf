@@ -65,6 +65,10 @@ export type CheckKind =
   | 'mileage';
 
 export interface YearEndCheck {
+  /** The same as long as it says the same. */
+  id: string;
+  /** The owner said that it's fine the way it is. */
+  isAnswered: boolean;
   kind: CheckKind;
   propertyId: string | null;
   title: string;
@@ -83,6 +87,9 @@ const wordsOf = ({ name, vendor, description }: YearExpense) =>
   [name, vendor, description].filter(Boolean).join(' ');
 const titleOf = ({ name, description, vendor }: YearExpense) => name ?? description ?? vendor ?? t`Something`;
 
+/** What one rule finds. */
+type Found = Omit<YearEndCheck, 'id' | 'isAnswered'>;
+
 const NOTHING = { expense: null, look: null, page: null };
 
 interface AtProperty {
@@ -91,10 +98,10 @@ interface AtProperty {
   records: YearRecords;
 }
 
-function usualCosts({ property, expenses, records }: AtProperty): YearEndCheck[] {
+function usualCosts({ property, expenses, records }: AtProperty): Found[] {
   const { id: propertyId, name } = property;
   const has = (category: CategoryId) => expenses.some((expense) => expense.category === category);
-  const checks: YearEndCheck[] = [];
+  const checks: Found[] = [];
   if (!has('taxes')) {
     checks.push({
       ...NOTHING,
@@ -130,7 +137,7 @@ function monthsToExpect({ year, today }: YearRecords, purchasedOn: string | null
   return Array.from({ length: Math.max(0, end - start) }, (_, i) => start + i);
 }
 
-function skippedMonths({ property, expenses, records }: AtProperty): YearEndCheck[] {
+function skippedMonths({ property, expenses, records }: AtProperty): Found[] {
   const expected = monthsToExpect(records, property.purchasedOn);
   const regular = expenses.filter(({ category }) => category !== 'improvement' && category !== 'principal');
   const groups = Map.groupBy(regular, (expense) =>
@@ -161,7 +168,7 @@ function skippedMonths({ property, expenses, records }: AtProperty): YearEndChec
 const SAME_AMOUNT_OFTEN = 3;
 
 /** The interest part of a loan payment gets a little smaller every month, so equal amounts hold principal too. */
-function wholeMortgage({ property, expenses }: AtProperty): YearEndCheck[] {
+function wholeMortgage({ property, expenses }: AtProperty): Found[] {
   const whole = expenses.filter(
     ({ category, isPartOfPayment }) => category === 'mortgage_interest' && !isPartOfPayment,
   );
@@ -183,7 +190,7 @@ function wholeMortgage({ property, expenses }: AtProperty): YearEndCheck[] {
   ];
 }
 
-function otherSide({ property, expenses }: AtProperty): YearEndCheck[] {
+function otherSide({ property, expenses }: AtProperty): Found[] {
   return expenses.flatMap((expense) => {
     const { category, cents } = expense;
     const other = mayBeOther({ category, cents, words: wordsOf(expense) });
@@ -203,7 +210,7 @@ function otherSide({ property, expenses }: AtProperty): YearEndCheck[] {
   });
 }
 
-function depreciationFacts({ property }: AtProperty): YearEndCheck[] {
+function depreciationFacts({ property }: AtProperty): Found[] {
   const words: Record<BuildingFact, string> = {
     price: t`what you paid`,
     land_share: t`how much of that was land`,
@@ -226,7 +233,7 @@ function depreciationFacts({ property }: AtProperty): YearEndCheck[] {
 
 const WORK: CategoryId[] = ['repairs', 'cleaning_maintenance', 'improvement'];
 
-function smallLandlord({ property, expenses }: AtProperty): YearEndCheck[] {
+function smallLandlord({ property, expenses }: AtProperty): Found[] {
   const hasImprovement = expenses.some(({ category, cents }) => category === 'improvement' && cents > 0);
   const limit = property.buildingCents === null ? null : smallTaxpayerLimit(property.buildingCents);
   const spent = total(expenses.filter(({ category }) => WORK.includes(category)));
@@ -244,7 +251,7 @@ function smallLandlord({ property, expenses }: AtProperty): YearEndCheck[] {
   ];
 }
 
-function missingReceipts({ property, expenses }: AtProperty): YearEndCheck[] {
+function missingReceipts({ property, expenses }: AtProperty): Found[] {
   const without = expenses.filter(
     ({ category, cents, hasReceipt, noReceipt }) =>
       category === 'improvement' && cents > 0 && !hasReceipt && !noReceipt,
@@ -262,7 +269,7 @@ function missingReceipts({ property, expenses }: AtProperty): YearEndCheck[] {
   ];
 }
 
-function sharedCosts({ expenses }: YearRecords): YearEndCheck[] {
+function sharedCosts({ expenses }: YearRecords): Found[] {
   const shared = expenses.filter(({ propertyId }) => propertyId === null);
   if (shared.length === 0) return [];
   return [
@@ -285,7 +292,7 @@ const PAID_FOR_WORK: CategoryId[] = [
   'commissions',
 ];
 
-function contractors({ year, expenses }: YearRecords): YearEndCheck[] {
+function contractors({ year, expenses }: YearRecords): Found[] {
   const paid = expenses.filter(({ vendor, category }) => vendor && PAID_FOR_WORK.includes(category));
   const threshold = contractorThreshold(year);
   return [...Map.groupBy(paid, ({ vendor }) => vendor?.trim().toLowerCase()).values()]
@@ -306,7 +313,7 @@ function contractors({ year, expenses }: YearRecords): YearEndCheck[] {
     });
 }
 
-function smallCosts({ expenses }: YearRecords): YearEndCheck[] {
+function smallCosts({ expenses }: YearRecords): Found[] {
   const small = expenses.filter(
     ({ category, cents }) => category === 'improvement' && cents > 0 && cents <= DE_MINIMIS_CENTS,
   );
@@ -324,7 +331,7 @@ function smallCosts({ expenses }: YearRecords): YearEndCheck[] {
   ];
 }
 
-function mileage({ year, expenses }: YearRecords): YearEndCheck[] {
+function mileage({ year, expenses }: YearRecords): Found[] {
   const rates = mileageRates(year);
   if (rates.length === 0 || expenses.length === 0) return [];
   if (expenses.some(({ category }) => category === 'auto_travel')) return [];
@@ -355,18 +362,22 @@ const AT_EACH_PROPERTY = [
 const FOR_THE_YEAR = [sharedCosts, contractors, smallCosts, mileage];
 
 /** Things worth a second look before the year goes to a tax preparer. None of them has to be wrong. */
-export function checkYear(records: YearRecords): YearEndCheck[] {
+export function checkYear(records: YearRecords, answered: ReadonlySet<string> = new Set()): YearEndCheck[] {
   const year = String(records.year);
   const expenses = records.expenses.filter(({ spentOn }) => spentOn.startsWith(year));
   const thisYear = { ...records, expenses };
   const owned = records.properties.filter(
     ({ purchasedOn }) => purchasedOn === null || purchasedOn.slice(0, 4) <= year,
   );
-  return [
+  const found = [
     ...owned.flatMap((property) => {
       const here = expenses.filter(({ propertyId }) => propertyId === property.id);
       return AT_EACH_PROPERTY.flatMap((check) => check({ property, expenses: here, records: thisYear }));
     }),
     ...FOR_THE_YEAR.flatMap((check) => check(thisYear)),
   ];
+  return found.map((one) => {
+    const id = [one.kind, one.propertyId, one.expense?.id, one.title].filter(Boolean).join(' ');
+    return { id, isAnswered: answered.has(id), ...one };
+  });
 }

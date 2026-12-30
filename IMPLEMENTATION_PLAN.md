@@ -151,8 +151,8 @@ After the inside pages, these were the places where somebody still lands on a li
 | --------------------- | ------------------------------------------------------------------------------------------------- | ------ |
 | 1. The sticker page   | A tenant taps a picture of what broke instead of typing, and sees the valve that stops the water  | Built  |
 | 2. One tap deeper     | One repair is the van's road from report to fixed. One lease is the tenant's door with its months | Built  |
-| 3. Tax time           | One question at a time, while the box for the tax preparer fills up                               | Now    |
-| 4. The road ahead     | Bills, leases that end, and the day to protest, in one picture                                    | Open   |
+| 3. Tax time           | One question at a time, while the box for the tax preparer fills up                               | Built  |
+| 4. The road ahead     | Bills, leases that end, and the day to protest, in one picture                                    | Now    |
 | 5. Seeing it get done | The porch light goes out when rent comes in, and the van drives off after a repair                | Open   |
 
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)

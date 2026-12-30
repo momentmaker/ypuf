@@ -47,6 +47,7 @@ const PERSON_ONLY = [
   'add_own_paper',
   'agree_to_papers',
   'answer_offer',
+  'answer_tax_question',
   'connect_backup',
   'create_agent_login',
   'decide_approval',

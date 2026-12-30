@@ -1,0 +1,57 @@
+.tax-box {
+  display: block;
+  width: min(380px, 100%);
+  overflow: visible;
+}
+
+.box-year {
+  font: 400 27px var(--display);
+}
+
+.box-paper {
+  transition:
+    transform 0.7s cubic-bezier(0.4, 0, 0.5, 1.15),
+    opacity 0.25s;
+}
+
+.box-paper.not-in {
+  transform: translateY(-96px);
+  opacity: 0;
+}
+
+.box-flaps,
+.box-lid {
+  transition:
+    transform 0.5s 0.6s var(--ease-out),
+    opacity 0.2s 0.6s;
+}
+
+.box-lid {
+  transform: translateY(-34px);
+  opacity: 0;
+}
+
+.is-full .box-lid {
+  transform: none;
+  opacity: 1;
+}
+
+.is-full .box-flaps {
+  opacity: 0;
+}
+
+/* They go all the way in before the lid closes. */
+.is-full .box-paper {
+  transform: translateY(52px);
+  opacity: 0;
+  transition:
+    transform 0.7s ease-in,
+    opacity 0.1s 0.8s;
+}
+
+@media (max-width: 760px) {
+  .tax-box {
+    width: min(290px, 100%);
+    margin-inline: auto;
+  }
+}

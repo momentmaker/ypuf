@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import type { BuildingFact } from '../../shared/depreciation.ts';
-import { dayName, listOf, localDate } from '../../shared/format.ts';
-import { IRS_PAGES, type IrsPage } from '../../shared/irs.ts';
+import { dayName, listOf, localDate, wholeAmount } from '../../shared/format.ts';
+import { IRS_PAGES } from '../../shared/irs.ts';
 import { dollars } from '../../shared/money.ts';
 import type { Cluster } from '../../shared/records.ts';
 import {
   type CostForPreparer,
   receiptPercent,
+  sumOfAmounts,
   type TaxColumn,
   type TaxWorksheet,
   yearToWorkOn,
@@ -15,16 +16,23 @@ import {
 import type { YearEndCheck } from '../../shared/year-end.ts';
 import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
-import { useRead } from '../data.ts';
+import { useAction, useRead } from '../data.ts';
 import { SHARED } from '../draft.ts';
+import { taxHeading } from '../headings.ts';
 import { expensesPath } from '../links.ts';
+import { TaxBox } from '../street/TaxBox.tsx';
+import { FINE_WORDS, papersIn, QUESTION_THINGS } from '../tax-box.ts';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
+import { type Drawer, Drawers } from '../ui/Drawers.tsx';
+import { DrawnRow, DrawnRows } from '../ui/DrawnRow.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
-import { WorkAdvice } from '../ui/WorkAdvice.tsx';
+import { IrsLink, Remedy, ShowMe, TaxQuestions } from '../ui/TaxQuestion.tsx';
+import { Thing } from '../ui/Thing.tsx';
 import { Worksheet } from '../ui/Worksheet.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
+import '../street/open-house.css';
 import './tax-time.css';
 import { isEnglish, known, plural, say, t } from '../../shared/translate.ts';
 import { tx } from '../rich.tsx';
@@ -54,20 +62,63 @@ function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
   const { canWrite } = useRole(clusterId);
   const { data: sheet, error, reload } = useRead('get_tax_worksheet', { clusterId, year });
   const { data: checks } = useRead('check_tax_year', { clusterId, year });
+  const today = localDate(new Date());
+  const hasRentals = sheet !== undefined && sheet.columns.length > 0;
+  const left = checks?.filter(({ isAnswered }) => !isAnswered).length ?? 0;
+  const wornOut = sumOfAmounts(sheet?.columns.map(({ depreciation }) => depreciation.total) ?? []);
+  const drawers: (Drawer | false)[] = !hasRentals
+    ? []
+    : [
+        {
+          thing: 'calculator',
+          label: t`The numbers`,
+          note: t`Schedule E`,
+          inside: (
+            <>
+              <Sheets sheet={sheet} clusterId={clusterId} canWrite={canWrite} title={name} />
+              <Notes sheet={sheet} clusterId={clusterId} />
+            </>
+          ),
+        },
+        {
+          thing: 'house',
+          label: t`Depreciation`,
+          note: wornOut === null ? '' : wholeAmount(wornOut),
+          inside: <DepreciationDetails columns={sheet.columns} year={year} canWrite={canWrite} />,
+        },
+        checks !== undefined &&
+          checks.length > 0 && {
+            thing: 'checklist',
+            label: t`All questions`,
+            note: t`${checks.length - left} of ${checks.length} answered`,
+            inside: <Checks checks={checks} clusterId={clusterId} year={year} canWrite={canWrite} />,
+          },
+      ];
   return (
-    <Page title={TITLE}>
+    <Page
+      title={TITLE}
+      heading={hasRentals && checks ? taxHeading(left, year, today) : undefined}
+      {...(hasRentals && {
+        stage: <div className="look-in">{checks && <TaxBox year={year} {...papersIn(checks)} />}</div>,
+        beside: checks && (
+          <TaxQuestions clusterId={clusterId} year={year} checks={checks} canWrite={canWrite} />
+        ),
+      })}
+    >
       <div className="toolbar no-print">
         <YearSteps year={year} path={(to) => `/tax-time/${to}`} />
         <ClusterSelect value={clusterId} />
         <span className="last sheet-actions">
-          <a className="button" href={`/api/tax-pack/${clusterId}/${year}`} download>{t`Get the tax pack`}</a>
+          {left > 0 && canWrite && (
+            <a
+              className="text-button"
+              href={`/api/tax-pack/${clusterId}/${year}`}
+              download
+            >{t`Get the tax pack now`}</a>
+          )}
           <button type="button" className="button quiet" onClick={() => window.print()}>{t`Print it`}</button>
         </span>
       </div>
-      <p className="after no-print">{t`Your year laid out like Schedule E, for you or your tax preparer to copy over. It’s a worksheet, not tax advice, and ypuf doesn’t file anything.`}</p>
-      <p className="soft after no-print">
-        {tx`The tax pack is one ZIP for your tax preparer: this sheet, every expense, the rent you got, and every receipt, filed by rental and tax line. Only want the numbers? ${<a href={`/api/tax-time/${clusterId}/${year}`} download>{t`Get the spreadsheet`}</a>}.`}
-      </p>
       {!isEnglish() && (
         <p className="no-print">{t`This page prints in Chinese. For your tax preparer, get the tax pack. It’s in English.`}</p>
       )}
@@ -76,19 +127,13 @@ function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
       {sheet?.columns.length === 0 && <p className="nothing">{tx`No rentals in ${year}.`}</p>}
-      {sheet && sheet.columns.length > 0 && (
-        <>
-          <Checks checks={checks ?? []} clusterId={clusterId} year={year} canWrite={canWrite} />
-          <Sheets sheet={sheet} clusterId={clusterId} canWrite={canWrite} title={name} />
-          <DepreciationDetails columns={sheet.columns} year={year} canWrite={canWrite} />
-          <Notes sheet={sheet} clusterId={clusterId} />
-        </>
+      <Drawers drawers={drawers.filter((one) => one !== false)} />
+      {hasRentals && (
+        <p className="soft after no-print">{t`A worksheet, not tax advice. ypuf doesn’t file anything.`}</p>
       )}
     </Page>
   );
 }
-
-const CHECKS_AT_FIRST = 6;
 
 interface ChecksProps {
   checks: YearEndCheck[];
@@ -97,73 +142,46 @@ interface ChecksProps {
   canWrite: boolean;
 }
 
+/** Every question, for whoever wants to change an answer or see what ypuf looked at. */
 function Checks({ checks, clusterId, year, canWrite }: ChecksProps) {
-  const [isOpen, setOpen] = useState(false);
-  if (checks.length === 0) return null;
-  const shown = isOpen ? checks : checks.slice(0, CHECKS_AT_FIRST);
+  const again = useAction((questionId: string) =>
+    op('answer_tax_question', { clusterId, year, questionId, isFine: false }),
+  );
   return (
-    <Section className="tax-part no-print" title={t`Worth a look before you file`}>
-      <ul className="rows checks">
-        {shown.map((check) => (
-          <li key={`${check.kind} ${check.title}`} className="row">
-            <span className="grow">
-              <span className="name">{say(check.title)}</span>
-              <span className="soft">{say(check.words)}</span>
-            </span>
-            <span className="row-actions">
-              <CheckActions check={check} clusterId={clusterId} year={year} canWrite={canWrite} />
-              {check.page && <IrsLink page={check.page} />}
-            </span>
-          </li>
+    <div className="no-print">
+      <DrawnRows>
+        {checks.map((check) => (
+          <DrawnRow
+            key={check.id}
+            picture={<Thing name={QUESTION_THINGS[check.kind]} />}
+            name={say(check.title)}
+            about={check.isAnswered ? t`${FINE_WORDS[check.kind]}.` : say(check.words)}
+            side={
+              check.isAnswered ? (
+                canWrite && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={again.isBusy}
+                    onClick={() => again.run(check.id)}
+                  >{t`Ask me again`}</button>
+                )
+              ) : (
+                <>
+                  {canWrite ? (
+                    <Remedy clusterId={clusterId} year={year} check={check} />
+                  ) : (
+                    <ShowMe clusterId={clusterId} year={year} check={check} />
+                  )}
+                  {check.page && <IrsLink page={check.page} />}
+                </>
+              )
+            }
+          />
         ))}
-      </ul>
-      {shown.length < checks.length && (
-        <button type="button" className="text-button" onClick={() => setOpen(true)}>
-          {tx`Show all ${checks.length}`}
-        </button>
-      )}
-    </Section>
-  );
-}
-
-function CheckActions({
-  check,
-  clusterId,
-  year,
-  canWrite,
-}: Omit<ChecksProps, 'checks'> & { check: YearEndCheck }) {
-  const { kind, propertyId, expense, look } = check;
-  const lookPath = expensesPath({
-    cluster: clusterId,
-    year,
-    property: kind === 'no_property' ? SHARED : propertyId,
-    ...look,
-  });
-  if (kind === 'depreciation' && canWrite) {
-    return <Link className="text-button" to={`/properties/${propertyId}/edit`}>{t`Fill it in`}</Link>;
-  }
-  return (
-    <>
-      {expense && canWrite && (
-        <WorkAdvice
-          cost={{ clusterId, propertyId, isRecorded: true, ...expense }}
-          onChoose={(choice) => op('update_expense', { expenseId: expense.id, ...choice })}
-        />
-      )}
-      {(look || kind === 'no_property') && <Link className="text-button" to={lookPath}>{t`Show me`}</Link>}
-    </>
-  );
-}
-
-function IrsLink({ page }: { page: IrsPage }) {
-  return (
-    <a
-      className="text-button quiet"
-      href={page.url}
-      target="_blank"
-      rel="noreferrer"
-      title={say(page.title)}
-    >{t`What the IRS says`}</a>
+      </DrawnRows>
+      <Problem error={again.error} />
+    </div>
   );
 }
 

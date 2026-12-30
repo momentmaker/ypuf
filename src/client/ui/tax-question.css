@@ -1,0 +1,21 @@
+.tax-question > .thing {
+  width: 60px;
+  height: 60px;
+  margin-bottom: 10px;
+}
+
+.tax-question h2 + p {
+  margin-top: 8px;
+}
+
+.tax-answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin-top: 18px;
+}
+
+.tax-question .text-button.quiet {
+  color: var(--soft);
+}

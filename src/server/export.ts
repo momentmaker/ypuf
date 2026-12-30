@@ -99,6 +99,7 @@ export const NOT_EXPORTED = [
   'reminders',
   'reminder_homes',
   'tax_checks',
+  'tax_answers',
   'demo_accounts',
 ];
 

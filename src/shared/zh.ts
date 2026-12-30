@@ -2092,16 +2092,10 @@ export const zh: Dictionary = {
     'The county’s building value has everything on the lot in it, such as a garage or a pool. If one of these homes has something yours doesn’t, say so before they do.':
       '县里的房屋估值包含地上所有东西，比如车库或泳池。如果其中某处房子有你没有的东西，先主动说明，别等他们提出来。',
     Yours: '你的',
-    'Get the spreadsheet': '下载表格',
     'Get the tax pack': '下载报税包',
-    'The tax pack is one ZIP for your tax preparer: this sheet, every expense, the rent you got, and every receipt, filed by rental and tax line. Only want the numbers? {0}.':
-      '报税包是给报税师的一个 ZIP：这张表、每笔支出、收到的租金，还有每张收据，按出租房和税表行分好。只要数字？{0}。',
-    'Your year laid out like Schedule E, for you or your tax preparer to copy over. It’s a worksheet, not tax advice, and ypuf doesn’t file anything.':
-      '你的一年，按 Schedule E 的样子排好，你或你的报税师照着抄就行。这是工作底稿，不是税务建议，ypuf 也不会替你报税。',
     'This page prints in Chinese. For your tax preparer, get the tax pack. It’s in English.':
       '这一页会打印成中文。给报税师请下载报税包，它是英文的。',
     'No rentals in {0}.': '{0} 年没有出租房。',
-    'Worth a look before you file': '报税前值得看一眼',
     'Fill it in': '去填好',
     'Show me': '给我看',
     'What the IRS says': 'IRS 的说明',
@@ -4005,6 +3999,32 @@ export const zh: Dictionary = {
     'Not fixed yet': '还没修好',
     '{0}, with the sticker': '{0}，扫贴纸',
     'Somebody came': '有人来过',
+    '{0} before {1} is ready.': '还有{0}，{1} 年就准备好了。',
+    '{0} is ready for your tax preparer.': '{0} 年可以交给报税师了。',
+    '{0} is ready so far.': '{0} 年到现在都准备好了。',
+    'All questions': '所有问题',
+    '{0} of {1} answered': '答了 {0}/{1}',
+    'Get the tax pack now': '现在就下载报税包',
+    'A worksheet, not tax advice. ypuf doesn’t file anything.':
+      '这是工作表，不是税务建议。ypuf 不会替你报税。',
+    'Ask me again': '再问我一次',
+    'That’s right': '没错',
+    'There was no bill': '那次没有账单',
+    'It’s only the interest': '只是利息',
+    'It’s fine there': '放那里没问题',
+    'I don’t have one': '我没有',
+    'Leave them shared': '就算共用的',
+    'It’s taken care of': '已经办好了',
+    'My tax preparer does that': '报税师会处理',
+    'I’ll ask my tax preparer': '我会问报税师',
+    'No driving': '没有开车',
+    'In the box: “{0}”. {1}': '已放进箱子：“{0*}”。{1}',
+    'Skip it for now': '先跳过',
+    'It’s all in the box.': '都在箱子里了。',
+    'The tax pack': '报税包',
+    'One ZIP for your tax preparer: the numbers, every expense, the rent you got, and every receipt, filed by rental and tax line.':
+      '给报税师的一个 ZIP：数字、每笔支出、收到的房租和每张收据，按房子和税表行整理好。',
+    'Only the numbers': '只要数字',
   },
   fromServer: {
     // What a tenant tapped on the page of the sticker. See src/client/broken.ts.

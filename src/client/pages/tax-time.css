@@ -6,16 +6,12 @@
   gap: 10px 12px;
 }
 
+.toolbar ~ .drawers {
+  margin-top: 30px;
+}
+
 .tax-part {
   margin-top: 52px;
-}
-
-.checks .grow {
-  max-width: 78ch;
-}
-
-.checks .row-actions {
-  margin-left: auto;
 }
 
 .worksheet .on-line {
@@ -120,12 +116,8 @@
     flex: 1 1 100%;
   }
 
-  .sheet-actions > * {
+  .sheet-actions > .button {
     flex: 1;
-  }
-
-  .checks .row-actions {
-    margin-left: 0;
   }
 
   .depreciation .ready,
@@ -192,8 +184,14 @@
   .top-bar,
   .tabs,
   .page:has(.paper) .strip,
+  .page:has(.paper) .shelf,
   .no-print {
     display: none;
+  }
+
+  /* Paper has nothing to press, so everything is open on it. */
+  .page:has(.paper) .drawer[hidden] {
+    display: block;
   }
 
   .work {

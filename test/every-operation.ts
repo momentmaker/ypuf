@@ -189,6 +189,10 @@ export const CLUSTER_RULES: Record<string, Rule> = {
   delete_expense_name: { role: 'manager', input: (f) => ({ nameId: f.nameId }) },
   get_tax_pack: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
   get_tax_worksheet: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
+  answer_tax_question: {
+    role: 'manager',
+    input: (f) => ({ clusterId: f.clusterId, year: 2026, questionId: 'mileage', isFine: true }),
+  },
   check_tax_year: { role: 'viewer', input: (f) => ({ clusterId: f.clusterId, year: 2026 }) },
   advise_on_work: {
     role: 'viewer',
