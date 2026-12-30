@@ -65,7 +65,7 @@ export type CheckKind =
   | 'mileage';
 
 export interface YearEndCheck {
-  /** The same as long as it says the same. */
+  /** The same as long as it's about the same. */
   id: string;
   /** The owner said that it's fine the way it is. */
   isAnswered: boolean;
@@ -87,8 +87,19 @@ const wordsOf = ({ name, vendor, description }: YearExpense) =>
   [name, vendor, description].filter(Boolean).join(' ');
 const titleOf = ({ name, description, vendor }: YearExpense) => name ?? description ?? vendor ?? t`Something`;
 
+/** Before anybody had a chance to answer. */
+type Unanswered = Omit<YearEndCheck, 'id' | 'isAnswered'>;
+
+export interface YearFinding extends Unanswered {
+  /** Everything that makes it this question and no other. */
+  isAbout: string;
+}
+
 /** What one rule finds. */
-type Found = Omit<YearEndCheck, 'id' | 'isAnswered'>;
+type Found = Unanswered & {
+  /** The expenses behind a title that only counts them, so an answer never covers one that came later. */
+  counts?: YearExpense[];
+};
 
 const NOTHING = { expense: null, look: null, page: null };
 
@@ -263,6 +274,7 @@ function missingReceipts({ property, expenses }: AtProperty): Found[] {
       kind: 'no_receipt',
       propertyId: property.id,
       title: t`${property.name}: ${countOf(without.length, 'improvement')} without a receipt`,
+      counts: without,
       words: t`${money(total(without))} in all. You may need the receipts again years from now, when you sell.`,
       look: { category: 'improvement', receipt: 'missing' },
     },
@@ -278,6 +290,7 @@ function sharedCosts({ expenses }: YearRecords): Found[] {
       kind: 'no_property',
       propertyId: null,
       title: t`${countOf(shared.length, 'expense')} shared by all, ${money(total(shared))}`,
+      counts: shared,
       words: t`The form has a column for each property and none for shared costs. Pick a property for each, or split it between them.`,
     },
   ];
@@ -324,6 +337,7 @@ function smallCosts({ expenses }: YearRecords): Found[] {
       kind: 'small_costs',
       propertyId: null,
       title: t`${countOf(small.length, 'improvement')} of ${money(DE_MINIMIS_CENTS).replace('.00', '')} or less`,
+      counts: small,
       words: t`${money(total(small))} in all. You can choose each year to deduct costs this small right away. Ask your tax preparer about the de minimis safe harbor election.`,
       look: { category: 'improvement' },
       page: IRS_PAGES.repairs,
@@ -362,7 +376,7 @@ const AT_EACH_PROPERTY = [
 const FOR_THE_YEAR = [sharedCosts, contractors, smallCosts, mileage];
 
 /** Things worth a second look before the year goes to a tax preparer. None of them has to be wrong. */
-export function checkYear(records: YearRecords, answered: ReadonlySet<string> = new Set()): YearEndCheck[] {
+export function checkYear(records: YearRecords): YearFinding[] {
   const year = String(records.year);
   const expenses = records.expenses.filter(({ spentOn }) => spentOn.startsWith(year));
   const thisYear = { ...records, expenses };
@@ -376,8 +390,11 @@ export function checkYear(records: YearRecords, answered: ReadonlySet<string> = 
     }),
     ...FOR_THE_YEAR.flatMap((check) => check(thisYear)),
   ];
-  return found.map((one) => {
-    const id = [one.kind, one.propertyId, one.expense?.id, one.title].filter(Boolean).join(' ');
-    return { id, isAnswered: answered.has(id), ...one };
+  return found.map(({ counts = [], ...one }) => {
+    const { kind, propertyId, expense, title } = one;
+    return {
+      ...one,
+      isAbout: JSON.stringify([kind, propertyId, expense?.id, title, counts.map(({ id }) => id)]),
+    };
   });
 }

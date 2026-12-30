@@ -86,10 +86,14 @@ function Rent({ cluster }: { cluster: Cluster }) {
   const today = localDate(new Date());
   const { canWrite } = useRole(cluster.id);
   const now = useRead('list_leases', { clusterId: cluster.id, today });
-  // A row stays where it is when its rent comes in, so nobody taps the next one by accident.
+  // A row stays where it is when its rent comes in, so nobody taps the next one by accident. What was loaded on an
+  // earlier visit doesn't count, because somebody may have paid since.
+  const [fromBefore] = useState(now.data);
   const [order, setOrder] = useState<string[] | null>(null);
-  if (now.data && order === null) setOrder(whoOwesFirst(now.data).map(({ id }) => id));
-  const leases = now.data && inOrder(now.data, order ?? []);
+  if (now.data && now.data !== fromBefore && order === null) {
+    setOrder(whoOwesFirst(now.data).map(({ id }) => id));
+  }
+  const leases = now.data && (order ? inOrder(now.data, order) : whoOwesFirst(now.data));
   // A door keeps its color from the page of the money, and its windows go back over a renewal.
   const ever = useRead('list_leases', { clusterId: cluster.id, today, includePast: true });
   const all = ever.data ?? [];

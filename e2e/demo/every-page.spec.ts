@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 
 /** Long enough for every page. Each one is looked at once, so it grows with ypuf. */
@@ -53,7 +54,12 @@ test('every page opens without an error, and nothing on it is covered', async ({
 
   await page.goto('/');
   const { origin } = new URL(page.url());
-  const opened = await page.request.post('/api/demo', { data: {}, headers: { origin } });
+  // Each address may only start over so often, and whoever tries the demo on this computer uses up its own.
+  const address = ['10', ...Array.from({ length: 3 }, () => randomInt(1, 255))].join('.');
+  const opened = await page.request.post('/api/demo', {
+    data: {},
+    headers: { origin, 'cf-connecting-ip': address },
+  });
   expect(opened.ok()).toBe(true);
   const waiting = ['/', '/more'];
   const seen = new Set(waiting.map(kindOf));

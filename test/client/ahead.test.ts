@@ -33,13 +33,20 @@ const lease = (fields: Partial<Lease> = {}) =>
     leftOn: null,
     renewedOn: null,
     renewsId: null,
+    movedOutOn: null,
+    dueDay: 1,
+    countFrom: '2026-01-01',
+    graceDays: 2,
     rent: '1850.00',
+    firstRent: null,
+    lastRent: null,
     nextRentOn: null,
     deadlines: [],
     ...fields,
   }) as unknown as Lease;
 
 const NOTHING: Ahead = {
+  clusterId: 'c1',
   bills: [],
   leases: [],
   repairs: [],
@@ -73,6 +80,24 @@ describe('the road ahead', () => {
       ['2027-01-01', 'Rent day', '$1,850'],
       ['2027-01-07', 'HOA dues', '$285, Creek house'],
       ['2027-02-15', 'Dana’s lease ends', 'Creek house'],
+    ]);
+  });
+
+  it('asks for the days of a first month, and not for all of it', () => {
+    const start = { startsOn: '2027-01-15', countFrom: '2027-01-15', nextRentOn: '2027-01-15' };
+    expect(words({ leases: [lease({ ...start, firstRent: '1014.52' })] })).toContainEqual([
+      '2027-01-15',
+      'Rent day',
+      '$1,014.52',
+    ]);
+  });
+
+  it('stays with the same account on every page it leads to', () => {
+    const fields = { bills: [bill('Water', '2027-01-07')], leases: [lease({ nextRentOn: '2027-01-01' })] };
+    expect(stopsAhead({ ...NOTHING, ...fields }, TODAY).map(({ to }) => to)).toEqual([
+      '/rent?cluster=c1',
+      '/bills?cluster=c1',
+      '/tax-time/2026?cluster=c1',
     ]);
   });
 
@@ -123,21 +148,38 @@ describe('the road ahead', () => {
     expect(words({ taxes: taxes('not_covered') })).toEqual([]);
   });
 
+  it('names the year that a hearing is about, also after the season for the next one began', () => {
+    const protests = [{ taxYear: 2027, status: 'hearing', hearingAt: '2027-06-14T09:30' }];
+    const taxes = {
+      nextSeason: { taxYear: 2028, deadline: '2028-05-15', isOpen: false },
+      properties: [{ propertyId: 'p1', match: 'matched', protests }],
+    } as unknown as TaxOverview;
+    const [hearing] = ahead({ taxes }, '2027-05-20');
+    expect([hearing?.name, hearing?.about]).toEqual(['Protest hearing', '2027 property tax']);
+  });
+
+  it('leaves out a freeze where only somebody else has a rental', () => {
+    const freeze = { from: '2026-12-30T22:00:00-06:00', until: '2026-12-31T09:00:00-06:00', low: 9 };
+    expect(words({ weather: [{ freeze, propertyIds: ['in Amarillo'] } as unknown as LocalWeather] })).toEqual(
+      [],
+    );
+  });
+
   it('has a freeze, and a warranty before it runs out', () => {
     const freeze = { from: '2026-12-30T22:00:00-06:00', until: '2026-12-31T09:00:00-06:00', low: 21 };
     const things = [
       { id: 'q1', propertyId: 'p1', kind: 'refrigerator', name: 'Fridge', warrantyUntil: '2027-03-01' },
       { id: 'q2', propertyId: 'p1', kind: 'refrigerator', name: 'Old', warrantyUntil: '2026-03-01' },
     ] as Equipment[];
-    expect(words({ weather: [{ freeze } as LocalWeather], things })).toEqual([
+    expect(words({ weather: [{ freeze, propertyIds: ['p1'] } as unknown as LocalWeather], things })).toEqual([
       ['2026-12-30', 'Hard freeze', 'Down to 21°'],
       ['2027-03-01', 'Warranty ends: Fridge', 'Creek house'],
     ]);
   });
 
   it.each([
-    [TODAY, '2027-04-15', '/tax-time/2026'],
-    ['2027-05-01', '2028-04-17', '/tax-time/2027'],
+    [TODAY, '2027-04-15', '/tax-time/2026?cluster=c1'],
+    ['2027-05-01', '2028-04-17', '/tax-time/2027?cluster=c1'],
   ])('on %s has the next tax return on %s', (today, on, to) => {
     const stops = stopsAhead({ ...NOTHING, leases: [lease()] }, today);
     expect(stops.map((stop) => [stop.on, stop.to])).toEqual([[on, to]]);

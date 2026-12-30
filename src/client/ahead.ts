@@ -3,25 +3,28 @@ import { type Equipment, equipmentName } from '../shared/equipment.ts';
 import { longDay, monthOfYear, wholeAmount } from '../shared/format.ts';
 import { taxReturnDue } from '../shared/irs.ts';
 import { firstNamesOf } from '../shared/letters.ts';
-import { fromCents, toCents } from '../shared/money.ts';
+import { fromCents } from '../shared/money.ts';
 import type { Bill, Lease } from '../shared/records.ts';
 import type { Repair } from '../shared/repairs.ts';
 import type { RecordMatch, TaxOverview } from '../shared/taxes.ts';
 import { known, plural, t } from '../shared/translate.ts';
 import { coldest, type LocalWeather } from '../shared/weather.ts';
 import { billGroups } from './bills.ts';
+import { nextRentCents } from './months.ts';
 import { costThing, repairThing } from './pictures.ts';
 import type { ThingName } from './ui/thing-names.ts';
 
 /** Everything that has a day. */
 export interface Ahead {
+  clusterId: string;
   bills: Bill[];
   leases: Lease[];
   repairs: Repair[];
   things: Equipment[];
   taxes: TaxOverview | undefined;
+  /** Everywhere that the account has a rental, so also for other clusters. */
   weather: LocalWeather[];
-  /** What each property is called, by its id. */
+  /** What each property of the cluster is called, by its id. */
   names: ReadonlyMap<string, string>;
 }
 
@@ -42,6 +45,10 @@ const MONTHS_IN_SIGHT = 12;
 const placeOf = (propertyId: string | null, { names }: Ahead): string =>
   (propertyId === null ? null : names.get(propertyId)) ?? t`Every home`;
 
+/** Without the cluster, these pages open with the first one. */
+const pathIn = ({ clusterId }: Ahead, path: string): string =>
+  `${path}?${new URLSearchParams({ cluster: clusterId })}`;
+
 /** Whatever the bank pays by itself isn't anything to get ready for. */
 function billStops(ahead: Ahead): Found[] {
   const open = ahead.bills.filter(({ expenseId, paysItself }) => expenseId === null && !paysItself);
@@ -55,7 +62,7 @@ function billStops(ahead: Ahead): Found[] {
       thing: costThing(category, title),
       name: known(title),
       about: [total, where].filter(Boolean).join(t`, `),
-      to: '/bills',
+      to: pathIn(ahead, '/bills'),
     };
   });
 }
@@ -91,14 +98,14 @@ function leaseStops({ leases }: Ahead, today: string): Found[] {
 }
 
 /** Only the next one, because it's the same every month. */
-function rentStop({ leases }: Ahead): Found[] {
-  const due = leases.flatMap(({ nextRentOn, rent }) => (nextRentOn ? [{ nextRentOn, rent }] : []));
-  const next = due.map(({ nextRentOn }) => nextRentOn).toSorted()[0];
+function rentStop(ahead: Ahead): Found[] {
+  const [next] = ahead.leases.flatMap(({ nextRentOn }) => nextRentOn ?? []).toSorted();
   if (next === undefined) return [];
-  const cents = due
+  const cents = ahead.leases
     .filter(({ nextRentOn }) => nextRentOn === next)
-    .reduce((sum, { rent }) => sum + toCents(rent), 0);
-  return [{ on: next, thing: 'door', name: t`Rent day`, about: wholeAmount(fromCents(cents)), to: '/rent' }];
+    .reduce((sum, lease) => sum + nextRentCents(lease), 0);
+  const about = wholeAmount(fromCents(cents));
+  return [{ on: next, thing: 'door', name: t`Rent day`, about, to: pathIn(ahead, '/rent') }];
 }
 
 const repairStops = (ahead: Ahead): Found[] =>
@@ -130,7 +137,8 @@ const warrantyStops = (ahead: Ahead, today: string): Found[] =>
 
 const HAS_COUNTY: RecordMatch[] = ['chosen', 'matched'];
 
-function taxStops({ taxes, leases }: Ahead, today: string): Found[] {
+function taxStops(ahead: Ahead, today: string): Found[] {
+  const { taxes, leases } = ahead;
   const lastYear = Number(today.slice(0, 4)) - 1;
   const year = taxReturnDue(lastYear) >= today ? lastYear : lastYear + 1;
   const taxReturn: Found[] =
@@ -142,15 +150,15 @@ function taxStops({ taxes, leases }: Ahead, today: string): Found[] {
             thing: 'calculator',
             name: t`Tax return`,
             about: t`For ${year}`,
-            to: `/tax-time/${year}`,
+            to: pathIn(ahead, `/tax-time/${year}`),
           },
         ];
   if (!taxes?.properties.some(({ match }) => HAS_COUNTY.includes(match))) return taxReturn;
   const { deadline, taxYear } = taxes.nextSeason;
   const hearings = taxes.properties.flatMap(({ propertyId, protests }) =>
-    protests.flatMap(({ hearingAt, status }) =>
+    protests.flatMap(({ hearingAt, status, taxYear: isFor }) =>
       hearingAt !== null && status === 'hearing'
-        ? [{ propertyId, on: hearingAt.slice(0, 10), about: t`${taxYear} property tax` }]
+        ? [{ propertyId, on: hearingAt.slice(0, 10), about: t`${isFor} property tax` }]
         : [],
     ),
   );
@@ -175,8 +183,8 @@ function taxStops({ taxes, leases }: Ahead, today: string): Found[] {
   ];
 }
 
-function freezeStop({ weather }: Ahead): Found[] {
-  const freeze = coldest(weather);
+function freezeStop({ weather, names }: Ahead): Found[] {
+  const freeze = coldest(weather.filter(({ propertyIds }) => propertyIds.some((id) => names.has(id))));
   if (!freeze) return [];
   return [
     {

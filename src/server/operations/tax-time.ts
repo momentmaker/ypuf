@@ -24,6 +24,7 @@ import type { ReceiptCover, TaxColumn, TaxWorksheet } from '../../shared/tax-tim
 import { checkYear, type YearEndCheck, type YearExpense } from '../../shared/year-end.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { hashToken } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
 import { filesOf, type SummaryRow, summarizeProperty } from './expenses.ts';
 import { id, line, price, year } from './fields.ts';
@@ -287,14 +288,21 @@ export const taxTimeOperations = [
           isPartOfPayment: paymentId !== null,
         })),
       };
-      return checkYear(records, new Set(answers.results.map(({ question }) => question)));
+      const answered = new Set(answers.results.map(({ question }) => question));
+      return Promise.all(
+        checkYear(records).map(async ({ isAbout, ...check }) => {
+          // What a question is about can be long, such as the description of an expense.
+          const questionId = await hashToken(isAbout);
+          return { id: questionId, isAnswered: answered.has(questionId), ...check };
+        }),
+      );
     },
   }),
 
   clusterChange({
     name: 'answer_tax_question',
     description: 'Say that something from check_tax_year is fine the way it is, or take that back.',
-    input: forOneYear.extend({ questionId: line(500), isFine: z.boolean() }),
+    input: forOneYear.extend({ questionId: line(100), isFine: z.boolean() }),
     role: 'manager',
     findCluster: async (_db, input) => input.clusterId,
     access: 'person',

@@ -44,13 +44,16 @@ function AheadOf({ cluster }: { cluster: Cluster }) {
   const stops = isReady
     ? stopsAhead(
         {
+          clusterId,
           bills,
           leases,
           repairs,
           things,
           taxes: reads.taxes.data,
           weather: reads.weather.data ?? [],
-          names: new Map(homes.map((home) => [home.id, nameOf(home)])),
+          names: new Map(
+            homes.filter((home) => home.clusterId === clusterId).map((home) => [home.id, nameOf(home)]),
+          ),
         },
         today,
       )

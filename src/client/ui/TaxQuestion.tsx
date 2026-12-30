@@ -136,7 +136,13 @@ export function Remedy({
       {expense && (
         <WorkAdvice
           cost={{ clusterId, propertyId, isRecorded: true, ...expense }}
-          onChoose={(choice) => op('update_expense', { expenseId: expense.id, ...choice })}
+          onChoose={async (choice) => {
+            await op('update_expense', { expenseId: expense.id, ...choice });
+            // Whoever thought about it and keeps it has answered the question.
+            if (choice.category === expense.category) {
+              await op('answer_tax_question', { clusterId, year, questionId: check.id, isFine: true });
+            }
+          }}
         />
       )}
       <ShowMe clusterId={clusterId} year={year} check={check} />

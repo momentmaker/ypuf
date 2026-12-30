@@ -125,8 +125,12 @@ function OneSticker({ sticker, title, place, canWrite, onPrint }: OneStickerProp
           {isOn ? (
             <>
               <PrintedSticker sticker={sticker} place={place} />
-              {sticker.waterShutoff === null && sticker.waterPhotoId === null && (
-                <p className="sticker-hint not-printed">{t`It doesn’t say where the water shuts off. That’s the part that saves the floor.`}</p>
+              {sticker.waterShutoff === null && (
+                <p className="sticker-hint not-printed">
+                  {sticker.waterPhotoId === null
+                    ? t`It doesn’t say where the water shuts off. That’s the part that saves the floor.`
+                    : t`Your photo of the shutoff shows up when they scan it. Say it in words too, for a phone with an empty battery.`}
+                </p>
               )}
               {canWrite && alsoKnows(sticker) === null && (
                 <p className="sticker-hint not-printed">{t`Add trash day and the Wi-Fi, and that’s two texts you never get again.`}</p>

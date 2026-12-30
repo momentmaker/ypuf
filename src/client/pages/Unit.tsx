@@ -72,12 +72,18 @@ export function UnitPage() {
 }
 
 function Emergency({ token, sticker }: { token: string; sticker: ScannedSticker }) {
-  const { waterShutoff, waterPhotoId, breaker, gasShutoff, emergencyPhone, emergencyNotes } = sticker;
+  const { waterShutoff, breaker, gasShutoff, emergencyPhone, emergencyNotes } = sticker;
+  const [isPhotoMissing, setPhotoMissing] = useState(false);
+  const waterPhotoId = isPhotoMissing ? null : sticker.waterPhotoId;
   return (
     <Section title={t`Stop the water`}>
       {waterPhotoId && (
         <a className="valve-photo" href={scanned.photo(token, waterPhotoId)}>
-          <img src={scanned.photo(token, waterPhotoId)} alt={t`Where the water shuts off`} />
+          <img
+            src={scanned.photo(token, waterPhotoId)}
+            alt={t`Where the water shuts off`}
+            onError={() => setPhotoMissing(true)}
+          />
         </a>
       )}
       {waterShutoff ? (

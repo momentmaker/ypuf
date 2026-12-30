@@ -1,4 +1,4 @@
-import { placeWords } from './buildings.ts';
+import { placeWords, troubleWords } from './buildings.ts';
 import { dayName, dayOf, deadline, listOf, wholeAmount } from './format.ts';
 import type { Home, Need, OfferNeed, PageNeed } from './home.ts';
 import { dollars } from './money.ts';
@@ -57,8 +57,9 @@ export function needWords(need: Need, today: string, timeZone?: string): NeedWor
     case 'offer':
       return { what: offerWords(need), amount: null, when: '' };
     case 'equipment':
-    case 'repair':
       return { what: placeWords(need.title), amount: null, when: pageNeedTime(need, today) };
+    case 'repair':
+      return { what: troubleWords(need.title), amount: null, when: pageNeedTime(need, today) };
     case 'hearing':
       return { what: say(need.title), amount: null, when: need.due === null ? '' : dayName(need.due, today) };
     case 'rent': {

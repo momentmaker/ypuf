@@ -4,7 +4,7 @@ import { CATEGORIES } from '../../shared/categories.ts';
 import { dayName, dayOf, deadline, fileSize, listOf, localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { ApprovalDetail } from '../../shared/records.ts';
-import { plural, say, t } from '../../shared/translate.ts';
+import { known, plural, say, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
@@ -271,7 +271,7 @@ function About({ approval, propertyName, today }: AboutProps) {
       [
         t`See it`,
         <Link key="repair" to={`/repairs/${repair.id}`}>
-          {repair.title}
+          {known(repair.title)}
         </Link>,
       ],
     );
@@ -284,11 +284,11 @@ function About({ approval, propertyName, today }: AboutProps) {
       </Link>,
     ]);
   }
-  const known = facts.filter(([, value]) => value);
-  if (known.length === 0) return null;
+  const told = facts.filter(([, value]) => value);
+  if (told.length === 0) return null;
   return (
     <dl className="facts">
-      {known.map(([label, value]) => (
+      {told.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
           <dd>{value}</dd>

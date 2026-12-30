@@ -82,6 +82,10 @@ export function StickerForm({ place, start, yes, onSave, onClose }: StickerFormP
     await keep.through(() => onSave({ ...toWords(typed), waterPhotoId }));
     onClose();
   });
+  const leaveOut = () => {
+    keep.remove();
+    setWaterPhotoId(null);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void save.run();
@@ -123,11 +127,7 @@ export function StickerForm({ place, start, yes, onSave, onClose }: StickerFormP
             {waterPhotoId ? t`Take another photo` : t`Take a photo of it`}
           </FilePicker>
           {waterPhotoId ? (
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => setWaterPhotoId(null)}
-            >{t`Leave it out`}</button>
+            <button type="button" className="text-button" onClick={leaveOut}>{t`Leave it out`}</button>
           ) : (
             <p className="hint">{t`With water on the floor, a picture is faster than words.`}</p>
           )}

@@ -11,6 +11,7 @@ import { leaseSentence, messagesAnswer, papersAnswer, roomsAnswer, roomsAt } fro
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { colorsOf } from '../doors.ts';
+import { firstDrawer, isTimeForLastPhotos } from '../first-drawer.ts';
 import { type LeaseMonth, LOOKS, monthsOf, monthToLookAt, monthWords } from '../months.ts';
 import { nameOf, useHomes } from '../properties.ts';
 import { householdOf, namesOf, newAddressWords, statementOf, termWords } from '../rent.ts';
@@ -49,7 +50,7 @@ export function LeasePage() {
 
 function LeaseView({ lease }: { lease: LeaseDetail }) {
   const today = localDate(new Date());
-  const { clusterId, id: leaseId, condition, deposit, deadlines, movedOutOn, depositSettledOn } = lease;
+  const { clusterId, id: leaseId, condition, deadlines } = lease;
   const { canWrite } = useRole(clusterId);
   const { homes } = useHomes();
   const { user } = useAccount();
@@ -60,8 +61,12 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
   const home = homes?.find(({ id }) => id === lease.propertyId);
   // The list for new tenants has the locks already.
   const comingUp = deadlines.filter(({ kind }) => kind !== 'rekey' || lease.moveIn.length === 0);
-  const owesDeposit = movedOutOn !== null && depositSettledOn === null && toCents(deposit) > 0;
-  const isEnding = deadlines.some(({ kind }) => kind === 'lease_end');
+  const about = {
+    hasPaperProblem: Boolean((state as PapersState)?.paperProblem),
+    isAboutRent: params.has('rent'),
+  };
+  // For somebody who may only look, there's nothing to do in any of them.
+  const first = canWrite ? firstDrawer(lease, about, today) : about.isAboutRent ? 'lease' : null;
   const hasRooms = canWrite || condition.notes.length + condition.photos.length > 0;
   const { data: leases } = useRead('list_leases', { clusterId, today });
   const months = monthsOf(lease);
@@ -76,7 +81,7 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
       thing: 'keys',
       label: t`The lease`,
       note: untilWords(lease, today),
-      isOpenAtFirst: params.has('rent') || (canWrite && (owesDeposit || isEnding)),
+      isOpenAtFirst: first === 'lease',
       inside: <TheLease lease={lease} today={today} canWrite={canWrite} sender={user.name || user.email} />,
     },
     (canWrite || lease.messages.length > 0) && {
@@ -89,14 +94,14 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
       thing: 'photo',
       label: t`Move-in and move-out`,
       note: roomsAnswer(condition),
-      isOpenAtFirst: canWrite && isTimeForLastPhotos(lease, today),
+      isOpenAtFirst: first === 'rooms',
       inside: <Rooms lease={lease} canWrite={canWrite} />,
     },
     {
       thing: 'papers',
       label: t`Papers`,
       note: files && signings ? papersAnswer(files, signings, new Date()) : '',
-      isOpenAtFirst: Boolean((state as PapersState)?.paperProblem),
+      isOpenAtFirst: first === 'papers',
       takesFiles: canWrite,
       inside: (
         <>
@@ -177,17 +182,21 @@ interface MonthCardProps extends PartProps {
 
 /** What became of the rent of one month, and what to do about whatever is open. */
 function MonthCard({ lease, months, month, today, canWrite }: MonthCardProps) {
-  if (!month) return null;
+  const [done, setDone] = useState<Finished | null>(null);
+  const isOwed = canWrite && (toCents(lease.balance) > 0 || done !== null);
+  if (!month && !isOwed) return null;
   const looks = (['on_time', 'paid_late', 'open', 'late'] as const).filter((look) =>
     months.some(({ state }) => state === look),
   );
   return (
     <section className="room-card month-card">
-      <div aria-live="polite">
-        <h2>{monthOfYear(month.on, today)}</h2>
-        <p className="soft">{monthWords(month, today)}</p>
-      </div>
-      {canWrite && <Owed lease={lease} today={today} />}
+      {month && (
+        <div aria-live="polite">
+          <h2>{monthOfYear(month.on, today)}</h2>
+          <p className="soft">{monthWords(month, today)}</p>
+        </div>
+      )}
+      {isOwed && <Owed lease={lease} today={today} done={done} onDone={setDone} />}
       {looks.length > 1 && (
         <ul className="month-looks">
           {looks.map((look) => (
@@ -207,27 +216,29 @@ function MonthCard({ lease, months, month, today, canWrite }: MonthCardProps) {
 /** What went wrong with the paper of a lease that somebody just added. */
 type PapersState = { paperProblem?: string | null } | null;
 
-/** They're out, and nobody took photos yet. */
-const isTimeForLastPhotos = ({ movedOutOn, depositSettledOn, condition }: LeaseDetail, today: string) =>
-  movedOutOn !== null && movedOutOn <= today && depositSettledOn === null && roomsAt(condition, 'out') === 0;
-
 interface PartProps {
   lease: LeaseDetail;
   canWrite: boolean;
 }
 
+interface OwedProps {
+  lease: LeaseDetail;
+  today: string;
+  /** What was just noted as paid, which can still be taken back. */
+  done: Finished | null;
+  onDone: (done: Finished | null) => void;
+}
+
 /** What to do about rent that's open, right under the sentence that says so. */
-function Owed({ lease, today }: { lease: LeaseDetail; today: string }) {
-  const [done, setDone] = useState<Finished | null>(null);
+function Owed({ lease, today, done, onDone }: OwedProps) {
   const undo = useAction(async (last: Finished) => {
     await last.undo?.();
-    setDone(null);
+    onDone(null);
   });
   const isOpen = toCents(lease.balance) > 0;
-  if (!isOpen && !done) return null;
   return (
     <div className="owed">
-      {isOpen && <PaidButton leaseId={lease.id} amount={lease.balance} today={today} onFinish={setDone} />}
+      {isOpen && <PaidButton leaseId={lease.id} amount={lease.balance} today={today} onFinish={onDone} />}
       {lease.isLate && lease.movedOutOn === null && <RemindAboutLease lease={lease} today={today} />}
       {done && (
         <p role="status">

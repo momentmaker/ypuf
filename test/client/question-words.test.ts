@@ -3,6 +3,8 @@ import type { Offer } from '../../src/shared/habits.ts';
 import type { Asked, HomeProperty, PageNeed } from '../../src/shared/home.ts';
 import { questionWords } from '../../src/shared/question-words.ts';
 import type { AskedAt, Question } from '../../src/shared/questions.ts';
+import { writeIn } from '../../src/shared/translate.ts';
+import { zh } from '../../src/shared/zh.ts';
 
 const TODAY = '2026-12-26';
 const at = (nickname: string, need: Asked, role: HomeProperty['role'] = 'admin'): AskedAt => ({
@@ -226,5 +228,13 @@ describe('how ypuf asks', () => {
     const rent = page('rent', { ...late, reminder: reminder(PRIYA) });
     const { about, draft } = questionWords([at('Oak', rent, 'viewer')], TODAY);
     expect([about, draft]).toEqual(['$745.00 for Oak, Unit B.', null]);
+  });
+});
+
+describe('a report that a tenant tapped', () => {
+  it('is in the language of the owner, with its unit', () => {
+    const need = page('repair', { title: 'There’s no hot water, Unit B' });
+    const { title } = writeIn(zh, () => questionWords([at('Oak', need)], TODAY));
+    expect(title).toBe('没有热水，B 单元。');
   });
 });

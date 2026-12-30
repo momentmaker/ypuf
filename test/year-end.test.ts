@@ -4,8 +4,8 @@ import { filingFor, type OwnerShare, personalUseWords } from '../src/shared/sche
 import {
   type CheckKind,
   checkYear,
-  type YearEndCheck,
   type YearExpense,
+  type YearFinding,
   type YearProperty,
   type YearRecords,
 } from '../src/shared/year-end.ts';
@@ -47,7 +47,7 @@ const TIDY = [
 const monthly = (months: number[], fields: Partial<YearExpense>) =>
   months.map((month) => spent({ spentOn: `2026-${String(month).padStart(2, '0')}-05`, ...fields }));
 
-function check(expenses: YearExpense[], records: Partial<YearRecords> = {}): YearEndCheck[] {
+function check(expenses: YearExpense[], records: Partial<YearRecords> = {}): YearFinding[] {
   return checkYear({
     year: 2026,
     today: '2026-12-24',
@@ -57,7 +57,7 @@ function check(expenses: YearExpense[], records: Partial<YearRecords> = {}): Yea
   });
 }
 
-const kinds = (checks: YearEndCheck[]): CheckKind[] => checks.map(({ kind }) => kind);
+const kinds = (checks: YearFinding[]): CheckKind[] => checks.map(({ kind }) => kind);
 
 describe('checkYear', () => {
   it('has nothing to say about a tidy year', () => {

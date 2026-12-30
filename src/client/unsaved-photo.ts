@@ -5,6 +5,8 @@ import { refresh } from './data.ts';
 interface UnsavedPhoto {
   /** False when the form closed while the photo was on its way. */
   replace: (photoId: string) => boolean;
+  /** The person took it out of the form again. */
+  remove: () => void;
   /** Whatever happens to the form meanwhile, the photo stays unless the save fails. */
   through: (save: () => Promise<unknown>) => Promise<void>;
 }
@@ -29,6 +31,10 @@ export function useOnlyIfSaved(): UnsavedPhoto {
       drop(isClosed.current ? photoId : unsaved.current);
       if (!isClosed.current) unsaved.current = photoId;
       return !isClosed.current;
+    },
+    remove() {
+      drop(unsaved.current);
+      unsaved.current = null;
     },
     async through(save) {
       const photoId = unsaved.current;

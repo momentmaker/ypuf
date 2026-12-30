@@ -2023,6 +2023,8 @@ export const zh: Dictionary = {
     'Print all {0}': '打印全部 {0}',
     'It doesn’t say where the water shuts off. That’s the part that saves the floor.':
       '它还没有写水阀在哪里。能保住地板的就是这一条。',
+    'Your photo of the shutoff shows up when they scan it. Say it in words too, for a phone with an empty battery.':
+      '他们一扫码就能看到你拍的水阀照片。最好也写几个字，万一手机没电了。',
     'Add trash day and the Wi-Fi, and that’s two texts you never get again.':
       '加上收垃圾的日子和 Wi-Fi，以后就少收两条短信。',
     'Turned off. Scanning it shows nothing, and nobody can report with it.':

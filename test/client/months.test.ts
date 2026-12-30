@@ -17,7 +17,11 @@ const lease = (fields: Partial<LeaseDetail> = {}) =>
     startsOn: '2026-10-01',
     endsOn: '2027-09-30',
     leftOn: null,
-    renewedOn: null,
+    movedOutOn: null,
+    renewsId: null,
+    dueDay: 1,
+    countFrom: '2026-10-01',
+    graceDays: 2,
     rent: '1850.00',
     firstRent: null,
     lastRent: null,
@@ -61,8 +65,40 @@ describe('the months of a lease', () => {
   });
 
   it('end when the tenants do', () => {
-    expect(shown({ leftOn: '2027-01-15' })).toEqual(['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01']);
+    const months = shown({ leftOn: '2027-01-15', movedOutOn: '2027-01-15', lastRent: '895.16' });
+    expect(months).toEqual(['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01']);
     expect(shown({ nextRentOn: null })).toHaveLength(3);
+  });
+
+  it('have the usual day again after somebody moves in during a month', () => {
+    const later = lease({
+      startsOn: '2027-01-15',
+      countFrom: '2027-01-15',
+      endsOn: '2027-04-30',
+      firstRent: '1014.52',
+      nextRentOn: '2027-01-15',
+      lastRents: [],
+      ledger: [],
+    });
+    expect(monthsOf(later).map(({ on, amount }) => [on, amount])).toEqual([
+      ['2027-01-15', '1014.52'],
+      ['2027-02-01', '1850.00'],
+      ['2027-03-01', '1850.00'],
+      ['2027-04-01', '1850.00'],
+    ]);
+  });
+
+  it('have the last days of somebody who leaves before the usual day', () => {
+    const months = monthsOf(
+      lease({
+        dueDay: 15,
+        leftOn: '2027-01-10',
+        movedOutOn: '2027-01-10',
+        lastRent: '596.77',
+        nextRentOn: '2027-01-10',
+      }),
+    );
+    expect(months.at(-1)).toMatchObject({ on: '2027-01-10', amount: '596.77' });
   });
 });
 
@@ -98,8 +134,7 @@ describe('what a month says', () => {
   });
 
   it('knows what they pay when they leave in the middle of a month', () => {
-    expect(words('2027-01-01', { leftOn: '2027-01-15', lastRent: '895.16' })).toBe(
-      '$895.16 is due January 1.',
-    );
+    const leaving = { leftOn: '2027-01-15', movedOutOn: '2027-01-15', lastRent: '895.16' };
+    expect(words('2027-01-01', leaving)).toBe('$895.16 is due January 1.');
   });
 });

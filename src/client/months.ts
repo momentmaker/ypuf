@@ -1,7 +1,8 @@
 import { monthsAfter } from '../shared/dates.ts';
 import { longDay } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
-import type { LeaseDetail } from '../shared/records.ts';
+import type { Lease, LeaseDetail } from '../shared/records.ts';
+import { partsOf, type RentTerms, rentLines } from '../shared/rent.ts';
 import type { RentState } from '../shared/rent-history.ts';
 import { t } from '../shared/translate.ts';
 
@@ -27,19 +28,40 @@ export const LOOKS: Record<LeaseMonth['state'], string> = {
 const MOST = 12;
 const ALWAYS_TO_COME = 3;
 
-type Told = Pick<
-  LeaseDetail,
+type Asking = Pick<
+  Lease,
   | 'startsOn'
   | 'endsOn'
-  | 'leftOn'
-  | 'renewedOn'
+  | 'movedOutOn'
+  | 'renewsId'
   | 'rent'
   | 'firstRent'
   | 'lastRent'
+  | 'dueDay'
+  | 'countFrom'
+  | 'graceDays'
   | 'nextRentOn'
-  | 'lastRents'
-  | 'ledger'
 >;
+
+type Told = Asking & Pick<LeaseDetail, 'leftOn' | 'lastRents' | 'ledger'>;
+
+const centsOf = (amount: string | null): number | null => (amount === null ? null : toCents(amount));
+
+/** The same rules that the ledger goes by, so a month never says something else than the statement will. */
+function termsOf(lease: Asking, lastDay: string | null): RentTerms {
+  const { startsOn, endsOn, movedOutOn, renewsId, rent, firstRent, lastRent, ...terms } = lease;
+  const { dueDay, countFrom, graceDays } = terms;
+  const stay = { startsOn, endsOn, movedOutOn, isRenewal: renewsId !== null };
+  const parts = partsOf({ ...stay, dueDay, firstCents: centsOf(firstRent), lastCents: centsOf(lastRent) });
+  return { rentCents: toCents(rent), dueDay, countFrom, graceDays, lastDay, parts };
+}
+
+/** What comes due on the next rent day. It's less than the rent when they move in or out during a month. */
+export function nextRentCents(lease: Asking): number {
+  const { nextRentOn } = lease;
+  if (nextRentOn === null) return 0;
+  return rentLines(termsOf(lease, null), nextRentOn).find(({ on }) => on === nextRentOn)?.cents ?? 0;
+}
 
 function pastOf({ lastRents, ledger }: Told): LeaseMonth[] {
   const lines = new Map(ledger.flatMap((line) => (line.kind === 'rent' ? [[line.on, line]] : [])));
@@ -50,22 +72,20 @@ function pastOf({ lastRents, ledger }: Told): LeaseMonth[] {
 }
 
 /** The day after which no rent of this lease comes due. Null when nobody knows. */
-const lastDayOf = ({ endsOn, leftOn, renewedOn }: Told): string | null =>
-  [leftOn, renewedOn, endsOn].filter((day) => day !== null).toSorted()[0] ?? null;
+const lastDayOf = ({ endsOn, leftOn }: Told): string | null =>
+  [leftOn, endsOn].filter((day) => day !== null).toSorted()[0] ?? null;
 
 function toComeOf(lease: Told): LeaseMonth[] {
-  const { nextRentOn, rent, firstRent, lastRent, startsOn } = lease;
+  const { nextRentOn } = lease;
   const last = lastDayOf(lease);
   if (nextRentOn === null || last === null) return [];
-  const amountIn = (month: string) => {
-    if (lastRent !== null && last.startsWith(month)) return lastRent;
-    return firstRent !== null && startsOn.startsWith(month) ? firstRent : rent;
-  };
-  return Array.from({ length: MOST }, (_, i) => {
-    const on = monthsAfter(nextRentOn, i);
-    const amount = amountIn(on.slice(0, 7));
-    return { on, state: 'to_come' as const, amount, open: amount, paidOn: null };
-  }).filter(({ on }) => on <= last);
+  return rentLines(termsOf(lease, last), monthsAfter(nextRentOn, MOST))
+    .filter(({ on }) => on >= nextRentOn)
+    .slice(0, MOST)
+    .map(({ on, cents }) => {
+      const amount = fromCents(cents);
+      return { on, state: 'to_come', amount, open: amount, paidOn: null };
+    });
 }
 
 /** The year around today: how each rent came in, and what is still to come while the lease goes on. */

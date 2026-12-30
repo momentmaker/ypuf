@@ -139,6 +139,71 @@ test('each answer at tax time puts a paper in the box, and the last one closes i
   await expect(page.getByRole('link', { name: 'Get the tax pack' })).toBeVisible();
 });
 
+test('whoever keeps a repair as a repair has answered that question', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Nina Park');
+  const { clusters } = await op<{ clusters: [{ id: string }] }>(page, 'get_account');
+  const year = Number(localDay().slice(0, 4)) - 1;
+  await op(page, 'create_expense', {
+    clusterId: clusters[0].id,
+    propertyId,
+    category: 'repairs',
+    amount: '3000.00',
+    spentOn: `${year}-06-01`,
+    description: 'Replaced the water heater',
+  });
+  await page.goto(`/tax-time/${year}`);
+  const question = page.getByRole('heading', { name: /repair or improvement\?$/ });
+  while (!(await question.isVisible())) await page.getByRole('button', { name: 'Skip it for now' }).click();
+
+  await page.getByRole('button', { name: 'Repair or improvement?' }).click();
+  await page.getByRole('button', { name: 'Keep it as a repair' }).click();
+  await expect(question).toBeHidden();
+  await page.getByRole('button', { name: 'All questions' }).click();
+  await expect(page.getByText('It’s fine there.')).toBeVisible();
+});
+
+test('the tax pack is there even when the questions don’t load', async ({ browser }) => {
+  const landlord = await newLandlord(browser);
+  await addRental(landlord, 'Nina Park');
+  // With a service worker, requests can get past `route`.
+  const context = await browser.newContext({
+    storageState: await landlord.context().storageState(),
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  await page.route('**/api/op/check_tax_year', (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(`/tax-time/${Number(localDay().slice(0, 4)) - 1}`);
+  await expect(page.getByRole('link', { name: 'Get the tax pack now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('a charge from before the first rent can be marked as paid', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const nextMonth = localDay(32 - Number(localDay().slice(8)));
+  const { leaseId } = await addRental(page, 'Nina Park', { countFrom: `${nextMonth.slice(0, 7)}-01` });
+  await op(page, 'add_charge', { leaseId, kind: 'charge', on: localDay(), amount: '200.00', note: 'Window' });
+  await page.goto(`/leases/${leaseId}`);
+  await page.getByRole('button', { name: 'It’s paid' }).click();
+  await expect(page.getByRole('button', { name: 'It’s paid' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
+test('whoever paid since the last visit makes room for who still owes', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { leaseId } = await addRental(page, 'Nina Park');
+  await addRental(page, 'Omar Reyes');
+  await page.goto('/rent');
+  const names = page.getByRole('main').getByRole('link', { name: /Nina Park|Omar Reyes/ });
+  await expect(names.first()).toHaveText('Nina Park');
+
+  await names.first().click();
+  await expect(page).toHaveURL(new RegExp(`/leases/${leaseId}`));
+  await op(page, 'record_payment', { leaseId, paidOn: localDay(), amount: '3700.00' });
+  await page.goBack();
+  await expect(names.first()).toHaveText('Omar Reyes');
+});
+
 test('the pictures of the expenses lead to their rows in the table, and back', async ({ browser }) => {
   const page = await newLandlord(browser);
   const { propertyId } = await addRental(page, 'Nina Park');

@@ -1,4 +1,4 @@
-import { placeWords, unitWords } from './buildings.ts';
+import { placeWords, troubleWords, unitWords } from './buildings.ts';
 import { CATEGORIES } from './categories.ts';
 import { capitalize, count, dayName, dayOf, deadline, listOf, longDay, wholeAmount } from './format.ts';
 import type { Asked, Home, HomeProperty } from './home.ts';
@@ -99,7 +99,7 @@ function pageWords(one: AskedAt, need: PageAsked, today: string): Omit<QuestionW
       return deadlineWords(one, need, today);
     case 'repair':
       return {
-        title: sentence(placeWords(need.title)),
+        title: sentence(troubleWords(need.title)),
         about: since === null ? t`${name}.` : t`Reported ${since}. ${name}.`,
       };
     case 'application':

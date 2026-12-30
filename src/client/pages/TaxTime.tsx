@@ -26,6 +26,7 @@ import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { type Drawer, Drawers } from '../ui/Drawers.tsx';
 import { DrawnRow, DrawnRows } from '../ui/DrawnRow.tsx';
 import { Problem } from '../ui/Field.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { IrsLink, Remedy, ShowMe, TaxQuestions } from '../ui/TaxQuestion.tsx';
@@ -60,11 +61,15 @@ export function TaxTimePage() {
 function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
   const { id: clusterId, name } = cluster;
   const { canWrite } = useRole(clusterId);
-  const { data: sheet, error, reload } = useRead('get_tax_worksheet', { clusterId, year });
-  const { data: checks } = useRead('check_tax_year', { clusterId, year });
+  const { data: sheet, error } = useRead('get_tax_worksheet', { clusterId, year });
+  const questions = useRead('check_tax_year', { clusterId, year });
+  const checks = questions.data;
   const today = localDate(new Date());
   const hasRentals = sheet !== undefined && sheet.columns.length > 0;
   const left = checks?.filter(({ isAnswered }) => !isAnswered).length ?? 0;
+  const isLoaded = (sheet ?? error) !== undefined && (checks ?? questions.error) !== undefined;
+  // The card has it once there's nothing left to answer.
+  const isPackInCard = hasRentals && checks !== undefined && (left === 0 || !canWrite);
   const wornOut = sumOfAmounts(sheet?.columns.map(({ depreciation }) => depreciation.total) ?? []);
   const drawers: (Drawer | false)[] = !hasRentals
     ? []
@@ -101,7 +106,7 @@ function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
       {...(hasRentals && {
         stage: <div className="look-in">{checks && <TaxBox year={year} {...papersIn(checks)} />}</div>,
         beside: checks && (
-          <TaxQuestions clusterId={clusterId} year={year} checks={checks} canWrite={canWrite} />
+          <TaxQuestions key={year} clusterId={clusterId} year={year} checks={checks} canWrite={canWrite} />
         ),
       })}
     >
@@ -109,7 +114,7 @@ function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
         <YearSteps year={year} path={(to) => `/tax-time/${to}`} />
         <ClusterSelect value={clusterId} />
         <span className="last sheet-actions">
-          {left > 0 && canWrite && (
+          {isLoaded && !isPackInCard && (
             <a
               className="text-button"
               href={`/api/tax-pack/${clusterId}/${year}`}
@@ -122,10 +127,7 @@ function TaxTime({ cluster, year }: { cluster: Cluster; year: number }) {
       {!isEnglish() && (
         <p className="no-print">{t`This page prints in Chinese. For your tax preparer, get the tax pack. It’s in English.`}</p>
       )}
-      <Problem error={error} />
-      {error && !sheet && (
-        <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
-      )}
+      <NotLoaded reads={[{ error }, questions]} />
       {sheet?.columns.length === 0 && <p className="nothing">{tx`No rentals in ${year}.`}</p>}
       <Drawers drawers={drawers.filter((one) => one !== false)} />
       {hasRentals && (

@@ -8,6 +8,7 @@ import { dollars, fromCents, toCents } from '../../shared/money.ts';
 import { needWords } from '../../shared/need-words.ts';
 import { isAsking, withoutOffers } from '../../shared/questions.ts';
 import type { ListedFile, PropertySummary, PropertyWithOwners, Unit } from '../../shared/records.ts';
+import type { Sticker } from '../../shared/repairs.ts';
 import type { PropertyTaxes } from '../../shared/taxes.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
@@ -192,6 +193,7 @@ function Property({ property, needs, hasList = false }: PropertyProps) {
   const { data: bills } = useRead('list_bills', here);
   const { data: repairs } = useRead('list_repairs', here);
   const { data: things } = useRead('list_equipment', here);
+  const { data: stickers } = useRead('list_stickers', here);
   const { data: files, error: filesError } = useRead('list_files', { ...here, ...PHOTOS_AND_PAPERS });
   const { data: listings } = useRead('list_listings', here);
   const { data: taxes } = useRead('get_tax_case', { propertyId: id, today });
@@ -202,7 +204,7 @@ function Property({ property, needs, hasList = false }: PropertyProps) {
   const later = needs.filter(({ kind, waitsUntil }) => kind === 'receipt' && waitsUntil !== null);
   const one = earnings?.properties.find(({ propertyId }) => propertyId === id);
   const isForRent = listings !== undefined && listings.length > 0;
-  const shown = files && ownFiles(files, things ?? []);
+  const shown = files && ownFiles(files, things ?? [], stickers ?? []);
   const isInCounty = taxes && taxes.match !== 'no_data' && taxes.match !== 'not_covered';
   const lit = litPages([{ needs }]);
   const drawers: (Drawer | false | undefined)[] = [
@@ -574,10 +576,13 @@ interface FilesProps extends PartProps {
   error: ApiError | undefined;
 }
 
-/** Photos of repairs and labels are with those. */
-function ownFiles(files: ListedFile[], things: Equipment[]): ListedFile[] {
-  const labels = new Set(things.map(({ photoId }) => photoId));
-  return files.filter(({ id, repairId }) => repairId === null && !labels.has(id));
+/** Photos of repairs, labels, and valves are with those. */
+function ownFiles(files: ListedFile[], things: Equipment[], stickers: Sticker[]): ListedFile[] {
+  const elsewhere = new Set([
+    ...things.map(({ photoId }) => photoId),
+    ...stickers.map(({ waterPhotoId }) => waterPhotoId),
+  ]);
+  return files.filter(({ id, repairId }) => repairId === null && !elsewhere.has(id));
 }
 
 function Files({ property, files, error, canWrite }: FilesProps) {

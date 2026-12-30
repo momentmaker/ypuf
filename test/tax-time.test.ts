@@ -88,6 +88,34 @@ describe('the questions before a tax return', () => {
     expect([isAnswered, (await without())?.isAnswered]).toEqual([true, false]);
   });
 
+  it('come back when they are about something else, even if they sound the same', async () => {
+    // #given
+    const { call, clusterId, spend, checks } = await setUp();
+    const without = async () => (await checks()).find(({ kind }) => kind === 'no_receipt');
+    const { id: expenseId } = await spend({ category: 'improvement', amount: '4000.00' });
+    const before = await without();
+    await call('answer_tax_question', { clusterId, year: 2026, questionId: before?.id, isFine: true });
+    // #when
+    await call('delete_expense', { expenseId });
+    await spend({ category: 'improvement', amount: '4000.00' });
+    // #then
+    const after = await without();
+    expect([after?.title, after?.isAnswered]).toEqual([before?.title, false]);
+  });
+
+  it('can be answered however long the words of an expense are', async () => {
+    // #given
+    const { call, clusterId, spend, checks } = await setUp();
+    const description = `Replaced the water heater\nand the pan under it. ${'More about it. '.repeat(60)}`;
+    await spend({ amount: '3000.00', description });
+    const question = async () => (await checks()).find(({ kind }) => kind === 'may_be_improvement');
+    // #when
+    const input = { clusterId, year: 2026, questionId: (await question())?.id, isFine: true };
+    await call('answer_tax_question', input);
+    // #then
+    expect((await question())?.isAnswered).toBe(true);
+  });
+
   it('are asked again the next year', async () => {
     // #given
     const mine = await setUp({ ...HOUSE, purchasedOn: null });
