@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { placeType, unitWords } from '../../shared/buildings.ts';
 import type { Equipment } from '../../shared/equipment.ts';
@@ -11,36 +11,37 @@ import type { ListedFile, PropertySummary, PropertyWithOwners, Unit } from '../.
 import type { PropertyTaxes } from '../../shared/taxes.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
-import {
-  billsAnswer,
-  countOfFiles,
-  houseAnswer,
-  moneyAnswer,
-  rentalSentence,
-  tenantsAnswer,
-} from '../answers.ts';
+import { rentalSentence } from '../answers.ts';
 import type { ApiError } from '../api.ts';
 import { ENTER_AMOUNT } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
+import { insideOf } from '../inside.ts';
 import { expensesPath } from '../links.ts';
-import { statusWords } from '../listings.ts';
+import { litPages } from '../lit-pages.ts';
+import { billsNote, keptNote, rentNote, repairsNote } from '../notes.ts';
 import { houseOf, nameOf, useHomes, usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
-import { addUp, type SpendingRow } from '../spending.ts';
+import type { SpendingRow } from '../spending.ts';
+import { HouseOnLot } from '../street/Lot.tsx';
+import { ATTIC, MOST_ROOMS, OpenHouse } from '../street/OpenHouse.tsx';
 import { standingWords } from '../tax-words.ts';
+import '../street/open-house.css';
+import { useSky } from '../street/SkyProvider.tsx';
 import { Bills } from '../ui/Bills.tsx';
 import { DeleteProperty } from '../ui/DeleteProperty.tsx';
+import { type Drawer, Drawers } from '../ui/Drawers.tsx';
 import { ExpenseTable } from '../ui/ExpenseTable.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { Fold, Folds } from '../ui/Fold.tsx';
 import '../ui/fold.css';
 import { FileSection } from '../ui/FileSection.tsx';
 import { ForRent } from '../ui/ForRent.tsx';
+import { Gliding } from '../ui/Gliding.tsx';
 import { HouseBook } from '../ui/HouseBook.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { type Finished, NeedAction } from '../ui/NeedAction.tsx';
 import { PropertyRepairs } from '../ui/PropertyRepairs.tsx';
 import { Renting } from '../ui/Renting.tsx';
+import { RoomCard } from '../ui/RoomCard.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SpendingHead } from '../ui/SpendingHead.tsx';
@@ -62,21 +63,104 @@ export function PropertyPage() {
   if (!property && error) return <Failed error={error} onRetry={reload} />;
   if (!place) return <Page title={t`Property`}>{null}</Page>;
   const { street, city, state, zip, nickname } = place;
+  const about = {
+    title: nameOf(place),
+    subtitle: `${nickname ? `${street}, ` : ''}${city}, ${state} ${zip}`,
+    back: { to: '/properties', label: t`Rentals`, state: { home: propertyId } },
+  };
+  const units = property?.units.length ?? found?.unitCount ?? 0;
+  if (place.kind !== 'land' && units <= MOST_ROOMS) {
+    return <OpenProperty key={propertyId} about={about} place={place} property={property} home={home} />;
+  }
   return (
     <Page
-      title={nameOf(place)}
-      subtitle={`${nickname ? `${street}, ` : ''}${city}, ${state} ${zip}`}
-      back={{ to: '/properties', label: t`Rentals`, state: { home: propertyId } }}
+      {...about}
       house={houseOf(place)}
       homeId={propertyId}
       isAwake={home !== undefined && isAsking(home)}
     >
-      {property && <Property key={propertyId} property={property} needs={home?.needs ?? []} />}
+      {property && <Property key={propertyId} property={property} needs={home?.needs ?? []} hasList />}
     </Page>
   );
 }
 
-function Property({ property, needs }: { property: PropertyWithOwners; needs: HomeProperty['needs'] }) {
+interface OpenPropertyProps {
+  about: Pick<ComponentProps<typeof Page>, 'title' | 'subtitle' | 'back'>;
+  place: PropertyWithOwners | HomeProperty;
+  property: PropertyWithOwners | undefined;
+  home: HomeProperty | undefined;
+}
+
+/** The front of the house comes off once ypuf knows who lives in it. */
+function OpenProperty({ about, place, property, home }: OpenPropertyProps) {
+  const { id: propertyId, clusterId } = place;
+  const today = localDate(new Date());
+  const { season } = useSky();
+  const { canWrite } = useRole(clusterId);
+  const here = { clusterId, propertyId };
+  const { data: leases } = useRead('list_leases', { ...here, today });
+  const { data: repairs } = useRead('list_repairs', here);
+  const { data: listings } = useRead('list_listings', here);
+  const [picked, setPicked] = useState<string | null>(null);
+  const house = houseOf(place);
+  const inside =
+    property && home && leases && repairs && listings
+      ? insideOf({ units: property.units, leases, repairs, listings, needs: home.needs, today })
+      : null;
+  const first = inside?.rooms.find(({ needs }) => needs.length > 0);
+  const chosen = picked ?? first?.id ?? (inside?.rest.length ? ATTIC : (inside?.rooms[0]?.id ?? ''));
+  const room = inside?.rooms.find(({ id }) => id === chosen) ?? null;
+  // Somebody opened a room before its light went out, so it stays open.
+  if (inside && picked === null && chosen) setPicked(chosen);
+  return (
+    <Page
+      {...about}
+      stage={
+        <div className="look-in">
+          {inside ? (
+            <OpenHouse
+              house={house}
+              rooms={inside.rooms}
+              hasAttic={inside.rest.length > 0}
+              chosen={chosen}
+              onChoose={setPicked}
+            />
+          ) : (
+            <div className={`closed-house ${home && isAsking(home) ? '' : 'off'}`}>
+              <Gliding id={propertyId}>
+                <HouseOnLot house={{ ...house, trees: 'none' }} season={season} />
+              </Gliding>
+            </div>
+          )}
+        </div>
+      }
+      beside={
+        inside &&
+        property && (
+          <RoomCard
+            key={chosen}
+            property={property}
+            room={room}
+            needs={room?.needs ?? inside.rest}
+            today={today}
+            canWrite={canWrite}
+          />
+        )
+      }
+    >
+      {property && <Property property={property} needs={home?.needs ?? []} />}
+    </Page>
+  );
+}
+
+interface PropertyProps {
+  property: PropertyWithOwners;
+  needs: HomeProperty['needs'];
+  /** Says what needs the owner in a list, for a place without rooms to look into. */
+  hasList?: boolean;
+}
+
+function Property({ property, needs, hasList = false }: PropertyProps) {
   const { id, clusterId, units, kind } = property;
   const today = localDate(new Date());
   const { canWrite } = useRole(clusterId);
@@ -85,7 +169,6 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
   const here = { clusterId, propertyId: id };
   const { data: leases } = useRead('list_leases', { ...here, today });
   const { data: earnings } = useRead('get_earnings', { clusterId, year, today });
-  const { data: spending } = useRead('summarize_expenses', { clusterId, year });
   const { data: bills } = useRead('list_bills', here);
   const { data: repairs } = useRead('list_repairs', here);
   const { data: things } = useRead('list_equipment', here);
@@ -94,40 +177,29 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
   const { data: taxes } = useRead('get_tax_case', { propertyId: id, today });
 
   const isLand = kind === 'land';
-  const renters = leases && { units, leases };
   const now = needs.filter(({ waitsUntil }) => waitsUntil === null);
   // A bill that waits is under Bills, and a lease has a page of its own.
   const later = needs.filter(({ kind, waitsUntil }) => kind === 'receipt' && waitsUntil !== null);
   const one = earnings?.properties.find(({ propertyId }) => propertyId === id);
-  const summary = spending?.properties.find(({ propertyId }) => propertyId === id);
-  const spent = summary
-    ? addUp([summary.deductibleTotal, summary.improvementTotal, summary.principalTotal])
-    : '0.00';
   const isForRent = listings !== undefined && listings.length > 0;
   const shown = files && ownFiles(files, things ?? []);
   const isInCounty = taxes && taxes.match !== 'no_data' && taxes.match !== 'not_covered';
-  return (
-    <>
-      {renters && !isLand && <p className="sentence">{rentalSentence(renters, today)}</p>}
-      <ToDo
-        title={t`Needs you`}
-        className="now"
-        needs={now}
-        property={property}
-        today={today}
-        canWrite={canWrite}
-      />
-      <Folds>
-        {!isLand && (
-          <Fold title={t`Tenants`} answer={renters ? tenantsAnswer(renters, today) : null}>
-            <Renting property={property} today={today} canWrite={canWrite} />
-          </Fold>
-        )}
-        <Fold
-          title={t`Money`}
-          answer={earnings && spending ? moneyAnswer(one, spent, year) : null}
-          isOpenAtFirst={params.has('year')}
-        >
+  const lit = litPages([{ needs }]);
+  const drawers: (Drawer | false | undefined)[] = [
+    !isLand && {
+      thing: 'door',
+      label: t`Tenants`,
+      note: leases ? rentNote(leases, today, lit.has('/rent')) : '',
+      isLit: lit.has('/rent'),
+      inside: <Renting property={property} today={today} canWrite={canWrite} />,
+    },
+    {
+      thing: 'jar',
+      label: t`Money`,
+      note: one && toCents(one.rent) > 0 ? keptNote({ all: one }) : '',
+      isOpenAtFirst: params.has('year'),
+      inside: (
+        <>
           <Year property={property} />
           <WhatWentUp clusterId={clusterId} propertyId={id} />
           <ToDo
@@ -139,39 +211,72 @@ function Property({ property, needs }: { property: PropertyWithOwners; needs: Ho
             canWrite={canWrite}
           />
           <Latest property={property} today={today} canWrite={canWrite} />
-        </Fold>
-        <Fold
-          title={t`Bills`}
-          answer={bills ? billsAnswer(bills, today) : null}
-          isOpenAtFirst={params.has(ENTER_AMOUNT)}
-        >
-          <Bills
-            clusterId={clusterId}
-            propertyId={id}
-            today={today}
-            canWrite={canWrite}
-            dueSoon={now.map((need) => need.id)}
-          />
-        </Fold>
-        <Fold title={t`The house`} answer={repairs && things ? houseAnswer(repairs, things, today) : null}>
+        </>
+      ),
+    },
+    {
+      thing: 'envelope',
+      label: t`Bills`,
+      note: bills ? billsNote(bills, today) : '',
+      isLit: lit.has('/bills'),
+      isOpenAtFirst: params.has(ENTER_AMOUNT),
+      inside: (
+        <Bills
+          clusterId={clusterId}
+          propertyId={id}
+          today={today}
+          canWrite={canWrite}
+          dueSoon={now.map((need) => need.id)}
+        />
+      ),
+    },
+    {
+      thing: 'house',
+      label: t`The house`,
+      note: repairs ? repairsNote(repairs) : '',
+      isLit: lit.has('/repairs'),
+      inside: (
+        <>
           <PropertyRepairs property={property} today={today} canWrite={canWrite} />
           <HouseBook property={property} canWrite={canWrite} />
           <Details property={property} canWrite={canWrite} today={today} />
-        </Fold>
-        {isInCounty && (
-          <Fold title={t`Property tax`} answer={standingWords(taxes, today).title}>
-            <CountyValue taxes={taxes} today={today} />
-          </Fold>
-        )}
-        <Fold title={t`Photos and papers`} answer={shown ? countOfFiles(shown) : null} takesFiles={canWrite}>
-          <Files property={property} files={shown} error={filesError} canWrite={canWrite} />
-        </Fold>
-        {isForRent && (
-          <Fold title={t`For rent`} answer={listings[0] ? statusWords(listings[0]) : null}>
-            <ForRent property={property} canWrite={canWrite} />
-          </Fold>
-        )}
-      </Folds>
+        </>
+      ),
+    },
+    isInCounty && {
+      thing: 'courthouse',
+      label: t`Property tax`,
+      isLit: lit.has('/taxes'),
+      inside: <CountyValue taxes={taxes} today={today} />,
+    },
+    {
+      thing: 'photo',
+      label: t`Photos and papers`,
+      note: shown && shown.length > 0 ? String(shown.length) : '',
+      takesFiles: canWrite,
+      inside: <Files property={property} files={shown} error={filesError} canWrite={canWrite} />,
+    },
+    isForRent && {
+      thing: 'sign',
+      label: t`For rent`,
+      isLit: lit.has('/listings'),
+      inside: <ForRent property={property} canWrite={canWrite} />,
+    },
+  ];
+  return (
+    <>
+      {hasList && !isLand && leases && <p className="sentence">{rentalSentence({ units, leases }, today)}</p>}
+      {hasList && (
+        <ToDo
+          title={t`Needs you`}
+          className="now"
+          needs={now}
+          property={property}
+          today={today}
+          canWrite={canWrite}
+        />
+      )}
+      <Drawers drawers={drawers.filter((one) => one !== false && one !== undefined)} />
       {canWrite && listings && !isForRent && !isLand && (
         <p className="fold-also">
           {tx`Looking for a tenant? ${<Link to={`/listings?for=${id}`}>{t`Write a listing`}</Link>}.`}

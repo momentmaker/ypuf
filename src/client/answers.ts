@@ -1,14 +1,10 @@
-import type { PropertyEarnings } from '../shared/earnings.ts';
-import { type Equipment, equipmentName } from '../shared/equipment.ts';
-import { dayName, dayOf, deadline, listOf, longDay, monthName, wholeAmount } from '../shared/format.ts';
+import { dayName, dayOf, listOf, longDay, monthName, wholeAmount } from '../shared/format.ts';
 import { firstNamesOf } from '../shared/letters.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
-import type { Bill, FileRecord, Lease, LeaseDetail, Message, PropertyWithOwners } from '../shared/records.ts';
-import type { Repair } from '../shared/repairs.ts';
+import type { FileRecord, Lease, LeaseDetail, Message, PropertyWithOwners } from '../shared/records.ts';
 import { isTurnOf, type Signing } from '../shared/signing.ts';
 import { isEnglish, known, plural, t } from '../shared/translate.ts';
-import { needsLook } from './equipment.ts';
-import { hasLeft, isRunning, standingWords } from './rent.ts';
+import { hasLeft, isRunning } from './rent.ts';
 import { isExpired, signingWords } from './signing.ts';
 
 /** Who could live at a rental, and who does. */
@@ -67,8 +63,6 @@ const namesOrCount = (late: Lease[]): string => {
   return canName ? everybodyIn(late) : plural(names.length, 'tenant');
 };
 
-const lateWords = (late: Lease[]): string =>
-  isMany(late) ? t`${namesOrCount(late)} are late` : t`${namesOrCount(late)} is late`;
 const lateWithRent = (late: Lease[]): string =>
   isMany(late)
     ? t`${namesOrCount(late)} are late with the rent`
@@ -121,66 +115,9 @@ export function moveInWords(lease: Lease, today: string): string {
   return isMany([lease]) ? t`${who} move in on ${day}` : t`${who} moves in on ${day}`;
 }
 
-/** One line for everything that somebody owes, when it's on more than one lease. */
-const together = (only: Lease, owed: Lease[]): Lease => ({
-  ...only,
-  balance: fromCents(owed.reduce((sum, { balance }) => sum + toCents(balance), 0)),
-  openSince: owed.flatMap(({ openSince }) => openSince ?? []).toSorted()[0] ?? null,
-  isLate: owed.some(({ isLate }) => isLate),
-});
-
-export function tenantsAnswer(renters: Renters, today: string): string {
-  const { here, owed, late, empty, total } = standingOf(renters, today);
-  const [only] = here;
-  const next = nextIn(renters.leases, today);
-  if (!only) return next ? moveInWords(next, today) : t`No lease yet`;
-  if (total === 1) return standingWords(owed.length === 0 ? only : together(only, owed), today);
-  const rented = t`${total - empty} of ${total} units rented`;
-  return late.length > 0 ? t`${rented}. ${lateWords(late)}` : rented;
-}
-
 /** Without a sign or cents. */
 export const roundly = (amount: string): string =>
   wholeAmount(fromCents(Math.abs(Math.round(toCents(amount) / 100) * 100)));
-
-/** `spent` is everything that went out for it that year. */
-export function moneyAnswer(one: PropertyEarnings | undefined, spent: string, year: number): string {
-  if (one && toCents(one.rent) > 0) {
-    return toCents(one.left) < 0
-      ? t`${roundly(one.left)} short in ${year}, after everything`
-      : t`Made ${roundly(one.left)} in ${year}, after everything`;
-  }
-  return toCents(spent) > 0 ? t`Spent ${roundly(spent)} in ${year}` : t`Nothing in ${year} yet`;
-}
-
-export function billsAnswer(bills: Bill[], today: string): string {
-  const open = bills
-    .filter(({ expenseId }) => expenseId === null)
-    .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
-  const next = open.find(({ paysItself }) => !paysItself);
-  if (next) {
-    const words = [known(next.title), deadline(next.dueOn, today)].join(t`, `);
-    return next.dueOn < today ? words : t`Next is ${words}`;
-  }
-  const [itself] = open;
-  return itself
-    ? t`${known(itself.title)} pays itself on ${dayName(itself.dueOn, today)}`
-    : t`Nothing to pay`;
-}
-
-export function repairsAnswer(repairs: Repair[]): string {
-  const open = repairs.filter(({ status }) => status !== 'done');
-  const [only] = open;
-  if (!only) return t`Nothing to fix`;
-  return open.length === 1 ? only.title : plural(open.length, 'open repair');
-}
-
-/** What's broken comes before what is getting old. */
-export function houseAnswer(repairs: Repair[], things: Equipment[], today: string): string {
-  const look = things.find((one) => needsLook(one, today));
-  const isFine = repairs.every(({ status }) => status === 'done');
-  return look && isFine ? t`${known(equipmentName(look))} needs a look` : repairsAnswer(repairs);
-}
 
 export function countOfFiles(files: Pick<FileRecord, 'kind'>[]): string {
   const photos = files.filter(({ kind }) => kind === 'photo').length;

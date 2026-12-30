@@ -1,0 +1,16 @@
+.drawers {
+  max-width: 1040px;
+}
+
+.drawers .on-shelf[aria-expanded="true"] .ground-line {
+  border-color: var(--ink);
+}
+
+.drawer {
+  padding-top: 44px;
+}
+
+.drawer .section + .section,
+.drawer .rows + .section {
+  margin-top: 44px;
+}

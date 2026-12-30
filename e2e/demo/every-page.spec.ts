@@ -24,6 +24,7 @@ const linksOn = (page: Page): Promise<string[]> =>
 const coveredOn = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     for (const fold of document.querySelectorAll('main details')) fold.setAttribute('open', '');
+    for (const drawer of document.querySelectorAll('main .drawer')) drawer.removeAttribute('hidden');
     const isHidden = (one: Element) =>
       one.closest('[aria-hidden=true], [inert]') !== null ||
       (one as HTMLElement).tabIndex === -1 ||

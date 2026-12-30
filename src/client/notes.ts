@@ -17,11 +17,11 @@ import { isWorthProtesting } from './tax-words.ts';
  * is one more thing to read.
  */
 
-/** Also counts what people who moved out still owe. */
-export function rentNote(leases: Lease[], today: string): string {
+/** Also counts what people who moved out still owe. A lamp can be on for something else, such as a lease that ends. */
+export function rentNote(leases: Lease[], today: string, isLit = false): string {
   const open = leases.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0);
   if (open > 0) return t`${roundly(fromCents(open))} unpaid`;
-  return leases.some((lease) => isRunning(lease, today)) ? t`All in` : '';
+  return !isLit && leases.some((lease) => isRunning(lease, today)) ? t`All in` : '';
 }
 
 /** The next one that somebody has to pay. */

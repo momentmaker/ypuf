@@ -551,6 +551,7 @@
 }
 
 .work .do,
+.room-card .do,
 .sheet-over .do {
   background: var(--gold);
   color: var(--on-gold);
@@ -558,6 +559,8 @@
 
 .work .do:hover:enabled,
 .work a.do:hover,
+.room-card .do:hover:enabled,
+.room-card a.do:hover,
 .sheet-over .do:hover:enabled,
 .sheet-over a.do:hover {
   background: var(--bright-gold);

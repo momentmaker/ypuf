@@ -62,7 +62,7 @@ function Money({ cluster }: { cluster: Cluster }) {
         <section>
           <h2>{t`In`}</h2>
           <Shelf>
-            {standing('/rent', leases && rentNote(leases, today))}
+            {standing('/rent', leases && rentNote(leases, today, lit.has('/rent')))}
             {canWrite && (
               <PageOnShelf
                 page="/rent/bank"

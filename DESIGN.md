@@ -218,6 +218,14 @@ Every page has a thing from the street (`Thing`, listed in `DRAWN_PAGES`): the t
 ### Front doors
 Money starts with a front door for each tenant (`DoorRow`), who is late first, with the porch light on. The names stand on the ground. A door keeps its color when the rent comes in. More than seven become "6 more", which leads to the rent.
 
+### The open house
+A home's page is the house without its front wall (`OpenHouse`), with one room for each unit, up to nine. The rules for what goes in which room are in `client/inside.ts`. A lit room needs the owner. A tap on it changes the card beside it (`RoomCard`): who lives there, what to do, and the button for it. What is about the house itself is up in the roof. A place with more units, and land, keep the list "Needs you".
+
+- What broke lies in the room: a bucket under a leak, or the toolbox. An application is a letter on the floor of the empty unit.
+- Everybody is the same blue silhouette. ypuf doesn't know how anybody looks, and must never guess.
+- Until ypuf knows who lives there, the front of the house stays on.
+- The rest of the page is things that open right there, one at a time (`Drawers`). A link to something in one opens it. A lease still has folds (`Fold`).
+
 ### The box
 "Everything" (`client/box/`) opens over any page on a computer, and fills the screen from the top on a phone, so that the keyboard never covers what it says. Empty, it's a map: the three things that come as a file, and every page as its drawing (`EverythingMap`), so that nothing is more than two taps away and nobody has to know which menu something is in. The field has an example with the owner's own tenant in it. With words in it, the box shows only what they mean.
 

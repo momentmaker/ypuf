@@ -1,23 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  billsAnswer,
   countOfFiles,
-  houseAnswer,
   leaseSentence,
   messagesAnswer,
-  moneyAnswer,
   moneySentence,
   papersAnswer,
   type Renters,
   rentalSentence,
-  repairsAnswer,
   roomsAnswer,
-  tenantsAnswer,
 } from '../../src/client/answers.ts';
-import type { PropertyEarnings } from '../../src/shared/earnings.ts';
-import type { Equipment } from '../../src/shared/equipment.ts';
-import type { Bill, FileRecord, Lease, LeaseDetail, Message } from '../../src/shared/records.ts';
-import type { Repair } from '../../src/shared/repairs.ts';
+import type { FileRecord, Lease, LeaseDetail, Message } from '../../src/shared/records.ts';
 import type { Signing } from '../../src/shared/signing.ts';
 
 const TODAY = '2026-12-26';
@@ -254,87 +246,6 @@ describe('the sentence at the top of a lease', () => {
 });
 
 describe('what a closed part of the page says', () => {
-  it.each<[string, Renters]>([
-    ['Paid. Next rent Jan 1, 2027', { units: [], leases: [lease(['Dana Ruiz'])] }],
-    ['$745.00 late since Dec 14', { units: [], leases: [lease(['Dana Ruiz'], LATE)] }],
-    ['3 of 4 units rented. Marcus and Priya are late', FOURTH],
-    ['No lease yet', { units: [], leases: [] }],
-    // The old one is only there because of its locks.
-    [
-      '$745.00 late since Dec 14',
-      {
-        units: [],
-        leases: [lease(['Dana Ruiz'], { ...RENEWAL, ...LATE }), lease(['Dana Ruiz'], TAKEN_OVER)],
-      },
-    ],
-    [
-      '$765.00 late since Dec 10',
-      {
-        units: [],
-        leases: [
-          lease(['Dana Ruiz'], { ...RENEWAL, ...LATE }),
-          lease(['Dana Ruiz'], { ...TAKEN_OVER, balance: '20.00', openSince: '2026-12-10' }),
-        ],
-      },
-    ],
-    [
-      '$745.00 late since Dec 14',
-      {
-        units: [],
-        leases: [lease(['Dana Ruiz'], RENEWAL), lease(['Dana Ruiz'], { ...TAKEN_OVER, ...LATE })],
-      },
-    ],
-    [
-      'Dana moves in on January 15',
-      { units: [], leases: [lease(['Dana Ruiz'], { startsOn: '2027-01-15' })] },
-    ],
-  ])('about tenants: %s', (words, renters) => {
-    expect(tenantsAnswer(renters, TODAY)).toBe(words);
-  });
-
-  const earned = (rent: string, left: string) => ({ rent, left }) as PropertyEarnings;
-  it.each<[string, PropertyEarnings | undefined, string]>([
-    ['Made $1,826 in 2026, after everything', earned('28200.00', '1826.40'), '34223.97'],
-    ['$412 short in 2026, after everything', earned('9000.00', '-411.60'), '9411.60'],
-    ['Spent $640 in 2026', earned('0.00', '-640.00'), '640.00'],
-    ['Nothing in 2026 yet', undefined, '0.00'],
-  ])('about money: %s', (words, one, spent) => {
-    expect(moneyAnswer(one, spent, 2026)).toBe(words);
-  });
-
-  const bill = (title: string, dueOn: string, more: Partial<Bill> = {}) =>
-    ({ title, dueOn, expenseId: null, paysItself: false, ...more }) as Bill;
-  it.each<[string, Bill[]]>([
-    ['HOA dues, 2 days late', [bill('Insurance', '2027-01-14'), bill('HOA dues', '2026-12-24')]],
-    [
-      'Next is Insurance, by January 14',
-      [bill('Mortgage', '2027-01-05', { paysItself: true }), bill('Insurance', '2027-01-14')],
-    ],
-    ['Mortgage pays itself on Jan 5, 2027', [bill('Mortgage', '2027-01-05', { paysItself: true })]],
-    ['Nothing to pay', [bill('Insurance', '2026-01-14', { expenseId: 'e' })]],
-  ])('about bills: %s', (words, bills) => {
-    expect(billsAnswer(bills, TODAY)).toBe(words);
-  });
-
-  const repair = (title: string, status: Repair['status']) => ({ title, status }) as Repair;
-  const thing = (more: Partial<Equipment>): Equipment =>
-    ({
-      kind: 'air_conditioner',
-      name: null,
-      madeOn: null,
-      installedOn: null,
-      warrantyUntil: null,
-      isWarrantySeen: false,
-      ...more,
-    }) as Equipment;
-  it.each<[string, Repair[], Equipment[]]>([
-    ['Kitchen sink leaks', [repair('Kitchen sink leaks', 'new'), repair('Loose knob', 'done')], []],
-    ['2 open repairs', [repair('Sink', 'new'), repair('Fan', 'scheduled')], []],
-    ['Nothing to fix', [repair('Loose knob', 'done')], [thing({})]],
-  ])('about the house: %s', (words, repairs, things) => {
-    expect(houseAnswer(repairs, things, TODAY)).toBe(words);
-  });
-
   const signing = (status: Signing['status'], more: Partial<Signing> = {}) =>
     ({
       status,
@@ -407,10 +318,6 @@ describe('what a closed part of the page says', () => {
     ['No photos yet', seen()],
   ])('about the rooms: %s', (words, condition) => {
     expect(roomsAnswer(condition)).toBe(words);
-  });
-
-  it('is the same about repairs everywhere', () => {
-    expect([repairsAnswer([repair('Sink', 'new')]), repairsAnswer([])]).toEqual(['Sink', 'Nothing to fix']);
   });
 
   const file = (kind: FileRecord['kind']) => ({ kind }) as FileRecord;

@@ -49,6 +49,11 @@ describe('what stands under a drawing', () => {
     expect(rentNote(leases, TODAY)).toBe(words);
   });
 
+  it('for rent says nothing good beside a lamp, such as when a lease ends', () => {
+    expect(rentNote([lease('0.00')], TODAY, true)).toBe('');
+    expect(rentNote([lease('745.00')], TODAY, true)).toBe('$745 unpaid');
+  });
+
   it.each<[string, Bill[]]>([
     ['by January 6', [bill('2027-01-31'), bill('2027-01-06')]],
     ['2 days late', [bill('2026-12-24'), bill('2027-01-06')]],

@@ -130,7 +130,7 @@ The owner has a clickable sample of all of it, "ypuf in pictures", on a private 
 | 1. Drawn things   | Each page has a thing from the street, with two or three words below it, instead of a row    | Built on the branch `in-pictures`  |
 | 2. One map        | "Everything" shows all pages as their drawings                                               | Built on the branch `in-pictures`  |
 | 3. Front doors    | Money starts with a door for each tenant, with the light on where rent is late               | Built on the branch `in-pictures`  |
-| 4. The open house | A home's page shows its rooms. A lit one needs the owner, and a tap says what for            | Next                               |
+| 4. The open house | A home's page shows its rooms. A lit one needs the owner, and a tap says what for            | Built on the branch `in-pictures`  |
 | 5. Inside pages   | The answer is the title, one picture shows the data, and at most one gold button in each row | In the sample, waits for the owner |
 
 **Rules**
@@ -138,6 +138,7 @@ The owner has a clickable sample of all of it, "ypuf in pictures", on a private 
 - A picture never carries meaning alone: every thing has its name, and every lamp has words close by.
 - Each fact is on a page once.
 - Tables stay for expenses and taxes, where somebody wants to see every number at once.
+- Tenants are silhouettes that all look the same. The sample gave them skin and hair, but guessing how a real tenant looks has no place in a landlord's app.
 - Bills are an envelope and not the mailbox of the sample, because the mailbox on the street is where receipts wait.
 
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)

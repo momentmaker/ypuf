@@ -73,11 +73,25 @@ interface PageProps {
   scene?: ReactNode;
   /** A row across the whole horizon, with its words on the ground. */
   stage?: ReactNode;
+  /** Stands beside the stage, and below it on a phone. */
+  beside?: ReactNode;
   children: ReactNode;
 }
 
 export function Page(props: PageProps) {
-  const { title, heading, subtitle, back, house, homeId, isAwake = false, scene, stage, children } = props;
+  const {
+    title,
+    heading,
+    subtitle,
+    back,
+    house,
+    homeId,
+    isAwake = false,
+    scene,
+    stage,
+    beside,
+    children,
+  } = props;
   const { season, light } = useSky();
   const ink = useSkyInk();
   const { pathname, search, state } = useLocation();
@@ -88,7 +102,7 @@ export function Page(props: PageProps) {
   return (
     <div className="page" style={ink} data-sky>
       <TopBar name="ypuf" />
-      <main>
+      <main className={beside ? 'with-beside' : undefined}>
         <div
           className={`strip ${house ? 'with-house' : ''} ${scene ? 'with-scene' : ''} ${stage ? 'with-stage' : ''}`}
         >
@@ -119,6 +133,7 @@ export function Page(props: PageProps) {
           </div>
           {stage}
         </div>
+        {beside}
         <div className="work">{children}</div>
       </main>
       <JustDoneNote />

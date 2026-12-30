@@ -1,0 +1,63 @@
+/* On a computer it stands beside the house, like a note held up to the sky. On a phone it's the start of the page. */
+.room-card {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  width: min(430px, calc(100% - var(--side)));
+  margin: 96px var(--side) 64px auto;
+  padding: 24px 28px;
+  border-radius: 18px;
+  background: var(--page);
+  box-shadow: 0 18px 50px rgb(4 10 30 / 0.35);
+}
+
+.room-card h2 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+.room-need {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: center;
+  padding-top: 18px;
+}
+
+.room-need .name,
+.room-need .soft {
+  display: block;
+}
+
+.room-need .name {
+  font-weight: 600;
+}
+
+.room-do {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  align-items: center;
+  gap: 4px 18px;
+}
+
+.room-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  margin: 12px 0 -8px;
+}
+
+.room-card [role="status"] {
+  padding-top: 14px;
+}
+
+@media (max-width: 760px) {
+  .room-card {
+    width: auto;
+    margin: 0;
+    padding: 24px var(--side) 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

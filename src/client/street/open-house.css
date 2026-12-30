@@ -1,0 +1,144 @@
+.open-house {
+  position: relative;
+  width: 100%;
+  animation: open-house 0.5s var(--ease-out);
+}
+
+@keyframes open-house {
+  from {
+    opacity: 0;
+  }
+}
+
+.open-house-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* A room where nothing needs anyone is only dark once it's dark outside. */
+.room-dark {
+  opacity: calc(0.16 + 0.44 * var(--night, 0));
+  transition: opacity 0.7s var(--ease-out);
+}
+
+.room-glow {
+  opacity: 0;
+  transition: opacity 0.7s var(--ease-out);
+}
+
+.room-lit .room-dark {
+  opacity: 0;
+}
+
+.room-lit .room-glow {
+  opacity: 1;
+}
+
+.drip {
+  animation: drip 1.7s infinite cubic-bezier(0.6, 0, 0.9, 0.5);
+}
+
+@keyframes drip {
+  0%,
+  15% {
+    transform: none;
+    opacity: 1;
+  }
+
+  80% {
+    transform: translateY(18px);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+
+.open-room {
+  position: absolute;
+  border-radius: 3px;
+  --focus: #ffffff;
+}
+
+.open-room:hover {
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 0.55);
+}
+
+.open-room[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px #ffffff;
+}
+
+.room-tag {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 10px);
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgb(15 24 48 / 0.88);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.room-tag .lit-window {
+  width: 11px;
+  height: 13px;
+}
+
+.room-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attic .room-tag {
+  position: static;
+  width: max-content;
+  margin: auto;
+}
+
+/* The house on the strip, and the card beside it */
+
+.strip.with-stage:has(.look-in) {
+  --below: 40px;
+}
+
+.look-in {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 54%);
+  margin: 0 var(--side) var(--below);
+}
+
+.look-in .closed-house {
+  width: 62%;
+  margin: 0 auto;
+}
+
+.look-in .closed-house svg {
+  display: block;
+  width: 100%;
+  margin-bottom: -12.6%;
+  overflow: visible;
+}
+
+@media (max-width: 760px) {
+  .look-in {
+    width: auto;
+  }
+
+  .room-tag {
+    gap: 5px;
+    padding-inline: 7px;
+    font-size: 0.8125rem;
+  }
+}

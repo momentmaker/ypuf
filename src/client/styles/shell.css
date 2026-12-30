@@ -216,6 +216,25 @@
   margin-bottom: 26px;
 }
 
+@media (min-width: 761px) {
+  .with-beside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+
+  .with-beside > .strip {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  .with-beside > .work {
+    grid-column: 1 / -1;
+  }
+
+  .with-beside > :not(.strip, .work) {
+    grid-area: 1 / 2;
+  }
+}
+
 .strip-scene {
   position: absolute;
   right: var(--side);
