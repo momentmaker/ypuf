@@ -117,8 +117,14 @@ export interface BillGroup {
 export function billGroups(bills: Bill[]): BillGroup[] {
   const alike = ({ title, dueOn, everyMonths, paysItself }: Bill) =>
     JSON.stringify([title, dueOn, everyMonths, paysItself]);
-  return [...Map.groupBy(bills, alike).values()].map((group) => ({ bills: group, total: totalOf(group) }));
+  return [...Map.groupBy(bills, alike).values()]
+    .flatMap((group) => (areOfDifferentHomes(group) ? [group] : group.map((bill) => [bill])))
+    .map((group) => ({ bills: group, total: totalOf(group) }));
 }
+
+/** One home can have two that look the same, such as one for each water meter. */
+const areOfDifferentHomes = (bills: Bill[]): boolean =>
+  new Set(bills.map(({ propertyId }) => propertyId)).size === bills.length;
 
 function totalOf(bills: Bill[]): string | null {
   const amounts = bills.map(({ amount, estimate }) => amount ?? estimate);

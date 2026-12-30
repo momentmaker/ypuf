@@ -7,8 +7,9 @@ import { useRole } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { photosHeading } from '../headings.ts';
+import { photosByHome } from '../photo-wall.ts';
 import { type Picking, usePicking } from '../picking.ts';
-import { usePropertyNames } from '../properties.ts';
+import { onlyId, useHomes, usePropertyNames } from '../properties.ts';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { DeletedFiles } from '../ui/DeletedFiles.tsx';
 import { DeleteFile } from '../ui/DeleteFile.tsx';
@@ -57,6 +58,7 @@ function Photos({ clusterId }: { clusterId: string }) {
   const [limits, setLimits] = useState<Partial<Record<FileKind, number>>>({});
   const { canWrite } = useRole(clusterId);
   const properties = usePropertyNames(clusterId) ?? [];
+  const { error: homesError } = useHomes();
   const asked = params.get('kind');
   const property = params.get('property') ?? '';
   const limitOf = (kind: FileKind) => limits[kind] ?? PAGE_SIZE;
@@ -71,11 +73,12 @@ function Photos({ clusterId }: { clusterId: string }) {
     document: useRead('list_files', inputFor('document')),
     receipt: useRead('list_files', inputFor('receipt')),
   };
-  const add = useUploads((file) => ({
-    clusterId,
-    kind: FILE_KINDS.find((one) => one === asked) ?? kindOf(file),
-    ...(property ? { propertyId: property } : {}),
-  }));
+  const add = useUploads((file) => {
+    const kind = FILE_KINDS.find((one) => one === asked) ?? kindOf(file);
+    // A receipt waits in the mailbox until somebody files it.
+    const propertyId = property || (kind === 'receipt' ? '' : onlyId(properties));
+    return { clusterId, kind, ...(propertyId ? { propertyId } : {}) };
+  });
   const hasMore = (kind: FileKind) => reads[kind].data?.length === limitOf(kind);
   const filesFor = (kind: FileKind): Files => ({
     clusterId,
@@ -140,7 +143,7 @@ function Photos({ clusterId }: { clusterId: string }) {
         />
       )}
       <Problem error={add.error} />
-      <NotLoaded reads={Object.values(reads)} />
+      <NotLoaded reads={[...Object.values(reads), { error: homesError }]} />
       {photos?.length === 0 && (
         <p className="nothing">{t`Before and after, inside and out. They help when somebody asks later.`}</p>
       )}
@@ -176,17 +179,13 @@ function Photos({ clusterId }: { clusterId: string }) {
 function Wall({ clusterId, files, properties, canWrite, onMore }: Files) {
   const picking = usePicking<ListedFile>(files ?? []);
   if (!files || files.length === 0) return null;
-  const byHome = [
-    ...properties.map(({ id, name }) => ({ id, name })),
-    { id: null, name: t`Not filed yet` },
-  ].map((home) => ({ ...home, photos: files.filter(({ propertyId }) => propertyId === home.id) }));
-  const homes = byHome.filter(({ photos }) => photos.length > 0);
+  const homes = photosByHome(files, properties);
   return (
     <>
       <PickSeveral picking={picking} count={files.length} canWrite={canWrite} />
-      {homes.map(({ id, name, photos }) => (
-        <section key={id} className="section">
-          {(homes.length > 1 || id === null) && <h2 className="section-head">{name}</h2>}
+      {homes.map(({ key, name, photos }) => (
+        <section key={key} className="section">
+          {(homes.length > 1 || key === 'loose') && <h2 className="section-head">{name}</h2>}
           <FileShelf files={photos} canWrite={canWrite} picking={picking} />
         </section>
       ))}

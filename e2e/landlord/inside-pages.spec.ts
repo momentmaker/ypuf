@@ -99,4 +99,27 @@ test('the pictures of the expenses lead to their rows in the table, and back', a
 
   await page.getByRole('link', { name: 'Pictures' }).click();
   await expect(page.getByRole('heading', { name: 'Where it went' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Table' }).click();
+  await page.getByLabel('Year').selectOption('all');
+  await expect(page.getByRole('table')).toBeVisible();
+  await page.getByRole('link', { name: 'Pictures' }).click();
+  await expect(page.getByRole('heading', { name: 'Where it went' })).toBeVisible();
+});
+
+test('who applied is never missing without a word', async ({ browser }) => {
+  const landlord = await newLandlord(browser);
+  const { propertyId } = await addRental(landlord, 'Nina Park');
+  await op(landlord, 'create_listing', { propertyId, unitId: null });
+  // With a service worker, requests can get past `route`.
+  const context = await browser.newContext({
+    storageState: await landlord.context().storageState(),
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  await page.route('**/api/op/list_applications', (route) => route.fulfill({ status: 500, json: {} }));
+
+  await page.goto('/listings');
+
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });

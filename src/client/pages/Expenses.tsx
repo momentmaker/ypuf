@@ -29,7 +29,7 @@ import '../ui/shelf.css';
 import { Page } from '../ui/Shell.tsx';
 import { Thing } from '../ui/Thing.tsx';
 import { useWaitingReceipts } from '../ui/WaitingReceipts.tsx';
-import { whereItWent } from '../went.ts';
+import { type Went as Going, paidOnce, wentOut, whereItWent } from '../went.ts';
 import './expenses.css';
 
 const PAGE_SIZE = 100;
@@ -166,6 +166,19 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   const isFiltered = FILTERS.some((name) => params.has(name));
   const isTable = isTyping || year === ALL_YEARS || IN_TABLE.some((name) => params.has(name));
   const here = new URLSearchParams({ cluster: cluster.id, year, ...(property ? { property } : {}) });
+  // The pictures need one year.
+  const pictures = new URLSearchParams(here);
+  if (year === ALL_YEARS) pictures.set('year', String(thisYear));
+  const summary = useRead(
+    'summarize_expenses',
+    isTable ? null : { clusterId: cluster.id, year: Number(year) },
+  );
+  const about = property === '' ? undefined : property === SHARED ? null : property;
+  const home = properties?.find(({ id }) => id === property)?.name ?? null;
+  // The table has its own total, which follows what somebody filters.
+  const canSay = about === undefined || home !== null;
+  const heading =
+    summary.data && canSay ? spentHeading(wentOut(summary.data, about), Number(year), home) : undefined;
   const table = `?${here}&view=table`;
   const alsoOnly = [
     ...(vendor ? [t`paid to ${vendor}`] : []),
@@ -179,10 +192,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   const belongsToTyped = isStarted(draft) || receipts.length > 0;
 
   return (
-    <Page
-      title={t`Expenses`}
-      heading={data && spentHeading(data.total, year === ALL_YEARS ? null : Number(year))}
-    >
+    <Page title={t`Expenses`} heading={heading}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
@@ -265,7 +275,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
         )}
         <nav className={isTable ? 'ways-switch' : 'ways-switch last'} aria-label={t`How to show it`}>
           <Link
-            to={`?${here}`}
+            to={`?${pictures}`}
             replace
             aria-current={!isTable}
             onClick={() => setTyping(false)}
@@ -324,11 +334,12 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
       {error && !data && (
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
       )}
-      {!isTable && data && (
+      {!isTable && <NotLoaded reads={[summary]} />}
+      {!isTable && data && summary.data && (
         <Went
-          clusterId={cluster.id}
-          year={Number(year)}
-          property={property}
+          went={whereItWent(summary.data, about)}
+          onceOnly={paidOnce(summary.data, about)}
+          here={{ cluster: cluster.id, year: Number(year), ...(property && { property }) }}
           latest={data.expenses.slice(0, LATEST)}
           today={today}
         />
@@ -400,24 +411,17 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
 }
 
 interface WentProps {
-  clusterId: string;
-  year: number;
-  /** Empty for all of them. */
-  property: string;
+  went: Going[];
+  /** What a lender paid out of the loan payments, so that it isn't in here twice. */
+  onceOnly: string;
+  here: Parameters<typeof expensesPath>[0];
   latest: Expense[];
   today: string;
 }
 
 /** Where the money of a year went, as things. Each one leads to its rows in the table. */
-function Went({ clusterId, year, property, latest, today }: WentProps) {
-  const read = useRead('summarize_expenses', { clusterId, year });
-  const { data } = read;
+function Went({ went, onceOnly, here, latest, today }: WentProps) {
   const { homes } = useHomes();
-  // Without it, the rows below would jump away from under somebody's finger once it's there.
-  if (!data) return <NotLoaded reads={[read]} />;
-  const propertyId = property === SHARED ? null : property;
-  const went = whereItWent(data.properties.filter((one) => property === '' || one.propertyId === propertyId));
-  const here = { cluster: clusterId, year, ...(property && { property }) };
   return (
     <>
       {went.length > 0 && (
@@ -439,6 +443,11 @@ function Went({ clusterId, year, property, latest, today }: WentProps) {
               </li>
             ))}
           </Shelf>
+          {toCents(onceOnly) > 0 && (
+            <p className="soft after">
+              {t`Your lender paid ${dollars(onceOnly)} of tax and insurance out of the loan payments, so it isn’t counted again here.`}
+            </p>
+          )}
         </section>
       )}
       {latest.length > 0 && (

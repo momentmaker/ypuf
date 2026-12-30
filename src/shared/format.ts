@@ -79,10 +79,16 @@ export function photoDays(
 
 export const monthName = (date: string): string => say(parts(date).month);
 
+const FAR_OFF_DAYS = 330;
+
+/** Without its year, somebody would take it for the same day this year. */
+export const isFarOff = (date: string, today: string): boolean =>
+  Math.abs(daysBetween(today, date)) > FAR_OFF_DAYS;
+
 /** Leaves out the year unless the date is more than about a year away. */
 export function longDay(date: string, today: string): string {
   const { year, month, day } = parts(date);
-  const isFar = Math.abs(daysBetween(today, date)) > 330;
+  const isFar = isFarOff(date, today);
   if (!isEnglish()) return dayElsewhere(date, isFar);
   return `${month} ${day}${isFar ? `, ${year}` : ''}`;
 }

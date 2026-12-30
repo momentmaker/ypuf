@@ -42,6 +42,7 @@ function EveryBill({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const [isAdding, setAdding] = useState(false);
   const total = monthlyTotal(bills?.filter(({ expenseId }) => expenseId === null) ?? []);
   const needs = [...(homes?.flatMap((one) => one.needs) ?? []), ...(mailbox?.bills ?? [])];
+  const now = needs.filter(({ waitsUntil }) => waitsUntil === null);
   return (
     <Page
       title={t`Bills`}
@@ -55,7 +56,7 @@ function EveryBill({ cluster: { id: clusterId } }: { cluster: Cluster }) {
           bills={bills}
           today={today}
           canWrite={canWrite}
-          dueSoon={needs.map(({ id }) => id)}
+          dueSoon={now.map(({ id }) => id)}
           homes={homes}
           isQuiet
         />

@@ -133,11 +133,13 @@ describe('the top of what is for rent', () => {
 
 describe('the top of the expenses', () => {
   it.each([
-    ['$117,212 went out in 2026.', '117211.80', 2026],
-    ['$40 came back in 2026.', '-40.00', 2026],
-    ['Nothing spent in 2026 yet.', '0.00', 2026],
-    ['$300,100 went out in all.', '300100.00', null],
-  ])('says %s', (words, total, year) => {
-    expect(spentHeading(total, year)).toBe(words);
+    ['$117,212 went out in 2026.', '117211.80', null],
+    ['$40 came back in 2026.', '-40.00', null],
+    ['Nothing spent in 2026 yet.', '0.00', null],
+    ['$9,400 went out for Cedar in 2026.', '9400.00', 'Cedar'],
+    ['Nothing spent for Cedar in 2026 yet.', '0.00', 'Cedar'],
+    ['$40 came back for Cedar in 2026.', '-40.00', 'Cedar'],
+  ])('says %s', (words, total, home) => {
+    expect(spentHeading(total, 2026, home)).toBe(words);
   });
 });

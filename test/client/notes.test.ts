@@ -31,7 +31,7 @@ const ad = (status: ListingDetail['status'], isOpen = false, site?: string): Lis
 const signing = (status: Signing['status'], expiresAt = '2027-01-20T00:00:00Z'): Signing =>
   ({ status, expiresAt, signers: [{ signedAt: null }] }) as unknown as Signing;
 const spent = (...properties: object[]): YearSummary =>
-  ({ year: 2026, properties }) as unknown as YearSummary;
+  ({ year: 2026, properties, paidFromEscrow: [] }) as unknown as YearSummary;
 const taxed = (verdict: string): TaxOverview['properties'][number] =>
   ({
     case: { verdict },
@@ -94,10 +94,10 @@ describe('what stands under a drawing', () => {
     expect(keptNote({ all })).toBe(words);
   });
 
-  const one = { deductibleTotal: '1000.40', improvementTotal: '500.00', principalTotal: '0.00' };
+  const one = (total: string) => ({ propertyId: 'p1', lines: [{ category: 'repairs', total }] });
   it.each<[string, YearSummary]>([
-    ['$3,001', spent(one, one)],
-    ['$120 back', spent({ ...one, deductibleTotal: '-120.00', improvementTotal: '0.00' })],
+    ['$3,001', spent(one('1000.40'), one('2000.40'))],
+    ['$120 back', spent(one('-120.00'))],
     ['', spent()],
   ])('for expenses: %s', (words, summary) => {
     expect(spentNote(summary)).toBe(words);

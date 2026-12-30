@@ -1,7 +1,7 @@
 import type { Earnings } from '../shared/earnings.ts';
 import { deadline } from '../shared/format.ts';
 import type { Asked } from '../shared/home.ts';
-import { fromCents, toCents } from '../shared/money.ts';
+import { toCents } from '../shared/money.ts';
 import type { Bill, Lease, ListingDetail, YearSummary } from '../shared/records.ts';
 import type { Repair } from '../shared/repairs.ts';
 import type { Signing } from '../shared/signing.ts';
@@ -13,6 +13,7 @@ import { openAds } from './listings.ts';
 import { householdOf, isRunning, owedIn } from './rent.ts';
 import { isOut } from './signing.ts';
 import { isWorthProtesting } from './tax-words.ts';
+import { wentOut } from './went.ts';
 
 /*
  * The two or three words under a drawing. Empty when there is nothing to know, because a drawing that says "nothing"
@@ -53,15 +54,11 @@ export function keptNote({ all }: Pick<Earnings, 'all'>): string {
   return toCents(all.perMonth) < 0 ? t`${amount} short a month` : t`${amount} a month`;
 }
 
-export function spentNote({ properties }: YearSummary): string {
-  const cents = properties.reduce(
-    (sum, one) =>
-      sum + toCents(one.deductibleTotal) + toCents(one.improvementTotal) + toCents(one.principalTotal),
-    0,
-  );
+export function spentNote(summary: YearSummary): string {
+  const total = wentOut(summary);
+  const cents = toCents(total);
   if (cents === 0) return '';
-  const amount = roundly(fromCents(cents));
-  return cents < 0 ? t`${amount} back` : amount;
+  return cents < 0 ? t`${roundly(total)} back` : roundly(total);
 }
 
 export function taxesNote(properties: TaxOverview['properties']): string {

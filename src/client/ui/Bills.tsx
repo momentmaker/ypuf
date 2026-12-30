@@ -193,9 +193,11 @@ export function BillRows(props: BillRowsProps) {
   const oneRow = (bill: Bill, isInGroup = false) => (
     <DrawnRow
       key={bill.id}
-      picture={isInGroup ? <HouseMinis homes={homesOf([bill])} /> : <DayTile day={bill.dueOn} />}
+      picture={
+        isInGroup ? <HouseMinis homes={homesOf([bill])} /> : <DayTile day={bill.dueOn} today={today} />
+      }
       name={isInGroup ? placeOf(bill) : known(bill.title)}
-      about={!isInGroup && about(bill, placeOf(bill))}
+      about={isInGroup ? billWords({ ...bill, everyMonths: null }) : about(bill, placeOf(bill))}
       beside="middle"
       middle={
         !isInGroup && (
@@ -242,9 +244,9 @@ export function BillRows(props: BillRowsProps) {
     return (
       <Fragment key={first.id}>
         <DrawnRow
-          picture={<DayTile day={first.dueOn} />}
+          picture={<DayTile day={first.dueOn} today={today} />}
           name={known(first.title)}
-          about={about(first, plural(alike.length, 'home'))}
+          about={about({ ...first, loan: null }, plural(alike.length, 'home'))}
           beside="middle"
           middle={
             <>

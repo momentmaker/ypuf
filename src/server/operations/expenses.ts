@@ -16,6 +16,7 @@ import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { sweepDeletedFiles } from '../files.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
+import { paidFromEscrow } from './escrow.ts';
 import { tieNames, usualCategories } from './expense-names.ts';
 import { amount, category, date, expenseName, id, line, paragraph, year } from './fields.ts';
 import { propertyLabel } from './properties.ts';
@@ -500,13 +501,21 @@ export const expenseOperations = [
   clusterRead({
     name: 'summarize_expenses',
     description:
-      "Add up a year of expenses for each property twice: by IRS Schedule E line, and by the owner's own names. Line numbers are from the 2026 form. Improvements are totaled apart because they are depreciated, not deducted at once, and loan principal because it is never deducted. This is a summary for the owner's tax preparer, not tax advice.",
+      "Add up a year of expenses for each property twice: by IRS Schedule E line, and by the owner's own names. Line numbers are from the 2026 form. Improvements are totaled apart because they are depreciated, not deducted at once, and loan principal because it is never deducted. paidFromEscrow is tax and insurance that a lender paid out of the loan payments, so that money went out once and is in the totals twice. This is a summary for the owner's tax preparer, not tax advice.",
     input: z.strictObject({ clusterId: id, year }),
     role: 'viewer',
     findCluster: async (_db, input) => input.clusterId,
     async read(ctx, input): Promise<YearSummary> {
-      const byProperty = Map.groupBy(await yearOfExpenses(ctx, input.year), (row) => row.propertyId);
-      return { year: input.year, properties: [...byProperty.values()].map(summarizeProperty) };
+      const [rows, fromEscrow] = await Promise.all([
+        yearOfExpenses(ctx, input.year),
+        paidFromEscrow(ctx, input.year),
+      ]);
+      const byProperty = Map.groupBy(rows, (row) => row.propertyId);
+      return {
+        year: input.year,
+        properties: [...byProperty.values()].map(summarizeProperty),
+        paidFromEscrow: fromEscrow,
+      };
     },
   }),
 ];

@@ -28,7 +28,8 @@ export function PickedFiles({ clusterId, picking }: PickedFilesProps) {
   const isBusy = remove.isBusy || move.isBusy;
   const isNone = picked.length === 0;
   // A receipt belongs to its expense, and that one has the property.
-  const canMove = picked.every(({ kind }) => kind !== 'receipt') && properties.length > 1;
+  const hasWhereTo = properties.some(({ id }) => picked.some(({ propertyId }) => propertyId !== id));
+  const canMove = picked.every(({ kind }) => kind !== 'receipt') && hasWhereTo;
   const isTooMany = picked.length > MOST_IN_ZIP;
   return (
     <div className="save-bar picked-files">

@@ -62,6 +62,7 @@ describe('the list of bills', () => {
   const tax = (id: string, more: Partial<Bill> = {}): Bill => ({
     ...BILL,
     id,
+    propertyId: id === 't1' ? 'p1' : `home of ${id}`,
     title: 'Property tax',
     amount: null,
     estimate: '9000.00',
@@ -80,10 +81,14 @@ describe('the list of bills', () => {
     expect(idsIn([tax('t1'), tax('t2', { paysItself: true })])).toEqual([['t1'], ['t2']]);
   });
 
+  it('keeps two bills of one home apart, such as one for each water meter', () => {
+    expect(idsIn([tax('t1'), tax('t2', { propertyId: 'p1' })])).toEqual([['t1'], ['t2']]);
+  });
+
   it.each([
     ['About $18,000', [tax('t1'), tax('t2')]],
     ['About $18,500', [tax('t1'), tax('t2', { amount: '9500.00', estimate: null })]],
-    ['$570', [BILL, { ...BILL, id: 'b2' }]],
+    ['$570', [BILL, { ...BILL, id: 'b2', propertyId: 'p2' }]],
     [null, [tax('t1'), tax('t2', { estimate: null })]],
   ])('adds them up to %s', (words, bills) => {
     expect(billGroups(bills)[0]?.total).toBe(words);

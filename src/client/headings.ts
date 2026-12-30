@@ -72,10 +72,16 @@ export function adsHeading(listings: ListingDetail[], nameFor: (listing: Listing
   return ad.rent === null ? t`${nameFor(ad)} is for rent.` : t`${nameFor(ad)}, ${roundly(ad.rent)} a month.`;
 }
 
-/** Without a year, it's for all of them. */
-export function spentHeading(total: string, year: number | null): string {
+/** With the name of a home when it's only about that one. */
+export function spentHeading(total: string, year: number, home: string | null): string {
   const cents = toCents(total);
-  if (year === null) return t`${roundly(total)} went out in all.`;
-  if (cents === 0) return t`Nothing spent in ${year} yet.`;
-  return cents < 0 ? t`${roundly(total)} came back in ${year}.` : t`${roundly(total)} went out in ${year}.`;
+  const amount = roundly(total);
+  if (home === null) {
+    if (cents === 0) return t`Nothing spent in ${year} yet.`;
+    return cents < 0 ? t`${amount} came back in ${year}.` : t`${amount} went out in ${year}.`;
+  }
+  if (cents === 0) return t`Nothing spent for ${home} in ${year} yet.`;
+  return cents < 0
+    ? t`${amount} came back for ${home} in ${year}.`
+    : t`${amount} went out for ${home} in ${year}.`;
 }

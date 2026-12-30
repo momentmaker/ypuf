@@ -194,6 +194,8 @@ export interface ExpenseName {
 export interface YearSummary {
   year: number;
   properties: PropertySummary[];
+  /** Taxes and insurance that went out with the loan payments, and are in the books again for the tax form. */
+  paidFromEscrow: { propertyId: string; amount: string }[];
 }
 
 /** What ypuf needs to split each payment. Leave the rate as the lender writes it, such as "6.625". */

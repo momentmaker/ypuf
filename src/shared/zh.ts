@@ -3881,7 +3881,6 @@ export const zh: Dictionary = {
     '{0} homes for rent.': '{0} 套房在招租。',
     '{0} is for rent.': '{0} 正在招租。',
     '{0}, {1} a month.': '{0}，每月 {1}。',
-    '{0} went out in all.': '一共花出去 {0}。',
     'Nothing spent in {0} yet.': '{0} 年还没有花钱。',
     '{0} came back in {1}.': '{1} 年退回了 {0}。',
     '{0} went out in {1}.': '{1} 年花出去 {0}。',
@@ -3930,6 +3929,13 @@ export const zh: Dictionary = {
     'Start one': '写一份新的',
     'Lawyers and accountants': '律师和会计',
     Loans: '贷款',
+    'The small rest': '其余小额',
+    'Nothing spent for {0} in {1} yet.': '{1} 年还没有为{0}花钱。',
+    '{0} came back for {1} in {2}.': '{2} 年{1}退回了 {0}。',
+    '{0} went out for {1} in {2}.': '{2} 年为{1}花出去 {0}。',
+    'Your lender paid {0} of tax and insurance out of the loan payments, so it isn’t counted again here.':
+      '贷款机构从你的还款里付了 {0} 的税和保险，所以这里不再重复计算。',
+    'Other photos': '其他照片',
   },
   fromServer: {
     'Somebody filed it already.': '已经有人归档了。',

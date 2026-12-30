@@ -124,6 +124,8 @@ describe('what a rental makes', () => {
     await spend('2026-01-20', '450.00', 'taxes');
     // #then
     expect(await first(2026, '2026-01-31')).toMatchObject({ costs: '0.00', loan: '1500.00', left: '500.00' });
+    const summary = await call('summarize_expenses', { clusterId, year: 2026 });
+    expect(summary.paidFromEscrow).toEqual([{ propertyId, amount: '450.00' }]);
   });
 
   it('counts insurance once, too, when it comes out of the escrow', async () => {

@@ -11,6 +11,7 @@ import {
 import { fromCents, toCents } from '../../shared/money.ts';
 import type { ClusterContext } from '../context.ts';
 import { clusterRead } from '../operation.ts';
+import { add, escrowIn, fromEscrow, type SpentRow, selectSpent } from './escrow.ts';
 import { date, id, year } from './fields.ts';
 import { dayFor } from './leases.ts';
 import { rentReceived } from './rent.ts';
@@ -20,19 +21,6 @@ interface PropertyRow {
   lenderPays: number;
   /** The day of the first money in or out. */
   since: string | null;
-}
-
-interface SpentRow {
-  propertyId: string | null;
-  category: CategoryId;
-  /** What the lender sets aside for taxes and insurance. */
-  isEscrow: number;
-  /** From a bill or a bank statement, so the owner paid it. What a lender paid is typed in. */
-  isPaidByOwner: number;
-  cents: number;
-  payments: number;
-  /** What one of them was for. */
-  what: string | null;
 }
 
 type StayRow = Stay & { propertyId: string };
@@ -51,18 +39,7 @@ async function load({ db, clusterId }: ClusterContext, forYear: number) {
          WHERE p.cluster_id = ? ORDER BY p.created_at, p.rowid`,
       )
       .bind(clusterId),
-    db
-      .prepare(
-        `SELECT e.property_id AS propertyId, e.category,
-                e.category = 'principal' AND instr(lower(COALESCE(n.name, '')), 'escrow') > 0 AS isEscrow,
-                e.category IN ('taxes', 'insurance') AND (EXISTS (SELECT 1 FROM bills WHERE expense_id = e.id)
-                  OR EXISTS (SELECT 1 FROM bank_lines WHERE expense_id = e.id)) AS isPaidByOwner,
-                sum(e.amount_cents) AS cents, count(DISTINCT COALESCE(e.payment_id, e.id)) AS payments,
-                max(COALESCE(e.description, n.name)) AS what
-         FROM expenses e LEFT JOIN expense_names n ON n.id = e.name_id
-         WHERE e.cluster_id = ? AND substr(e.spent_on, 1, 4) = ? GROUP BY 1, 2, 3, 4`,
-      )
-      .bind(clusterId, String(forYear)),
+    selectSpent(db, clusterId, forYear),
     db
       .prepare(
         `SELECT property_id AS propertyId, unit_id AS unitId, starts_on AS startsOn, rent_cents AS rentCents,
@@ -79,21 +56,6 @@ async function load({ db, clusterId }: ClusterContext, forYear: number) {
   };
 }
 
-const add = (rows: SpentRow[], isCounted: (row: SpentRow) => boolean = () => true): number =>
-  rows.filter(isCounted).reduce((sum, { cents }) => sum + cents, 0);
-
-/**
- * Taxes and insurance that the lender paid. They went out with each loan payment, and are in the books again for the tax
- * form. While no tax is there, the escrow may be waiting for that, so insurance still counts as the owner's.
- */
-function fromEscrow(spent: SpentRow[], escrow: number, lenderPaysTaxes: boolean): number {
-  const isLenders = ({ isPaidByOwner }: SpentRow) => isPaidByOwner === 0;
-  const taxes = add(spent, (row) => row.category === 'taxes' && (lenderPaysTaxes || isLenders(row)));
-  const insurance = add(spent, (row) => row.category === 'insurance' && isLenders(row));
-  const hasTaxes = spent.some(({ category }) => category === 'taxes');
-  return Math.min(escrow, taxes + (hasTaxes ? insurance : 0));
-}
-
 interface Books {
   property: PropertyRow;
   spent: SpentRow[];
@@ -107,8 +69,8 @@ function earningsOf({ property, spent, stays, rentCents, year: forYear, today }:
   const counted = monthsCounted({ year: forYear, today, since: property.since });
   if (counted === null || (rentCents === 0 && spent.length === 0)) return [];
   const { from, months } = counted;
-  const escrow = add(spent, ({ isEscrow }) => isEscrow === 1);
-  const paidFromEscrow = fromEscrow(spent, escrow, property.lenderPays === 1);
+  const escrow = escrowIn(spent);
+  const paidFromEscrow = fromEscrow(spent, property.lenderPays === 1);
   const loan = add(spent, ({ category }) => LOAN_CATEGORIES.includes(category));
   const bought = spent.find(({ category }) => category === 'improvement');
   const improvements = bought?.cents ?? 0;

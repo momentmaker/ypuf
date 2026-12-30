@@ -95,8 +95,8 @@ interface AdProps {
 function Ad({ listing, name }: AdProps) {
   const { id: listingId, clusterId, photos } = listing;
   const { canWrite } = useRole(clusterId);
-  const { data: applications } = useRead('list_applications', canWrite ? { clusterId, listingId } : null);
-  const asking = applications?.filter(({ status, isPast }) => status === 'waiting' && !isPast) ?? [];
+  const read = useRead('list_applications', canWrite ? { clusterId, listingId } : null);
+  const asking = read.data?.filter(({ status, isPast }) => status === 'waiting' && !isPast) ?? [];
   const today = localDate(new Date());
   return (
     <section className="section ad">
@@ -108,6 +108,7 @@ function Ad({ listing, name }: AdProps) {
           <p className="soft">{statusWords(listing)}</p>
         </>
       )}
+      <NotLoaded reads={[read]} />
       <DrawnRows>
         {asking.map((application) => (
           <Asking key={application.id} application={application} today={today} />
