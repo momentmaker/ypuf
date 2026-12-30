@@ -70,7 +70,23 @@ test('a repair leads from sending somebody to setting the day', async ({ browser
   await page.getByRole('link', { name: 'It’s done' }).click();
   await page.getByRole('button', { name: 'Mark as done' }).click();
   await expect(page.getByText(/^Fixed /)).toBeVisible();
+  await expect(page.locator('.road-there.drove-off')).toBeAttached();
   await expect(page.getByRole('heading', { name: 'What it cost' })).toBeVisible();
+});
+
+test('the road ahead leads to whatever has a day, and back', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId, street } = await addRental(page, 'Nina Park');
+  const bill = { propertyId, title: 'Water', category: 'utilities', amount: '62.50' };
+  await op(page, 'create_bill', { ...bill, dueOn: localDay(3) });
+  await page.goto('/ahead');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Next: /);
+  await expect(page.getByText(`$62.50, ${street}`)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Water' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Next: \$63 by /);
+  await page.getByRole('link', { name: 'What’s ahead' }).click();
+  await expect(page.getByRole('link', { name: 'Tax return' })).toBeVisible();
 });
 
 test('a month is a window in the tenant’s building, and says how its rent came in', async ({ browser }) => {

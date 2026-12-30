@@ -152,8 +152,18 @@ After the inside pages, these were the places where somebody still lands on a li
 | 1. The sticker page   | A tenant taps a picture of what broke instead of typing, and sees the valve that stops the water  | Built  |
 | 2. One tap deeper     | One repair is the van's road from report to fixed. One lease is the tenant's door with its months | Built  |
 | 3. Tax time           | One question at a time, while the box for the tax preparer fills up                               | Built  |
-| 4. The road ahead     | Bills, leases that end, and the day to protest, in one picture                                    | Now    |
-| 5. Seeing it get done | The porch light goes out when rent comes in, and the van drives off after a repair                | Open   |
+| 4. The road ahead     | Bills, leases that end, and the day to protest, in one picture                                    | Built  |
+| 5. Seeing it get done | The porch light goes out when rent comes in, and the van drives off after a repair                | Built  |
+
+Status: all five are built on the branch `picture-parts` since 2026-12-29. It isn't on main or on any site yet, and needs the owner's OK for that. It has two migrations: `0046_water_photo` and `0047_tax_answers`.
+
+**Rules**
+
+- What a tenant taps is kept in English (`src/client/broken.ts`), so the owner reads it in their own language whatever the tenant's is.
+- The photo of a water shutoff goes to strangers. Like the photos on the yard sign, it only goes out as a smaller copy, which doesn't say where it was taken.
+- An answer at tax time belongs to the account, not to a person, and holds as long as the question says the same. Only a person can give one.
+- A light or a van shows that something is done, and the words say it, too. With reduced motion, only the words and the end of the picture are there.
+- Rows on the rent page stay where they are after "It's paid", so that nobody taps the next one by accident.
 
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
 

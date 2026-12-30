@@ -258,6 +258,15 @@ Each one says its answer at the top instead of its name (`headings.ts`): "$2,195
 - **For rent:** who applied, in the order they came, then the photos of the ad. ypuf puts the numbers next to a name and never a check mark, because that would look like it judges people. Everybody is the same silhouette.
 - **Expenses** start with where the money went, as things. Each one leads to its rows in the table, which is one tap away the whole time (`?view=table`).
 
+### One tap deeper
+- **A repair** (`RoadThere`, `Stops`): the horizon is the road, from the picture of what broke to the house. The day stands next to it like a sign, and the van is wherever it is by now. The three stops below say it in words, each with the one thing to do there. Only the next step is gold.
+- **A lease** (`RentHouse`): the tenant's own front door, in the color it has on Money, with a window for each month above it. Lit is late, a blind halfway is late but paid, a blind all the way isn't in yet, and faint is still to come. Somebody who left has a gray house. The card beside it is the one that the rooms of a home have.
+- **Tax time** (`TaxBox`, `TaxQuestions`): one question at a time in the same card, and a paper in the box for each answer. The lid closes after the last one.
+- **What's ahead**: a road that winds down the page, with a sign for each month. On a phone it runs along the left.
+- **The sticker's page**: the owner's photo of the valve comes first, or the two kinds of handles turning. Then a grid of what can break. After a tap there, only pills.
+
+A light that goes out takes 0.9 seconds (`.porch-light`, `.month-light`), and the van needs 1.8 to drive off. That's the reward for having done it, so nothing covers it.
+
 ### House book
 Plain rows on the property's page: what it is, what the label says, its age, its warranty. A repair shows the same row again (`ThingsToFix`) with "Still under warranty" in bold before anything else, because that is worth money.
 

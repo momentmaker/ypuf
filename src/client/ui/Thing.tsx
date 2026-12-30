@@ -199,6 +199,15 @@ const PAGE_THINGS: Record<PageThing, ReactNode> = {
       <rect x={40} y={47} width={8} height={8} fill="#aeb9cc" rx={1.5} />
     </>
   ),
+  signpost: (
+    <>
+      <rect x={29} y={4} width={6} height={60} fill="#8a7a68" />
+      <path d="M10 10h38l9 8-9 8H10z" fill="#2f7f86" />
+      <path d="M54 32H18l-9 8 9 8h36z" fill="#d9c7a5" />
+      <path d="M18 18h22M24 40h22" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" />
+      <path d="M20 64c3-7 21-7 24 0z" fill="#7f9d6d" />
+    </>
+  ),
   street: (
     <>
       <rect x={5} y={12} width={54} height={52} fill="#33415f" rx={3} />

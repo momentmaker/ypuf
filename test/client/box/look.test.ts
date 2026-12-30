@@ -81,6 +81,8 @@ describe('a page by its name', () => {
     ['bank', '/rent/bank'],
     ['yard sign', '/listings'],
     ['your week', '/report'],
+    ['calendar', '/ahead'],
+    ['what’s ahead', '/ahead'],
     ['add a property', '/properties/new'],
     ['new lease', '/leases/new'],
   ])('finds the one for “%s”', (words, path) => {

@@ -66,6 +66,11 @@ export function Greeting({
               )}
             </p>
           )}
+          {isAsleep && (
+            <p>
+              <Link to="/ahead">{t`See what’s ahead`}</Link>
+            </p>
+          )}
         </>
       )}
     </>

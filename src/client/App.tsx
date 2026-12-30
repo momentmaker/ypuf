@@ -10,6 +10,7 @@ import { DemoAi } from './demo/DemoAi.tsx';
 import { followAccount } from './language.ts';
 import { type Me, meIn, rememberMe, whoWasHere } from './me.ts';
 import { openWithoutSignal } from './offline.ts';
+import { AheadPage } from './pages/Ahead.tsx';
 import { AiChangesPage } from './pages/AiChanges.tsx';
 import { ApplicationPage } from './pages/Application.tsx';
 import { ApplyPage } from './pages/Apply.tsx';
@@ -154,6 +155,7 @@ export function App() {
               <Route path="ai-changes" element={<AiChangesPage />} />
               <Route path="freeze" element={<FreezePage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="ahead" element={<AheadPage />} />
               <Route path="report" element={<ReportPage />} />
               <Route path="year" element={<YearPage />} />
               <Route path="more" element={<MorePage />} />

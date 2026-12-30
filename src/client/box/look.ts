@@ -97,6 +97,11 @@ const PAGES: PageToOpen[] = [
   },
   { ...DRAWN_PAGES['/rent/bank'], to: '/rent/bank', words: 'from your statement csv import 银行流水' },
   { ...DRAWN_PAGES['/mailbox'], to: '/mailbox', words: 'receipts 信箱 收据' },
+  {
+    ...DRAWN_PAGES['/ahead'],
+    to: '/ahead',
+    words: 'calendar upcoming coming up next deadlines due dates road schedule 日历 接下来 截止',
+  },
   { ...DRAWN_PAGES['/report'], to: '/report', words: 'report weekly 周报' },
   { ...DRAWN_PAGES['/year'], to: '/year', words: 'review 年' },
   {

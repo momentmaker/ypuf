@@ -48,6 +48,7 @@ export const DRAWN_PAGES = {
   '/earnings': { label: t`Kept`, thing: 'jar' },
   '/tax-time': { label: t`Tax time`, thing: 'calculator' },
   '/freeze': { label: t`Hard freeze`, thing: 'snowflake' },
+  '/ahead': { label: t`What’s ahead`, thing: 'signpost' },
   '/report': { label: t`Your week`, thing: 'week' },
   '/year': { label: t`Your year`, thing: 'street' },
   '/by-itself': { label: t`By itself`, thing: 'lightSwitch' },
@@ -66,7 +67,7 @@ export function drawnPageAt(pathname: string): DrawnPage | null {
 }
 
 /** What belongs to no place in the menu. Only the map leads there. */
-const OTHER_PAGES: DrawnPage[] = ['/report', '/year', '/by-itself', '/ai-changes', '/settings'];
+const OTHER_PAGES: DrawnPage[] = ['/ahead', '/report', '/year', '/by-itself', '/ai-changes', '/settings'];
 
 /** Everything there is, so nobody has to remember which menu something is in. */
 export const MAP: { title: string; pages: DrawnPage[] }[] = [

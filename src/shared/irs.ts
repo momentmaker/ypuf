@@ -69,8 +69,12 @@ const SUNDAY = 0;
 const SATURDAY = 6;
 
 /** January 31 of the next year, or the Monday after when that falls on a weekend. */
-export function contractorFormDue(year: number): string {
-  const due = new Date(Date.UTC(year + 1, 0, 31));
+export const contractorFormDue = (year: number): string => orMonday(new Date(Date.UTC(year + 1, 0, 31)));
+
+/** April 15 of the next year, or the Monday after when that falls on a weekend. A holiday in Washington can add a day. */
+export const taxReturnDue = (year: number): string => orMonday(new Date(Date.UTC(year + 1, 3, 15)));
+
+function orMonday(due: Date): string {
   if (due.getUTCDay() === SATURDAY) due.setUTCDate(due.getUTCDate() + 2);
   if (due.getUTCDay() === SUNDAY) due.setUTCDate(due.getUTCDate() + 1);
   return due.toISOString().slice(0, 10);

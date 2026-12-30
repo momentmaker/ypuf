@@ -16,6 +16,7 @@ export type PageThing =
   | 'papers'
   | 'photo'
   | 'week'
+  | 'signpost'
   | 'street'
   | 'lightSwitch'
   | 'checklist'
