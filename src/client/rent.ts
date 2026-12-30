@@ -231,3 +231,13 @@ export function plainAmount(typed: string): string {
   const amount = readAmount(typed);
   return amount === null ? typed.trim() : Number(amount).toFixed(2);
 }
+
+const howOpen = ({ isLate, balance }: Lease): number => (isLate ? 0 : toCents(balance) > 0 ? 1 : 2);
+
+export const whoOwesFirst = (leases: Lease[]): Lease[] => leases.toSorted((a, b) => howOpen(a) - howOpen(b));
+
+/** In an order from before. What came since then goes last. */
+export function inOrder(leases: Lease[], ids: readonly string[]): Lease[] {
+  const place = ({ id }: Lease) => (ids.includes(id) ? ids.indexOf(id) : ids.length);
+  return leases.toSorted((a, b) => place(a) - place(b));
+}

@@ -84,9 +84,12 @@ export function Front({ nth, isLit, isOnPage = false }: FrontProps) {
         <Door x={13} height={46} color={door} trim="#f1ede3" />
         <Box x={5} y={-3} width={40} height={3} fill="#d5cdbd" />
       </Light>
-      {isLit && <ellipse cx={25} cy={-58} rx={30} ry={26} fill="url(#window-glow)" />}
-      <Box x={22} y={-62} width={6} height={7} rx={1.5} fill={isLit ? '#ffd27a' : '#5d6880'} />
-      {isLit && <path d="M8 0h34l12 14H-4z" fill="url(#light-on-ground)" />}
+      <Box x={22} y={-62} width={6} height={7} rx={1.5} fill="#5d6880" />
+      <g className={isLit ? 'porch-light' : 'porch-light is-off'}>
+        <ellipse cx={25} cy={-58} rx={30} ry={26} fill="url(#window-glow)" />
+        <Box x={22} y={-62} width={6} height={7} rx={1.5} fill="#ffd27a" />
+        <path d="M8 0h34l12 14H-4z" fill="url(#light-on-ground)" />
+      </g>
     </>
   );
 }

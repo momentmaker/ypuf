@@ -479,6 +479,15 @@
 
 /* Lamps, wherever a house is drawn */
 
+/* It takes a moment to go out, so that somebody sees it happen. */
+.porch-light {
+  transition: opacity 0.9s var(--ease-out);
+}
+
+.porch-light.is-off {
+  opacity: 0;
+}
+
 .halo {
   opacity: calc(0.9 * var(--night, 0));
 }

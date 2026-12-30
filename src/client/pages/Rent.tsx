@@ -13,7 +13,17 @@ import { rentHeading } from '../headings.ts';
 import { noteDone } from '../just-done.ts';
 import { backToRent, bankPath, newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
-import { hasLeft, householdOf, leavingWords, namesOf, rentsOf, termWords, whenWords } from '../rent.ts';
+import {
+  hasLeft,
+  householdOf,
+  inOrder,
+  leavingWords,
+  namesOf,
+  rentsOf,
+  termWords,
+  whenWords,
+  whoOwesFirst,
+} from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { DoorPicture } from '../street/DoorPicture.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
@@ -72,13 +82,14 @@ function vacanciesIn(properties: Property[], leases: Lease[], today: string): Va
   });
 }
 
-const ORDER = (lease: Lease): number => (lease.isLate ? 0 : toCents(lease.balance) > 0 ? 1 : 2);
-
 function Rent({ cluster }: { cluster: Cluster }) {
   const today = localDate(new Date());
   const { canWrite } = useRole(cluster.id);
   const now = useRead('list_leases', { clusterId: cluster.id, today });
-  const leases = now.data?.toSorted((a, b) => ORDER(a) - ORDER(b));
+  // A row stays where it is when its rent comes in, so nobody taps the next one by accident.
+  const [order, setOrder] = useState<string[] | null>(null);
+  if (now.data && order === null) setOrder(whoOwesFirst(now.data).map(({ id }) => id));
+  const leases = now.data && inOrder(now.data, order ?? []);
   // A door keeps its color from the page of the money, and its windows go back over a renewal.
   const ever = useRead('list_leases', { clusterId: cluster.id, today, includePast: true });
   const all = ever.data ?? [];

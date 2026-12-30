@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { decisionFor, NO_ANSWER, suggestedAnswer, withoutSettled } from '../../src/client/bank.ts';
 import {
+  inOrder,
   leaseAt,
   newAddressWords,
   nextPayment,
@@ -9,6 +10,7 @@ import {
   statementOf,
   stillThere,
   whenWords,
+  whoOwesFirst,
 } from '../../src/client/rent.ts';
 import { depositLetter, repairLetter, writeLetter } from '../../src/shared/letters.ts';
 import type { BankLineRecord, Lease, RentLine } from '../../src/shared/records.ts';
@@ -347,5 +349,19 @@ describe('how the last rents came in', () => {
     const [before, now] = [lease('l1', null, many), lease('l2', 'l1', ['2026-01-01'])];
     const dues = rentsOf(now, [before, now]).map(({ on }) => on);
     expect([dues.length, dues[0]]).toEqual([12, '2025-02-01']);
+  });
+});
+
+describe('the order of the doors', () => {
+  const door = (id: string, balance: string, isLate = false) => ({ id, balance, isLate }) as Lease;
+
+  it('starts with whoever is late, and then with whoever still has time', () => {
+    const doors = [door('paid', '0.00'), door('open', '5.00'), door('late', '5.00', true)];
+    expect(whoOwesFirst(doors).map(({ id }) => id)).toEqual(['late', 'open', 'paid']);
+  });
+
+  it('stays the same while the page is open, with new ones at the end', () => {
+    const doors = [door('new', '5.00', true), door('paid', '0.00'), door('late', '0.00')];
+    expect(inOrder(doors, ['late', 'open', 'paid']).map(({ id }) => id)).toEqual(['late', 'paid', 'new']);
   });
 });
