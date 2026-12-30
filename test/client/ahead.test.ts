@@ -4,7 +4,9 @@ import type { Equipment } from '../../src/shared/equipment.ts';
 import type { Bill, Lease } from '../../src/shared/records.ts';
 import type { Repair } from '../../src/shared/repairs.ts';
 import type { TaxOverview } from '../../src/shared/taxes.ts';
+import { writeIn } from '../../src/shared/translate.ts';
 import type { LocalWeather } from '../../src/shared/weather.ts';
+import { zh } from '../../src/shared/zh.ts';
 
 const TODAY = '2026-12-29';
 
@@ -134,6 +136,12 @@ describe('the road ahead', () => {
       ['2027-01-15', 'Nina moves in'],
       ['2027-01-31', 'Dana moves out'],
     ]);
+  });
+
+  it('names the unit in the language of the owner', () => {
+    const leases = [lease({ place: 'Fourth Street, Unit C', endsOn: '2027-06-30' })];
+    const [stop] = writeIn(zh, () => ahead({ leases }));
+    expect(stop?.about).toBe('Fourth Street C 单元');
   });
 
   it('has the last day to protest only where ypuf knows the county', () => {

@@ -1,3 +1,4 @@
+import { placeWords } from '../shared/buildings.ts';
 import { monthsAfter } from '../shared/dates.ts';
 import { type Equipment, equipmentName } from '../shared/equipment.ts';
 import { longDay, monthOfYear, wholeAmount } from '../shared/format.ts';
@@ -80,7 +81,7 @@ function leaseStops({ leases }: Ahead, today: string): Found[] {
       on,
       thing,
       name,
-      about: place,
+      about: placeWords(place),
       to: `/leases/${id}`,
     });
     const isEnding = endsOn !== null && endsOn >= today && leftOn === null && renewedOn === null;
