@@ -6,6 +6,7 @@ import {
   progressOf,
   rangeWords,
   verdictWords,
+  wayThere,
 } from '../../src/client/repairs.ts';
 import type { Repair } from '../../src/shared/repairs.ts';
 
@@ -49,6 +50,19 @@ describe('progressOf', () => {
       words: 'Someone was due Dec 20',
       isLate: true,
     });
+  });
+});
+
+describe('the way to a repair', () => {
+  it.each([
+    ['is empty while nobody is coming', null, null],
+    ['starts two weeks before', '2027-01-06', 0],
+    ['starts there for anything later', '2027-03-01', 0],
+    ['is half behind them a week before', '2026-12-30', 0.5],
+    ['ends at the door on the day', TODAY, 1],
+    ['ends at the door when the day has gone by', '2026-12-20', 1],
+  ])('%s', (_, scheduledOn, way) => {
+    expect(wayThere({ scheduledOn }, TODAY)).toBe(way);
   });
 });
 

@@ -1,17 +1,22 @@
 import { useState } from 'react';
+import type { BillComparison } from '../../shared/bill-changes.ts';
 import { localDate, wholeAmount } from '../../shared/format.ts';
+import { fromCents, toCents } from '../../shared/money.ts';
 import type { Cluster } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { useRole } from '../account.tsx';
+import { roundly } from '../answers.ts';
 import { monthlyTotal } from '../bills.ts';
 import { useRead } from '../data.ts';
-import { onlyId, usePropertyNames } from '../properties.ts';
+import { billsHeading } from '../headings.ts';
+import { onlyId, useHomes, usePropertyNames } from '../properties.ts';
 import { BillForm } from '../ui/BillForm.tsx';
 import { BillRows } from '../ui/Bills.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
-import { Problem } from '../ui/Field.tsx';
+import { Fold, Folds } from '../ui/Fold.tsx';
+import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { Page } from '../ui/Shell.tsx';
-import { NextTwelveMonths, WhatWentUp } from '../ui/WhatWentUp.tsx';
+import { isAllCheaper, NextTwelveMonths, WhatWentUp } from '../ui/WhatWentUp.tsx';
 
 export function BillsPage() {
   const cluster = useChosenCluster();
@@ -28,25 +33,33 @@ export function BillsPage() {
 function EveryBill({ cluster: { id: clusterId } }: { cluster: Cluster }) {
   const today = localDate(new Date());
   const { canWrite } = useRole(clusterId);
-  const { data: bills, error } = useRead('list_bills', { clusterId });
-  const { data: home } = useRead('get_home', { today });
+  const read = useRead('list_bills', { clusterId });
+  const { data: bills } = read;
+  const { data: compared } = useRead('compare_bills', { clusterId });
+  const { homes: all, mailbox } = useHomes();
+  const homes = all?.filter((home) => home.clusterId === clusterId);
   const properties = usePropertyNames(clusterId);
   const [isAdding, setAdding] = useState(false);
   const total = monthlyTotal(bills?.filter(({ expenseId }) => expenseId === null) ?? []);
-  const needs = [...(home?.homes.flatMap((one) => one.needs) ?? []), ...(home?.mailbox.bills ?? [])];
+  const needs = [...(homes?.flatMap((one) => one.needs) ?? []), ...(mailbox?.bills ?? [])];
   return (
-    <Page title={t`Bills`} subtitle={total ? t`About ${wholeAmount(total)} in a usual month` : undefined}>
-      <div className="toolbar">
-        <ClusterSelect value={clusterId} />
-        {canWrite && !isAdding && (
-          <button
-            type="button"
-            className="button quiet"
-            onClick={() => setAdding(true)}
-          >{t`Add a bill`}</button>
-        )}
-      </div>
-      <Problem error={error} />
+    <Page
+      title={t`Bills`}
+      heading={bills && billsHeading(bills, today)}
+      subtitle={total ? t`About ${wholeAmount(total)} in a usual month` : undefined}
+    >
+      <ClusterSelect value={clusterId} />
+      <NotLoaded reads={[read]} />
+      {bills && homes && (
+        <BillRows
+          bills={bills}
+          today={today}
+          canWrite={canWrite}
+          dueSoon={needs.map(({ id }) => id)}
+          homes={homes}
+          isQuiet
+        />
+      )}
       {isAdding && properties && (
         <BillForm
           clusterId={clusterId}
@@ -55,22 +68,48 @@ function EveryBill({ cluster: { id: clusterId } }: { cluster: Cluster }) {
           onClose={() => setAdding(false)}
         />
       )}
-      {bills && properties && (
-        <BillRows
-          bills={bills}
-          today={today}
-          canWrite={canWrite}
-          dueSoon={needs.map(({ id }) => id)}
-          properties={properties}
-          isQuiet={isAdding}
-        />
+      {canWrite && !isAdding && (
+        <p className="after">
+          <button
+            type="button"
+            className="button quiet"
+            onClick={() => setAdding(true)}
+          >{t`Add a bill`}</button>
+        </p>
       )}
-      {properties && (
-        <>
-          <WhatWentUp clusterId={clusterId} properties={properties} />
-          <NextTwelveMonths clusterId={clusterId} properties={properties} />
-        </>
+      {properties && compared && (
+        <Compared compared={compared} clusterId={clusterId} properties={properties} />
       )}
     </Page>
+  );
+}
+
+interface ComparedProps {
+  compared: BillComparison;
+  clusterId: string;
+  properties: { id: string; name: string }[];
+}
+
+function Compared({ compared: { changes, ahead }, clusterId, properties }: ComparedProps) {
+  const more = fromCents(changes.reduce((cents, { perYear }) => cents + toCents(perYear), 0));
+  const isCheaper = isAllCheaper(changes);
+  return (
+    <div className="after-section">
+      <Folds>
+        {changes.length > 0 && (
+          <Fold
+            title={isCheaper ? t`What got cheaper` : t`What went up`}
+            answer={toCents(more) < 0 ? t`${roundly(more)} less a year` : t`${roundly(more)} more a year`}
+          >
+            <WhatWentUp clusterId={clusterId} properties={properties} />
+          </Fold>
+        )}
+        {ahead.properties.length > 0 && (
+          <Fold title={t`The next 12 months`} answer={t`About ${roundly(ahead.total)}`}>
+            <NextTwelveMonths clusterId={clusterId} properties={properties} />
+          </Fold>
+        )}
+      </Folds>
+    </div>
   );
 }

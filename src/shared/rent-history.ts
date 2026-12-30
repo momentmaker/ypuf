@@ -1,5 +1,5 @@
 import { daysAfter, daysBetween } from './dates.ts';
-import { type LedgerEntry, type RentDays, type RentTerms, rentLines } from './rent.ts';
+import { type LedgerEntry, type RentDays, type RentTerms, rentLines, standingOf } from './rent.ts';
 
 /** One line of what a judge sees: rent that came due, or money that came in. Amounts are cents. */
 export interface HistoryLine {
@@ -88,6 +88,30 @@ export function rentHistory(leases: readonly LeaseBooks[], today: string): RentH
     }),
     countFrom: leases.map(({ terms }) => terms.countFrom).toSorted()[0] ?? today,
   };
+}
+
+/** Open isn't late yet, because they still have days of grace. */
+export type RentState = 'on_time' | 'paid_late' | 'open' | 'late';
+
+export interface PastRent {
+  /** The day it came due. */
+  on: string;
+  state: RentState;
+}
+
+export const MONTHS_SHOWN = 12;
+
+/** How the last rents of one lease came in, oldest first. */
+export function lastRents({ terms, entries }: LeaseBooks, today: string): PastRent[] {
+  const { late } = rentHistory([{ terms, entries }], today);
+  const cameLate = new Set(late.map(({ dueOn }) => dueOn));
+  return standingOf(terms, entries, today)
+    .owed.filter(({ kind }) => kind === 'rent')
+    .slice(-MONTHS_SHOWN)
+    .map(({ on, cents, paidCents }) => {
+      if (paidCents >= cents) return { on, state: cameLate.has(on) ? 'paid_late' : 'on_time' };
+      return { on, state: daysAfter(on, terms.graceDays) < today ? 'late' : 'open' };
+    });
 }
 
 /** Whether rent was open on the morning of that day, before anything that they paid on it. */

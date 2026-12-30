@@ -1,83 +1,181 @@
-.makes-says {
-  max-width: 30em;
-  margin-top: 20px;
-  font: 400 1.75rem / 1.3 var(--display);
+/* One home in a row: its house, where the rent went, and what is left of it */
+
+.kept-homes {
+  --costs: light-dark(#c5533c, #d4654c);
+  --loan: light-dark(#3f6fb0, #5b8bd0);
+  --last: light-dark(#c9962c, #c2912e);
+  --kept: light-dark(#1f8a70, #24947c);
+
+  margin-top: 8px;
 }
 
-.makes-how {
-  margin-top: 6px;
-}
-
-/* One rental in a row: its house, what is left, and how that adds up */
-
-.makes-rows {
-  margin-top: 28px;
-}
-
-.makes-rows > li {
+.kept-homes > li {
   display: grid;
-  grid-template-columns: 130px minmax(0, 1fr) minmax(280px, 360px);
+  grid-template-columns: 130px minmax(0, 1fr) 150px;
   align-items: start;
-  gap: 8px 32px;
-  padding: 24px 0 28px;
+  gap: 10px 28px;
+  padding: 22px 0 14px;
+  border-bottom: 1px solid var(--line);
   scroll-margin-top: 20px;
 }
 
-.makes-house svg {
-  display: block;
+.kept-house .house-minis svg {
   width: 130px;
   height: 127px;
-  margin: -14px 0 0 -8px;
+  margin: -22px 0 0 -6px;
 }
 
-.makes-words h2 {
+.kept-words h2 {
   font-size: 1.5rem;
 }
 
-.makes-words h2 a {
+.kept-words h2 a {
   text-decoration: none;
 }
 
-.makes-words h2 a:hover {
+.kept-words h2 a:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-.makes-words p {
-  margin-top: 2px;
+.kept-bar {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 30px;
+  margin-top: 8px;
+}
+
+.kept-bar i {
+  flex-basis: 0;
+  min-width: 3px;
+  border-radius: 3px;
+}
+
+/* Where the rent ended, on a bar that goes on. */
+.kept-bar b {
+  position: absolute;
+  inset-block: -5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--page);
+}
+
+.kept-homes i.costs {
+  background: var(--costs);
+}
+
+.kept-homes i.loan {
+  background: var(--loan);
+}
+
+.kept-homes i.last {
+  background: var(--last);
+}
+
+.kept-homes i.kept {
+  background: var(--kept);
+}
+
+.kept-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  padding-top: 8px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.kept-parts li {
+  white-space: nowrap;
+}
+
+.kept-parts i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 7px;
+  border-radius: 3px;
+}
+
+.kept-parts .rent-ends {
+  width: 3px;
+  height: 14px;
+  margin-bottom: -2px;
+  background: var(--ink);
+}
+
+.kept-parts a {
+  color: var(--ink);
+  text-decoration-color: var(--border);
+  text-underline-offset: 4px;
+}
+
+.kept-parts b {
+  color: var(--ink);
   font-weight: 600;
 }
 
-.makes-words ul {
+.kept-words details ul {
   display: grid;
   gap: 4px;
-  max-width: 46ch;
-  margin-top: 10px;
-  line-height: 1.4;
+  max-width: 60ch;
+  padding-bottom: 8px;
 }
 
-.makes-rows .sheet th,
-.makes-rows .sheet td {
-  padding-block: 8px;
+.kept-much {
+  text-align: right;
 }
 
-.makes-rows .sheet tbody tr:first-child {
-  border-top: 0;
+.kept-much strong {
+  display: block;
+  font: 400 1.875rem / 1.15 var(--display);
 }
 
-@media (max-width: 1000px) {
-  .makes-rows > li {
-    grid-template-columns: 104px minmax(0, 1fr);
-    gap: 8px 18px;
+.kept-much span {
+  color: var(--soft);
+}
+
+@media (max-width: 760px) {
+  .kept-homes > li {
+    grid-template-columns: 74px minmax(0, 1fr);
+    gap: 0 14px;
   }
 
-  .makes-house svg {
-    width: 112px;
-    height: 110px;
-    margin: -14px 0 0 -10px;
+  .kept-house .house-minis svg {
+    width: 80px;
+    height: 78px;
+    margin: -10px 0 0 -8px;
   }
 
-  .makes-rows .sheet {
+  .kept-words {
+    display: contents;
+  }
+
+  .kept-words > * {
     grid-column: 1 / -1;
+  }
+
+  .kept-words > h2 {
+    grid-column: 2;
+    align-self: end;
+  }
+
+  .kept-much {
+    display: flex;
+    grid-row: 2;
+    grid-column: 2;
+    align-items: baseline;
+    gap: 6px;
+    text-align: left;
+  }
+
+  .kept-much strong {
+    font-size: 1.5rem;
+  }
+
+  .kept-house {
+    grid-row: 1 / 3;
   }
 }

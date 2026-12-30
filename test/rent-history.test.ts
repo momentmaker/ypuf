@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type LeaseBooks, lateBefore, rentHistory } from '../src/shared/rent-history.ts';
+import { type LeaseBooks, lastRents, lateBefore, rentHistory } from '../src/shared/rent-history.ts';
 
 const TODAY = '2026-12-23';
 
@@ -101,5 +101,38 @@ describe('rent that was late', () => {
   it('only counts as before when it was in a month before the notice', () => {
     const dues = (givenOn: string) => lateBefore({ late }, givenOn).map(({ dueOn }) => dueOn);
     expect([dues('2026-12-10'), dues('2026-11-30')]).toEqual([['2026-11-01'], []]);
+  });
+});
+
+describe('the last rents', () => {
+  const statesOf = (lease: LeaseBooks, today = TODAY) => lastRents(lease, today).map(({ state }) => state);
+
+  it('were on time, late but paid, or are still open', () => {
+    const payments = [paid('2026-10-04'), paid('2026-11-12')];
+    expect(lastRents(books({}, payments), TODAY)).toEqual([
+      { on: '2026-10-01', state: 'on_time' },
+      { on: '2026-11-01', state: 'paid_late' },
+      { on: '2026-12-01', state: 'late' },
+    ]);
+  });
+
+  it('aren’t late during the days of grace', () => {
+    expect(statesOf(books({ countFrom: '2026-12-01' }), '2026-12-04')).toEqual(['open']);
+    expect(statesOf(books({ countFrom: '2026-12-01' }), '2026-12-05')).toEqual(['late']);
+  });
+
+  it('are open as long as a part of them is', () => {
+    const payments = [paid('2026-10-01'), paid('2026-11-01'), paid('2026-12-01', 184_999)];
+    expect(statesOf(books({}, payments)).at(-1)).toBe('late');
+  });
+
+  it('stay on time when only a late fee is open', () => {
+    const entries = [paid('2026-10-01'), paid('2026-11-01'), paid('2026-12-01'), fee('2026-12-10')];
+    expect(statesOf(books({}, entries))).toEqual(['on_time', 'on_time', 'on_time']);
+  });
+
+  it('are twelve at most, and the newest is last', () => {
+    const dues = lastRents(books({ countFrom: '2024-01-01' }), TODAY).map(({ on }) => on);
+    expect([dues.length, dues[0], dues.at(-1)]).toEqual([12, '2026-01-01', '2026-12-01']);
   });
 });

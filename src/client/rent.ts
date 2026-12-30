@@ -1,9 +1,11 @@
 import { placeWords } from '../shared/buildings.ts';
-import { dayName, daysWords, listOf, readAmount } from '../shared/format.ts';
+import { daysBetween } from '../shared/dates.ts';
+import { dayName, daysWords, listOf, longDay, readAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Lease, LeaseDetail, Tenant } from '../shared/records.ts';
 import type { RentEntryKind } from '../shared/rent.ts';
-import { t } from '../shared/translate.ts';
+import { MONTHS_SHOWN, type PastRent } from '../shared/rent-history.ts';
+import { plural, t } from '../shared/translate.ts';
 import { ApiError } from './api.ts';
 
 export const namesOf = (tenants: Tenant[]): string => listOf(tenants.map(({ name }) => name));
@@ -17,6 +19,10 @@ export const hasLeft = ({ leftOn }: Pick<Lease, 'leftOn'>, today: string): boole
 /** Whether somebody lives there under it. A renewal takes over on the day it starts. */
 export const isRunning = (lease: Running, today: string): boolean =>
   lease.startsOn <= today && !hasLeft(lease, today) && (lease.renewedOn === null || lease.renewedOn > today);
+
+/** What isn't paid on any of them. Whoever is ahead doesn't pay for the others. */
+export const owedIn = (leases: Pick<Lease, 'balance'>[]): string =>
+  fromCents(leases.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0));
 
 type Household = Pick<Lease, 'propertyId' | 'unitId' | 'tenants'>;
 
@@ -32,7 +38,7 @@ export function withAllOwed(lease: Lease, leases: Lease[]): Lease {
   const all = [lease, ...others];
   return {
     ...lease,
-    balance: fromCents(all.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0)),
+    balance: owedIn(all),
     openSince: all.flatMap(({ openSince }) => openSince ?? []).toSorted()[0] ?? null,
     isLate: all.some(({ isLate }) => isLate),
   };
@@ -111,6 +117,31 @@ export function standingWords(
   }
   const next = nextRentOn === null ? '' : t`. Next rent ${dayName(nextRentOn, today)}`;
   return cents < 0 ? t`${dollars(fromCents(-cents))} ahead${next}` : t`Paid${next}`;
+}
+
+/** The same for beside an amount that somebody owes, or in its place. */
+export function whenWords(
+  { balance, openSince, isLate, nextRentOn, startsOn, leftOn }: Standing,
+  today: string,
+): string {
+  const cents = toCents(balance);
+  if (cents > 0 && openSince !== null) {
+    return isLate
+      ? t`${plural(daysBetween(openSince, today), 'day')} late`
+      : t`Due since ${longDay(openSince, today)}`;
+  }
+  if (cents === 0 && startsOn > today) {
+    const isOff = leftOn !== null && leftOn <= startsOn;
+    return isOff ? t`Never starts` : t`Starts ${longDay(startsOn, today)}`;
+  }
+  if (cents < 0) return t`${dollars(fromCents(-cents))} ahead`;
+  return nextRentOn === null ? t`Paid` : t`Next rent ${longDay(nextRentOn, today)}`;
+}
+
+/** How the last rents came in, also on the leases that this one renews. Oldest first. */
+export function rentsOf(lease: Lease, all: Lease[]): PastRent[] {
+  const before = all.find(({ id }) => id === lease.renewsId);
+  return [...(before ? rentsOf(before, all) : []), ...lease.lastRents].slice(-MONTHS_SHOWN);
 }
 
 export function termWords({ startsOn, endsOn }: Pick<Lease, 'startsOn' | 'endsOn'>, today: string): string {

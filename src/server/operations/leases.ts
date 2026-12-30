@@ -30,7 +30,7 @@ import {
   standingOf,
   usualParts,
 } from '../../shared/rent.ts';
-import type { LeaseBooks } from '../../shared/rent-history.ts';
+import { type LeaseBooks, lastRents } from '../../shared/rent-history.ts';
 import { HOME_TIME_ZONE } from '../../shared/report.ts';
 import {
   type Deadline,
@@ -308,6 +308,11 @@ export function termsOf(row: TermsRow): RentTerms {
 export const standing = (row: LeaseRow, day: string): Standing =>
   standingOf(termsOf(row), JSON.parse(row.entriesJson) as LedgerEntry[], day);
 
+const booksOf = (row: LeaseRow): LeaseBooks => ({
+  terms: termsOf(row),
+  entries: (JSON.parse(row.entriesJson) as LedgerEntry[]).map((entry) => ({ ...entry, note: null })),
+});
+
 /** The books of all leases with these tenants. Only there for a lease with a notice. */
 const tenancyBooks = ({ tenancyJson }: LeaseRow): LeaseBooks[] =>
   (JSON.parse(tenancyJson ?? '[]') as (TermsRow & { entries: LedgerEntry[] })[]).map(
@@ -461,6 +466,7 @@ function present(row: LeaseRow, day: string): Lease {
     isLate,
     nextRentOn: nextRentDay(termsOf(row), day),
     thisMonth: { due: add('cents'), paid: add('paidCents') },
+    lastRents: lastRents(booksOf(row), day),
     deadlines: deadlinesFor(row, day),
   };
 }
@@ -644,7 +650,7 @@ export const leaseOperations = [
   clusterRead({
     name: 'list_leases',
     description:
-      'List leases with who lives there, the rent, what they owe today, and what is due by when. Leaves out tenants who left and leases that a renewal took over, once they are settled, unless includePast is true. A renewal is there before it starts, too. forwardingAddress is only what the owner typed. get_lease also has what the tenants wrote.',
+      'List leases with who lives there, the rent, what they owe today, how the last rents came in, and what is due by when. Leaves out tenants who left and leases that a renewal took over, once they are settled, unless includePast is true. A renewal is there before it starts, too. forwardingAddress is only what the owner typed. get_lease also has what the tenants wrote.',
     input: z.strictObject({
       clusterId: id,
       propertyId: id.optional(),

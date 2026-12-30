@@ -17,6 +17,9 @@ const isLess = (amount: string) => toCents(amount) < 0;
 const perYearWords = (amount: string): string =>
   isLess(amount) ? t`${about(amount)} less a year` : t`${about(amount)} more a year`;
 
+export const isAllCheaper = (changes: BillChange[]): boolean =>
+  changes.every(({ perYear }) => isLess(perYear));
+
 interface WhatWentUpProps {
   clusterId: string;
   propertyId?: string;
@@ -45,9 +48,7 @@ function Changes({
     ? tx`All together, that’s ${about(perYear)} less a year, or ${perMonth} a month.`
     : tx`All together, that’s ${about(perYear)} more a year, or ${perMonth} a month.`;
   return (
-    <Section
-      title={changes.every((change) => isLess(change.perYear)) ? t`What got cheaper` : t`What went up`}
-    >
+    <Section title={isAllCheaper(changes) ? t`What got cheaper` : t`What went up`}>
       <ul className="rows">
         {changes.map(({ billId, title, before, now, propertyId, perYear: difference }) => (
           <li key={billId} className="row">

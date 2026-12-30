@@ -104,6 +104,7 @@ function ClusterRentals({ cluster, homes: loaded, hasTitle }: ClusterRentalsProp
       {homes.length > 0 && <Homes homes={homes} rentersOf={rentersOf} today={today} />}
       <Around
         clusterId={clusterId}
+        isOnly={!hasTitle}
         homes={homes}
         repairs={reads.repairs.data}
         listings={reads.listings.data}
@@ -198,6 +199,8 @@ function HomeRow({ home, renters, today, wasHere }: HomeRowProps) {
 
 interface AroundProps {
   clusterId: string;
+  /** No other group of rentals on the page has the same drawings. */
+  isOnly: boolean;
   homes: HomeProperty[];
   repairs: Reads['list_repairs'] | undefined;
   listings: Reads['list_listings'] | undefined;
@@ -205,7 +208,7 @@ interface AroundProps {
 }
 
 /** What isn't about one house. */
-function Around({ clusterId, homes, repairs, listings, signings }: AroundProps) {
+function Around({ clusterId, isOnly, homes, repairs, listings, signings }: AroundProps) {
   const { data: weather } = useRead('get_weather');
   const freeze = coldest(
     weather?.filter(({ propertyIds }) => homes.some(({ id }) => propertyIds.includes(id))) ?? [],
@@ -218,16 +221,23 @@ function Around({ clusterId, homes, repairs, listings, signings }: AroundProps) 
         clusterId={clusterId}
         note={repairs ? repairsNote(repairs) : ''}
         isLit={lit.has('/repairs')}
+        glides={isOnly}
       />
-      <PageOnShelf page="/listings" note={listings ? adsNote(listings) : ''} isLit={lit.has('/listings')} />
+      <PageOnShelf
+        page="/listings"
+        note={listings ? adsNote(listings) : ''}
+        isLit={lit.has('/listings')}
+        glides={isOnly}
+      />
       <PageOnShelf
         page="/papers"
         clusterId={clusterId}
         note={signings ? toSignNote(signings, new Date()) : ''}
         isLit={lit.has('/papers')}
+        glides={isOnly}
       />
-      <PageOnShelf page="/files" clusterId={clusterId} />
-      {freeze && <PageOnShelf page="/freeze" note={freezeNight(freeze)} />}
+      <PageOnShelf page="/files" clusterId={clusterId} glides={isOnly} />
+      {freeze && <PageOnShelf page="/freeze" note={freezeNight(freeze)} glides={isOnly} />}
     </Shelf>
   );
 }

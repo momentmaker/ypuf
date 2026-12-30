@@ -1,0 +1,19 @@
+.house-minis {
+  display: flex;
+}
+
+.house-minis svg {
+  display: block;
+  width: 62px;
+  height: 61px;
+  margin-top: -8px;
+}
+
+.house-minis > * + * {
+  margin-left: -14px;
+}
+
+/* Small and on a page, so they're seen by daylight, like the paint that somebody chooses. */
+.house-minis svg > g {
+  filter: none;
+}

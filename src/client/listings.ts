@@ -109,6 +109,13 @@ export function movePhoto(photos: ListingPhoto[], id: string, by: -1 | 1): strin
   return ids;
 }
 
+/** Also has an ad for a home that's taken, as long as it's still up somewhere. */
+export const openAds = (listings: ListingDetail[]): ListingDetail[] =>
+  listings.filter(
+    ({ status, isOpen, posts }) =>
+      status !== 'closed' || isOpen || posts.some(({ takenDownOn }) => takenDownOn === null),
+  );
+
 export function statusWords({ status, posts, gaps, isOpen }: ListingDetail): string {
   const sites = posts.filter(({ takenDownOn }) => takenDownOn === null).map(({ site }) => site);
   const up = isOpen ? [...sites, t`your yard sign`] : sites;

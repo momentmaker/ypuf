@@ -1,6 +1,6 @@
 import { type EveryMonths, isAddedTaxBill, repeatWords, splitLoanPayment } from '../shared/bills.ts';
 import type { CategoryId } from '../shared/categories.ts';
-import { deadline, longDay, readAmount, wholeAmount } from '../shared/format.ts';
+import { readAmount, wholeAmount } from '../shared/format.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { Bill, BillLoan } from '../shared/records.ts';
 import { t } from '../shared/translate.ts';
@@ -99,14 +99,32 @@ export const enterAmountPath = (propertyId: string, billId: string): string =>
 export const whoseBill = (propertyId: string, clusterId: string) =>
   toPropertyId(propertyId) === null ? { clusterId } : { propertyId };
 
-/** Such as "pays itself January 5, every month, $241,300 to go". */
-export function billWords({ dueOn, everyMonths, paysItself, loan }: Bill, today: string): string {
-  const day = paysItself ? t`pays itself ${longDay(dueOn, today)}` : deadline(dueOn, today);
-  return [
-    day,
+/** Such as "every month, $241,300 to go". Empty for a bill that comes once. */
+export const billWords = ({ everyMonths, loan }: Pick<Bill, 'everyMonths' | 'loan'>): string =>
+  [
     ...(everyMonths ? [repeatWords(everyMonths)] : []),
     ...(loan ? [t`${wholeAmount(loan.balance)} to go`] : []),
   ].join(t`, `);
+
+export interface BillGroup {
+  /** More than one when several homes have the same bill on the same day. */
+  bills: Bill[];
+  /** Null while one of them has neither an amount nor a guess. */
+  total: string | null;
+}
+
+/** One for each row, in the order of the list. */
+export function billGroups(bills: Bill[]): BillGroup[] {
+  const alike = ({ title, dueOn, everyMonths, paysItself }: Bill) =>
+    JSON.stringify([title, dueOn, everyMonths, paysItself]);
+  return [...Map.groupBy(bills, alike).values()].map((group) => ({ bills: group, total: totalOf(group) }));
+}
+
+function totalOf(bills: Bill[]): string | null {
+  const amounts = bills.map(({ amount, estimate }) => amount ?? estimate);
+  if (amounts.includes(null)) return null;
+  const sum = wholeAmount(fromCents(amounts.reduce((cents, amount) => cents + toCents(amount ?? '0'), 0)));
+  return bills.some(({ amount }) => amount === null) ? t`About ${sum}` : sum;
 }
 
 /** How a loan payment of this size splits. Null for any other bill, and while the amount can't be read. */
@@ -128,6 +146,12 @@ export function splitWords({ loan }: Bill, typed: string): string | null {
     .map(([cents, name]) => `${dollars(fromCents(cents))} ${name}`)
     .join(t`, `);
 }
+
+/** The next one that somebody has to pay themselves. */
+export const nextToPay = (bills: Bill[]): Bill | undefined =>
+  bills
+    .filter(({ expenseId, paysItself }) => expenseId === null && !paysItself)
+    .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn))[0];
 
 /** What the open bills come to in a usual month. Null when none of them repeats. */
 export function monthlyTotal(bills: Bill[]): string | null {

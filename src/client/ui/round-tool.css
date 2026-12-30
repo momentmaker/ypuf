@@ -1,0 +1,14 @@
+.round-tool {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.round-tool:hover {
+  background: var(--panel);
+}

@@ -2,10 +2,10 @@ import { dayName, dayOf, listOf, longDay, monthName, wholeAmount } from '../shar
 import { firstNamesOf } from '../shared/letters.ts';
 import { dollars, fromCents, toCents } from '../shared/money.ts';
 import type { FileRecord, Lease, LeaseDetail, Message, PropertyWithOwners } from '../shared/records.ts';
-import { isTurnOf, type Signing } from '../shared/signing.ts';
+import type { Signing } from '../shared/signing.ts';
 import { isEnglish, known, plural, t } from '../shared/translate.ts';
 import { hasLeft, isRunning } from './rent.ts';
-import { isExpired, signingWords } from './signing.ts';
+import { isMyTurn, isOut, signingWords } from './signing.ts';
 
 /** Who could live at a rental, and who does. */
 export interface Renters {
@@ -129,9 +129,6 @@ export function countOfFiles(files: Pick<FileRecord, 'kind'>[]): string {
   return files.length === 0 ? t`None yet` : listOf(words.filter((one) => one !== false));
 }
 
-const isMyTurn = ({ signers }: Signing): boolean =>
-  signers.some((one) => one.role === 'Landlord' && one.email === null && isTurnOf(one, signers));
-
 /**
  * The papers of one lease. What somebody still has to sign comes first, the owner before everybody else. A no, or one
  * that ran out, only counts while nothing newer went out.
@@ -141,7 +138,7 @@ export function papersAnswer(files: Pick<FileRecord, 'kind'>[], signings: Signin
     .filter(({ status }) => status !== 'taken_back')
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
   const say = (one: Signing) => t`${known(one.title)}: ${signingWords(one, now)}`;
-  const out = newest.filter((one) => one.status === 'out' && !isExpired(one, now));
+  const out = newest.filter((one) => isOut(one, now));
   const mine = out.find(isMyTurn);
   if (mine) return say(mine);
   const [only, second] = out;

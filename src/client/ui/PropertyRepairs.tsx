@@ -45,11 +45,11 @@ export function PropertyRepairs({ property, today, canWrite }: PropertyRepairsPr
         />
       )}
       {repairs && open.length === 0 && !isAdding && <p className="nothing">{t`Nothing to fix.`}</p>}
-      <RepairRows repairs={open} today={today} />
+      <RepairRows repairs={open} today={today} canWrite={canWrite} />
       {done.length > 0 && (
         <details className="more">
           <summary>{plural(done.length, 'finished repair')}</summary>
-          <RepairRows repairs={done} today={today} />
+          <RepairRows repairs={done} today={today} canWrite={canWrite} />
         </details>
       )}
       <p className="after-table">

@@ -1,20 +1,38 @@
-import { useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { isAddedTaxBill } from '../../shared/bills.ts';
-import { dayName, isLate } from '../../shared/format.ts';
+import { daysBetween } from '../../shared/dates.ts';
+import { dayName, deadline, isLate } from '../../shared/format.ts';
+import type { HomeProperty } from '../../shared/home.ts';
 import { dollars } from '../../shared/money.ts';
 import { billAmount } from '../../shared/need-words.ts';
 import type { Bill } from '../../shared/records.ts';
 import { known, plural, t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
-import { amountOrNull, billWords, ENTER_AMOUNT, leaveTaxToLender, splitWords } from '../bills.ts';
+import {
+  amountOrNull,
+  type BillGroup,
+  billGroups,
+  billWords,
+  ENTER_AMOUNT,
+  leaveTaxToLender,
+  splitWords,
+} from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
+import { noteDone } from '../just-done.ts';
+import { expensesPath } from '../links.ts';
+import { costThing } from '../pictures.ts';
+import { nameOf } from '../properties.ts';
 import { tx } from '../rich.tsx';
 import { BillForm } from './BillForm.tsx';
-import type { PropertyChoice } from './ExpenseInputs.tsx';
+import { DayTile } from './DayTile.tsx';
+import { Amount, DrawnRow, DrawnRows } from './DrawnRow.tsx';
 import { Field, Problem } from './Field.tsx';
-import { LitWindow } from './Icon.tsx';
+import { HouseMinis } from './HouseMini.tsx';
+import { Icon } from './Icon.tsx';
+import { RoundTool } from './RoundTool.tsx';
 import { Section } from './Section.tsx';
+import { Thing } from './Thing.tsx';
 
 interface BillsProps {
   clusterId: string;
@@ -80,29 +98,184 @@ interface BillRowsProps {
   dueSoon: string[];
   /** Says nothing when there are none. */
   isQuiet?: boolean;
-  /** Names the property on each row. Leave out on that property's own page. */
-  properties?: PropertyChoice[] | undefined;
+  /** Shows which home each one is for. Leave out on that home's own page. */
+  homes?: HomeProperty[] | undefined;
   /** The bill whose amount somebody came here to enter. */
   asksAmountOf?: string;
   onClose?: () => void;
 }
 
+/** With a day this near, a bill has a button to say that it's paid. */
+const SOON_DAYS = 31;
+
 export function BillRows(props: BillRowsProps) {
-  const { bills, today, canWrite, dueSoon, isQuiet, properties, asksAmountOf, onClose } = props;
+  const { bills, today, canWrite, dueSoon, isQuiet, homes, asksAmountOf, onClose } = props;
   const [open, setOpen] = useState<string | null>(asksAmountOf ? `amount ${asksAmountOf}` : null);
+  const [spread, setSpread] = useState<string[]>([]);
   const [lenderPays, setLenderPays] = useState<string | null>(null);
   const leaveToLender = useAction(async ({ clusterId }: Bill, propertyId: string) => {
     await leaveTaxToLender(clusterId, propertyId);
     setLenderPays(propertyId);
   });
+  const pay = useAction(async ({ id: billId, clusterId, title }: Bill) => {
+    const { expenseId } = await op<{ expenseId: string }>('pay_bill', { billId, paidOn: today });
+    noteDone({
+      words: t`${known(title)}: paid today.`,
+      undo: () => op('delete_expense', { expenseId }),
+      // The day and the amount can still be changed there.
+      to: expensesPath({ cluster: clusterId, year: Number(today.slice(0, 4)), expense: expenseId }),
+    });
+  });
   const close = () => {
     setOpen(null);
     onClose?.();
   };
-  const unpaid = bills.filter((bill) => bill.expenseId === null);
+  const unpaid = billGroups(bills.filter((bill) => bill.expenseId === null));
   const paid = bills.filter((bill) => bill.expenseId !== null).reverse();
-  const placeOf = ({ propertyId }: Bill): string | null =>
-    properties ? (properties.find(({ id }) => id === propertyId)?.name ?? t`Every property`) : null;
+  const homesOf = (some: Bill[]): HomeProperty[] =>
+    homes?.filter(({ id }) => some.some(({ propertyId }) => propertyId === id)) ?? [];
+  const placeOf = ({ propertyId }: Bill): string | null => {
+    if (!homes) return null;
+    const home = homes.find(({ id }) => id === propertyId);
+    return home ? nameOf(home) : t`Every property`;
+  };
+
+  const actions = (bill: Bill): ReactNode => {
+    const { id, title, amount } = bill;
+    const isSoon = dueSoon.includes(id) || daysBetween(today, bill.dueOn) <= SOON_DAYS;
+    const looks = dueSoon.includes(id) ? 'do' : 'button quiet';
+    return (
+      <>
+        {isSoon && !bill.paysItself && amount !== null && (
+          <button
+            type="button"
+            className={looks}
+            disabled={pay.isBusy}
+            onClick={() => pay.run(bill)}
+            aria-label={t`It’s paid: ${known(title)}`}
+          >
+            <Icon name="check" size={18} />
+            {t`It’s paid`}
+          </button>
+        )}
+        {isSoon && !bill.paysItself && amount === null && (
+          <button
+            type="button"
+            className={looks}
+            onClick={() => setOpen(`amount ${id}`)}
+            aria-label={t`Enter amount: ${known(title)}`}
+          >{t`Enter amount`}</button>
+        )}
+        {isAddedTaxBill(bill) && (
+          <button
+            type="button"
+            className="text-button"
+            disabled={leaveToLender.isBusy}
+            onClick={() => leaveToLender.run(bill, bill.propertyId ?? '')}
+          >{t`My lender pays`}</button>
+        )}
+        <RoundTool icon="edit" label={t`Edit ${known(title)}`} onClick={() => setOpen(`edit ${id}`)} />
+      </>
+    );
+  };
+
+  const about = (bill: Bill, place: string | null): ReactNode => {
+    const isOverdue = isLate(bill.dueOn, today) && !bill.paysItself;
+    const often = billWords(bill);
+    return (
+      <>
+        {[place, often].filter(Boolean).join(t`, `)}
+        {isOverdue && <span className="late"> {deadline(bill.dueOn, today)}</span>}
+      </>
+    );
+  };
+
+  const oneRow = (bill: Bill, isInGroup = false) => (
+    <DrawnRow
+      key={bill.id}
+      picture={isInGroup ? <HouseMinis homes={homesOf([bill])} /> : <DayTile day={bill.dueOn} />}
+      name={isInGroup ? placeOf(bill) : known(bill.title)}
+      about={!isInGroup && about(bill, placeOf(bill))}
+      beside="middle"
+      middle={
+        !isInGroup && (
+          <>
+            <Thing name={costThing(bill.category, bill.title)} size={46} />
+            {homes && <HouseMinis homes={homesOf([bill])} />}
+          </>
+        )
+      }
+      side={
+        <>
+          <Amount>{billAmount(bill, t`Not in yet`)}</Amount>
+          {canWrite && !open?.endsWith(bill.id) && actions(bill)}
+        </>
+      }
+    >
+      {open === `edit ${bill.id}` && (
+        <>
+          <BillForm
+            clusterId={bill.clusterId}
+            propertyId={bill.propertyId ?? ''}
+            bill={bill}
+            onClose={close}
+          />
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => setOpen(`pay ${bill.id}`)}
+          >{t`Paid on another day, or another amount?`}</button>
+        </>
+      )}
+      {open === `amount ${bill.id}` && (
+        <AmountForm bill={bill} onPaid={() => setOpen(`pay ${bill.id}`)} onClose={close} />
+      )}
+      {open === `pay ${bill.id}` && <PayForm bill={bill} today={today} onClose={close} />}
+    </DrawnRow>
+  );
+
+  const row = ({ bills: alike, total }: BillGroup) => {
+    const [first, second] = alike;
+    if (!first) return null;
+    if (!second) return oneRow(first);
+    const isSpread = spread.includes(first.id) || alike.some(({ id }) => open?.endsWith(id));
+    return (
+      <Fragment key={first.id}>
+        <DrawnRow
+          picture={<DayTile day={first.dueOn} />}
+          name={known(first.title)}
+          about={about(first, plural(alike.length, 'home'))}
+          beside="middle"
+          middle={
+            <>
+              <Thing name={costThing(first.category, first.title)} size={46} />
+              <HouseMinis homes={homesOf(alike)} />
+            </>
+          }
+          side={
+            <>
+              <Amount>{total ?? t`Not in yet`}</Amount>
+              <button
+                type="button"
+                className={alike.some(({ id }) => dueSoon.includes(id)) && !isSpread ? 'do' : 'button quiet'}
+                aria-expanded={isSpread}
+                onClick={() =>
+                  setSpread((now) => (isSpread ? now.filter((id) => id !== first.id) : [...now, first.id]))
+                }
+              >
+                {isSpread ? t`Show less` : t`One by one`}
+              </button>
+            </>
+          }
+        />
+        {isSpread && alike.map((bill) => oneRow(bill, true))}
+      </Fragment>
+    );
+  };
+
+  const [byHand, byItself] = [false, true].map((isAuto) =>
+    unpaid.filter(({ bills: [first] }) => first?.paysItself === isAuto),
+  );
   return (
     <>
       {unpaid.length === 0 && !isQuiet && <p className="nothing">{t`Nothing to pay.`}</p>}
@@ -111,73 +284,9 @@ export function BillRows(props: BillRowsProps) {
           {tx`OK, no property tax bill here. ${<Link to={`/taxes/${lenderPays}`}>{t`Change that`}</Link>}`}
         </p>
       )}
-      <Problem error={leaveToLender.error} />
-      <ul className="rows">
-        {unpaid.map((bill) => (
-          <li key={bill.id}>
-            {open === `edit ${bill.id}` ? (
-              <BillForm
-                clusterId={bill.clusterId}
-                propertyId={bill.propertyId ?? ''}
-                bill={bill}
-                onClose={close}
-              />
-            ) : (
-              <>
-                <div className="row">
-                  {dueSoon.includes(bill.id) && <LitWindow />}
-                  <span className="grow">
-                    <span className="name">{known(bill.title)}</span>
-                    {properties && <span className="soft">{placeOf(bill)}</span>}
-                    <span className={isLate(bill.dueOn, today) && !bill.paysItself ? 'late' : 'soft'}>
-                      {billWords(bill, today)}
-                    </span>
-                  </span>
-                  <span className="number">
-                    {bill.amount === null ? (
-                      <span className="soft">{billAmount(bill, t`Not in yet`)}</span>
-                    ) : (
-                      dollars(bill.amount)
-                    )}
-                  </span>
-                  {canWrite && open !== `pay ${bill.id}` && open !== `amount ${bill.id}` && (
-                    <span className="row-actions">
-                      {!bill.paysItself && (
-                        <button
-                          type="button"
-                          className={dueSoon.includes(bill.id) ? 'do' : 'text-button'}
-                          onClick={() => setOpen(`${bill.amount === null ? 'amount' : 'pay'} ${bill.id}`)}
-                          aria-label={`${nextStep(bill)}: ${bill.title}`}
-                        >
-                          {nextStep(bill)}
-                        </button>
-                      )}
-                      {isAddedTaxBill(bill) && (
-                        <button
-                          type="button"
-                          className="text-button"
-                          disabled={leaveToLender.isBusy}
-                          onClick={() => leaveToLender.run(bill, bill.propertyId ?? '')}
-                        >{t`My lender pays`}</button>
-                      )}
-                      <button
-                        type="button"
-                        className="text-button quiet"
-                        onClick={() => setOpen(`edit ${bill.id}`)}
-                        aria-label={t`Edit ${bill.title}`}
-                      >{t`Edit`}</button>
-                    </span>
-                  )}
-                </div>
-                {open === `amount ${bill.id}` && (
-                  <AmountForm bill={bill} onPaid={() => setOpen(`pay ${bill.id}`)} onClose={close} />
-                )}
-                {open === `pay ${bill.id}` && <PayForm bill={bill} today={today} onClose={close} />}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <Problem error={leaveToLender.error ?? pay.error} />
+      {byHand && byHand.length > 0 && <DrawnRows>{byHand.map(row)}</DrawnRows>}
+      {byItself && byItself.length > 0 && <DrawnRows title={t`By itself`}>{byItself.map(row)}</DrawnRows>}
       {paid.length > 0 && (
         <details className="more">
           <summary>{plural(paid.length, 'paid bill')}</summary>
@@ -187,7 +296,7 @@ export function BillRows(props: BillRowsProps) {
                 <span className="grow">
                   <span className="name">{known(bill.title)}</span>
                   <span className="soft">
-                    {tx`${properties && `${placeOf(bill)}, `}was due ${dayName(bill.dueOn, today)}`}
+                    {tx`${homes && `${placeOf(bill)}, `}was due ${dayName(bill.dueOn, today)}`}
                   </span>
                 </span>
                 <span className="number">{bill.amount === null ? '' : dollars(bill.amount)}</span>
@@ -199,8 +308,6 @@ export function BillRows(props: BillRowsProps) {
     </>
   );
 }
-
-const nextStep = ({ amount }: Bill): string => (amount === null ? t`Enter amount` : t`Mark as paid`);
 
 interface AmountFormProps {
   bill: Bill;

@@ -318,8 +318,10 @@
 }
 
 .do {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 44px;
   padding: 0 20px;
   border-radius: 99px;

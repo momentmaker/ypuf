@@ -1,3 +1,4 @@
+import { daysBetween } from '../shared/dates.ts';
 import { dayName } from '../shared/format.ts';
 import { dollars } from '../shared/money.ts';
 import type { PriceRange, Repair, Urgency, Verdict } from '../shared/repairs.ts';
@@ -32,6 +33,19 @@ export function progressOf({ urgency, scheduledOn, doneOn, vendor }: Progressing
   if (scheduledOn === today) return { words: t`${who} comes today`, isLate: false };
   return { words: t`${who} comes ${dayName(scheduledOn, today)}`, isLate: false };
 }
+
+const DAYS_ON_THE_ROAD = 14;
+
+/** How far whoever fixes it has come, from 0 to 1 at the door. Null while nobody is coming. */
+export function wayThere({ scheduledOn }: Pick<Repair, 'scheduledOn'>, today: string): number | null {
+  if (scheduledOn === null) return null;
+  const days = Math.min(DAYS_ON_THE_ROAD, Math.max(0, daysBetween(today, scheduledOn)));
+  return 1 - days / DAYS_ON_THE_ROAD;
+}
+
+/** Parts of a repair's page that open when a link leads there. */
+export const AT_VISIT = 'visit';
+export const AT_DONE = 'done';
 
 const EMAIL = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
 const PHONE = /^\+?[\d\s().-]{7,20}$/;

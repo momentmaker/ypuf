@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { t } from '../../shared/translate.ts';
 import './thing.css';
-import type { ThingName } from './thing-names.ts';
+import type { PageThing, ThingName } from './thing-names.ts';
+import { WORK_THINGS } from './work-things.tsx';
 
 /** The same thing means the same everywhere, so somebody learns it once. On a grid of 64 units, on the ground at y = 64. */
-const THINGS: Record<ThingName, ReactNode> = {
+const PAGE_THINGS: Record<PageThing, ReactNode> = {
   door: (
     <>
       <rect x={14} y={6} width={36} height={58} fill="#cdbf9f" />
@@ -247,6 +248,8 @@ const THINGS: Record<ThingName, ReactNode> = {
     </>
   ),
 };
+
+const THINGS: Record<ThingName, ReactNode> = { ...PAGE_THINGS, ...WORK_THINGS };
 
 /** One thing from the street, drawn in daylight. Its name always stands beside it, so it's silent for screen readers. */
 export function Thing({ name, size = 64 }: { name: ThingName; size?: number }) {

@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { CategoryId } from '../../shared/categories.ts';
 import type { RepairDetail } from '../../shared/equipment.ts';
@@ -14,7 +14,16 @@ import { amountOrNull } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
-import { contactLink, needsOwner, phoneLink, progressOf, URGENCY_WORDS, verdictWords } from '../repairs.ts';
+import {
+  AT_DONE,
+  AT_VISIT,
+  contactLink,
+  needsOwner,
+  phoneLink,
+  progressOf,
+  URGENCY_WORDS,
+  verdictWords,
+} from '../repairs.ts';
 import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { CategorySelect } from '../ui/ExpenseInputs.tsx';
@@ -156,14 +165,17 @@ function Photos({ repair, canWrite }: PartProps) {
   );
 }
 
-type OpenForm = 'visit' | 'quote' | 'done' | null;
+type OpenForm = typeof AT_VISIT | 'quote' | typeof AT_DONE | null;
 
 function GettingItFixed(props: PartProps) {
   const { repair, property, today, canWrite } = props;
   const { id: repairId, isUnseen, isFromSticker, unit, scheduledOn, arrival, vendorId, quote } = repair;
   const { data: vendors } = useRead('list_vendors', { clusterId: repair.clusterId });
   const phone = vendors?.find(({ id }) => id === vendorId)?.phone;
-  const [open, setOpen] = useState<OpenForm>(null);
+  const { hash } = useLocation();
+  const [open, setOpen] = useState<OpenForm>(
+    ([AT_VISIT, AT_DONE] as const).find((part) => canWrite && hash === `#${part}`) ?? null,
+  );
   const close = () => setOpen(null);
   const see = useAction(() => op('update_repair', { repairId, isSeen: true }));
   const { words, isLate } = progressOf(repair, today);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  billGroups,
   billWords,
   monthlyTotal,
   splitWords,
@@ -41,11 +42,11 @@ const MORTGAGE: Bill = {
 
 describe('what a bill says about itself', () => {
   it.each([
-    [BILL, 'by January 5'],
-    [{ ...BILL, everyMonths: 3 as const }, 'by January 5, every 3 months'],
-    [MORTGAGE, 'pays itself January 5, every month, $241,300 to go'],
-  ])('is when it is due and how often', (bill, words) => {
-    expect(billWords(bill, '2026-12-24')).toBe(words);
+    [BILL, ''],
+    [{ ...BILL, everyMonths: 3 as const }, 'every 3 months'],
+    [MORTGAGE, 'every month, $241,300 to go'],
+  ])('is how often it comes, because its day is on the calendar beside it', (bill, words) => {
+    expect(billWords(bill)).toBe(words);
   });
 
   it('shows how a loan payment splits, whatever amount is typed', () => {
@@ -54,6 +55,38 @@ describe('what a bill says about itself', () => {
 
   it('shows no split for other bills', () => {
     expect(splitWords(BILL, '285')).toBeNull();
+  });
+});
+
+describe('the list of bills', () => {
+  const tax = (id: string, more: Partial<Bill> = {}): Bill => ({
+    ...BILL,
+    id,
+    title: 'Property tax',
+    amount: null,
+    estimate: '9000.00',
+    dueOn: '2027-01-31',
+    everyMonths: 12,
+    ...more,
+  });
+  const idsIn = (bills: Bill[]) => billGroups(bills).map((group) => group.bills.map(({ id }) => id));
+
+  it('puts the same bill of several homes in one row', () => {
+    const bills = [tax('t1'), { ...BILL, id: 'hoa' }, tax('t2'), tax('t3', { dueOn: '2027-02-28' })];
+    expect(idsIn(bills)).toEqual([['t1', 't2'], ['hoa'], ['t3']]);
+  });
+
+  it('keeps what pays itself apart', () => {
+    expect(idsIn([tax('t1'), tax('t2', { paysItself: true })])).toEqual([['t1'], ['t2']]);
+  });
+
+  it.each([
+    ['About $18,000', [tax('t1'), tax('t2')]],
+    ['About $18,500', [tax('t1'), tax('t2', { amount: '9500.00', estimate: null })]],
+    ['$570', [BILL, { ...BILL, id: 'b2' }]],
+    [null, [tax('t1'), tax('t2', { estimate: null })]],
+  ])('adds them up to %s', (words, bills) => {
+    expect(billGroups(bills)[0]?.total).toBe(words);
   });
 });
 

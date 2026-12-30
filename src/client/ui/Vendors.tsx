@@ -1,12 +1,16 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import type { Vendor } from '../../shared/repairs.ts';
-import { plural, t } from '../../shared/translate.ts';
+import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
+import { vendorThing } from '../pictures.ts';
 import { phoneLink } from '../repairs.ts';
 import { Confirm } from './Confirm.tsx';
+import { DrawnRow, DrawnRows } from './DrawnRow.tsx';
 import { Field, Problem } from './Field.tsx';
+import { RoundTool } from './RoundTool.tsx';
 import { Section } from './Section.tsx';
+import { Thing } from './Thing.tsx';
 
 /** The people the owner calls, with their numbers ready to tap. */
 export function Vendors({ clusterId, canWrite }: { clusterId: string; canWrite: boolean }) {
@@ -33,53 +37,46 @@ export function Vendors({ clusterId, canWrite }: { clusterId: string; canWrite: 
       {vendors?.length === 0 && open !== 'new' && (
         <p className="nothing">{t`Your plumber, your electrician, whoever picks up on a Sunday.`}</p>
       )}
-      <ul className="rows">
+      <DrawnRows>
         {vendors?.map((vendor) => (
-          <li key={vendor.id}>
-            {open === vendor.id ? (
-              <VendorForm clusterId={clusterId} vendor={vendor} onClose={close} />
-            ) : (
-              <VendorRow vendor={vendor} onEdit={canWrite ? () => setOpen(vendor.id) : null} />
-            )}
-          </li>
+          <VendorRow
+            key={vendor.id}
+            vendor={vendor}
+            onEdit={canWrite && open !== vendor.id ? () => setOpen(vendor.id) : null}
+          >
+            {open === vendor.id && <VendorForm clusterId={clusterId} vendor={vendor} onClose={close} />}
+          </VendorRow>
         ))}
-      </ul>
+      </DrawnRows>
     </Section>
   );
 }
 
-function VendorRow({ vendor, onEdit }: { vendor: Vendor; onEdit: (() => void) | null }) {
-  const { name, trade, phone, email, notes, repairCount } = vendor;
-  const about = [trade, repairCount > 0 && plural(repairCount, 'repair')].filter(Boolean).join(t`, `);
+interface VendorRowProps {
+  vendor: Vendor;
+  onEdit: (() => void) | null;
+  /** The form, while it's open. */
+  children: ReactNode;
+}
+
+function VendorRow({ vendor, onEdit, children }: VendorRowProps) {
+  const { name, trade, phone, email, notes } = vendor;
   return (
-    <div className="row">
-      <span className="grow">
-        <span className="name">{name}</span>
-        {about && <span className="soft">{about}</span>}
-        {notes && <span className="soft">{notes}</span>}
-      </span>
-      <span className="row-actions">
-        {phone && (
-          <a className="text-button" href={phoneLink(phone)}>
-            {phone}
-          </a>
-        )}
-        {email && (
-          <a className="text-button" href={`mailto:${email}`}>
-            {phone ? t`Email` : email}
-            {phone && <span className="unseen"> {name}</span>}
-          </a>
-        )}
-        {onEdit && (
-          <button
-            type="button"
-            className="text-button quiet"
-            onClick={onEdit}
-            aria-label={t`Edit ${name}`}
-          >{t`Edit`}</button>
-        )}
-      </span>
-    </div>
+    <DrawnRow
+      picture={<Thing name={vendorThing(vendor)} />}
+      name={name}
+      about={[trade, notes].filter(Boolean).join(t`. `)}
+      beside="side"
+      side={
+        <>
+          {phone && <RoundTool icon="phone" label={t`Call ${name}, ${phone}`} href={phoneLink(phone)} />}
+          {email && <RoundTool icon="email" label={t`Email ${name}`} href={`mailto:${email}`} />}
+          {onEdit && <RoundTool icon="edit" label={t`Edit ${name}`} onClick={onEdit} />}
+        </>
+      }
+    >
+      {children}
+    </DrawnRow>
   );
 }
 

@@ -4,12 +4,14 @@ import {
   leaseAt,
   newAddressWords,
   nextPayment,
+  rentsOf,
   standingWords,
   statementOf,
   stillThere,
+  whenWords,
 } from '../../src/client/rent.ts';
 import { depositLetter, repairLetter, writeLetter } from '../../src/shared/letters.ts';
-import type { BankLineRecord, RentLine } from '../../src/shared/records.ts';
+import type { BankLineRecord, Lease, RentLine } from '../../src/shared/records.ts';
 
 const TODAY = '2026-12-24';
 const person = (name: string) => ({ name, email: null, phone: null });
@@ -292,5 +294,58 @@ describe('who still lives in a home that gets a new lease', () => {
     ['nobody said yet when it starts', lease, ''],
   ])('is nobody when %s', (_, theirs, startsOn) => {
     expect(stillThere([theirs], home, startsOn, TODAY)).toBeUndefined();
+  });
+});
+
+describe('beside what somebody owes', () => {
+  const TODAY = '2026-12-24';
+  const standing = {
+    balance: '0.00',
+    openSince: null,
+    isLate: false,
+    nextRentOn: '2027-01-01',
+    startsOn: '2025-01-01',
+    leftOn: null,
+  };
+
+  it.each([
+    ['is how late it is', { balance: '1450.00', openSince: '2026-12-15', isLate: true }, '9 days late'],
+    [
+      'is since when, before it’s late',
+      { balance: '9.00', openSince: '2026-12-23' },
+      'Due since December 23',
+    ],
+    ['is the next rent, once it’s paid', {}, 'Next rent January 1'],
+    ['is what they are ahead', { balance: '-150.00' }, '$150.00 ahead'],
+    ['is when it starts', { startsOn: '2027-01-15', nextRentOn: '2027-01-15' }, 'Starts January 15'],
+    ['is nothing more once they left', { nextRentOn: null, leftOn: '2026-12-01' }, 'Paid'],
+  ])('%s', (_, more, words) => {
+    expect(whenWords({ ...standing, ...more }, TODAY)).toBe(words);
+  });
+});
+
+describe('how the last rents came in', () => {
+  const month = (on: string) => ({ on, state: 'on_time' as const });
+  const lease = (id: string, renewsId: string | null, days: string[]) =>
+    ({ id, renewsId, lastRents: days.map(month) }) as unknown as Lease;
+
+  it('goes back over a renewal', () => {
+    const [before, now] = [
+      lease('l1', null, ['2026-10-01', '2026-11-01']),
+      lease('l2', 'l1', ['2026-12-01']),
+    ];
+    expect(rentsOf(now, [before, now]).map(({ on }) => on)).toEqual([
+      '2026-10-01',
+      '2026-11-01',
+      '2026-12-01',
+    ]);
+    expect(rentsOf(before, [before, now])).toHaveLength(2);
+  });
+
+  it('stops after a year', () => {
+    const many = Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, '0')}-01`);
+    const [before, now] = [lease('l1', null, many), lease('l2', 'l1', ['2026-01-01'])];
+    const dues = rentsOf(now, [before, now]).map(({ on }) => on);
+    expect([dues.length, dues[0]]).toEqual([12, '2025-02-01']);
   });
 });

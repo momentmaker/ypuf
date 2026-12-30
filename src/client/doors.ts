@@ -15,14 +15,21 @@ export interface FrontDoor {
 
 const ORDER = { late: 0, open: 1, paid: 2 };
 
-/** One for whoever lives somewhere, and for whoever left and still owes something. Who is late comes first. */
-export function doorsOf(leases: Lease[], today: string): FrontDoor[] {
+function householdsOf(leases: Lease[], today: string): Map<string, Lease[]> {
   const owes = ({ balance, startsOn }: Lease) => startsOn <= today && toCents(balance) > 0;
-  const groups = Map.groupBy(
+  return Map.groupBy(
     leases.filter((lease) => isRunning(lease, today) || owes(lease)),
     householdOf,
   );
-  return [...groups.values()]
+}
+
+/** Which color the door of each household has. */
+export const colorsOf = (leases: Lease[], today: string): Map<string, number> =>
+  new Map([...householdsOf(leases, today).keys()].map((household, nth) => [household, nth]));
+
+/** One for whoever lives somewhere, and for whoever left and still owes something. Who is late comes first. */
+export function doorsOf(leases: Lease[], today: string): FrontDoor[] {
+  return [...householdsOf(leases, today).values()]
     .flatMap((group, nth): FrontDoor[] => {
       const lease = group.find((one) => isRunning(one, today)) ?? group[0];
       if (!lease) return [];

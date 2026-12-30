@@ -32,6 +32,11 @@ describe('leases', () => {
       isLate: true,
       nextRentOn: '2027-01-01',
       thisMonth: { due: '1850.00', paid: '0.00' },
+      lastRents: [
+        { on: '2026-10-01', state: 'on_time' },
+        { on: '2026-11-01', state: 'late' },
+        { on: '2026-12-01', state: 'late' },
+      ],
       ledger: [
         { on: '2026-12-01', amount: '1850.00', paid: '0.00' },
         { on: '2026-11-01', amount: '1850.00', paid: '1000.00' },

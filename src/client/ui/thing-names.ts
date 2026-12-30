@@ -1,5 +1,5 @@
-/** What `Thing` can draw. */
-export type ThingName =
+/** What stands for a page. */
+export type PageThing =
   | 'door'
   | 'bank'
   | 'envelope'
@@ -21,3 +21,31 @@ export type ThingName =
   | 'checklist'
   | 'keys'
   | 'phone';
+
+/** What stands for one thing on a page. */
+export type WorkThing =
+  | 'sink'
+  | 'toilet'
+  | 'pipe'
+  | 'tank'
+  | 'ac'
+  | 'bulb'
+  | 'fridge'
+  | 'padlock'
+  | 'garage'
+  | 'window'
+  | 'paint'
+  | 'boards'
+  | 'fence'
+  | 'tree'
+  | 'bug'
+  | 'broom'
+  | 'bag'
+  | 'umbrella'
+  | 'car'
+  | 'paw'
+  | 'boxes'
+  | 'clock';
+
+/** What `Thing` can draw. */
+export type ThingName = PageThing | WorkThing;

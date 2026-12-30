@@ -244,6 +244,20 @@
   overflow: visible;
 }
 
+.strip-thing {
+  position: absolute;
+  right: calc(var(--side) + 24px);
+  bottom: 0;
+  z-index: 1;
+}
+
+.strip-thing svg {
+  display: block;
+  width: 128px;
+  height: 128px;
+  overflow: visible;
+}
+
 /* The mailbox stands where the other scenes have their middle, in the frame that it has on the street. */
 .strip-mailbox {
   position: absolute;
@@ -388,6 +402,19 @@
     right: 14px;
     bottom: -5px;
     width: 156px;
+  }
+
+  .strip-thing {
+    right: 22px;
+  }
+
+  .strip:has(> .strip-thing) .page-title {
+    margin-right: 126px;
+  }
+
+  .strip-thing svg {
+    width: 92px;
+    height: 92px;
   }
 
   .strip-mailbox {

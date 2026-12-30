@@ -8,7 +8,6 @@ import { useAccount } from '../account.tsx';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { nameOf, useHomes } from '../properties.ts';
-import { SignOnLawn } from '../street/scenes.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { ListingRows } from '../ui/ListingRows.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -23,7 +22,7 @@ export function ListingsPage() {
   const chosen = params.get('for');
   const start = (propertyId: string) => setParams({ for: propertyId }, { replace: true });
   return (
-    <Page title={t`For rent`} scene={<SignOnLawn />}>
+    <Page title={t`For rent`}>
       <p>{t`Write the ad for an empty place, and see how it reads. Then post it yourself, or have your AI do it.`}</p>
       <Problem error={error} />
       {rentable.length > 0 && chosen === null && (

@@ -15,12 +15,10 @@ import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { toVisits, type Visit } from '../visits.ts';
 
-const TITLE = t`What your AI did`;
-
 export function AiChangesPage() {
   const cluster = useChosenCluster();
   return (
-    <Page title={TITLE}>
+    <Page title={t`Your AI`} heading={t`What your AI did`}>
       {cluster ? <Visits key={cluster.id} cluster={cluster} /> : <p>{t`Nothing is shared with you yet.`}</p>}
     </Page>
   );

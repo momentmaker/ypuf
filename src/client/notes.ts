@@ -8,8 +8,10 @@ import type { Signing } from '../shared/signing.ts';
 import type { TaxOverview } from '../shared/taxes.ts';
 import { plural, t } from '../shared/translate.ts';
 import { moveInWords, nextIn, type Renters, roundly, standingOf } from './answers.ts';
-import { householdOf, isRunning } from './rent.ts';
-import { isExpired } from './signing.ts';
+import { nextToPay } from './bills.ts';
+import { openAds } from './listings.ts';
+import { householdOf, isRunning, owedIn } from './rent.ts';
+import { isOut } from './signing.ts';
 import { isWorthProtesting } from './tax-words.ts';
 
 /*
@@ -19,16 +21,14 @@ import { isWorthProtesting } from './tax-words.ts';
 
 /** Also counts what people who moved out still owe. A lamp can be on for something else, such as a lease that ends. */
 export function rentNote(leases: Lease[], today: string, isLit = false): string {
-  const open = leases.reduce((sum, { balance }) => sum + Math.max(0, toCents(balance)), 0);
-  if (open > 0) return t`${roundly(fromCents(open))} unpaid`;
+  const open = owedIn(leases);
+  if (toCents(open) > 0) return t`${roundly(open)} unpaid`;
   return !isLit && leases.some((lease) => isRunning(lease, today)) ? t`All in` : '';
 }
 
 /** The next one that somebody has to pay. */
 export function billsNote(bills: Bill[], today: string): string {
-  const [next] = bills
-    .filter(({ expenseId, paysItself }) => expenseId === null && !paysItself)
-    .toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+  const next = nextToPay(bills);
   return next ? deadline(next.dueOn, today) : '';
 }
 
@@ -37,16 +37,13 @@ export function repairsNote(repairs: Repair[]): string {
   return open > 0 ? t`${open} to fix` : '';
 }
 
-/** Also counts an ad for a home that's taken, as long as it's still up somewhere. */
 export function adsNote(listings: ListingDetail[]): string {
-  const isUp = ({ isOpen, posts }: ListingDetail) =>
-    isOpen || posts.some(({ takenDownOn }) => takenDownOn === null);
-  const open = listings.filter((one) => one.status !== 'closed' || isUp(one)).length;
+  const open = openAds(listings).length;
   return open > 0 ? plural(open, 'ad') : '';
 }
 
 export function toSignNote(signings: Signing[], now: Date): string {
-  const out = signings.filter((one) => one.status === 'out' && !isExpired(one, now)).length;
+  const out = signings.filter((one) => isOut(one, now)).length;
   return out > 0 ? t`${out} to sign` : '';
 }
 

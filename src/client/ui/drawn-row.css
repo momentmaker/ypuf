@@ -1,0 +1,150 @@
+.drawn-rows-title {
+  margin-top: 36px;
+  font: 400 1.375rem / 1.2 var(--display);
+}
+
+.drawn-rows {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto auto;
+}
+
+.drawn-rows > li {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 20px;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.35;
+}
+
+.drawn-row-picture svg,
+.drawn-row-picture .thumb {
+  display: block;
+  width: 60px;
+  height: 60px;
+}
+
+.drawn-row-words {
+  overflow-wrap: anywhere;
+}
+
+.drawn-row-words > * {
+  display: block;
+}
+
+.drawn-row-words .name {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.drawn-row-words .name a {
+  text-decoration: none;
+}
+
+.drawn-row-words .name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.drawn-row-words .name a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.drawn-row-words .soft a,
+.drawn-row-middle a,
+.drawn-row-side > :is(a, button, label, select, .problem),
+.drawn-row-more {
+  position: relative;
+  z-index: 1;
+}
+
+.drawn-row-middle {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.drawn-row-side {
+  grid-column: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+  min-width: 200px;
+}
+
+.drawn-row-more {
+  grid-column: 1 / -1;
+}
+
+.drawn-amount {
+  text-align: right;
+}
+
+.drawn-amount > * {
+  display: block;
+}
+
+.drawn-amount b {
+  font-weight: 600;
+}
+
+.drawn-amount b + * {
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 760px) {
+  .drawn-rows {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+
+  .drawn-rows > li {
+    column-gap: 14px;
+    row-gap: 8px;
+  }
+
+  .drawn-row-picture {
+    align-self: start;
+  }
+
+  .drawn-row-picture svg,
+  .drawn-row-picture .thumb {
+    width: 52px;
+    height: 52px;
+  }
+
+  .drawn-row-words,
+  .drawn-row-middle,
+  .drawn-row-side {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+
+  .beside-middle > .drawn-row-words,
+  .beside-side > .drawn-row-words {
+    grid-column: 2;
+  }
+
+  .beside-middle > .drawn-row-middle,
+  .beside-side > .drawn-row-side {
+    grid-column: 3;
+  }
+
+  /* The words say which home it is. */
+  .beside-middle > .drawn-row-middle > .house-minis {
+    display: none;
+  }
+
+  .drawn-amount {
+    text-align: left;
+  }
+}

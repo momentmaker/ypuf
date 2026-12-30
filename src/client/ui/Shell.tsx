@@ -10,7 +10,8 @@ import { useSky } from '../street/SkyProvider.tsx';
 import { Gliding } from './Gliding.tsx';
 import { Icon } from './Icon.tsx';
 import { JustDoneNote } from './JustDoneNote.tsx';
-import { backFrom, MENU, menuPlaceOf, type WayBack } from './places.ts';
+import { backFrom, DRAWN_PAGES, drawnPageAt, MENU, menuPlaceOf, type WayBack } from './places.ts';
+import { Thing } from './Thing.tsx';
 import { wayBackFrom } from './ways-back.ts';
 
 export function TopBar({ name }: { name: string }) {
@@ -69,7 +70,7 @@ interface PageProps {
   /** For the property's own page, where its house comes from the street. */
   homeId?: string;
   isAwake?: boolean;
-  /** What stands on the horizon of a page that isn't about one property. */
+  /** What stands on the horizon instead of the drawing that led here. */
   scene?: ReactNode;
   /** A row across the whole horizon, with its words on the ground. */
   stage?: ReactNode;
@@ -99,12 +100,13 @@ export function Page(props: PageProps) {
     wayBackFrom(pathname, state) ?? back ?? backFrom(pathname, new URLSearchParams(search).get('cluster'));
   useDocumentTitle(title);
   const drawing = house && <HouseOnLot house={house} season={season} />;
+  const drawn = house || scene || stage ? null : drawnPageAt(pathname);
   return (
     <div className="page" style={ink} data-sky>
       <TopBar name="ypuf" />
       <main className={beside ? 'with-beside' : undefined}>
         <div
-          className={`strip ${house ? 'with-house' : ''} ${scene ? 'with-scene' : ''} ${stage ? 'with-stage' : ''}`}
+          className={`strip ${house ? 'with-house' : ''} ${scene || drawn ? 'with-scene' : ''} ${stage ? 'with-stage' : ''}`}
         >
           <Sky isStrip />
           {stage && (
@@ -119,6 +121,13 @@ export function Page(props: PageProps) {
             </div>
           )}
           {scene}
+          {drawn && (
+            <div className="strip-thing">
+              <Gliding id={drawn}>
+                <Thing name={DRAWN_PAGES[drawn].thing} />
+              </Gliding>
+            </div>
+          )}
           <div className="page-title on-sky">
             {way && (
               <p>

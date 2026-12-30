@@ -27,7 +27,8 @@ export function ByItselfPage() {
   const cluster = useChosenCluster();
   return (
     <Page
-      title={t`What ypuf does`}
+      title={t`By itself`}
+      heading={t`What ypuf does`}
       subtitle={t`It does these without asking. Turn off what you’d rather do yourself.`}
     >
       {cluster ? (

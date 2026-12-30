@@ -57,6 +57,14 @@ export const DRAWN_PAGES = {
 
 export type DrawnPage = keyof typeof DRAWN_PAGES;
 
+const withoutYear = (pathname: string): string => pathname.replace(/\/\d{4}$/, '');
+
+/** The page whose drawing led here, so that the same one can stand on its horizon. */
+export function drawnPageAt(pathname: string): DrawnPage | null {
+  const here = withoutYear(pathname);
+  return (Object.keys(DRAWN_PAGES) as DrawnPage[]).find((page) => page === here) ?? null;
+}
+
 /** What belongs to no place in the menu. Only the map leads there. */
 const OTHER_PAGES: DrawnPage[] = ['/report', '/year', '/by-itself', '/ai-changes', '/settings'];
 
@@ -94,7 +102,7 @@ const HOME: WayBack = { to: '/', label: t`Home` };
 
 /** The way back from a page that one in the menu leads to, or that belongs to none of them. Null on that page's own subpages, which know theirs. */
 export function backFrom(pathname: string, clusterId: string | null): WayBack | null {
-  const page = pathname.replace(/\/\d{4}$/, '');
+  const page = withoutYear(pathname);
   if (page === '/more' || OTHER_PAGES.some((other) => other === page)) return HOME;
   const parent = MENU.find(({ leadsTo }) => leadsTo.includes(page));
   if (!parent) return null;

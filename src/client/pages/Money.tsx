@@ -48,7 +48,7 @@ function Money({ cluster }: { cluster: Cluster }) {
     mailbox && { ...mailbox, bills: mailbox.bills.filter(({ id }) => bills?.some((bill) => bill.id === id)) },
   );
   const standing = (page: DrawnPage, note = '') => (
-    <PageOnShelf page={page} clusterId={clusterId} note={note} isLit={lit.has(page)} />
+    <PageOnShelf page={page} clusterId={clusterId} note={note} isLit={lit.has(page)} glides />
   );
   const doors = leases ? doorsOf(leases, today) : [];
   const inCluster = `?${new URLSearchParams({ cluster: clusterId })}`;
@@ -73,6 +73,7 @@ function Money({ cluster }: { cluster: Cluster }) {
                 clusterId={clusterId}
                 note={bank ? bankNote(bank.open) : ''}
                 isLit={bank !== undefined && bank.open > 0}
+                glides
               />
             )}
           </Shelf>

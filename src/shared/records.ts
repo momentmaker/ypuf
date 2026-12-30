@@ -15,6 +15,7 @@ import type { Paper } from './papers/paper.ts';
 import type { Playbook } from './playbook.ts';
 import type { ReceiptRead } from './receipt-reading.ts';
 import type { RentDays, RentEntryKind } from './rent.ts';
+import type { PastRent } from './rent-history.ts';
 import type { Repair } from './repairs.ts';
 import type { Role } from './roles.ts';
 import type { Deadline } from './state-rules.ts';
@@ -287,6 +288,8 @@ export interface Lease {
   nextRentOn: string | null;
   /** The rent that came due this month, and how much of it is paid. */
   thisMonth: { due: string; paid: string };
+  /** How the last twelve came in, oldest first. Only this lease's, and none from before `countFrom`. */
+  lastRents: PastRent[];
   deadlines: Deadline[];
 }
 

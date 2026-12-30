@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backFrom, MAP, MENU, menuPlaceOf } from '../../src/client/ui/places.ts';
+import { backFrom, drawnPageAt, MAP, MENU, menuPlaceOf } from '../../src/client/ui/places.ts';
 
 describe('the menu', () => {
   it('has three places', () => {
@@ -40,6 +40,19 @@ describe('the menu', () => {
 
   it('leads back to the same group of rentals', () => {
     expect(backFrom('/bills', 'c2')?.to).toBe('/money?cluster=c2');
+  });
+});
+
+describe('the drawing on a page', () => {
+  it.each([
+    ['/earnings', '/earnings'],
+    ['/tax-time/2026', '/tax-time'],
+    ['/rent/bank', '/rent/bank'],
+    // One bill, repair, or lease has its own house there.
+    ['/repairs/r1', null],
+    ['/properties', null],
+  ])('of %s is the one that leads there', (pathname, page) => {
+    expect(drawnPageAt(pathname)).toBe(page);
   });
 });
 

@@ -1,32 +1,36 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { placeWords, unitWords } from '../../shared/buildings.ts';
-import { localDate, monthName } from '../../shared/format.ts';
-import { dollars, fromCents, toCents } from '../../shared/money.ts';
+import { localDate, wholeAmount } from '../../shared/format.ts';
+import { dollars, toCents } from '../../shared/money.ts';
 import type { Cluster, Lease, Property } from '../../shared/records.ts';
+import type { PastRent } from '../../shared/rent-history.ts';
 import { plural, t } from '../../shared/translate.ts';
-import { useAccount, useRole } from '../account.tsx';
-import { useAction, useRead } from '../data.ts';
-import { backToRent, newLeasePath, newListingPath } from '../links.ts';
+import { useRole } from '../account.tsx';
+import { useRead } from '../data.ts';
+import { colorsOf } from '../doors.ts';
+import { rentHeading } from '../headings.ts';
+import { noteDone } from '../just-done.ts';
+import { backToRent, bankPath, newLeasePath, newListingPath } from '../links.ts';
 import { nameOf } from '../properties.ts';
-import { hasLeft, isRunning, leavingWords, namesOf, standingWords, termWords } from '../rent.ts';
+import { hasLeft, householdOf, leavingWords, namesOf, rentsOf, termWords, whenWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
-import { FrontDoors, type Porch } from '../street/scenes.tsx';
+import { DoorPicture } from '../street/DoorPicture.tsx';
+import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
+import { Amount, DrawnRow, DrawnRows } from '../ui/DrawnRow.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { LitWindow } from '../ui/Icon.tsx';
-import type { Finished } from '../ui/NeedAction.tsx';
 import { NotLoaded } from '../ui/NotLoaded.tsx';
 import { PaidButton } from '../ui/PaidButton.tsx';
 import { RemindAboutLease } from '../ui/RemindByText.tsx';
+import { RentMonths, RentMonthsKey } from '../ui/RentMonths.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import { Thing } from '../ui/Thing.tsx';
 import { YearSteps } from '../ui/YearSteps.tsx';
 
 export function RentPage() {
-  const { clusters } = useAccount();
-  const [params] = useSearchParams();
-  const cluster = clusters.find(({ id }) => id === params.get('cluster')) ?? clusters[0];
+  const cluster = useChosenCluster();
   if (!cluster) {
     return (
       <Page title={t`Rent`}>
@@ -34,7 +38,7 @@ export function RentPage() {
       </Page>
     );
   }
-  return <Rent key={cluster.id} cluster={cluster} clusters={clusters} />;
+  return <Rent key={cluster.id} cluster={cluster} />;
 }
 
 interface Vacancy {
@@ -68,119 +72,71 @@ function vacanciesIn(properties: Property[], leases: Lease[], today: string): Va
   });
 }
 
-/** One door for each home that somebody lives in. The light is also on for rent from before a renewal. */
-function porchesOf(leases: Lease[], today: string): Porch[] {
-  const isLateAt = ({ propertyId, unitId }: Lease) =>
-    leases.some(
-      (one) => one.isLate && !hasLeft(one, today) && one.propertyId === propertyId && one.unitId === unitId,
-    );
-  return leases
-    .filter((lease) => isRunning(lease, today))
-    .map((lease) => ({ id: lease.id, isLate: isLateAt(lease) }));
-}
+const ORDER = (lease: Lease): number => (lease.isLate ? 0 : toCents(lease.balance) > 0 ? 1 : 2);
 
-const sum = (amounts: string[]) => amounts.reduce((cents, amount) => cents + toCents(amount), 0);
-
-function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) {
+function Rent({ cluster }: { cluster: Cluster }) {
   const today = localDate(new Date());
   const { canWrite } = useRole(cluster.id);
-  const [, setParams] = useSearchParams();
-  const [done, setDone] = useState<(Finished & { who: string }) | null>(null);
   const now = useRead('list_leases', { clusterId: cluster.id, today });
-  const leases = now.data;
+  const leases = now.data?.toSorted((a, b) => ORDER(a) - ORDER(b));
+  // A door keeps its color from the page of the money, and its windows go back over a renewal.
+  const ever = useRead('list_leases', { clusterId: cluster.id, today, includePast: true });
+  const all = ever.data ?? [];
   const { data: properties } = useRead('list_properties', { clusterId: cluster.id });
-  const undo = useAction(async (last: Finished) => {
-    await last.undo?.();
-    setDone(null);
-  });
-  // Somebody can pay this month's rent and then move out or renew.
-  const month = useRead('list_leases', { clusterId: cluster.id, today, includePast: true });
-  const due = sum(month.data?.map(({ thisMonth }) => thisMonth.due) ?? []);
-  const paid = sum(month.data?.map(({ thisMonth }) => thisMonth.paid) ?? []);
   const vacancies = leases && properties ? vacanciesIn(properties, leases, today) : [];
   const deadlines = leases?.flatMap((lease) => lease.deadlines.map((one) => ({ lease, ...one }))) ?? [];
-  const porches = porchesOf(leases ?? [], today);
+  const colors = colorsOf(all, today);
+  const hasNoRentals = properties?.length === 0;
   return (
-    <Page title={t`Rent`} scene={porches.length > 0 && <FrontDoors porches={porches} />}>
-      <div className="toolbar">
-        {clusters.length > 1 && (
-          <select
-            aria-label={t`Cluster`}
-            className="input"
-            value={cluster.id}
-            onChange={(event) => setParams({ cluster: event.target.value }, { replace: true })}
-          >
-            {clusters.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        )}
-        {due > 0 && (
-          <p className="total lead">
-            {tx`${<strong>{dollars(fromCents(paid))}</strong>} of ${dollars(fromCents(due))} is in for ${monthName(today)}`}
-          </p>
-        )}
-        {canWrite && (
-          <Link
-            to="/leases/new"
-            state={backToRent(cluster.id)}
-            className="button quiet last"
-          >{t`Add a lease`}</Link>
-        )}
-      </div>
-      <p className="status" role="status">
-        {done && (
-          <>
-            {tx`${done.words} from ${done.who}.`}{' '}
-            <button
-              type="button"
-              className="text-button"
-              disabled={undo.isBusy}
-              onClick={() => undo.run(done)}
-            >{t`Undo`}</button>
-          </>
-        )}
-      </p>
-      <Problem error={undo.error} />
-      <NotLoaded reads={[now, month]} />
-      {leases && properties?.length === 0 && (
-        <p className="nothing">{t`Add a property first. Then its lease goes here.`}</p>
-      )}
-      <ul className="rows">
+    <Page title={t`Rent`} heading={ever.data && !hasNoRentals ? rentHeading(all, today) : undefined}>
+      <ClusterSelect value={cluster.id} />
+      <NotLoaded reads={[now, ever]} />
+      {hasNoRentals && <p className="nothing">{t`Add a property first. Then its lease goes here.`}</p>}
+      <DrawnRows>
         {leases?.map((lease) => (
           <LeaseRow
             key={lease.id}
             lease={lease}
+            nth={colors.get(householdOf(lease)) ?? null}
+            rents={rentsOf(lease, all)}
             today={today}
             canWrite={canWrite}
-            onFinish={(finished) => setDone({ ...finished, who: namesOf(lease.tenants) })}
           />
         ))}
         {vacancies.map(({ key, name, propertyId, unitId }) => (
-          <li key={key} className="row">
-            <span className="grow">
-              <span className="name">{name}</span>
-              <span className="soft">{t`No lease here`}</span>
-            </span>
-            {canWrite && (
-              <span className="row-actions">
-                <Link
-                  className="text-button"
-                  to={newListingPath(propertyId, unitId)}
-                >{t`Find a tenant`}</Link>
-                <Link
-                  className="text-button"
-                  to={newLeasePath(propertyId, unitId)}
-                  state={backToRent(cluster.id)}
-                >{t`Add the lease`}</Link>
-              </span>
-            )}
-          </li>
+          <DrawnRow
+            key={key}
+            picture={<DoorPicture nth={null} />}
+            name={name}
+            about={t`Nobody lives here`}
+            side={
+              canWrite && (
+                <>
+                  <Link
+                    className="text-button"
+                    to={newListingPath(propertyId, unitId)}
+                  >{t`Find a tenant`}</Link>
+                  <Link
+                    className="text-button"
+                    to={newLeasePath(propertyId, unitId)}
+                    state={backToRent(cluster.id)}
+                  >{t`Add the lease`}</Link>
+                </>
+              )
+            }
+          />
         ))}
-      </ul>
-      <Earlier clusterId={cluster.id} today={today} current={leases} />
+      </DrawnRows>
+      <RentMonthsKey rents={leases?.flatMap((lease) => rentsOf(lease, all)) ?? []} />
+      {canWrite && !hasNoRentals && (
+        <p className="after">
+          <Link
+            to="/leases/new"
+            state={backToRent(cluster.id)}
+            className="button quiet"
+          >{t`Add a lease`}</Link>
+        </p>
+      )}
       {deadlines.length > 0 && (
         <Section title={t`Coming up`}>
           <ul className="rows">
@@ -199,7 +155,10 @@ function Rent({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[] }) 
         </Section>
       )}
       <Bank clusterId={cluster.id} today={today} canWrite={canWrite} />
-      {properties && properties.length > 0 && <Received clusterId={cluster.id} properties={properties} />}
+      <div className="after-section">
+        <Earlier clusterId={cluster.id} today={today} current={leases} />
+        {properties && !hasNoRentals && <Received clusterId={cluster.id} properties={properties} />}
+      </div>
     </Page>
   );
 }
@@ -239,70 +198,81 @@ function Earlier({ clusterId, today, current }: EarlierProps) {
 
 interface LeaseRowProps {
   lease: Lease;
+  /** Which color the door has. Null once they left and owe nothing. */
+  nth: number | null;
+  rents: PastRent[];
   today: string;
   canWrite: boolean;
-  onFinish: (finished: Finished) => void;
 }
 
-function LeaseRow({ lease, today, canWrite, onFinish }: LeaseRowProps) {
-  const isOpen = toCents(lease.balance) > 0;
+function LeaseRow({ lease, nth, rents, today, canWrite }: LeaseRowProps) {
+  const { balance, isLate, tenants } = lease;
+  const isOpen = toCents(balance) > 0;
+  const who = namesOf(tenants);
   return (
-    <li className="row">
-      {lease.isLate && <LitWindow />}
-      <span className="grow">
-        <Link to={`/leases/${lease.id}`} state={backToRent(lease.clusterId)} className="name">
-          {namesOf(lease.tenants)}
+    <DrawnRow
+      picture={<DoorPicture nth={nth} isLit={isLate} />}
+      name={
+        <Link to={`/leases/${lease.id}`} state={backToRent(lease.clusterId)}>
+          {who}
         </Link>
-        <span className="soft">
+      }
+      about={
+        <>
           {placeWords(lease.place)}
           {hasLeft(lease, today) && t`, moved out`}
           {leavingWords(lease, today)}
-        </span>
-      </span>
-      <span className={lease.isLate ? 'late' : 'soft'}>{standingWords(lease, today)}</span>
-      {canWrite && isOpen && (
-        <span className="row-actions">
-          <PaidButton
-            leaseId={lease.id}
-            amount={lease.balance}
-            today={today}
-            about={namesOf(lease.tenants)}
-            onFinish={onFinish}
-          />
-          {lease.isLate && lease.movedOutOn === null && <RemindAboutLease lease={lease} today={today} />}
-        </span>
-      )}
-    </li>
+        </>
+      }
+      middle={<RentMonths rents={rents} />}
+      side={
+        <>
+          <Amount note={whenWords(lease, today)} isLate={isLate}>
+            {isOpen && wholeAmount(balance)}
+          </Amount>
+          {canWrite && isOpen && (
+            <PaidButton
+              leaseId={lease.id}
+              amount={balance}
+              today={today}
+              about={who}
+              onFinish={({ words, undo }) =>
+                noteDone({ words: t`${words} from ${who}.`, ...(undo && { undo }) })
+              }
+            />
+          )}
+          {canWrite && isLate && lease.movedOutOn === null && (
+            <RemindAboutLease lease={lease} today={today} />
+          )}
+        </>
+      }
+    />
   );
 }
 
 function Bank({ clusterId, today, canWrite }: { clusterId: string; today: string; canWrite: boolean }) {
   const { data } = useRead('list_bank_lines', { clusterId, today });
   if (!data || (!canWrite && data.open === 0)) return null;
+  const { open } = data;
   const known = data.lines.filter(({ suggestion }) => suggestion?.isSure).length;
-  const to = `/rent/bank?${new URLSearchParams({ cluster: clusterId })}`;
+  const words = known === open ? t`ypuf already knows all of them` : t`ypuf already knows ${known}`;
   return (
-    <Section title={t`From your bank`}>
-      {data.open === 0 ? (
-        <>
-          <p>{t`Give ypuf a statement from your bank. It finds who paid, which bills you paid, and what’s new, and you say yes.`}</p>
-          <p className="after">
-            <Link to={to} state={backToRent(clusterId)} className="button quiet">{t`Add a statement`}</Link>
-          </p>
-        </>
-      ) : (
-        <div className="row">
-          <LitWindow />
-          <span className="grow">
-            <span className="name">{tx`${plural(data.open, 'line')} to look at`}</span>
-            {known > 0 && (
-              <span className="soft">{tx`ypuf already knows ${known === data.open ? t`all of them` : known}`}</span>
-            )}
-          </span>
-          <Link to={to} state={backToRent(clusterId)} className="do">{t`Go through them`}</Link>
-        </div>
-      )}
-    </Section>
+    <DrawnRows>
+      <DrawnRow
+        picture={<Thing name="bank" />}
+        name={open === 0 ? t`From your bank` : t`${plural(open, 'line')} to look at`}
+        about={open === 0 ? t`Give ypuf a statement, and it finds who paid.` : known > 0 && words}
+        side={
+          <Link
+            to={bankPath(clusterId)}
+            state={backToRent(clusterId)}
+            className={open === 0 ? 'button quiet' : 'do'}
+          >
+            {open === 0 ? t`Add a statement` : t`Go through them`}
+          </Link>
+        }
+      />
+    </DrawnRows>
   );
 }
 
@@ -313,7 +283,9 @@ function Received({ clusterId, properties }: { clusterId: string; properties: Pr
   const received = new Map(data?.properties.map((one) => [one.propertyId, one.received]));
   const paying = properties.filter(({ id }) => received.has(id));
   return (
-    <Section title={t`Received`} action={<YearSteps year={year} />}>
+    <details className="more" open={params.has('year')}>
+      <summary>{t`What came in, year by year`}</summary>
+      <YearSteps year={year} />
       <Problem error={error} />
       {data && paying.length === 0 && <p className="nothing">{tx`Nothing recorded in ${year}.`}</p>}
       {data && paying.length > 0 && (
@@ -342,6 +314,6 @@ function Received({ clusterId, properties }: { clusterId: string; properties: Pr
           </tfoot>
         </table>
       )}
-    </Section>
+    </details>
   );
 }

@@ -12,7 +12,6 @@ import { type Draft, emptyDraft, isStarted, SHARED } from '../draft.ts';
 import { NO_NAME } from '../links.ts';
 import { onlyId, usePropertyNames } from '../properties.ts';
 import { tx } from '../rich.tsx';
-import { TableOfReceipts } from '../street/scenes.tsx';
 import { keepAndSend } from '../take-receipts.ts';
 import { AddReceipt } from '../ui/AddReceipt.tsx';
 import { lineLabel } from '../ui/ExpenseInputs.tsx';
@@ -160,7 +159,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
   const belongsToTyped = isStarted(draft) || receipts.length > 0;
 
   return (
-    <Page title={t`Expenses`} scene={<TableOfReceipts />}>
+    <Page title={t`Expenses`}>
       <div className="toolbar">
         {clusters.length > 1 && (
           <select
