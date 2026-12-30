@@ -8,7 +8,9 @@ import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { leaseAt, namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
+import { DrawnRow } from './DrawnRow.tsx';
 import { Problem } from './Field.tsx';
+import { Thing } from './Thing.tsx';
 
 interface TellTenantProps {
   repair: Repair;
@@ -30,15 +32,17 @@ export function TellTenant({ repair, today }: TellTenantProps) {
   });
   if (!lease) return null;
   return (
-    <li className="row">
-      <span className="grow">
-        <span className="name">{namesOf(lease.tenants)}</span>
-        <span className="soft">{tx`Lives ${lease.unit === null ? t`here` : t`in ${unitWords(lease.unit)}`}`}</span>
-      </span>
-      <button type="button" className="text-button" disabled={write.isBusy} onClick={() => write.run()}>
-        {write.isBusy ? t`One moment…` : t`Tell ${firstNamesOf(lease.tenants)}`}
-      </button>
-      <Problem error={write.error} />
-    </li>
+    <DrawnRow
+      picture={<Thing name="person" />}
+      name={namesOf(lease.tenants)}
+      about={tx`Lives ${lease.unit === null ? t`here` : t`in ${unitWords(lease.unit)}`}`}
+      side={
+        <button type="button" className="text-button" disabled={write.isBusy} onClick={() => write.run()}>
+          {write.isBusy ? t`One moment…` : t`Tell ${firstNamesOf(lease.tenants)}`}
+        </button>
+      }
+    >
+      {write.error && <Problem error={write.error} />}
+    </DrawnRow>
   );
 }

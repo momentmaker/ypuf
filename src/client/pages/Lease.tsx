@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { placeWords } from '../../shared/buildings.ts';
 import { ordinal } from '../../shared/dates.ts';
-import { dayName, localDate } from '../../shared/format.ts';
+import { dayName, localDate, monthOfYear } from '../../shared/format.ts';
 import { dollars, toCents } from '../../shared/money.ts';
 import type { LeaseDetail } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
@@ -10,16 +10,23 @@ import { useAccount, useRole } from '../account.tsx';
 import { leaseSentence, messagesAnswer, papersAnswer, roomsAnswer, roomsAt } from '../answers.ts';
 import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
-import { houseOf, nameOf, useHomes } from '../properties.ts';
-import { namesOf, newAddressWords, standingWords, statementOf, termWords } from '../rent.ts';
+import { colorsOf } from '../doors.ts';
+import { type LeaseMonth, LOOKS, monthsOf, monthToLookAt, monthWords } from '../months.ts';
+import { nameOf, useHomes } from '../properties.ts';
+import { householdOf, namesOf, newAddressWords, statementOf, termWords } from '../rent.ts';
 import { tx } from '../rich.tsx';
+import { MonthWindow, RentHouse } from '../street/RentHouse.tsx';
+import '../street/open-house.css';
+import '../street/rent-house.css';
 import { Confirm } from '../ui/Confirm.tsx';
 import { DeadlineRow } from '../ui/DeadlineRow.tsx';
+import { type Drawer, Drawers } from '../ui/Drawers.tsx';
 import { EntryForm } from '../ui/EntryForm.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { FileSection } from '../ui/FileSection.tsx';
-import { Fold, Folds } from '../ui/Fold.tsx';
+import { doorOf, Gliding } from '../ui/Gliding.tsx';
 import '../ui/fold.css';
+import '../ui/room-card.css';
 import { Keys } from '../ui/Keys.tsx';
 import { DepositForm, MoveOutForm, RenewForm } from '../ui/LeaseSteps.tsx';
 import { Messages } from '../ui/Messages.tsx';
@@ -56,19 +63,89 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
   const owesDeposit = movedOutOn !== null && depositSettledOn === null && toCents(deposit) > 0;
   const isEnding = deadlines.some(({ kind }) => kind === 'lease_end');
   const hasRooms = canWrite || condition.notes.length + condition.photos.length > 0;
+  const { data: leases } = useRead('list_leases', { clusterId, today });
+  const months = monthsOf(lease);
+  const [chosen, setChosen] = useState(() => monthToLookAt(months)?.on ?? null);
+  const drawers: (Drawer | false)[] = [
+    {
+      thing: 'receipt',
+      label: t`Payments`,
+      inside: <Standing lease={lease} today={today} canWrite={canWrite} />,
+    },
+    {
+      thing: 'keys',
+      label: t`The lease`,
+      note: untilWords(lease, today),
+      isOpenAtFirst: params.has('rent') || (canWrite && (owesDeposit || isEnding)),
+      inside: <TheLease lease={lease} today={today} canWrite={canWrite} sender={user.name || user.email} />,
+    },
+    (canWrite || lease.messages.length > 0) && {
+      thing: 'phone',
+      label: t`Messages`,
+      note: messagesAnswer(lease.messages, today),
+      inside: <Messages lease={lease} today={today} canWrite={canWrite} />,
+    },
+    hasRooms && {
+      thing: 'photo',
+      label: t`Move-in and move-out`,
+      note: roomsAnswer(condition),
+      isOpenAtFirst: canWrite && isTimeForLastPhotos(lease, today),
+      inside: <Rooms lease={lease} canWrite={canWrite} />,
+    },
+    {
+      thing: 'papers',
+      label: t`Papers`,
+      note: files && signings ? papersAnswer(files, signings, new Date()) : '',
+      isOpenAtFirst: Boolean((state as PapersState)?.paperProblem),
+      takesFiles: canWrite,
+      inside: (
+        <>
+          <OutToSign clusterId={clusterId} leaseId={leaseId} />
+          <Papers lease={lease} canWrite={canWrite} />
+        </>
+      ),
+    },
+    mayGoToCourt(lease, hash) && {
+      thing: 'courthouse',
+      label: t`If it goes to court`,
+      note: lease.notices.length > 0 ? plural(lease.notices.length, 'notice') : '',
+      inside: <Notices lease={lease} today={today} canWrite={canWrite} />,
+    },
+  ];
   return (
     <Page
       title={namesOf(lease.tenants)}
-      subtitle={placeWords(lease.place)}
+      heading={leaseSentence(lease, today)}
+      subtitle={`${namesOf(lease.tenants)}, ${placeWords(lease.place)}`}
       back={{
         to: `/properties/${lease.propertyId}`,
         label: home ? nameOf(home) : placeWords(lease.place),
       }}
-      {...(home ? { house: houseOf(home) } : {})}
-      isAwake={lease.isLate || deadlines.length > 0}
+      stage={
+        <div className="look-in">
+          {leases && (
+            <Gliding id={doorOf(leaseId)}>
+              <RentHouse
+                months={months}
+                nth={colorsOf(leases, today).get(householdOf(lease)) ?? null}
+                isLate={lease.isLate}
+                chosen={chosen}
+                onChoose={setChosen}
+              />
+            </Gliding>
+          )}
+        </div>
+      }
+      beside={
+        <MonthCard
+          lease={lease}
+          months={months}
+          month={months.find(({ on }) => on === chosen) ?? null}
+          today={today}
+          canWrite={canWrite}
+        />
+      }
     >
-      <p className="sentence">{leaseSentence(lease, today)}</p>
-      {canWrite && <Owed lease={lease} today={today} />}
       <div className="now">
         <MovingIn lease={lease} today={today} canWrite={canWrite} />
         {comingUp.length > 0 && (
@@ -81,52 +158,49 @@ function LeaseView({ lease }: { lease: LeaseDetail }) {
           </Section>
         )}
       </div>
-      <Folds>
-        <Fold title={t`Rent`} answer={standingWords(lease, today)}>
-          <Standing lease={lease} today={today} canWrite={canWrite} />
-        </Fold>
-        <Fold
-          title={t`The lease`}
-          answer={t`${dollars(lease.rent)} a month. ${termWords(lease, today)}`}
-          isOpenAtFirst={params.has('rent') || (canWrite && (owesDeposit || isEnding))}
-        >
-          <TheLease lease={lease} today={today} canWrite={canWrite} sender={user.name || user.email} />
-        </Fold>
-        {(canWrite || lease.messages.length > 0) && (
-          <Fold title={t`Messages`} answer={messagesAnswer(lease.messages, today)}>
-            <Messages lease={lease} today={today} canWrite={canWrite} />
-          </Fold>
-        )}
-        {hasRooms && (
-          <Fold
-            title={t`Move-in and move-out`}
-            answer={roomsAnswer(condition)}
-            isOpenAtFirst={canWrite && isTimeForLastPhotos(lease, today)}
-          >
-            <Rooms lease={lease} canWrite={canWrite} />
-          </Fold>
-        )}
-        <Fold
-          title={t`Papers`}
-          answer={files && signings ? papersAnswer(files, signings, new Date()) : null}
-          isOpenAtFirst={Boolean((state as PapersState)?.paperProblem)}
-          takesFiles={canWrite}
-        >
-          <OutToSign clusterId={clusterId} leaseId={leaseId} />
-          <Papers lease={lease} canWrite={canWrite} />
-        </Fold>
-        {mayGoToCourt(lease, hash) && (
-          <Fold
-            title={t`If it goes to court`}
-            answer={
-              lease.notices.length > 0 ? plural(lease.notices.length, 'notice') : t`One PDF for the judge`
-            }
-          >
-            <Notices lease={lease} today={today} canWrite={canWrite} />
-          </Fold>
-        )}
-      </Folds>
+      <Drawers drawers={drawers.filter((one) => one !== false)} />
     </Page>
+  );
+}
+
+const untilWords = ({ endsOn, movedOutOn }: LeaseDetail, today: string): string => {
+  if (movedOutOn !== null) return t`Moved out`;
+  return endsOn === null ? t`Month to month` : t`Until ${dayName(endsOn, today)}`;
+};
+
+interface MonthCardProps extends PartProps {
+  months: LeaseMonth[];
+  /** Null before the first rent. */
+  month: LeaseMonth | null;
+  today: string;
+}
+
+/** What became of the rent of one month, and what to do about whatever is open. */
+function MonthCard({ lease, months, month, today, canWrite }: MonthCardProps) {
+  if (!month) return null;
+  const looks = (['on_time', 'paid_late', 'open', 'late'] as const).filter((look) =>
+    months.some(({ state }) => state === look),
+  );
+  return (
+    <section className="room-card month-card">
+      <div aria-live="polite">
+        <h2>{monthOfYear(month.on, today)}</h2>
+        <p className="soft">{monthWords(month, today)}</p>
+      </div>
+      {canWrite && <Owed lease={lease} today={today} />}
+      {looks.length > 1 && (
+        <ul className="month-looks">
+          {looks.map((look) => (
+            <li key={look}>
+              <svg viewBox="-3 -3 34 40" aria-hidden="true">
+                <MonthWindow state={look} />
+              </svg>
+              {LOOKS[look]}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

@@ -3,6 +3,7 @@ import { wholeAmount } from '../../shared/format.ts';
 import { t } from '../../shared/translate.ts';
 import type { FrontDoor } from '../doors.ts';
 import { backTo } from '../links.ts';
+import { doorOf, Gliding } from '../ui/Gliding.tsx';
 import './door-row.css';
 import { Front } from './scenes.tsx';
 
@@ -26,9 +27,11 @@ export function DoorRow({ doors, more, from }: DoorRowProps) {
       {doors.slice(0, hidden > 0 ? MOST - 1 : MOST).map(({ leaseId, name, state, amount, nth }) => (
         <li key={leaseId} className={state === 'late' ? 'is-late' : ''}>
           <Link to={`/leases/${leaseId}`} state={back}>
-            <svg viewBox="0 -84 50 84" aria-hidden="true">
-              <Front nth={nth} isLit={state === 'late'} />
-            </svg>
+            <Gliding id={doorOf(leaseId)}>
+              <svg viewBox="0 -84 50 84" aria-hidden="true">
+                <Front nth={nth} isLit={state === 'late'} />
+              </svg>
+            </Gliding>
             <span className="door-words">
               <span className="door-name">{name}</span>
               <span className="door-owes">{state === 'paid' ? t`Paid` : wholeAmount(amount)}</span>

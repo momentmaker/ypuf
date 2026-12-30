@@ -69,7 +69,26 @@ test('a repair leads from sending somebody to setting the day', async ({ browser
   await page.goto('/repairs');
   await page.getByRole('link', { name: 'It’s done' }).click();
   await page.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(page.getByRole('heading', { name: 'Fixed' })).toBeVisible();
+  await expect(page.getByText(/^Fixed /)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What it cost' })).toBeVisible();
+});
+
+test('a month is a window in the tenant’s building, and says how its rent came in', async ({ browser }) => {
+  const page = await newLandlord(browser);
+  const { propertyId } = await addRental(page, 'Nina Park');
+  const { clusters } = await op<{ clusters: [{ id: string }] }>(page, 'get_account');
+  const about = { clusterId: clusters[0].id, propertyId, today: localDay() };
+  const [{ id }] = await op<[{ id: string }]>(page, 'list_leases', about);
+  await page.goto(`/leases/${id}`);
+  const thisMonth = page.getByRole('button', { name: /: Not in yet$|: Late$/ }).first();
+  await expect(thisMonth).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'It’s paid' }).click();
+  await expect(page.getByText(/came in on/)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/paid up/);
+
+  await page.getByRole('button', { name: 'Payments' }).click();
+  await expect(page.getByRole('cell', { name: 'Payment', exact: true })).toBeVisible();
 });
 
 test('the pictures of the expenses lead to their rows in the table, and back', async ({ browser }) => {

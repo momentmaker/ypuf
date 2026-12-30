@@ -27,6 +27,6 @@ test('a new landlord gets from an empty account to a lease', async ({ browser })
   await expect(page.getByText(/15 to \d\d comes to \$1,\d{3}\.\d\d, due on the first day\./)).toBeVisible();
   await page.getByRole('button', { name: 'Add the lease' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Nina Park' })).toBeVisible();
+  await expect(page.getByText(/^Nina Park, /)).toBeVisible();
   await expect(page.getByText('First rent received')).toBeVisible();
 });

@@ -110,9 +110,18 @@ describe('the last rents', () => {
   it('were on time, late but paid, or are still open', () => {
     const payments = [paid('2026-10-04'), paid('2026-11-12')];
     expect(lastRents(books({}, payments), TODAY)).toEqual([
-      { on: '2026-10-01', state: 'on_time' },
-      { on: '2026-11-01', state: 'paid_late' },
-      { on: '2026-12-01', state: 'late' },
+      { on: '2026-10-01', state: 'on_time', paidOn: '2026-10-04' },
+      { on: '2026-11-01', state: 'paid_late', paidOn: '2026-11-12' },
+      { on: '2026-12-01', state: 'late', paidOn: null },
+    ]);
+  });
+
+  it('say the day the last of it came, also when that was early', () => {
+    const payments = [paid('2026-09-28'), paid('2026-10-30', 85_000), paid('2026-11-02', 100_000)];
+    expect(lastRents(books({}, payments), TODAY).map(({ paidOn }) => paidOn)).toEqual([
+      '2026-09-28',
+      '2026-11-02',
+      null,
     ]);
   });
 

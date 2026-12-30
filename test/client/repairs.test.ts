@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   contactLink,
   needsOwner,
+  nextStep,
   phoneLink,
   progressOf,
   rangeWords,
+  toldWords,
   verdictWords,
   wayThere,
 } from '../../src/client/repairs.ts';
@@ -108,5 +110,36 @@ describe('price words', () => {
     expect(verdictWords('high', range)).toBe(
       'That’s high. Most landlords around there paid $1,600 to $2,000. Get another quote.',
     );
+  });
+});
+
+describe('the one thing to do about a repair', () => {
+  const about = (fields: Partial<Repair>) =>
+    nextStep({ status: 'new', isUnseen: false, scheduledOn: null, ...fields } as Repair, TODAY);
+
+  it.each<[string | null, Partial<Repair>]>([
+    ['see', { isUnseen: true }],
+    ['see', { isUnseen: true, scheduledOn: TODAY }],
+    ['visit', {}],
+    ['done', { scheduledOn: TODAY }],
+    ['done', { scheduledOn: '2026-12-20' }],
+    // Somebody comes, so there is nothing to do until then.
+    [null, { scheduledOn: '2026-12-28' }],
+    [null, { status: 'done' }],
+  ])('is %s for %o', (step, fields) => {
+    expect(about(fields)).toBe(step);
+  });
+});
+
+describe('who told the owner about a repair', () => {
+  const words = (fields: Partial<Repair>) =>
+    toldWords({ reportedBy: null, isFromSticker: false, unit: null, ...fields } as Repair);
+
+  it.each<[string, Partial<Repair>]>([
+    ['Priya told you', { reportedBy: 'Priya', isFromSticker: true }],
+    ['Somebody scanned the sticker', { isFromSticker: true }],
+    ['On your list', {}],
+  ])('is “%s”', (said, fields) => {
+    expect(words(fields)).toBe(said);
   });
 });

@@ -43,6 +43,25 @@ export function wayThere({ scheduledOn }: Pick<Repair, 'scheduledOn'>, today: st
   return 1 - days / DAYS_ON_THE_ROAD;
 }
 
+/** What to do about it now. Null when somebody is on the way, and when it's fixed. */
+export function nextStep(
+  { status, isUnseen, scheduledOn }: Pick<Repair, 'status' | 'isUnseen' | 'scheduledOn'>,
+  today: string,
+): 'see' | 'visit' | 'done' | null {
+  if (status === 'done') return null;
+  if (isUnseen) return 'see';
+  if (scheduledOn === null) return 'visit';
+  return scheduledOn <= today ? 'done' : null;
+}
+
+export function toldWords({
+  reportedBy,
+  isFromSticker,
+}: Pick<Repair, 'reportedBy' | 'isFromSticker'>): string {
+  if (reportedBy) return t`${reportedBy} told you`;
+  return isFromSticker ? t`Somebody scanned the sticker` : t`On your list`;
+}
+
 /** Parts of a repair's page that open when a link leads there. */
 export const AT_VISIT = 'visit';
 export const AT_DONE = 'done';

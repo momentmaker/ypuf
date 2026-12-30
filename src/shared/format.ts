@@ -79,6 +79,21 @@ export function photoDays(
 
 export const monthName = (date: string): string => say(parts(date).month);
 
+function monthElsewhere(date: string, options: Intl.DateTimeFormatOptions): string {
+  const at = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  return at.toLocaleDateString(pageLocale(), { ...options, timeZone: 'UTC' });
+}
+
+/** Such as "Dec". */
+export const shortMonth = (date: string): string => monthElsewhere(date, { month: 'short' });
+
+/** Such as "December", or "December 2025" when that isn't this year. */
+export const monthOfYear = (date: string, today: string): string =>
+  monthElsewhere(date, {
+    month: 'long',
+    ...(date.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }),
+  });
+
 const FAR_OFF_DAYS = 330;
 
 /** Without its year, somebody would take it for the same day this year. */

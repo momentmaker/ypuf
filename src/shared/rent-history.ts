@@ -25,6 +25,8 @@ export interface RentHistory {
   /** Rent alone, because an eviction case can't ask for fees. */
   unpaidCents: number;
   unpaidSince: string | null;
+  /** The day the last of each rent came in, also when that was early. Null while some of it is open. */
+  rents: { dueOn: string; cameOn: string | null }[];
   /** Every rent that came after the days of grace. */
   late: LateRent[];
   /** From when these books know. */
@@ -76,11 +78,17 @@ export function rentHistory(leases: readonly LeaseBooks[], today: string): RentH
       return sum >= needed;
     });
     // Money that came early still pays it on the day it's due.
-    return { dueOn: on, paidOn: last ? ([on, last.on].toSorted().at(-1) ?? on) : null, grace };
+    return {
+      dueOn: on,
+      cameOn: last?.on ?? null,
+      paidOn: last ? ([on, last.on].toSorted().at(-1) ?? on) : null,
+      grace,
+    };
   });
   return {
     lines,
     unpaidCents: Math.max(0, balanceCents),
+    rents: covered.map(({ dueOn, cameOn }) => ({ dueOn, cameOn })),
     unpaidSince: covered.find(({ paidOn }) => paidOn === null)?.dueOn ?? null,
     late: covered.flatMap(({ dueOn, paidOn, grace }) => {
       const daysLate = daysBetween(dueOn, paidOn ?? today);
@@ -97,20 +105,25 @@ export interface PastRent {
   /** The day it came due. */
   on: string;
   state: RentState;
+  /** The day the last of it came in. Null while some of it is open. */
+  paidOn: string | null;
 }
 
 export const MONTHS_SHOWN = 12;
 
 /** How the last rents of one lease came in, oldest first. */
 export function lastRents({ terms, entries }: LeaseBooks, today: string): PastRent[] {
-  const { late } = rentHistory([{ terms, entries }], today);
+  const { late, rents } = rentHistory([{ terms, entries }], today);
   const cameLate = new Set(late.map(({ dueOn }) => dueOn));
+  const cameOn = new Map(rents.map((one) => [one.dueOn, one.cameOn]));
   return standingOf(terms, entries, today)
     .owed.filter(({ kind }) => kind === 'rent')
     .slice(-MONTHS_SHOWN)
     .map(({ on, cents, paidCents }) => {
-      if (paidCents >= cents) return { on, state: cameLate.has(on) ? 'paid_late' : 'on_time' };
-      return { on, state: daysAfter(on, terms.graceDays) < today ? 'late' : 'open' };
+      if (paidCents >= cents) {
+        return { on, state: cameLate.has(on) ? 'paid_late' : 'on_time', paidOn: cameOn.get(on) ?? null };
+      }
+      return { on, state: daysAfter(on, terms.graceDays) < today ? 'late' : 'open', paidOn: null };
     });
 }
 

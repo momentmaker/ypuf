@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { unitWords } from '../../shared/buildings.ts';
 import type { CategoryId } from '../../shared/categories.ts';
 import type { RepairDetail } from '../../shared/equipment.ts';
-import { dayName, dayOf, localDate } from '../../shared/format.ts';
+import { localDate } from '../../shared/format.ts';
 import { dollars } from '../../shared/money.ts';
 import type { PropertyWithOwners } from '../../shared/records.ts';
 import { FEWEST_LANDLORDS, JOBS, type Repair } from '../../shared/repairs.ts';
@@ -14,28 +14,21 @@ import { amountOrNull } from '../bills.ts';
 import { useAction, useRead } from '../data.ts';
 import { expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
-import {
-  AT_DONE,
-  AT_VISIT,
-  contactLink,
-  needsOwner,
-  phoneLink,
-  progressOf,
-  URGENCY_WORDS,
-  verdictWords,
-} from '../repairs.ts';
+import { AT_DONE, AT_VISIT, URGENCY_WORDS, verdictWords } from '../repairs.ts';
 import { tx } from '../rich.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
+import { DrawnRow, DrawnRows } from '../ui/DrawnRow.tsx';
 import { CategorySelect } from '../ui/ExpenseInputs.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
 import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileSection } from '../ui/FileSection.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
-import { LitWindow } from '../ui/Icon.tsx';
 import { RepairForm } from '../ui/RepairForm.tsx';
+import { RoadThere, Stops } from '../ui/RepairRoad.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { TellTenant } from '../ui/TellTenant.tsx';
+import { Thing } from '../ui/Thing.tsx';
 import { ThingsToFix } from '../ui/ThingsToFix.tsx';
 import { kindOf, useUploads } from '../uploads.ts';
 import { Failed } from './Failed.tsx';
@@ -62,26 +55,39 @@ interface PartProps {
   canWrite: boolean;
 }
 
+type OpenForm = typeof AT_VISIT | typeof AT_DONE | null;
+
 function Details({ repair, property }: Pick<PartProps, 'repair' | 'property'>) {
   const { canWrite } = useRole(repair.clusterId);
   const navigate = useNavigate();
-  const part = { repair, property, today: localDate(new Date()), canWrite };
+  const { hash } = useLocation();
+  const [open, setOpen] = useState<OpenForm>(
+    ([AT_VISIT, AT_DONE] as const).find((part) => canWrite && hash === `#${part}`) ?? null,
+  );
+  const close = () => setOpen(null);
+  const today = localDate(new Date());
+  const part = { repair, property, today, canWrite };
   const place = repair.unit === null ? nameOf(property) : `${unitWords(repair.unit)}, ${nameOf(property)}`;
+  const isDone = repair.status === 'done';
   return (
     <Page
       title={known(repair.title)}
       subtitle={<Link to={`/properties/${property.id}#repairs`}>{place}</Link>}
       back={REPAIRS}
-      house={houseOf(property)}
-      isAwake={needsOwner(repair)}
+      scene={<RoadThere {...part} house={houseOf(property)} />}
     >
+      <Stops {...part} open={isDone ? null : open} onOpen={setOpen} />
+      {open === AT_VISIT && !isDone && <VisitForm repair={repair} onClose={close} />}
+      {open === AT_DONE && !isDone && <DoneForm repair={repair} today={today} onClose={close} />}
       <div className="columns repair">
         <div>
           <About {...part} />
-          <ThingsToFix {...part} />
           <Photos {...part} />
         </div>
-        <div>{repair.status === 'done' ? <Done {...part} /> : <GettingItFixed {...part} />}</div>
+        <div>
+          <MoneyAndPeople {...part} />
+          <ThingsToFix {...part} />
+        </div>
       </div>
       {canWrite && (
         <Confirm
@@ -100,9 +106,9 @@ function Details({ repair, property }: Pick<PartProps, 'repair' | 'property'>) {
   );
 }
 
-function About({ repair, property, today, canWrite }: PartProps) {
+function About({ repair, property, canWrite }: PartProps) {
   const [isEditing, setEditing] = useState(false);
-  const { status, details, urgency, job, reportedBy, reportedContact, isFromSticker, createdAt } = repair;
+  const { details, status, urgency, job } = repair;
   if (isEditing) {
     const close = () => setEditing(false);
     return (
@@ -111,17 +117,9 @@ function About({ repair, property, today, canWrite }: PartProps) {
       </Section>
     );
   }
-  const link = reportedContact && contactLink(reportedContact);
   const facts: [string, ReactNode][] = [
-    [t`How soon`, URGENCY_WORDS[urgency]],
+    [t`How soon`, status !== 'done' && URGENCY_WORDS[urgency]],
     [t`Kind of work`, job && JOBS[job].label],
-    [t`Told by`, reportedBy],
-    [t`Reach them`, link ? <a href={link}>{reportedContact}</a> : reportedContact],
-    [
-      t`Since`,
-      status !== 'done' &&
-        `${dayName(dayOf(createdAt), today)}${isFromSticker ? t`, reported from the sticker inside` : ''}`,
-    ],
   ];
   return (
     <Section
@@ -165,106 +163,40 @@ function Photos({ repair, canWrite }: PartProps) {
   );
 }
 
-type OpenForm = typeof AT_VISIT | 'quote' | typeof AT_DONE | null;
-
-function GettingItFixed(props: PartProps) {
-  const { repair, property, today, canWrite } = props;
-  const { id: repairId, isUnseen, isFromSticker, unit, scheduledOn, arrival, vendorId, quote } = repair;
-  const { data: vendors } = useRead('list_vendors', { clusterId: repair.clusterId });
-  const phone = vendors?.find(({ id }) => id === vendorId)?.phone;
-  const { hash } = useLocation();
-  const [open, setOpen] = useState<OpenForm>(
-    ([AT_VISIT, AT_DONE] as const).find((part) => canWrite && hash === `#${part}`) ?? null,
-  );
-  const close = () => setOpen(null);
-  const see = useAction(() => op('update_repair', { repairId, isSeen: true }));
-  const { words, isLate } = progressOf(repair, today);
+/** What it costs, and who should hear about it. The road above says the rest. */
+function MoneyAndPeople(props: PartProps) {
+  const { repair, today, canWrite } = props;
   return (
-    <Section title={t`Getting it fixed`}>
-      <ul className="rows">
-        {isUnseen && (
-          <li className="row">
-            <LitWindow />
-            <span className="grow">
-              <span className="name">{t`New report`}</span>
-              {isFromSticker && (
-                <span className="soft">
-                  {tx`Someone scanned the sticker in ${unit === null ? nameOf(property) : unitWords(unit)}`}
-                </span>
-              )}
-            </span>
-            {canWrite && (
-              <button type="button" className="do" disabled={see.isBusy} onClick={() => see.run()}>
-                {see.isBusy ? t`Saving…` : t`Got it`}
-              </button>
-            )}
-            <Problem error={see.error} />
-          </li>
-        )}
-        <li>
-          {open === 'visit' ? (
-            <VisitForm repair={repair} onClose={close} />
-          ) : (
-            <div className="row">
-              <span className="grow">
-                <span className={isLate ? 'late' : 'name'}>
-                  {words}
-                  {scheduledOn !== null && arrival && `, ${arrival}`}
-                </span>
-                {isLate && <span className="soft">{t`Did they fix it?`}</span>}
-                {scheduledOn === null && repair.vendor && (
-                  <span className="soft">{tx`You picked ${repair.vendor}`}</span>
-                )}
-              </span>
-              <span className="row-actions">
-                {phone && (
-                  <a className="text-button" href={phoneLink(phone)}>
-                    {phone}
-                  </a>
-                )}
-                {canWrite && (
-                  <button type="button" className="text-button" onClick={() => setOpen('visit')}>
-                    {scheduledOn === null ? t`Set a day` : t`Change`}
-                    {scheduledOn !== null && <span className="unseen"> {t`when they come`}</span>}
-                  </button>
-                )}
-              </span>
-            </div>
-          )}
-        </li>
-        <li>
-          {open === 'quote' ? (
-            <QuoteForm repair={repair} onClose={close} />
-          ) : (
-            <div className="row">
-              <span className="grow">
-                <span className="name">{quote === null ? t`No quote yet` : t`Quoted ${dollars(quote)}`}</span>
-                {quote !== null && <QuoteCheck repair={repair} zip={property.zip} quote={quote} />}
-              </span>
-              {canWrite && (
-                <button type="button" className="text-button" onClick={() => setOpen('quote')}>
-                  {quote === null ? t`Add a quote` : t`Change`}
-                  {quote !== null && <span className="unseen"> {t`the quote`}</span>}
-                </button>
-              )}
-            </div>
-          )}
-        </li>
+    <Section title={repair.status === 'done' ? t`What it cost` : t`The price`}>
+      <DrawnRows>
+        {repair.status === 'done' ? <Paid {...props} /> : <Quote {...props} />}
         {canWrite && <TellTenant repair={repair} today={today} />}
-      </ul>
-      {canWrite &&
-        (open === 'done' ? (
-          <DoneForm repair={repair} today={today} onClose={close} />
-        ) : (
-          <p className="after">
-            <button
-              type="button"
-              className={isUnseen ? 'button quiet' : 'button'}
-              onClick={() => setOpen('done')}
-            >{t`Mark as done`}</button>
-          </p>
-        ))}
+      </DrawnRows>
+      {canWrite && repair.status === 'done' && <NotFixed repair={repair} />}
     </Section>
+  );
+}
+
+function Quote({ repair, property, canWrite }: PartProps) {
+  const [isOpen, setOpen] = useState(false);
+  const { quote } = repair;
+  return (
+    <DrawnRow
+      picture={<Thing name="receipt" />}
+      name={quote === null ? t`No quote yet` : t`Quoted ${dollars(quote)}`}
+      about={quote !== null && <QuoteCheck repair={repair} zip={property.zip} quote={quote} />}
+      side={
+        canWrite &&
+        !isOpen && (
+          <button type="button" className="text-button" onClick={() => setOpen(true)}>
+            {quote === null ? t`Add a quote` : t`Change`}
+            {quote !== null && <span className="unseen"> {t`the quote`}</span>}
+          </button>
+        )
+      }
+    >
+      {isOpen && <QuoteForm repair={repair} onClose={() => setOpen(false)} />}
+    </DrawnRow>
   );
 }
 
@@ -272,15 +204,13 @@ function GettingItFixed(props: PartProps) {
 function QuoteCheck({ repair: { job }, zip, quote }: { repair: Repair; zip: string; quote: string }) {
   const { data } = useRead('look_up_price', job && { job, zip, quote });
   if (job === null) {
-    return <span className="soft">{t`Edit the kind of work, and ypuf can tell you if that’s fair.`}</span>;
+    return t`Edit the kind of work, and ypuf can tell you if that’s fair.`;
   }
   if (!data) return null;
   if (!data.range || !data.verdict) {
-    return (
-      <span className="soft">{tx`Can’t say if that’s fair yet. It takes ${FEWEST_LANDLORDS} other landlords nearby who shared what they paid.`}</span>
-    );
+    return tx`Can’t say if that’s fair yet. It takes ${FEWEST_LANDLORDS} other landlords nearby who shared what they paid.`;
   }
-  return <span className="soft">{verdictWords(data.verdict, data.range)}</span>;
+  return verdictWords(data.verdict, data.range);
 }
 
 interface FormProps {
@@ -498,56 +428,51 @@ function FormEnd({ save, yes, onClose, children }: FormEndProps) {
   );
 }
 
-function Done({ repair, property, today, canWrite }: PartProps) {
-  const { id: repairId, clusterId, doneOn, cost, expenseId, vendor } = repair;
+function Paid({ repair, property, today, canWrite }: PartProps) {
+  const { clusterId, cost, doneOn, expenseId } = repair;
   const year = Number((doneOn ?? today).slice(0, 4));
-  const reopen = useAction(() => op('reopen_repair', { repairId }));
   return (
-    <Section title={t`Fixed`}>
-      <p>
-        {doneOn !== null && dayName(doneOn, today)}
-        {vendor && t` by ${vendor}`}
-        {cost === null ? t`. It cost nothing.` : t`, for `}
-        {cost !== null && (
-          <>
-            <Link to={expensesPath({ cluster: clusterId, year, property: property.id })}>
-              {dollars(cost)}
-            </Link>
-            .
-          </>
-        )}
-      </p>
+    <DrawnRow
+      picture={<Thing name="receipt" />}
+      name={
+        cost === null ? (
+          t`It cost nothing.`
+        ) : (
+          <Link to={expensesPath({ cluster: clusterId, year, property: property.id })}>{dollars(cost)}</Link>
+        )
+      }
+      about={expenseId !== null && t`In your expenses`}
+    >
       {expenseId !== null && (
         <ExpenseReceipts clusterId={clusterId} expenseId={expenseId} canWrite={canWrite} />
       )}
-      {canWrite && (
-        <ul className="rows after">
-          <TellTenant repair={repair} today={today} />
-        </ul>
-      )}
-      {canWrite && (
-        <div className="after">
-          {expenseId === null ? (
-            <button
-              type="button"
-              className="text-button"
-              disabled={reopen.isBusy}
-              onClick={() => reopen.run()}
-            >{t`It’s not fixed after all`}</button>
-          ) : (
-            <Confirm
-              label={t`It’s not fixed after all`}
-              isQuiet
-              question={t`Open it again?`}
-              yes={t`Open it again`}
-              no={t`It is fixed`}
-              onYes={() => op('delete_expense', { expenseId })}
-            >{tx`The ${cost !== null && dollars(cost)} in your expenses goes away, with its receipts. You can enter what it cost once it’s really done.`}</Confirm>
-          )}
-        </div>
+    </DrawnRow>
+  );
+}
+
+function NotFixed({ repair: { id: repairId, cost, expenseId } }: Pick<PartProps, 'repair'>) {
+  const reopen = useAction(() => op('reopen_repair', { repairId }));
+  return (
+    <div className="after">
+      {expenseId === null ? (
+        <button
+          type="button"
+          className="text-button"
+          disabled={reopen.isBusy}
+          onClick={() => reopen.run()}
+        >{t`It’s not fixed after all`}</button>
+      ) : (
+        <Confirm
+          label={t`It’s not fixed after all`}
+          isQuiet
+          question={t`Open it again?`}
+          yes={t`Open it again`}
+          no={t`It is fixed`}
+          onYes={() => op('delete_expense', { expenseId })}
+        >{tx`The ${cost !== null && dollars(cost)} in your expenses goes away, with its receipts. You can enter what it cost once it’s really done.`}</Confirm>
       )}
       <Problem error={reopen.error} />
-    </Section>
+    </div>
   );
 }
 

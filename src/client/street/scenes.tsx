@@ -54,7 +54,7 @@ export function Courthouse() {
   );
 }
 
-const FRONTS = [
+export const FRONTS = [
   { wall: '#a8604e', door: '#28486b' },
   { wall: '#d9cdb8', door: '#8f3f36' },
   { wall: '#8ea68b', door: '#e0a63a' },

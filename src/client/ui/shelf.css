@@ -38,6 +38,7 @@
 }
 
 .shelf-label {
+  text-wrap: balance;
   padding: 10px 4px 0;
   font-weight: 600;
 }

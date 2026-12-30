@@ -1,0 +1,87 @@
+.rent-house {
+  position: relative;
+  max-width: 100%;
+  animation: open-house 0.5s var(--ease-out);
+}
+
+.rent-house > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.rent-house > .is-empty {
+  filter: grayscale(0.85);
+}
+
+.month-light {
+  opacity: 0;
+  transition: opacity 0.9s var(--ease-out);
+}
+
+.is-late > g > .month-light,
+.month-window.late > .month-light {
+  opacity: 1;
+}
+
+.month-window.to_come {
+  opacity: 0.45;
+}
+
+.rent-window {
+  position: absolute;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  border-radius: 6px;
+  --focus: #ffffff;
+}
+
+.rent-window span {
+  padding: 0 7px;
+  border-radius: 99px;
+  background: rgb(15 24 48 / 0.78);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.rent-window:hover {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55);
+}
+
+.rent-window[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px #ffffff;
+}
+
+.month-card .owed {
+  margin: 16px 0 0;
+}
+
+.month-looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 20px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.month-looks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.month-looks svg {
+  width: 17px;
+  height: 20px;
+}
+
+@media (max-width: 760px) {
+  .rent-house {
+    margin-inline: auto;
+  }
+}
