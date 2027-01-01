@@ -32,8 +32,8 @@ const endpoint = z
 
 const base64Url = (length: number) => z.string().regex(new RegExp(`^[\\w-]{${length}}$`));
 
-/** The person looks at the phone that asks, so it shows right away whether it works. */
-async function sayHello(ctx: AccountContext, phone: PhoneAddress, timeZone: string): Promise<void> {
+/** The person looks at the phone that asks, so it shows that it works. False when it's too new to get anything. */
+async function sayHello(ctx: AccountContext, phone: PhoneAddress, timeZone: string): Promise<boolean> {
   const { userId } = ctx.actor;
   const language = await languageOfAccount(ctx.db, userId);
   const outgoing = await addressTo(ctx, { userId, timeZone, language }, () => ({
@@ -41,13 +41,10 @@ async function sayHello(ctx: AccountContext, phone: PhoneAddress, timeZone: stri
     body: t`This is how ypuf tells you on this device.`,
     path: '/',
   }));
-  const isThere = await sendToPhone(ctx, await pushKey(ctx), phone, outgoing).catch((error: unknown) => {
+  return sendToPhone(ctx, await pushKey(ctx), phone, outgoing).catch((error: unknown) => {
     console.error('A first notification did not go out', error instanceof Error ? error.message : 'unknown');
-    return false;
-  });
-  if (!isThere) {
     throw new AppError('unavailable', 'ypuf can’t reach this browser right now. Try again in a minute.');
-  }
+  });
 }
 
 export const phoneOperations = [
@@ -87,6 +84,8 @@ export const phoneOperations = [
     async change(ctx, { replaces, timeZone, ...phone }) {
       if (ctx.settings.isDemo) throw new AppError('forbidden', 'A demo sends no notifications.');
       const { userId } = ctx.actor;
+      // First, because a switch that is on and does nothing is worse than one that stays off.
+      const saidHello = replaces === undefined && (await sayHello(ctx, phone, timeZone));
       return {
         statements: [
           ctx.db
@@ -118,8 +117,7 @@ export const phoneOperations = [
         refused: notFound('person'),
         summary: null,
         targetId: userId,
-        ...(replaces === undefined && { beforehand: () => sayHello(ctx, phone, timeZone) }),
-        result: { isOn: true },
+        result: { isOn: true, saidHello },
       };
     },
   }),

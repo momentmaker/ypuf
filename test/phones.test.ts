@@ -87,6 +87,24 @@ describe('turning notifications on', () => {
     expect(await phonesOf(sam)).toEqual([]);
   });
 
+  it.each([404, 410])('is on all the same when a new browser isn’t known there yet (%i)', async (status) => {
+    // #given
+    const sam = await createUser();
+    const phone = await newPhone('fcm.googleapis.com');
+    const tools = { sendToPushService: async () => new Response('expired', { status }) };
+
+    // #when
+    const early = await asPerson(sam, { tools })('turn_on_notifications', phone.input);
+    const later = await asPerson(sam)('turn_on_notifications', phone.input);
+
+    // #then
+    expect([early, later]).toEqual([
+      { isOn: true, saidHello: false },
+      { isOn: true, saidHello: true },
+    ]);
+    expect(await phonesOf(sam)).toEqual([phone.endpoint]);
+  });
+
   it.each([
     ['somebody’s own server', 'https://push.example.com/abc'],
     ['an address that only looks right', 'https://web.push.apple.com.example.com/abc'],
@@ -255,14 +273,17 @@ describe('a report that can’t wait', () => {
   });
 
   it.each([
-    ['forgets a phone that is gone', 'gone', 1],
-    ['keeps one that can’t be reached right now', 'broken', 2],
-  ])('counts all the same, and %s', async (_, ending, left) => {
+    ['forgets a phone that is gone', 'gone', 25, 1],
+    ['keeps a new one that isn’t known there yet', 'gone', 23, 2],
+    ['keeps one that can’t be reached right now', 'broken', 25, 2],
+  ])('counts all the same, and %s', async (_, ending, hours, left) => {
     // #given
     const { sam, report, call, clusterId } = await withSticker();
     const [first, second] = [await withPhone(sam), await withPhone(sam)];
-    await env.DB.prepare(`UPDATE phones SET endpoint = endpoint || '-${ending}' WHERE endpoint = ?`)
-      .bind(first.endpoint)
+    await env.DB.prepare(
+      `UPDATE phones SET endpoint = endpoint || '-${ending}', created_at = ? WHERE endpoint = ?`,
+    )
+      .bind(new Date(Date.now() - hours * 60 * 60 * 1000).toISOString(), first.endpoint)
       .run();
 
     // #when

@@ -1,4 +1,4 @@
-import { daysAfter } from '../shared/dates.ts';
+import { daysAfter, MS_PER_DAY } from '../shared/dates.ts';
 import { listOf, localDate } from '../shared/format.ts';
 import { dollars, fromCents } from '../shared/money.ts';
 import { thingsToDo } from '../shared/questions.ts';
@@ -25,8 +25,10 @@ export interface PhoneAddress extends Lock {
 /** After that, the news is old, and it's on the home screen anyway. */
 const SECONDS_TO_TRY = 24 * 60 * 60;
 const GIVE_UP_AFTER_MS = 5000;
-/** The answers that mean that somebody turned it off, or that the browser is gone. */
-const IS_GONE = [404, 410];
+/** The answers that mean that somebody turned it off, that the browser is gone, or that it's too new. */
+const IS_UNKNOWN = [404, 410];
+/** Google doesn't know a new browser for its first seconds, so only an older one counts as gone. */
+const DAYS_NEW = 1;
 
 export interface Outgoing {
   note: Note;
@@ -52,7 +54,7 @@ function messageFor({ note, count, language }: Outgoing, appUrl: string): string
   });
 }
 
-/** Whether the phone is still there. Throws when nobody can say right now. */
+/** False when the company behind the browser doesn't know it. Throws when nobody can say right now. */
 export async function sendToPhone(
   { settings, sendToPushService, now }: Pick<Base, 'settings' | 'sendToPushService' | 'now'>,
   key: PushKey,
@@ -76,7 +78,7 @@ export async function sendToPhone(
     }),
   );
   await response.body?.cancel();
-  if (IS_GONE.includes(response.status)) return false;
+  if (IS_UNKNOWN.includes(response.status)) return false;
   if (!response.ok) throw new Error(`${new URL(endpoint).host} answered ${response.status}`);
   return true;
 }
@@ -148,7 +150,10 @@ async function tellPerson(base: Base, key: PushKey, phones: PhoneRow[], write: (
     phones.map(async (phone) => {
       try {
         if (await sendToPhone(base, key, phone, outgoing)) return;
-        await base.db.prepare('DELETE FROM phones WHERE id = ?').bind(phone.id).run();
+        await base.db
+          .prepare('DELETE FROM phones WHERE id = ? AND created_at <= ?')
+          .bind(phone.id, new Date(base.now.getTime() - DAYS_NEW * MS_PER_DAY).toISOString())
+          .run();
       } catch (error) {
         notTold(error);
       }

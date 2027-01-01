@@ -70,7 +70,7 @@ async function withNotifications(page: Page): Promise<object[]> {
   await page.route('**/api/op/turn_o*_notifications', async (route) => {
     isOn = route.request().url().includes('turn_on');
     asked.push(route.request().postDataJSON());
-    await route.fulfill({ json: { isOn } });
+    await route.fulfill({ json: { isOn, saidHello: true } });
   });
   return asked;
 }
@@ -177,6 +177,26 @@ test('offers notifications from the icon, and turns them off in Settings', async
   await onThisPhone.click();
   await expect(onThisPhone).not.toBeChecked();
   expect(asked.at(-1)).toEqual({ endpoint: 'https://web.push.apple.com/a-phone' });
+});
+
+test('asks for the first notification again when a new browser isn’t known yet', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'One kind of browser is enough');
+  const page = await withoutWorker(browser, await newLandlord(browser));
+  await asIphone(page, true);
+  await withNotifications(page);
+  let tries = 0;
+  await page.route('**/api/op/turn_on_notifications', async (route) => {
+    tries += 1;
+    await route.fulfill({ json: { isOn: true, saidHello: tries > 1 } });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+
+  await expect(page.getByRole('complementary', { name: 'For your phone' })).toBeHidden();
+  await expect.poll(() => tries, { timeout: 15_000 }).toBe(2);
 });
 
 test('stays on when signing out fails, and is off once it works', async ({ browser }, { project }) => {

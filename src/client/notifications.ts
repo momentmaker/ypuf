@@ -39,9 +39,14 @@ async function subscribe(publicKey: string): Promise<PushSubscription> {
   return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
 }
 
-async function tellServer(subscription: PushSubscription, userId: string, replaces?: string): Promise<void> {
+/** Says whether the first notification is on its way. */
+async function tellServer(
+  subscription: PushSubscription,
+  userId: string,
+  replaces?: string,
+): Promise<boolean> {
   const { endpoint, keys } = subscription.toJSON();
-  await op('turn_on_notifications', {
+  const { saidHello } = await op<{ saidHello: boolean }>('turn_on_notifications', {
     endpoint,
     publicKey: keys?.p256dh,
     authSecret: keys?.auth,
@@ -49,6 +54,19 @@ async function tellServer(subscription: PushSubscription, userId: string, replac
     ...(replaces !== undefined && { replaces }),
   });
   keep({ userId, endpoint: subscription.endpoint });
+  return saidHello;
+}
+
+/** Google takes up to ten seconds or so until it knows a new browser. */
+const MS_BETWEEN_TRIES = [3000, 6000, 12_000, 24_000];
+
+/** They are on already. This is only for the first one, which shows that it works. */
+async function sayHelloLater(subscription: PushSubscription, userId: string): Promise<void> {
+  for (const wait of MS_BETWEEN_TRIES) {
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    if (readKept()?.endpoint !== subscription.endpoint) return;
+    if (await tellServer(subscription, userId)) return;
+  }
 }
 
 /** Asks the phone first, because it only lets ypuf ask right after a tap. */
@@ -64,7 +82,9 @@ async function turnOn(userId: string, publicKey: string): Promise<void> {
     );
   });
   try {
-    await tellServer(subscription, userId);
+    if (!(await tellServer(subscription, userId))) {
+      void sayHelloLater(subscription, userId).catch(console.error);
+    }
   } catch (error) {
     await subscription.unsubscribe();
     throw error;

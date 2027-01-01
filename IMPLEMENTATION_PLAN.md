@@ -184,8 +184,8 @@ The owner asked for a way to take a receipt's photo right away, and whether ypuf
 - **ypuf has no bank account to look at**, so it only knows about rent once somebody writes it down. Payments from more than a week ago are somebody bringing in records, and stay quiet.
 - **No account, no key to set up.** ypuf makes its own key the first time somebody asks (`web-push.ts`), and keeps it sealed with `BETTER_AUTH_SECRET`. After a change of that secret it makes a new one, and everybody has to turn notifications on again.
 - **Nobody on the way can read one.** Apple, Google, Mozilla, or Microsoft carries each message, locked for that one browser (RFC 8291). ypuf writes to no other servers. The privacy page says so.
-- **Turning it on sends one right away.** If that doesn't get through, it stays off and says so, because a switch that is on and does nothing is worse.
-- **Each phone by itself.** Signing out turns it off there. A browser that changes its address tells ypuf the next time somebody opens it, and an address that is gone gets deleted.
+- **Turning it on sends one right away.** If that fails, it stays off and says so, because a switch that is on and does nothing is worse. Only one answer doesn't count as a failure: Google often doesn't know a brand-new browser for its first 3 to 10 seconds and calls it "unsubscribed or expired" (5 of 16 new Chromes on 2026-12-31). Then it's on, and the browser asks for the first one again a few times. For the same reason, only a phone that is at least a day old gets forgotten when it's called gone.
+- **Each phone by itself.** Signing out turns it off there. A browser that changes its address tells ypuf the next time somebody opens it, and an address that is gone for more than a day gets deleted.
 - **A demo sends nothing.** "Show me one" makes an example on the phone itself.
 
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
