@@ -172,16 +172,18 @@ The owner asked for a way to take a receipt's photo right away, and whether ypuf
 | Part                     | What changes                                                                                       | Status                                |
 | ------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------- |
 | The camera button        | "Snap a receipt" opens the camera, and so do the other places for photos                           | On main and the demo since 2026-12-31 |
-| 1. An invitation         | After the first receipt on a phone, ypuf offers its icon. Android takes one tap, an iPhone a guide | Built                                 |
-| 2. A few notifications   | Something that can't wait, rent that came in, a signature or a no. Off until somebody turns it on  | Built, `0048_phones.sql`              |
-| 3. A number on the icon  | How many questions the home screen asks. Only on an iPhone, because Android shows a dot            | Built                                 |
+| 1. An invitation         | After the first receipt on a phone, ypuf offers its icon. Android takes one tap, an iPhone a guide | On main and the demo since 2026-12-31 |
+| 2. A few notifications   | Something that can't wait, rent that came in, a signature or a no. Off until somebody turns it on  | On main and the demo since 2026-12-31 |
+| 3. A number on the icon  | How many questions the home screen asks. Only on an iPhone, because Android shows a dot            | On main and the demo since 2026-12-31 |
 | 4. The basics, no signal | Phone numbers, water valves, and who paid. It keeps records on the phone, so it's a choice         | An idea                               |
 | 5. Android extras        | Share a receipt to ypuf from any app, and hold the icon to snap one                                | An idea                               |
+
+The notifications have a migration, `0048_phones.sql`. ypuf.com has none of this yet, which needs the owner's OK.
 
 **Rules**
 
 - **Who hears what.** Something that can't wait: every manager and admin, next to the email. Rent: the same people, except for a person who wrote it down themselves. What their own AI wrote down counts as news. A signature: whoever sent the paper, and not after their own.
-- **ypuf has no bank account to look at**, so it only knows about rent once somebody writes it down. Payments from more than a week ago are somebody bringing in records, and stay quiet.
+- **ypuf doesn't connect to anybody's bank** (owner, 2026-12-31: "we don't want to connect to their bank. the owners can just note it down themselves"). So it only knows about rent once somebody writes it down. Payments from more than a week ago are somebody bringing in records, and stay quiet.
 - **No account, no key to set up.** ypuf makes its own key the first time somebody asks (`web-push.ts`), and keeps it sealed with `BETTER_AUTH_SECRET`. After a change of that secret it makes a new one, and everybody has to turn notifications on again.
 - **Nobody on the way can read one.** Apple, Google, Mozilla, or Microsoft carries each message, locked for that one browser (RFC 8291). ypuf writes to no other servers. The privacy page says so.
 - **On means that the first one got through.** Turning it on sends one right away. If that fails, it stays off and says so, because a switch that is on and does nothing is worse. Google often doesn't know a brand-new browser for its first 3 to 10 seconds and calls it "unsubscribed or expired" (5 of 16 new Chromes on 2026-12-31), so the switch waits and tries again for up to 18 seconds. For the same reason, only a phone that is at least a day old gets forgotten when it's called gone.
