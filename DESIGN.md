@@ -280,6 +280,11 @@ While Claude reads one, the picture dims and a band of lamplight passes over it,
 ### No signal
 When ypuf can't be reached, the street is dark (`OnTheWay`) and offers the one thing that can't wait: taking a receipt. One sentence and two buttons, so nothing runs into the hills. What hasn't gone up yet is a list at the top of the mailbox, never a warning.
 
+### On a phone
+`PhoneInvite` is a card above the tabs, with ypuf's icon, one sentence, and two answers. It comes up twice in all: for the icon after the first receipt on a phone, and for notifications when somebody first opens ypuf from that icon (`client/invitation.ts`). Any answer is for good, and Settings has both for later. It waits while a note says what was just done, because they stand in the same place. Android adds the icon after one tap. An iPhone only lets people do it themselves, so `AddByHand` has three small pictures of its screen, where gold marks the place to tap.
+
+A notification says what happened in its title, where in its body, and nothing else. There are few, because a phone that buzzes for everything gets muted: something that can't wait, rent that somebody else wrote down, and a signature or a no. The red number, on the icon and on the card, is how many questions the home screen asks. It's the only red that isn't an error, because phones draw it that way.
+
 ### Packets
 A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wide. Printing keeps only the letter, in black on white at any hour. Anything around it that belongs to the screen gets `.no-print`. Each letter starts a new page, and its evidence another. Addresses stay the way the county writes them there; everywhere else, use `readable`.
 

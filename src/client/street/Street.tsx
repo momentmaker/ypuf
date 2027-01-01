@@ -15,6 +15,7 @@ import { dollars } from '../../shared/money.ts';
 import { mailLines } from '../../shared/need-words.ts';
 import { outsideWords } from '../../shared/outside.ts';
 import {
+  hasMail as asksForMail,
   isAsking,
   mailForNow,
   type Question,
@@ -33,6 +34,7 @@ import { Gliding, MAILBOX } from '../ui/Gliding.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { JustDoneNote } from '../ui/JustDoneNote.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
+import { PhoneInvite } from '../ui/PhoneInvite.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
 import { useMatches } from '../ui/useMatches.ts';
 import { useSize } from '../ui/useSize.ts';
@@ -96,6 +98,7 @@ function Scene({ children, className, style }: SceneProps) {
       <TopBar name={NAME} />
       <main>{children}</main>
       <JustDoneNote />
+      <PhoneInvite />
       <Tabs />
     </Backdrop>
   );
@@ -155,7 +158,7 @@ function Street({ home, today }: { home: Home; today: string }) {
   const inLine = (one: Question) => later.indexOf(questionKey(one));
   const questions = questionsOf(homes).toSorted((a, b) => inLine(a) - inLine(b));
   const mail = mailForNow(mailbox);
-  const hasMail = hasHomes && !isMailEmpty(mail) && mailbox.waitsUntil === null;
+  const hasMail = hasHomes && asksForMail(mailbox);
   const [next] = questions;
   const isMailNext = hasMail && next !== undefined && inLine(next) >= 0;
   const asked = questions.find((one) => questionKey(one) === current) ?? (isMailNext ? undefined : next);

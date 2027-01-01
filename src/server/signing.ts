@@ -27,7 +27,7 @@ import {
   walkMoment,
   withNotes,
 } from '../shared/signing.ts';
-import { t, writeIn } from '../shared/translate.ts';
+import { known, t, writeIn } from '../shared/translate.ts';
 import {
   type AccountContext,
   type ClusterContext,
@@ -41,6 +41,7 @@ import { FileContent, hashToken, keepFile, type StoredFile } from './files.ts';
 import { inLanguage, languageOfAccount } from './language.ts';
 import { date, line } from './operations/fields.ts';
 import { leaseOperations } from './operations/leases.ts';
+import { tellPhones } from './phones.ts';
 import { applyChange, runOperation } from './run.ts';
 import { newToken } from './sticker.ts';
 
@@ -445,18 +446,24 @@ export async function declineByLink(base: Base, token: string, body: unknown): P
     refused: tooLate(),
     summary: `${me.name} said no to ${nameFor(signing)}`,
     targetId: signing.id,
-    afterwards: () => tellOwner(base, signing, (owner) => declinedEmail(base, owner, signing, me, reason)),
+    afterwards: async () => {
+      await tellPhoneOf(base, signing, () => t`${me.name} didn’t sign`);
+      await tellOwner(base, signing, (owner) => declinedEmail(base, owner, signing, me, reason));
+    },
     result: null,
   };
   await applyChange(actingFor(base, signing, SIGNING_NAME), 'sign_paper', change, signing.clusterId);
   return readPaperToSign(base, token);
 }
 
-/** After each signature: the landlords' turn once every tenant has signed, and the end once everybody has. */
-export async function moveOn(base: Base, signingId: string): Promise<void> {
+/**
+ * After each signature: the landlords' turn once every tenant has signed, and the end once everybody has. `signedBy`
+ * is the person who signed inside ypuf, and doesn't have to hear about it.
+ */
+export async function moveOn(base: Base, signingId: string, signedBy: string | null = null): Promise<void> {
   const loaded = await loadSigning(base.db, signingId);
   if (loaded.signing.status !== 'out') return;
-  if (hasEveryone(loaded.signers)) return finish(base, loaded);
+  if (hasEveryone(loaded.signers)) return finish(base, loaded, signedBy);
   const isLandlordsTurn = loaded.signers.some(
     (signer) => signer.role === 'Landlord' && isTurnOf(signer, loaded.signers),
   );
@@ -476,6 +483,7 @@ export async function moveOn(base: Base, signingId: string): Promise<void> {
   await askLandlords(base, loaded);
   const waiting = loaded.signers.filter(({ role, signedAt }) => role === 'Landlord' && signedAt === null);
   if (waiting.some(({ email }) => email === null)) {
+    await tellPhoneOf(base, loaded.signing, () => t`${tenantsIn(loaded)} signed. It’s your turn`);
     await tellOwner(base, loaded.signing, (owner) => yourTurnEmail(base, owner, loaded));
   }
 }
@@ -511,6 +519,16 @@ async function tellOwner(
   if (senderId === null || senderEmail === null) return;
   const message = inLanguage(await languageOfAccount(base.db, senderId), () => write(senderEmail));
   await quietly(() => base.sendEmail(message));
+}
+
+/** The short way to say the same, on the phone of whoever sent the paper. */
+async function tellPhoneOf(base: Base, signing: SigningRow, title: () => string): Promise<void> {
+  if (signing.senderId === null) return;
+  await tellPhones(base, [signing.senderId], () => ({
+    title: title(),
+    body: [known(signing.title), placeWords(placeOf(signing))].join(t`, `),
+    path: `/signings/${signing.id}`,
+  }));
 }
 
 export async function newLink({ settings }: Base): Promise<{ link: string; hash: string }> {
@@ -620,10 +638,14 @@ function askEmail(
 const pageOf = ({ settings }: Base, signingId: string): string =>
   new URL(`/signings/${signingId}`, settings.appUrl).toString();
 
-function yourTurnEmail(base: Base, to: string, { signing, signers }: Loaded): EmailMessage {
-  const tenants = firstNamesOf(
+const tenantsIn = ({ signers }: Loaded): string =>
+  firstNamesOf(
     signers.filter(({ role }) => role === 'Tenant').map(({ name }) => ({ name, email: null, phone: null })),
   );
+
+function yourTurnEmail(base: Base, to: string, loaded: Loaded): EmailMessage {
+  const { signing } = loaded;
+  const tenants = tenantsIn(loaded);
   const place = placeWords(placeOf(signing));
   return {
     to,
@@ -790,7 +812,7 @@ async function drawSigned(base: Base, loaded: Loaded): Promise<Uint8Array> {
 }
 
 /** Everyone signed. Makes the PDF, keeps it, renews the lease, and sends each of them a copy. */
-async function finish(base: Base, loaded: Loaded): Promise<void> {
+async function finish(base: Base, loaded: Loaded, signedBy: string | null): Promise<void> {
   const { signing } = loaded;
   const doneAt = base.now.toISOString();
   const bytes = await drawSigned(base, loaded);
@@ -842,6 +864,7 @@ async function finish(base: Base, loaded: Loaded): Promise<void> {
     if (error === isAlreadyDone) return;
     throw error;
   }
+  if (signedBy !== signing.senderId) await tellPhoneOf(base, signing, () => t`Signed by everyone`);
   if (!isInRecords) await tellOwner(base, signing, (owner) => notRenewedEmail(base, owner, signing));
   await sendCopies(base, signing.id);
 }

@@ -97,7 +97,7 @@ echo "BETTER_AUTH_SECRET=$(openssl rand -base64 32)" > secrets.env
 
 If you use Resend, open `secrets.env` and add a second line: `RESEND_API_KEY=` and your key.
 
-Save a copy of this file in your password manager. If you lose `BETTER_AUTH_SECRET` and make a new one, everyone is signed out and has to connect their backup bucket again. Git ignores both files, so they never end up in the code you share.
+Save a copy of this file in your password manager. If you lose `BETTER_AUTH_SECRET` and make a new one, everyone is signed out, has to connect their backup bucket again, and has to turn on notifications again. Git ignores both files, so they never end up in the code you share.
 
 **6. Put it online**
 

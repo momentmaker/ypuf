@@ -1,0 +1,145 @@
+.add-by-hand {
+  display: grid;
+  gap: 18px;
+  max-width: 560px;
+  margin-top: 16px;
+  counter-reset: step;
+}
+
+.add-by-hand li {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.add-by-hand p .soft {
+  display: block;
+}
+
+.by-hand-picture {
+  display: grid;
+  place-items: center;
+  height: 104px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 0.875rem;
+}
+
+.by-hand-bar {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.by-hand-address,
+.by-hand-dots {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 99px;
+  background: var(--page);
+}
+
+.by-hand-address {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--soft);
+}
+
+.by-hand-dots {
+  flex: none;
+  width: 40px;
+}
+
+.by-hand-list,
+.by-hand-last {
+  width: 100%;
+  border-radius: 10px;
+  background: var(--page);
+}
+
+.by-hand-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding-inline: 10px;
+}
+
+.by-hand-row.is-tapped {
+  height: 36px;
+}
+
+.by-hand-row i {
+  width: 55%;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--line);
+}
+
+.by-hand-last > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.by-hand-last > span + span {
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+
+.by-hand-last .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.by-hand-last img {
+  border-radius: 7px;
+}
+
+.by-hand-last b {
+  padding: 3px 12px;
+}
+
+/* The same switch that the sheet on an iPhone has, turned on. */
+.by-hand-switch {
+  flex: none;
+  width: 26px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 99px;
+  background: radial-gradient(circle at calc(100% - 6px) 50%, var(--page) 5px, var(--ink) 5.5px);
+}
+
+.by-hand-dots .icon {
+  stroke-width: 3.5;
+}
+
+.add-by-hand p .icon {
+  vertical-align: -3px;
+}
+
+/* Where to tap. */
+.add-by-hand .is-tapped {
+  border-radius: 99px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .add-by-hand li {
+    grid-template-columns: 168px 1fr;
+    gap: 14px;
+  }
+
+  .by-hand-picture {
+    padding-inline: 10px;
+    font-size: 0.8125rem;
+  }
+}

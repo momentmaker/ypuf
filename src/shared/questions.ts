@@ -1,5 +1,6 @@
 import type { Asked, Home, HomeProperty } from './home.ts';
 import { toCents } from './money.ts';
+import { mailLines } from './need-words.ts';
 
 export interface AskedAt {
   need: Asked;
@@ -77,6 +78,14 @@ export const mailForNow = (mailbox: Home['mailbox']): Home['mailbox'] => ({
   ...mailbox,
   bills: mailbox.bills.filter((bill) => bill.waitsUntil === null),
 });
+
+/** Whether the mailbox asks for something now. */
+export const hasMail = (mailbox: Home['mailbox']): boolean =>
+  mailbox.waitsUntil === null && mailLines(mailForNow(mailbox)).length > 0;
+
+/** How much needs the owner today: every question that the home screen asks, and the mailbox as one more. */
+export const thingsToDo = ({ homes, mailbox }: Pick<Home, 'homes' | 'mailbox'>): number =>
+  questionsOf(homes).length + Number(hasMail(mailbox));
 
 /** Whether a house has its light on. */
 export const isAsking = ({ needs }: Pick<HomeProperty, 'needs'>): boolean =>

@@ -5,6 +5,7 @@ import { lateFeeAllowedFrom, STATE_RULES } from '../../shared/state-rules.ts';
 import type { AccountContext, ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
+import { tellOfRent } from '../phones.ts';
 import { date, id, line, positivePrice, year } from './fields.ts';
 import { findLease, type LeaseRow, leaseClusterOf, standing, tenantNames, tenantsOf } from './leases.ts';
 import { clusterOf } from './sql.ts';
@@ -104,8 +105,10 @@ export const rentOperations = [
     role: 'manager',
     findCluster: (db, input) => leaseClusterOf(db, input.leaseId),
     access: 'write',
-    change: async (ctx, { leaseId, paidOn, amount, note }) =>
-      addEntry(ctx, await findLease(ctx, leaseId), { kind: 'payment', on: paidOn, amount, note }),
+    change: async (ctx, { leaseId, paidOn, amount, note }) => ({
+      ...(await addEntry(ctx, await findLease(ctx, leaseId), { kind: 'payment', on: paidOn, amount, note })),
+      afterwards: () => tellOfRent(ctx, [{ leaseId, on: paidOn, cents: toCents(amount) }]),
+    }),
   }),
 
   clusterChange({

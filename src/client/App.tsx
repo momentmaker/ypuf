@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { thingsToDo } from '../shared/questions.ts';
 import { plural, t } from '../shared/translate.ts';
 import { AccountProvider, useAccount } from './account.tsx';
 import { type ApiError, op } from './api.ts';
@@ -9,6 +10,7 @@ import { useRead } from './data.ts';
 import { DemoAi } from './demo/DemoAi.tsx';
 import { followAccount } from './language.ts';
 import { type Me, meIn, rememberMe, whoWasHere } from './me.ts';
+import { keepNotifying } from './notifications.ts';
 import { openWithoutSignal } from './offline.ts';
 import { AheadPage } from './pages/Ahead.tsx';
 import { AiChangesPage } from './pages/AiChanges.tsx';
@@ -75,6 +77,8 @@ import { WelcomePage } from './pages/Welcome.tsx';
 import { YardSignPage } from './pages/YardSign.tsx';
 import { YearPage } from './pages/Year.tsx';
 import { YourNamePage } from './pages/YourName.tsx';
+import { isInstalled, showOnIcon } from './phone.ts';
+import { useHomes } from './properties.ts';
 import { tx } from './rich.tsx';
 import { SiteProvider, useSite } from './site.tsx';
 import { Backdrop, Say } from './street/Backdrop.tsx';
@@ -204,6 +208,7 @@ function SignedIn() {
     return (
       <AccountProvider value={{ ...account, clusters: tellApart(account.clusters) }}>
         {site?.isDemo === false && <OnThisDevice />}
+        {isInstalled() && <NumberOnIcon />}
         <SendWaitingReceipts />
         <WeatherWatch />
         <BoxProvider>
@@ -222,7 +227,18 @@ function OnThisDevice() {
   useEffect(() => rememberMe(meIn(account)), [account]);
   useEffect(() => {
     openWithoutSignal().catch(console.error);
-  }, []);
+    keepNotifying(account.user.id).catch(console.error);
+  }, [account.user.id]);
+  return null;
+}
+
+/** Keeps it right while somebody uses ypuf. Otherwise a notification brings it along. */
+function NumberOnIcon() {
+  const { homes, mailbox } = useHomes();
+  const count = homes && mailbox ? thingsToDo({ homes, mailbox }) : null;
+  useEffect(() => {
+    if (count !== null) showOnIcon(count);
+  }, [count]);
   return null;
 }
 
@@ -301,6 +317,7 @@ function NoSignal({ me, tryAgain, onTaking }: NoSignalProps) {
 /** A demo opens from any page. Elsewhere, only the front page has something for a stranger, once there's a way in. */
 function SignedOut() {
   const site = useSite();
+  useEffect(() => showOnIcon(0), []);
   const { pathname, search } = useLocation();
   const isFront = pathname === '/';
   if (!site || site.isDemo || ((site.isOpen || site.isOpeningSoon) && isFront)) return <WelcomePage />;

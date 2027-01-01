@@ -20,6 +20,7 @@ export interface AppDependencies {
   /** The one file behind every page of the website. */
   readWebsite: (env: Env, headers: Headers) => Promise<Response>;
   askWeather: AccountContext['askWeather'];
+  sendToPushService: AccountContext['sendToPushService'];
 }
 
 type Readers = Pick<AccountContext, 'readReceipt' | 'readLabel' | 'readLease'>;
@@ -112,7 +113,7 @@ function pdfToolsWith(env: Env, isDemo: boolean): Pick<AccountContext, 'drawPape
 /** Everything an operation needs, except who is asking. */
 export function baseContext(
   env: Env,
-  { sendEmail, askWeather }: AppDependencies,
+  { sendEmail, askWeather, sendToPushService }: AppDependencies,
 ): Omit<AccountContext, 'actor'> {
   const settings = readSettings(env);
   const claudeKey = settings.isDemo ? '' : env.ANTHROPIC_API_KEY;
@@ -126,6 +127,7 @@ export function baseContext(
     sendEmail: settings.isDemo ? async () => {} : (message) => sendEmail(env, message),
     vault: createVault(env.BETTER_AUTH_SECRET),
     sendToBucket: (request) => fetch(request),
+    sendToPushService,
     askWeather,
     ...readersWith(claudeKey, env.IMAGES),
     ...(settings.isDemo && { readLease: async () => OLD_LEASE_READ }),

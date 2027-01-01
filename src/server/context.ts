@@ -62,6 +62,8 @@ export interface AccountContext {
   sendEmail: (message: EmailMessage) => Promise<void>;
   vault: Vault;
   sendToBucket: SendToBucket;
+  /** Hands a message for a phone to the company behind its browser. */
+  sendToPushService: (request: Request) => Promise<Response>;
   /** Asks the National Weather Service for something, by its path. */
   askWeather: (path: string) => Promise<unknown>;
   /** Has Claude read a receipt. Null when this install has no key for it. */

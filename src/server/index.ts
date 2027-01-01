@@ -43,6 +43,7 @@ const dependencies: AppDependencies = {
   },
   readWebsite: (env, headers) => env.ASSETS.fetch(new URL('/', env.APP_URL), { headers }),
   askWeather: askNationalWeatherService,
+  sendToPushService: (request) => fetch(request),
 };
 
 const app = createApp(dependencies);

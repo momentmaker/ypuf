@@ -21,7 +21,8 @@
 - **It takes over what you repeat.** Paid the HOA dues on their day three times? Wrote to late tenants three times? Filed the yard guy’s receipts the same way three times? ypuf offers to do it from now on. One page says everything it does by itself, with a switch for each. It never signs, pays, or moves money.
 - **A mailbox for receipts.** Snap them on site, or drop them on the page from your computer, and file them later. Typing an expense in yourself? Its receipt goes along. It notices when a receipt matches an expense you already entered.
 - **Receipts that fill themselves in.** Turn it on, and Claude reads each one: the store, date, amount, tax line, and which rental it was for. What it isn't sure about is marked, and nothing counts until you file it. Off until you say so. (When you host ypuf yourself, it takes a key.)
-- **An app on your phone.** Put ypuf on your home screen. With no signal it still opens and takes receipts. They wait on your phone and go up by themselves.
+- **An app on your phone.** After your first receipt, ypuf offers to go on your home screen: one tap on Android, and pictures of where to tap on an iPhone. With no signal it still opens and takes receipts. They wait on your phone and go up by themselves.
+- **A few notifications.** A tenant says it can't wait, a partner or your AI writes down rent, or somebody signs or says no. A tap opens the right page, and the icon shows how many things need you. Off until you turn it on, for each phone and computer by itself.
 - **Receipts by email.** Get your own address and forward receipts to it. Their PDFs and photos wait in your mailbox. (When you host ypuf yourself, this is a setting.)
 - **Bills that come back on their own.** Mortgage, insurance, HOA dues, lawn care. Pay one and the next is already there. A mortgage payment splits itself into interest, principal, and escrow. What the bank pays by itself just shows up in your books.
 - **A house to look into.** A home's page shows its rooms. A lit one needs you, and a tap says what for. On Money, the porch light is on at every door where rent is late. Every page has its own drawing, and Everything shows all of them at once. Rent shows the last twelve months as windows, a repair has a van on its way, and one bar per home shows where the rent went.
@@ -97,7 +98,7 @@ Then open http://localhost:8787. Emails aren't sent while developing. The sign-i
 
 [docs/self-hosting.md](docs/self-hosting.md) goes through it step by step: your own address, in your own Cloudflare account, with no limits unless you set them.
 
-Sign-in emails go through [Resend](https://resend.com) when you give it a key, with Cloudflare's own email as the backup. The keys to people's backup buckets are encrypted with your `BETTER_AUTH_SECRET`. If you change it, everyone has to connect their bucket again.
+Sign-in emails go through [Resend](https://resend.com) when you give it a key, with Cloudflare's own email as the backup. The keys to people's backup buckets are encrypted with your `BETTER_AUTH_SECRET`. If you change it, everyone has to connect their bucket again, and turn on notifications again. Those need no account or key of yours: ypuf makes its own.
 
 ## How it fits together
 

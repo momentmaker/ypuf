@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { createApp } from '../src/server/app.ts';
 import type { EmailMessage } from '../src/server/context.ts';
 import { pictureOf } from './samples.ts';
+import { pushService } from './support.ts';
 
 export const ORIGIN = 'http://localhost:8787';
 
@@ -22,6 +23,7 @@ const app = createApp({
   askWeather: async () => {
     throw new Error('There is no weather in the tests');
   },
+  sendToPushService: pushService,
 });
 
 let visitorCount = 0;

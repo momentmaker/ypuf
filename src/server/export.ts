@@ -96,6 +96,8 @@ export const NOT_EXPORTED = [
   'undone_changes',
   'inboxes',
   'report_emails',
+  'phones',
+  'push_key',
   'reminders',
   'reminder_homes',
   'tax_checks',

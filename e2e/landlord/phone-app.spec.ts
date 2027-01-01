@@ -1,0 +1,224 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { addRental, newLandlord, opens } from './people.ts';
+
+const PUBLIC = join(import.meta.dirname, '..', '..', 'public');
+const RECEIPT = join(PUBLIC, 'preview.jpg');
+const SERVICE_WORKER = join(PUBLIC, 'sw.js');
+
+/** The same landlord without a service worker, because with one, requests can get past `route`. */
+async function withoutWorker(browser: Browser, landlord: Page): Promise<Page> {
+  const storageState = await landlord.context().storageState();
+  const context = await browser.newContext({ storageState, serviceWorkers: 'block' });
+  return context.newPage();
+}
+
+/** What only a real iPhone has: it says whether somebody opened ypuf from its icon. */
+const asIphone = (page: Page, isFromIcon: boolean) =>
+  page.addInitScript(
+    (standalone) => Object.defineProperty(navigator, 'standalone', { value: standalone }),
+    isFromIcon,
+  );
+
+/** A browser that says yes to notifications, without the company behind it. */
+async function withNotifications(page: Page): Promise<object[]> {
+  const asked: object[] = [];
+  let isOn = false;
+  await page.addInitScript(() => {
+    const here = {
+      endpoint: 'https://web.push.apple.com/a-phone',
+      options: {},
+      toJSON: () => ({ endpoint: here.endpoint, keys: { p256dh: 'public', auth: 'secret' } }),
+      unsubscribe: async () => {
+        sessionStorage.removeItem('subscribed');
+        return true;
+      },
+    };
+    const pushManager = {
+      getSubscription: async () => (sessionStorage.getItem('subscribed') ? here : null),
+      subscribe: async () => {
+        sessionStorage.setItem('subscribed', 'yes');
+        return here;
+      },
+    };
+    const registration = { pushManager };
+    const answer = () => sessionStorage.getItem('allowed') ?? 'default';
+    Object.assign(window, {
+      PushManager: class {},
+      Notification: {
+        get permission() {
+          return answer();
+        },
+        requestPermission: async () => {
+          sessionStorage.setItem('allowed', 'granted');
+          return 'granted';
+        },
+      },
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      value: {
+        register: async () => registration,
+        getRegistration: async () => registration,
+        ready: Promise.resolve(registration),
+      },
+    });
+  });
+  await page.route('**/api/op/get_notifications', (route) =>
+    route.fulfill({ json: { publicKey: 'key', isOn } }),
+  );
+  await page.route('**/api/op/turn_o*_notifications', async (route) => {
+    isOn = route.request().url().includes('turn_on');
+    asked.push(route.request().postDataJSON());
+    await route.fulfill({ json: { isOn } });
+  });
+  return asked;
+}
+
+test('offers its icon after the first receipt, shows where to tap, and never asks again', async ({
+  browser,
+}, { project }) => {
+  test.skip(project.name !== 'phone', 'A computer has no home screen');
+  const page = await newLandlord(browser);
+  await asIphone(page, false);
+  await addRental(page, 'Nora Quill');
+  const offer = page.getByRole('complementary', { name: 'For your phone' });
+
+  await page.goto('/mailbox');
+  await expect(page.getByRole('button', { name: 'Snap a receipt' })).toBeVisible();
+  await expect(offer).toBeHidden();
+  await (await opens(page, 'Snap a receipt')).setFiles(RECEIPT);
+  await offer.getByRole('button', { name: 'Show me how' }).click();
+  await expect(page.getByText('Tap the three dots, then Share.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(offer).toBeHidden();
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Snap a receipt' })).toBeVisible();
+  await expect(offer).toBeHidden();
+  await page.goto('/settings');
+  await expect(page.getByText('Tap the three dots, then Share.')).toBeVisible();
+});
+
+test('goes on the home screen with one tap where the browser can do that', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'A computer has no home screen');
+  const page = await newLandlord(browser);
+  await addRental(page, 'Nora Quill');
+  await page.goto('/mailbox');
+  await page.evaluate(() => {
+    const offer = Object.assign(new Event('beforeinstallprompt'), {
+      prompt: async () => document.body.setAttribute('data-asked', 'yes'),
+    });
+    window.dispatchEvent(offer);
+  });
+
+  await (await opens(page, 'Snap a receipt')).setFiles(RECEIPT);
+  const offer = page.getByRole('complementary', { name: 'For your phone' });
+  await offer.getByRole('button', { name: 'Add it' }).click();
+
+  await expect(page.locator('body')).toHaveAttribute('data-asked', 'yes');
+  await expect(offer).toBeHidden();
+});
+
+test('says what went wrong when a phone that said yes still can’t get any', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'The offer is only for a home screen');
+  const page = await withoutWorker(browser, await newLandlord(browser));
+  await asIphone(page, true);
+  await withNotifications(page);
+  await page.route('**/api/op/turn_on_notifications', (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: { code: 'unavailable', message: 'Try again in a minute.' } },
+    }),
+  );
+
+  await page.goto('/');
+  const offer = page.getByRole('complementary', { name: 'For your phone' });
+  await offer.getByRole('button', { name: 'Turn on' }).click();
+  await expect(offer.getByText('Try again in a minute.')).toBeVisible();
+  await offer.getByRole('button', { name: 'Not now' }).click();
+  await expect(offer).toBeHidden();
+});
+
+test('offers notifications from the icon, and turns them off in Settings', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'The offer is only for a home screen');
+  const page = await withoutWorker(browser, await newLandlord(browser));
+  await asIphone(page, true);
+  const asked = await withNotifications(page);
+
+  await page.goto('/');
+  const offer = page.getByRole('complementary', { name: 'For your phone' });
+  await offer.getByRole('button', { name: 'Turn on' }).click();
+  await expect(offer).toBeHidden();
+  expect(asked).toMatchObject([{ endpoint: 'https://web.push.apple.com/a-phone', authSecret: 'secret' }]);
+
+  await page.goto('/settings');
+  const onThisPhone = page.getByRole('switch', { name: /Tells you on this phone/ });
+  await expect(onThisPhone).toBeChecked();
+  await onThisPhone.click();
+  await expect(onThisPhone).not.toBeChecked();
+  expect(asked.at(-1)).toEqual({ endpoint: 'https://web.push.apple.com/a-phone' });
+});
+
+test('says why an iPhone’s browser can’t turn them on', async ({ browser }, { project }) => {
+  test.skip(project.name !== 'phone', 'Only an iPhone needs the icon first');
+  const page = await newLandlord(browser);
+  await asIphone(page, false);
+  await page.addInitScript(() => {
+    for (const name of ['Notification', 'PushManager']) Reflect.deleteProperty(window, name);
+  });
+  await page.goto('/settings');
+  await expect(page.getByText('An iPhone allows this only from the icon on your home screen')).toBeVisible();
+  await expect(page.getByRole('switch', { name: /Tells you on this phone/ })).toBeDisabled();
+});
+
+test('shows what the server sends, and opens its page', async ({ page }) => {
+  // A browser without a window crashes over a real notification, so this one only writes down what it was asked.
+  const asked = await page.evaluate(
+    async (code) => {
+      const said: unknown[] = [];
+      const listeners = new Map<string, (event: object) => void>();
+      const self = {
+        addEventListener: (name: string, listener: (event: object) => void) => listeners.set(name, listener),
+        location: { origin: 'https://rentals.example.com' },
+        registration: { showNotification: async (...what: unknown[]) => void said.push(what) },
+        navigator: { setAppBadge: async (count: number) => void said.push(count) },
+        clients: { openWindow: async (address: string) => void said.push(address) },
+      };
+      new Function('self', code)(self);
+      const happen = async (name: string, event: object) => {
+        const waiting: unknown[] = [];
+        listeners.get(name)?.({ ...event, waitUntil: (work: unknown) => waiting.push(work) });
+        await Promise.all(waiting);
+      };
+      const navigate = 'https://rentals.example.com/repairs/1';
+      const notification = {
+        title: 'Can’t wait',
+        body: 'Dana at Creek',
+        lang: 'en-US',
+        navigate,
+        app_badge: 2,
+      };
+      await happen('push', { data: { json: () => ({ web_push: 8030, app_badge: 2, notification }) } });
+      await happen('notificationclick', {
+        notification: { close: () => said.push('closed'), data: { navigate } },
+      });
+      return said;
+    },
+    readFileSync(SERVICE_WORKER, 'utf8'),
+  );
+  const navigate = 'https://rentals.example.com/repairs/1';
+  const pictures = { icon: '/icon-192.png', badge: '/icon-one-color.png' };
+  expect(asked).toEqual([
+    ['Can’t wait', { body: 'Dana at Creek', lang: 'en-US', ...pictures, data: { navigate } }],
+    2,
+    'closed',
+    navigate,
+  ]);
+});

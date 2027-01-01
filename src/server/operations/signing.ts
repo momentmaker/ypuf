@@ -274,7 +274,7 @@ export const signingOperations = [
         ),
         summary: `Sign ${nameFor(signing)} as ${me.name}`,
         targetId: signingId,
-        afterwards: () => moveOn(ctx, signingId),
+        afterwards: () => moveOn(ctx, signingId, ctx.actor.userId),
         result: { id: signingId },
       };
     },

@@ -12,6 +12,7 @@ import {
 } from '../src/server/signing.ts';
 import { remindWhoHasNotSigned } from '../src/server/signing-reminders.ts';
 import { CONSENT_VERSION, isTurnOf, openPlaces, signersOf } from '../src/shared/signing.ts';
+import { newPhone } from './phone.ts';
 import {
   addMember,
   asAgent,
@@ -22,6 +23,7 @@ import {
   leaseInput,
   NOW,
   propertyInput,
+  pushed,
   sentEmails,
 } from './support.ts';
 
@@ -760,6 +762,70 @@ describe('once everyone has signed', () => {
   it('can’t be taken back', async () => {
     const { call, id } = await finished();
     expect(await errorCode(call('take_back_signing', { signingId: id }))).toBe('conflict');
+  });
+});
+
+describe('the phone of whoever sent it', () => {
+  async function withPhone() {
+    const all = await setUp();
+    const phone = await newPhone();
+    await all.call('turn_on_notifications', phone.input);
+    const { id } = await all.send();
+    const news = async () =>
+      (await phone.messages(pushed)).slice(1).map(({ notification: { title, body, navigate } }) => ({
+        title,
+        body,
+        path: new URL(navigate).pathname,
+      }));
+    return { ...all, id, news, path: `/signings/${id}` };
+  }
+  const PLACE = '100 Test Creek Dr';
+
+  it('says so once it’s their turn, and not before', async () => {
+    // #given
+    const { dana, lee, sign, news, path } = await withPhone();
+
+    // #when
+    await sign(dana, 'Dana Ruiz');
+    const early = await news();
+    await sign(lee, 'Lee Park');
+
+    // #then
+    const turn = { title: 'Dana and Lee signed. It’s your turn', body: `Lease renewal, ${PLACE}`, path };
+    expect([early, await news()]).toEqual([[], [turn]]);
+  });
+
+  it('says who said no', async () => {
+    const { dana, base, linkOf, news, path } = await withPhone();
+    await declineByLink(base, linkOf(dana), { reason: 'Too much' });
+    const no = { title: 'Dana Ruiz didn’t sign', body: `Lease renewal, ${PLACE}`, path };
+    expect(await news()).toEqual([no]);
+  });
+
+  it('says when somebody else’s signature was the last one', async () => {
+    // #given
+    const { clusterId, dana, lee, sign, detail, id, news, path } = await withPhone();
+    const helper = await createUser('Helper');
+    await addMember(clusterId, helper, 'manager');
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    const { signers } = await detail(id);
+    const { id: signerId } = signers.find(({ role }: { role: string }) => role === 'Landlord');
+
+    // #when
+    await asPerson(helper)('sign_paper', { signingId: id, signerId, ...signature('Sam') });
+
+    // #then
+    const all = { title: 'Signed by everyone', body: `Lease renewal, ${PLACE}`, path };
+    expect((await news()).slice(1)).toEqual([all]);
+  });
+
+  it('stays quiet when their own signature was the last one', async () => {
+    const { dana, lee, sign, signAsOwner, id, news } = await withPhone();
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    await signAsOwner(id);
+    expect(await news()).toHaveLength(1);
   });
 });
 

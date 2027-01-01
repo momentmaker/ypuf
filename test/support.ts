@@ -63,6 +63,17 @@ export interface TestUser {
 
 export const sentEmails: EmailMessage[] = [];
 
+/** What went to the companies behind browsers. Each phone in a test reads its own out of it. */
+export const pushed: Request[] = [];
+
+/** Stands in for those companies. The end of an address says how it goes there. */
+export async function pushService(request: Request): Promise<Response> {
+  if (request.url.endsWith('-broken')) throw new Error('Nobody answers there');
+  if (request.url.endsWith('-gone')) return new Response('Gone', { status: 410 });
+  pushed.push(request);
+  return new Response(null, { status: 201 });
+}
+
 let userCount = 0;
 
 export async function createUser(name = 'Sam', options: { emailVerified?: boolean } = {}): Promise<TestUser> {
@@ -106,10 +117,11 @@ export function contextFor(actor: Actor, now = NOW, vars: Vars = {}): AccountCon
     sendEmail: async (message) => {
       sentEmails.push(message);
     },
-    vault: createVault('a test secret that is long enough'),
+    vault: createVault(env.BETTER_AUTH_SECRET),
     sendToBucket: async () => {
       throw new Error('This test did not set up a bucket');
     },
+    sendToPushService: pushService,
     askWeather: async () => {
       throw new Error('This test did not set up a weather service');
     },

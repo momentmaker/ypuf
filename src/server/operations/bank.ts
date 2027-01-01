@@ -7,6 +7,7 @@ import { nextRentDay } from '../../shared/rent.ts';
 import type { ClusterContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { clusterChange, clusterRead } from '../operation.ts';
+import { tellOfRent } from '../phones.ts';
 import { type BillRow, NEXT_IS_MISSING, payBill, SELECT_BILL, tieToTitle } from './bill-payment.ts';
 import { type NamedExpense, tieNames } from './expense-names.ts';
 import {
@@ -191,6 +192,8 @@ async function findRecords(ctx: ClusterContext, decisions: Decision[]): Promise<
 
 interface Plan {
   rentEntries: Row[];
+  /** The same again, for whoever wants to hear about it. */
+  rent: { leaseId: string; on: string; cents: number }[];
   expenses: Row[];
   names: NamedExpense[];
   /** Which expense pays which bill. */
@@ -200,7 +203,15 @@ interface Plan {
 }
 
 async function planFor(ctx: ClusterContext, decisions: Decision[], found: Found): Promise<Plan> {
-  const plan: Plan = { rentEntries: [], expenses: [], names: [], paid: [], nextBills: [], links: [] };
+  const plan: Plan = {
+    rentEntries: [],
+    rent: [],
+    expenses: [],
+    names: [],
+    paid: [],
+    nextBills: [],
+    links: [],
+  };
   const createdAt = ctx.now.toISOString();
   const base = { cluster_id: ctx.clusterId, created_by: ctx.actor.userId, created_at: createdAt };
   const spend = (row: Row): string => {
@@ -232,6 +243,7 @@ async function planFor(ctx: ClusterContext, decisions: Decision[], found: Found)
           amount_cents: cents,
           note: description,
         });
+        plan.rent.push({ leaseId: one.leaseId, on: postedOn, cents });
         plan.links.push({ ...link, rentEntryId });
         break;
       }
@@ -464,6 +476,7 @@ export const bankOperations = [
         refused: new AppError('conflict', 'One of these lines was already handled.'),
         summary: `Settle ${countOf(decisions.length, 'bank line')}`,
         targetId: ctx.clusterId,
+        afterwards: () => tellOfRent(ctx, plan.rent),
         result: {
           settled: plan.links.map(({ lineId, rentEntryId, expenseId }) => ({
             lineId,

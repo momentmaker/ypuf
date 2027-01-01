@@ -16,6 +16,9 @@ const ACCOUNT_OPERATIONS = [
   'get_year',
   'get_weather',
   'set_report_email',
+  'get_notifications',
+  'turn_on_notifications',
+  'turn_off_notifications',
   'create_cluster',
   'accept_invitation',
   'export_everything',
@@ -58,6 +61,7 @@ const PERSON_ONLY = [
   'disconnect_backup',
   'forget_files_to_come',
   'get_habits',
+  'get_notifications',
   'get_receipt_reading',
   'list_deleted_files',
   'list_files_to_come',
@@ -78,6 +82,8 @@ const PERSON_ONLY = [
   'sign_paper',
   'take_back_answer',
   'take_back_bill',
+  'turn_off_notifications',
+  'turn_on_notifications',
   'undo_changes',
 ];
 

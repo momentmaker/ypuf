@@ -1,6 +1,7 @@
 import { outbox } from './device-outbox.ts';
 import { aFewAtATime } from './many.ts';
 import type { Owner } from './outbox.ts';
+import { noteReceiptTaken } from './phone.ts';
 import { lighter } from './photos.ts';
 
 /** Never fails, because a photo that can't be made lighter stays as it is. */
@@ -15,5 +16,6 @@ export const lightened = async (picked: File[]): Promise<File[]> =>
  */
 export async function keepAndSend(owner: Owner, picked: File[], expenseId?: string): Promise<void> {
   await outbox.keep(owner, await lightened(picked), expenseId === undefined ? {} : { expenseId });
+  noteReceiptTaken();
   await outbox.sendAll(owner.userId).catch(console.error);
 }

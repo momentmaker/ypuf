@@ -31,6 +31,7 @@ import { ownPaperOperations } from './own-papers.ts';
 import { ownerOperations } from './owners.ts';
 import { paperOperations } from './papers.ts';
 import { paymentOperations } from './payments.ts';
+import { phoneOperations } from './phones.ts';
 import { priceOperations } from './prices.ts';
 import { proofOperations } from './proof.ts';
 import { propertyOperations } from './properties.ts';
@@ -56,6 +57,7 @@ const all: Operation[] = [
   putOffOperation,
   searchOperation,
   ...reportOperations,
+  ...phoneOperations,
   yearOperation,
   weatherOperation,
   ...backupOperations,

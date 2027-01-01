@@ -10,6 +10,7 @@ import { useSky } from '../street/SkyProvider.tsx';
 import { Gliding } from './Gliding.tsx';
 import { Icon } from './Icon.tsx';
 import { JustDoneNote } from './JustDoneNote.tsx';
+import { PhoneInvite } from './PhoneInvite.tsx';
 import { backFrom, DRAWN_PAGES, drawnPageAt, MENU, menuPlaceOf, type WayBack } from './places.ts';
 import { Thing } from './Thing.tsx';
 import { wayBackFrom } from './ways-back.ts';
@@ -146,6 +147,7 @@ export function Page(props: PageProps) {
         <div className="work">{children}</div>
       </main>
       <JustDoneNote />
+      <PhoneInvite />
       <Tabs />
     </div>
   );

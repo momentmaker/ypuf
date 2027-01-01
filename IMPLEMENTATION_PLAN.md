@@ -165,6 +165,29 @@ Status: all five are on main and on demo.ypuf.com since 2026-12-30. They aren't 
 - A light or a van shows that something is done, and the words say it, too. With reduced motion, only the words and the end of the picture are there.
 - Rows on the rent page stay where they are after "It's paid", so that nobody taps the next one by accident.
 
+## ypuf on a phone (the owner said "yeah do it" on 2026-12-31)
+
+The owner asked for a way to take a receipt's photo right away, and whether ypuf could be an app on iPhone and Android. It already was one since 2026-12-24, only nobody could find that.
+
+| Part                     | What changes                                                                                       | Status                                |
+| ------------------------ | -------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| The camera button        | "Snap a receipt" opens the camera, and so do the other places for photos                           | On main and the demo since 2026-12-31 |
+| 1. An invitation         | After the first receipt on a phone, ypuf offers its icon. Android takes one tap, an iPhone a guide | Built                                 |
+| 2. A few notifications   | Something that can't wait, rent that came in, a signature or a no. Off until somebody turns it on  | Built, `0048_phones.sql`              |
+| 3. A number on the icon  | How many questions the home screen asks. Only on an iPhone, because Android shows a dot            | Built                                 |
+| 4. The basics, no signal | Phone numbers, water valves, and who paid. It keeps records on the phone, so it's a choice         | An idea                               |
+| 5. Android extras        | Share a receipt to ypuf from any app, and hold the icon to snap one                                | An idea                               |
+
+**Rules**
+
+- **Who hears what.** Something that can't wait: every manager and admin, next to the email. Rent: the same people, except for a person who wrote it down themselves. What their own AI wrote down counts as news. A signature: whoever sent the paper, and not after their own.
+- **ypuf has no bank account to look at**, so it only knows about rent once somebody writes it down. Payments from more than a week ago are somebody bringing in records, and stay quiet.
+- **No account, no key to set up.** ypuf makes its own key the first time somebody asks (`web-push.ts`), and keeps it sealed with `BETTER_AUTH_SECRET`. After a change of that secret it makes a new one, and everybody has to turn notifications on again.
+- **Nobody on the way can read one.** Apple, Google, Mozilla, or Microsoft carries each message, locked for that one browser (RFC 8291). ypuf writes to no other servers. The privacy page says so.
+- **Turning it on sends one right away.** If that doesn't get through, it stays off and says so, because a switch that is on and does nothing is worse.
+- **Each phone by itself.** Signing out turns it off there. A browser that changes its address tells ypuf the next time somebody opens it, and an address that is gone gets deleted.
+- **A demo sends nothing.** "Show me one" makes an example on the phone itself.
+
 ## A calmer ypuf (the owner said "let's do all those 5" on 2026-12-26)
 
 The owner wants to "lessen the burden on the landlord as much as possible and let the software do more work in the bg", and to keep it "simple yet elegant". A tour on that day counted 14 things at once on the home screen, 12 sections on a property's page, and 18 entries in the menu.
@@ -186,7 +209,7 @@ Status: the owner liked the clickable sample (it stays on the branch `calm-sampl
 - **Tomorrow** puts one off until the next day, for that person only (`0043_put_off.sql`, `put_off_needs`). With more than 2 weeks of time it's a week. Something that the law sets a day for can't be put off past that day, only until later today, which moves it to the end of the line.
 - **Send the text** still opens the owner's own texting app with the words in it, because ypuf has no phone. By email it goes out right there.
 - **What it did** comes from the log, since yesterday. What went in the books by itself can be taken back there.
-- **No notifications**, because this is a website (owner, 2026-12-26).
+- **No notifications**, because this is a website (owner, 2026-12-26). Changed on 2026-12-31, see "ypuf on a phone".
 - **Habits are rules, not AI:** the same store filed the same way three times, a late tenant reminded with the usual words three times, a bill marked as paid on its day three times. The house rules and the automatic messages move to the same page, with the same limits as before. It never signs, deletes, spends, or writes to a court or a county by itself.
 - **Answer first** (live since 2026-12-26): a rental and a lease start with one sentence, then what needs the owner, then folds that say their answers (`src/client/answers.ts`, `Fold`). A rental went from 12 sections to 7 folds. The pages that are lists, such as rent, repairs, and bills, get their sentence with part 4, because that puts them together.
 - **The box** knows names, rentals, amounts, and a few dozen words. What it doesn't understand becomes a search. A photo goes to receipt reading if the owner turned that on, and a bank's file to the bank page.

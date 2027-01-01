@@ -1,5 +1,6 @@
 // Lets ypuf open with no signal, so that a receipt can still be taken. It keeps the empty page and its scripts,
 // never anybody's records: those come from /api, which this leaves alone. src/client/offline.ts turns it on.
+// It also shows notifications, for whoever turned them on.
 const SHELL = 'ypuf-shell';
 const PAGE = '/';
 /** The same as in src/server/app.ts: what the server answers itself, and files, which have an ending. */
@@ -80,3 +81,25 @@ const CAN_WAIT = /^pdf-/;
 
 const namesIn = (text) =>
   [...text.matchAll(ASSET)].filter(([, name]) => !CAN_WAIT.test(name)).map(([, name]) => `/assets/${name}`);
+
+/** What src/server/phones.ts sends. Newer iPhones show it by themselves. */
+self.addEventListener('push', (event) => {
+  const { notification, app_badge: count } = event.data.json();
+  const { title, body, lang, navigate } = notification;
+  const shown = self.registration.showNotification(title, {
+    body,
+    lang,
+    icon: '/icon-192.png',
+    badge: '/icon-one-color.png',
+    data: { navigate },
+  });
+  event.waitUntil(Promise.all([shown, showCount(count)]));
+});
+
+/** Some browsers have no number on their icons, and that's no reason to lose the notification. */
+const showCount = (count) => self.navigator.setAppBadge?.(count).catch(console.warn);
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow(event.notification.data.navigate));
+});

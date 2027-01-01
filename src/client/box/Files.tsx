@@ -10,8 +10,8 @@ import { isStatement } from '../dropped-files.ts';
 import { noteDone } from '../just-done.ts';
 import { bankPath } from '../links.ts';
 import { type Keeping, keepingEach, takeBackEach } from '../many.ts';
+import { isPhone } from '../phone.ts';
 import { keepAndSend } from '../take-receipts.ts';
-import { canTakePhoto } from '../ui/CameraOrFile.tsx';
 import { Problem } from '../ui/Field.tsx';
 import { ACCEPTED_PHOTOS, FilePicker } from '../ui/FilePicker.tsx';
 import { Shelf, Standing } from '../ui/Shelf.tsx';
@@ -62,7 +62,7 @@ interface FileTilesProps {
 
 /** What comes as a photo or as a file. */
 export function FileTiles({ isBusy, onBring, onClose }: FileTilesProps) {
-  const hasCamera = canTakePhoto();
+  const hasCamera = isPhone();
   const receipts = {
     className: 'on-shelf',
     isBusy,

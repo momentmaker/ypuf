@@ -1,6 +1,5 @@
 import type { Home, HomeProperty } from '../shared/home.ts';
-import { mailForNow } from '../shared/questions.ts';
-import { isMailEmpty } from './street/words.ts';
+import { hasMail, mailForNow } from '../shared/questions.ts';
 import type { DrawnPage } from './ui/places.ts';
 
 type Kind = HomeProperty['needs'][number]['kind'];
@@ -30,8 +29,7 @@ export function litPages(
   const asking = homes?.flatMap(({ needs }) => needs.filter(({ waitsUntil }) => waitsUntil === null)) ?? [];
   const pages = new Set(asking.flatMap(({ kind }) => PAGE_OF[kind] ?? []));
   if (!mailbox) return pages;
-  const mail = mailForNow(mailbox);
-  if (mail.bills.length > 0) pages.add('/bills');
-  if (!isMailEmpty(mail) && mailbox.waitsUntil === null) pages.add('/mailbox');
+  if (mailForNow(mailbox).bills.length > 0) pages.add('/bills');
+  if (hasMail(mailbox)) pages.add('/mailbox');
   return pages;
 }

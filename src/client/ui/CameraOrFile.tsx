@@ -1,9 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { plural, t } from '../../shared/translate.ts';
+import { isPhone } from '../phone.ts';
 import { ACCEPTED_PHOTOS, FilePicker, type FilePickerProps } from './FilePicker.tsx';
-
-/** What you press with a finger has a camera. A computer would only show its files. */
-export const canTakePhoto = (): boolean => window.matchMedia('(pointer: coarse)').matches;
 
 interface CameraOrFileProps extends Omit<FilePickerProps, 'onPick'> {
   /** Resolves to false when they didn't get through, such as `run` of an action. */
@@ -29,7 +27,7 @@ export function CameraOrFile({
 }: CameraOrFileProps) {
   const [unsent, setUnsent] = useState<File[]>([]);
   const picker = { ...rest, onPick: (files: File[]) => void onPick(files) };
-  if (!canTakePhoto()) return <FilePicker {...picker}>{children}</FilePicker>;
+  if (!isPhone()) return <FilePicker {...picker}>{children}</FilePicker>;
 
   const { className, isBusy = false, isMultiple = false } = picker;
   const take = async (photos: File[]) => {

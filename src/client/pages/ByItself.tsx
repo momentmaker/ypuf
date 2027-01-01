@@ -19,6 +19,7 @@ import { AnswerOffer } from '../ui/AnswerOffer.tsx';
 import { ClusterSelect, useChosenCluster } from '../ui/ClusterSelect.tsx';
 import { Problem } from '../ui/Field.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
+import { NotifySwitch } from '../ui/NotifySwitch.tsx';
 import { Page } from '../ui/Shell.tsx';
 import { SwitchRow } from '../ui/Switch.tsx';
 import '../ui/switch.css';
@@ -321,6 +322,7 @@ function ForYou() {
   const reading = useAction((isOn: boolean) => op('set_receipt_reading', { isOn }));
   return (
     <ul className="switches">
+      <NotifySwitch />
       {report && (
         <SwitchRow
           name={t`Emails you your week every Monday`}

@@ -5,6 +5,7 @@ import {
   mailForNow,
   questionKey,
   questionsOf,
+  thingsToDo,
   waitingIn,
   withoutOffers,
 } from '../../src/shared/questions.ts';
@@ -143,5 +144,35 @@ describe('the mail', () => {
     const mailbox = { bills, unfiledReceipts: 2 } as Home['mailbox'];
     // #then
     expect(mailForNow(mailbox)).toEqual({ bills: [bills[0]], unfiledReceipts: 2 });
+  });
+});
+
+describe('the number on the icon', () => {
+  const empty: Home['mailbox'] = {
+    drafts: [],
+    unfiledReceipts: 0,
+    requests: [],
+    bills: [],
+    invitations: [],
+    backupProblem: null,
+    waitsUntil: null,
+  };
+  const rent = () => page('rent');
+  const count = (homes: HomeProperty[], mailbox: Partial<Home['mailbox']> = {}) =>
+    thingsToDo({ homes, mailbox: { ...empty, ...mailbox } });
+
+  it('counts every question on the home screen once, and not what can wait', () => {
+    const later = page('repair', { waitsUntil: '2027-01-10' });
+    const homes = [home('a', [rent(), tax('900.00')]), home('b', [tax('700.00'), later])];
+    // Both tax bills are one question.
+    expect(count(homes)).toBe(2);
+  });
+
+  it('counts the mailbox as one, however much is in it', () => {
+    expect(count([home('a', [rent()])], { unfiledReceipts: 4, backupProblem: 'Full' })).toBe(2);
+  });
+
+  it('leaves out a mailbox that somebody put off', () => {
+    expect(count([], { unfiledReceipts: 4, waitsUntil: '2027-01-01' })).toBe(0);
   });
 });

@@ -8,19 +8,24 @@ import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { languageNow, switchLanguage } from '../language.ts';
 import { forgetMe } from '../me.ts';
+import { stopNotifying } from '../notifications.ts';
 import { forgetAnswers } from '../paper-answers.ts';
+import { addIcon, useDevice } from '../phone.ts';
 import { tx } from '../rich.tsx';
 import { useSite } from '../site.tsx';
 import { type Theme, useSky } from '../street/SkyProvider.tsx';
+import { AddByHand } from '../ui/AddByHand.tsx';
 import { AiLogin } from '../ui/AiLogin.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { AgentAddress, SayToAi } from '../ui/CopyText.tsx';
 import { EmailedReceipts } from '../ui/EmailedReceipts.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
+import { NotifySwitch } from '../ui/NotifySwitch.tsx';
 import { PolicyLinks } from '../ui/PolicyLinks.tsx';
 import { ReadingChoice } from '../ui/ReceiptReading.tsx';
 import { Section } from '../ui/Section.tsx';
 import { Page } from '../ui/Shell.tsx';
+import '../ui/switch.css';
 
 export function SettingsPage() {
   const clusters = useWritableClusters();
@@ -41,7 +46,7 @@ export function SettingsPage() {
           />
         ))}
         <LightChoice />
-        {!isDemo && <OnYourPhone />}
+        <OnYourPhone />
         <YourData />
         {!isDemo && <DeleteAccount />}
         <PolicyLinks className="after-list" />
@@ -56,6 +61,7 @@ function You({ isDemo }: { isDemo: boolean }) {
   const [name, setName] = useState(user.name);
   const rename = useAction(() => auth.rename(name.trim()));
   const leave = useAction(async () => {
+    await stopNotifying().catch(console.error);
     await auth.signOut();
     forgetMe();
     forgetAnswers();
@@ -270,26 +276,50 @@ function LightChoice() {
   );
 }
 
-/** Already there when it was opened from the home screen. */
-const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches;
-
+/** What makes ypuf an app. Each phone and computer has its own. */
 function OnYourPhone() {
-  if (isInstalled()) return null;
+  const { isInstalled, isPhone } = useDevice();
+  const canWrite = useWritableClusters().length > 0;
   return (
     <Section title={t`On your phone`}>
-      <p>{t`Put ypuf on your home screen, and it opens like an app. You can take receipts with no signal, too. They go up once you’re back.`}</p>
-      <dl className="facts">
-        <div>
-          <dt>{t`iPhone`}</dt>
-          <dd>{t`Open ypuf in Safari. Tap Share, then Add to Home Screen.`}</dd>
-        </div>
-        <div>
-          <dt>{t`Android`}</dt>
-          <dd>{t`Open ypuf in Chrome. Tap the three dots, then Add to home screen.`}</dd>
-        </div>
-      </dl>
-      <p className="soft">{t`It asks you to sign in once more. Type the code from the email there, because the link opens in your browser.`}</p>
+      {canWrite && (
+        <ul className="switches">
+          <NotifySwitch />
+        </ul>
+      )}
+      {!isInstalled && (
+        <>
+          <p className="after">{t`Put ypuf on your home screen, and it opens like an app. You can take receipts with no signal, too. They go up once you’re back.`}</p>
+          {isPhone ? <AddHere /> : <AddOnAPhone />}
+        </>
+      )}
     </Section>
+  );
+}
+
+function AddHere() {
+  const { howToAdd } = useDevice();
+  if (howToAdd === 'by hand') return <AddByHand />;
+  if (howToAdd === null) return <AddOnAPhone />;
+  return (
+    <p className="after">
+      <button type="button" className="button" onClick={() => void addIcon()}>{t`Add it`}</button>
+    </p>
+  );
+}
+
+function AddOnAPhone() {
+  return (
+    <dl className="facts">
+      <div>
+        <dt>{t`iPhone`}</dt>
+        <dd>{t`Open ypuf in Safari. Tap Share, then Add to Home Screen.`}</dd>
+      </div>
+      <div>
+        <dt>{t`Android`}</dt>
+        <dd>{t`Open ypuf in Chrome. Tap the three dots, then Add to home screen.`}</dd>
+      </div>
+    </dl>
   );
 }
 

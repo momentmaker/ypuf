@@ -11,6 +11,7 @@ import { inLanguage } from './language.ts';
 import { line } from './operations/fields.ts';
 import { placeOf } from './operations/leases.ts';
 import { insertMany } from './operations/sql.ts';
+import { tellPhones } from './phones.ts';
 import { applyChange } from './run.ts';
 
 const PHOTO_LINK_LIFETIME_MS = MS_PER_HOUR;
@@ -119,6 +120,7 @@ function findSender(db: D1Database, token: string): Promise<Sender | null> {
 }
 
 interface Reader {
+  id: string;
   email: string;
   language: Language;
   street: string;
@@ -135,7 +137,7 @@ async function tellAtOnce(
 ): Promise<void> {
   const { results } = await base.db
     .prepare(
-      `SELECT person.email, COALESCE(l.language, 'en') AS language, p.street, p.nickname, u.name AS unit
+      `SELECT person.id, person.email, COALESCE(l.language, 'en') AS language, p.street, p.nickname, u.name AS unit
        FROM stickers s JOIN properties p ON p.id = s.property_id LEFT JOIN units u ON u.id = s.unit_id
        JOIN memberships m ON m.cluster_id = s.cluster_id AND m.role IN ('manager', 'admin')
        JOIN "user" person ON person.id = m.user_id LEFT JOIN account_languages l ON l.user_id = person.id
@@ -143,12 +145,24 @@ async function tellAtOnce(
     )
     .bind(stickerId)
     .all<Reader>();
-  const url = new URL(`/repairs/${repairId}`, base.settings.appUrl).toString();
-  await Promise.all(
-    results.map((reader) =>
+  const path = `/repairs/${repairId}`;
+  const url = new URL(path, base.settings.appUrl).toString();
+  const [anyone] = results;
+  if (!anyone) return;
+  await Promise.all([
+    tellPhones(
+      base,
+      results.map(({ id }) => id),
+      () => ({
+        title: t`Can’t wait: ${known(report.title)}`,
+        body: t`${report.name ?? t`Somebody`} at ${placeWords(placeOf(anyone))}`,
+        path,
+      }),
+    ),
+    ...results.map((reader) =>
       base.sendEmail(inLanguage(reader.language, () => cantWaitEmail(reader, report, url))).catch(notSent),
     ),
-  );
+  ]);
 }
 
 const notSent = (error: unknown): void =>

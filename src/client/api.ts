@@ -141,6 +141,7 @@ export interface Reads {
   get_application: ApplicationDetail;
   get_inbox: Inbox;
   get_receipt_reading: { reading: ReceiptReading | null };
+  get_notifications: { publicKey: string; isOn: boolean };
 }
 
 export type Input = Record<string, unknown>;
