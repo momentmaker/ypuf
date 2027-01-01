@@ -46,6 +46,38 @@ describe('signing in', () => {
   });
 });
 
+describe('a server that has a bad start', () => {
+  /** The sign-in library looks at the database once, when it starts. */
+  const failing = (times: number) => {
+    let left = times;
+    return new Proxy(env.DB, {
+      has(db, key) {
+        if (left === 0) return key in db;
+        left -= 1;
+        throw new Error('The database is away');
+      },
+      get: (db, key) => {
+        const value = Reflect.get(db, key, db);
+        return typeof value === 'function' ? value.bind(db) : value;
+      },
+    });
+  };
+
+  it('starts again, so that nobody notices', async () => {
+    const visitor = browser({ DB: failing(1) });
+    const answers = await Promise.all([visitor.op('get_account'), visitor.op('get_account')]);
+    expect(answers.map(({ status }) => status)).toEqual([401, 401]);
+  });
+
+  it('works again for the next one when even that didn’t help', async () => {
+    const visitor = browser({ DB: failing(2) });
+    const statuses = [await visitor.op('get_account'), await visitor.op('get_account')].map(
+      (one) => one.status,
+    );
+    expect(statuses).toEqual([500, 401]);
+  });
+});
+
 describe('an install that is for some people only', () => {
   const PRIVATE = { PEOPLE: 'owner@example.com, Partner@Example.com' };
   const wasSentTo = (email: string) => sentEmails.some((message) => message.to === email);

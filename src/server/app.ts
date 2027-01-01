@@ -76,9 +76,24 @@ export function createApp(dependencies: AppDependencies) {
   const auths = new WeakMap<Env, Auth>();
   const signInEmails = new AsyncLocalStorage<{ problem: AppError | null; language: Language }>();
 
-  function authFor(env: Env): Auth {
-    const existing = auths.get(env);
-    if (existing) return existing;
+  /**
+   * Starts once for each server process. A start that failed would fail for everybody this process ever answers, so
+   * it's thrown away, and the same request tries once more.
+   */
+  async function authFor(env: Env, isLastTry = false): Promise<Auth> {
+    const auth = auths.get(env) ?? startAuth(env);
+    try {
+      await auth.$context;
+      return auth;
+    } catch (error) {
+      console.error('Signing in did not start:', error instanceof Error ? error.message : 'unknown');
+      if (auths.get(env) === auth) auths.delete(env);
+      if (isLastTry) throw error;
+      return authFor(env, true);
+    }
+  }
+
+  function startAuth(env: Env): Auth {
     const auth = createAuth({
       database: env.DB,
       appUrl: env.APP_URL,
@@ -115,7 +130,7 @@ export function createApp(dependencies: AppDependencies) {
   }
 
   async function signedInContext(env: Env, headers: Headers): Promise<AccountContext> {
-    const session = await authFor(env).api.getSession({ headers });
+    const session = await (await authFor(env)).api.getSession({ headers });
     if (!session) throw new AppError('unauthenticated', 'Sign in first.');
     const actor: Actor = { userId: session.user.id, agentName: null, canWrite: true };
     return { ...baseContext(env, dependencies), actor };
@@ -131,15 +146,16 @@ export function createApp(dependencies: AppDependencies) {
   /** Better Auth keeps it to itself when no email went out. The person would wait for a code that never comes. */
   app.post('/api/auth/email-otp/send-verification-otp', async (c) => {
     const outcome = { problem: null as AppError | null, language: languageOf(c.req.raw.headers) };
-    const response = await signInEmails.run(outcome, () => authFor(c.env).handler(c.req.raw));
+    const response = await signInEmails.run(outcome, async () => (await authFor(c.env)).handler(c.req.raw));
     if (outcome.problem) throw outcome.problem;
     return response;
   });
 
-  app.all('/api/auth/*', (c) => authFor(c.env).handler(c.req.raw));
-  app.all('/.well-known/oauth-authorization-server/*', (c) => authFor(c.env).handler(c.req.raw));
-  app.all('/.well-known/oauth-protected-resource', (c) => authFor(c.env).handler(c.req.raw));
-  app.all('/.well-known/oauth-protected-resource/*', (c) => authFor(c.env).handler(c.req.raw));
+  const answerAuth = async (c: Context<{ Bindings: Env }>) => (await authFor(c.env)).handler(c.req.raw);
+  app.all('/api/auth/*', answerAuth);
+  app.all('/.well-known/oauth-authorization-server/*', answerAuth);
+  app.all('/.well-known/oauth-protected-resource', answerAuth);
+  app.all('/.well-known/oauth-protected-resource/*', answerAuth);
 
   app.post('/api/op/:name', async (c) => {
     refuseOtherSites(c.env, c.req.raw);
@@ -517,7 +533,7 @@ export function createApp(dependencies: AppDependencies) {
   });
 
   app.post('/api/demo', async (c) =>
-    welcomeGuest(demoContext(c.env, dependencies), authFor(c.env), c.req.raw),
+    welcomeGuest(demoContext(c.env, dependencies), await authFor(c.env), c.req.raw),
   );
 
   app.post('/api/demo/ask', async (c) => {
@@ -530,7 +546,9 @@ export function createApp(dependencies: AppDependencies) {
     return c.json(await answerAsk(stage, asked.data.ask));
   });
 
-  app.all('/mcp', (c) => handleAgentRequest(authFor(c.env), baseContext(c.env, dependencies), c.req.raw));
+  app.all('/mcp', async (c) =>
+    handleAgentRequest(await authFor(c.env), baseContext(c.env, dependencies), c.req.raw),
+  );
 
   /**
    * Cloudflare serves the files of the website by itself and only asks here about an address that isn't one. That's a
