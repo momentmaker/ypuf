@@ -26,7 +26,7 @@ describe('forgetting old visits', () => {
     await browser().signIn(email);
 
     // #when
-    await forgetOldVisits(env.DB, daysFromNow(8));
+    await forgetOldVisits(env.DB, daysFromNow(91));
 
     // #then
     expect(await sessionsOf(email)).toBe(0);
@@ -48,7 +48,7 @@ describe('forgetting old visits', () => {
     const agent = await connectAgent(await browser().signIn('agent-owner@example.com'));
 
     // #when
-    await forgetOldVisits(env.DB, daysFromNow(8));
+    await forgetOldVisits(env.DB, daysFromNow(91));
 
     // #then
     expect((await agent.renew()).status).toBe(200);

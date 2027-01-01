@@ -5,6 +5,18 @@ import { browser, ORIGIN, sentEmails, UNDELIVERABLE, WEBSITE } from './browser.t
 import { HTML, JPEG, PNG, photoOf } from './samples.ts';
 import { propertyInput } from './support.ts';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const cookiesOf = (response: Response) => response.headers.getSetCookie().join('\n');
+
+/** As if the last visit was that many days ago. */
+async function awayFor(days: number, email: string): Promise<void> {
+  await env.DB.prepare(
+    'UPDATE session SET expiresAt = ? WHERE userId = (SELECT id FROM "user" WHERE email = ?)',
+  )
+    .bind(new Date(Date.now() + (90 - days) * DAY_MS).toISOString(), email)
+    .run();
+}
+
 describe('signing in', () => {
   it('works with an emailed code and starts with one cluster', async () => {
     const sam = await browser().signIn('first@example.com');
@@ -52,6 +64,36 @@ describe('signing in', () => {
     const code = sentEmails.findLast((m) => m.to === 'fourth@example.com')?.subject.slice(-6) ?? 'missing';
     const { results } = await env.DB.prepare('SELECT value FROM verification').all<{ value: string }>();
     expect(results.some((row) => row.value.includes(code))).toBe(false);
+  });
+});
+
+describe('staying signed in', () => {
+  it('lasts for 90 days', async () => {
+    const visitor = browser();
+    await visitor.requestCode('stays@example.com');
+    const code = sentEmails.findLast((m) => m.to === 'stays@example.com')?.subject.slice(-6) ?? 'missing';
+    const response = await visitor.enterCode('stays@example.com', code);
+    expect(cookiesOf(response)).toContain(`Max-Age=${90 * 24 * 60 * 60}`);
+  });
+
+  it.each(['/api/op/get_account', '/api/export'])(
+    'starts over in the browser with a visit to %s',
+    async (path) => {
+      const email = `back${path.length}@example.com`;
+      const visitor = await browser().signIn(email);
+      const visit = () => (path.includes('/op/') ? visitor.postJson(path, {}) : visitor.fetch(path));
+      await awayFor(60, email);
+      const first = await visit();
+      expect(first.status).toBe(200);
+      expect(cookiesOf(first)).toContain(`Max-Age=${90 * 24 * 60 * 60}`);
+      expect(cookiesOf(await visit())).toBe('');
+    },
+  );
+
+  it('ends after 90 days away', async () => {
+    const visitor = await browser().signIn('gone@example.com');
+    await awayFor(91, 'gone@example.com');
+    expect((await visitor.op('get_account')).status).toBe(401);
   });
 });
 
@@ -187,6 +229,16 @@ describe('files over the web', () => {
     expect(response.headers.get('content-type')).toBe('image/jpeg');
     expect(response.headers.get('x-content-type-options')).toBe('nosniff');
     expect(response.headers.get('cache-control')).toContain('private');
+  });
+
+  it('never lets a browser keep a receipt together with a renewed sign-in', async () => {
+    const { sam, link } = await withReceipt('renewed@example.com');
+    const uploaded = await browser().fetch(link.uploadUrl, { method: 'PUT', body: JPEG });
+    const { id } = await uploaded.json<{ id: string }>();
+    await awayFor(60, 'renewed@example.com');
+    const response = await sam.fetch(`/api/files/${id}`);
+    expect(cookiesOf(response)).not.toBe('');
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   describe('the small version of a photo', () => {

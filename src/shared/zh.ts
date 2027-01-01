@@ -1713,8 +1713,8 @@ export const zh: Dictionary = {
     '{0} who changed what, when, and what it said before. For what your AI changes, we keep all of it for 90 days, so that you can undo it.':
       '{0}谁在什么时候改了什么，以及原来是什么样。你的 AI 改动的内容，我们会完整保留 90 天，好让你撤销。',
     'A log of changes:': '改动记录：',
-    '{0} the network address and kind of browser. A sign-in ends when you sign out, or a week or so after you last came by, and we delete this within about an hour of that. To stop people from guessing codes, we also count tries from each network address, for a day.':
-      '{0}网络地址和浏览器种类。你退出后，或者大约一周没来，登录就会失效，之后一小时左右我们就会删掉这些。为了防止有人猜验证码，我们还会按网络地址统计尝试次数，保留一天。',
+    '{0} the network address and kind of browser. A sign-in ends when you sign out, or 90 days after you last came by, and we delete this within about an hour of that. To stop people from guessing codes, we also count tries from each network address, for a day.':
+      '{0}网络地址和浏览器种类。你退出后，或者 90 天没来，登录就会失效，之后一小时左右我们就会删掉这些。为了防止有人猜验证码，我们还会按网络地址统计尝试次数，保留一天。',
     'Your sign-ins:': '你的登录：',
     '{0} which pages were asked for, from which network address, and what went wrong. They’re gone after 7 days.':
       '{0}访问了哪些页面、来自哪个网络地址、出了什么错。7 天后就没有了。',

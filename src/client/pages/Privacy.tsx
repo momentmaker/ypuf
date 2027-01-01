@@ -36,7 +36,7 @@ export function PrivacyPage() {
                 {tx`${<strong>{t`A log of changes:`}</strong>} who changed what, when, and what it said before. For what your AI changes, we keep all of it for 90 days, so that you can undo it.`}
               </li>
               <li>
-                {tx`${<strong>{t`Your sign-ins:`}</strong>} the network address and kind of browser. A sign-in ends when you sign out, or a week or so after you last came by, and we delete this within about an hour of that. To stop people from guessing codes, we also count tries from each network address, for a day.`}
+                {tx`${<strong>{t`Your sign-ins:`}</strong>} the network address and kind of browser. A sign-in ends when you sign out, or 90 days after you last came by, and we delete this within about an hour of that. To stop people from guessing codes, we also count tries from each network address, for a day.`}
               </li>
               <li>
                 {tx`${<strong>{t`Technical logs:`}</strong>} which pages were asked for, from which network address, and what went wrong. They’re gone after 7 days.`}

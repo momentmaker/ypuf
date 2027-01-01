@@ -82,6 +82,8 @@ export function createApp(dependencies: AppDependencies) {
   const app = new Hono<{ Bindings: Env }>();
   const auths = new WeakMap<Env, Auth>();
   const signInEmails = new AsyncLocalStorage<SignInOutcome>();
+  /** A visit makes the sign-in last longer, and the browser has to hear about it, whatever the answer is. */
+  const renewedCookies = new WeakMap<Request, string[]>();
 
   /**
    * Starts once for each server process. A start that failed would fail for everybody this process ever answers, so
@@ -141,16 +143,26 @@ export function createApp(dependencies: AppDependencies) {
     return auth;
   }
 
-  async function signedInContext(env: Env, headers: Headers): Promise<AccountContext> {
-    const session = await (await authFor(env)).api.getSession({ headers });
+  async function signedInContext(c: Context<{ Bindings: Env }>): Promise<AccountContext> {
+    const { env } = c;
+    const auth = await authFor(env);
+    const { response: session, headers } = await auth.api.getSession({
+      headers: c.req.raw.headers,
+      returnHeaders: true,
+    });
     if (!session) throw new AppError('unauthenticated', 'Sign in first.');
+    renewedCookies.set(c.req.raw, headers.getSetCookie());
     const actor: Actor = { userId: session.user.id, agentName: null, canWrite: true };
     return { ...baseContext(env, dependencies), actor };
   }
 
   app.use('/api/*', async (c, next) => {
     await next();
-    if (!c.res.headers.has('cache-control')) c.res.headers.set('cache-control', 'no-store');
+    const cookies = renewedCookies.get(c.req.raw) ?? [];
+    for (const cookie of cookies) c.res.headers.append('set-cookie', cookie);
+    // A photo may stay in the browser for a while, but not together with a cookie.
+    if (cookies.length > 0 || !c.res.headers.has('cache-control'))
+      c.res.headers.set('cache-control', 'no-store');
   });
 
   app.get('/api/health', (c) => c.json({ ok: true }));
@@ -175,13 +187,13 @@ export function createApp(dependencies: AppDependencies) {
 
   app.post('/api/op/:name', async (c) => {
     refuseOtherSites(c.env, c.req.raw);
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     const result = await execute(ctx, c.req.param('name'), await readJson(c.req.raw));
     return c.json(result);
   });
 
   app.get('/api/files/:id', async (c) => {
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     const content = await execute(ctx, 'read_file', { fileId: c.req.param('id') });
     if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
     return sendFile(content);
@@ -193,7 +205,7 @@ export function createApp(dependencies: AppDependencies) {
     operation: 'read_file' | 'read_deleted_file',
     fileId: string,
   ): Promise<Response> {
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     const readIt = async (): Promise<FileContent> => {
       const content = await execute(ctx, operation, { fileId });
       if (!(content instanceof FileContent)) throw new Error(`${operation} did not return a file`);
@@ -227,7 +239,7 @@ export function createApp(dependencies: AppDependencies) {
 
   /** For a PDF, which can only hold some kinds of pictures. */
   app.get('/api/files/:id/print', async (c) => {
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     return sendPaperPhoto(c, ctx.settings.isDemo, async () => {
       const content = await execute(ctx, 'read_file', { fileId: c.req.param('id') });
       if (!(content instanceof FileContent)) throw new Error('read_file did not return a file');
@@ -239,23 +251,20 @@ export function createApp(dependencies: AppDependencies) {
   app.get('/api/deleted-files/:id', (c) => sendSmall(c, 'read_deleted_file', c.req.param('id')));
 
   app.get('/api/files.zip', async (c) =>
-    downloadFiles(
-      await signedInContext(c.env, c.req.raw.headers),
-      (c.req.query('ids') ?? '').split(',').filter(Boolean),
-    ),
+    downloadFiles(await signedInContext(c), (c.req.query('ids') ?? '').split(',').filter(Boolean)),
   );
 
   /** The bytes of a file whose record came back with a backup, from that backup. */
   app.put('/api/files/:id', async (c) => {
     refuseOtherSites(c.env, c.req.raw);
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     const bytes = await readUpTo(c.req.raw.body, MAX_FILE_BYTES);
     return c.json(await receiveFileToCome(ctx, c.req.param('id'), bytes), 201);
   });
 
   app.post('/api/files/:id/fetch', async (c) => {
     refuseOtherSites(c.env, c.req.raw);
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     return c.json(await fetchFileToCome(ctx, c.req.param('id')), 201);
   });
 
@@ -361,10 +370,10 @@ export function createApp(dependencies: AppDependencies) {
     return result instanceof FileContent ? sendFile(result) : c.json(result);
   });
 
-  app.get('/api/export', async (c) => exportEverything(await signedInContext(c.env, c.req.raw.headers)));
+  app.get('/api/export', async (c) => exportEverything(await signedInContext(c)));
 
   app.get('/api/tax-time/:clusterId/:year', async (c) => {
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     const { clusterId, year } = c.req.param();
     const worksheet = await execute(ctx, 'get_tax_worksheet', { clusterId, year: Number(year) });
     return new Response(worksheetCsv(worksheet as TaxWorksheet), {
@@ -377,17 +386,17 @@ export function createApp(dependencies: AppDependencies) {
 
   app.get('/api/tax-pack/:clusterId/:year', async (c) => {
     const { clusterId, year } = c.req.param();
-    return taxPack(await signedInContext(c.env, c.req.raw.headers), clusterId, Number(year));
+    return taxPack(await signedInContext(c), clusterId, Number(year));
   });
 
   app.get('/api/listings/:id/photos', async (c) =>
-    downloadListingPhotos(await signedInContext(c.env, c.req.raw.headers), c.req.param('id')),
+    downloadListingPhotos(await signedInContext(c), c.req.param('id')),
   );
 
   /** Its pages, as pictures. It's a request of its own, because an operation takes no files. */
   app.post('/api/leases/read', async (c) => {
     refuseOtherSites(c.env, c.req.raw);
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     const body = await readUpTo(c.req.raw.body, MOST_LEASE_BYTES);
     const headers = { 'content-type': c.req.header('content-type') ?? '' };
     const form = await new Response(body, { headers }).formData().catch(() => new FormData());
@@ -504,7 +513,7 @@ export function createApp(dependencies: AppDependencies) {
 
   /** The same for the owner, also when the photo isn't in their files anymore. */
   app.get('/api/signings/:id/photos/:photoId', async (c) => {
-    const ctx = await signedInContext(c.env, c.req.raw.headers);
+    const ctx = await signedInContext(c);
     const asked = { signingId: c.req.param('id'), photoId: c.req.param('photoId') };
     return sendPaperPhoto(c, ctx.settings.isDemo, async () => {
       const photo = await execute(ctx, 'read_signing_photo', asked);
@@ -555,7 +564,7 @@ export function createApp(dependencies: AppDependencies) {
   app.post('/api/demo/ask', async (c) => {
     refuseOtherSites(c.env, c.req.raw);
     const base = demoContext(c.env, dependencies);
-    const { actor } = await signedInContext(c.env, c.req.raw.headers);
+    const { actor } = await signedInContext(c);
     const asked = z.object({ ask: z.enum(DEMO_ASK_IDS) }).safeParse(await readJson(c.req.raw));
     if (!asked.success) throw new AppError('invalid_input', 'The demo’s AI doesn’t know that one.');
     const stage = openStage(base, await homeOf(base.db, actor.userId));

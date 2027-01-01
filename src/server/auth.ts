@@ -6,6 +6,9 @@ import { CODE_LIFETIME_SECONDS } from '../shared/sign-in.ts';
 export const READ_SCOPE = 'ypuf:read';
 export const WRITE_SCOPE = 'ypuf:write';
 
+/** Counts from the last visit. On a phone, a code every time would be a reason not to open ypuf. */
+const SIGN_IN_LIFETIME_SECONDS = 90 * 24 * 60 * 60;
+
 /** Where a visitor to a demo gets an account. */
 export const GUEST_PATH = '/sign-in/anonymous';
 /** Enough for a room full of people behind one address, and for starting over a few times. */
@@ -36,6 +39,7 @@ export function createAuth(config: AuthConfig) {
     database: config.database,
     rateLimit: { enabled: true, storage: 'database', customRules: { [GUEST_PATH]: GUESTS_FROM_ONE_PLACE } },
     advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } },
+    session: { expiresIn: SIGN_IN_LIFETIME_SECONDS },
     databaseHooks: {
       user: { create: { after: (user) => config.onUserCreated(user.id) } },
     },
