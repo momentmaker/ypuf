@@ -32,6 +32,9 @@ export function goOn(pending: Pending | null, search: string, now: number): Pend
   return { ...pending, ...(search ? whereTo(search) : { agentRequest: null }) };
 }
 
+/** What the sign-in library says about the code itself. After anything else, the same code may still work. */
+export const REFUSED_CODE = ['INVALID_OTP', 'OTP_EXPIRED', 'TOO_MANY_ATTEMPTS'];
+
 /** An AI's request ends at a time of its own, maybe before the code does, and then nobody could sign in with it. */
 export function stillGood(agentRequest: string | null, now: number): string | null {
   const end = new URLSearchParams(agentRequest ?? '').get('exp');

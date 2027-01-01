@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { auth, demo } from '../api.ts';
-import { forgetEverything, useAction } from '../data.ts';
+import { asApiError, forgetEverything, useAction } from '../data.ts';
 import { safePath, safeReturn } from '../links.ts';
 import { isInstalled } from '../phone.ts';
-import { type Destination, goOn, type Pending, stillGood, whereTo } from '../signing-in.ts';
+import { type Destination, goOn, type Pending, REFUSED_CODE, stillGood, whereTo } from '../signing-in.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -26,12 +26,7 @@ function readPending(): Pending | null {
   }
 }
 
-interface SignInLink {
-  email: string;
-  code: string;
-}
-
-function readLink(hash: string): SignInLink | null {
+function readLink(hash: string): { email: string; code: string } | null {
   const params = new URLSearchParams(hash.slice(1));
   const [email, code] = [params.get('email'), params.get('code')];
   return email && code ? { email, code } : null;
@@ -81,8 +76,18 @@ function EmailSignIn() {
   const isOwnLink = link !== null && link.email === pending?.email;
   useDocumentTitle(t`Sign in`);
 
+  /** It would only be in the way of the next code, also after loading the page again. */
+  const forgetLink = (email: string) => {
+    setLink(null);
+    navigate({ search }, { replace: true });
+    setPending((asked) => (asked?.email === email ? asked : null));
+  };
   const signIn = useAction(async (email: string, code: string) => {
-    const { redirect, url } = await auth.signIn(email, code, stillGood(destination.agentRequest, Date.now()));
+    const agentRequest = stillGood(destination.agentRequest, Date.now());
+    const { redirect, url } = await auth.signIn(email, code, agentRequest).catch((error) => {
+      if (link && REFUSED_CODE.includes(asApiError(error).code)) forgetLink(email);
+      throw error;
+    });
     localStorage.removeItem(PENDING_KEY);
     forgetEverything();
     if (redirect) window.location.assign(safeReturn(url, window.location.href));
@@ -99,19 +104,13 @@ function EmailSignIn() {
     signIn.clearError();
     void send.run(email);
   };
-  /** A link that didn't work would only be in the way of the next code, also after loading the page again. */
-  const openWith = async ({ email, code }: SignInLink) => {
-    if (await signIn.run(email, code)) return;
-    setLink(null);
-    navigate({ search }, { replace: true });
-  };
 
   const hasStarted = useRef(false);
   useEffect(() => {
     if (!isOwnLink || hasStarted.current) return;
     hasStarted.current = true;
-    void openWith(link);
-  });
+    void signIn.run(link.email, link.code);
+  }, [isOwnLink, link, signIn.run]);
 
   return (
     <Backdrop className="sign-in">
@@ -128,7 +127,8 @@ function EmailSignIn() {
               email={link.email}
               isOwnLink={isOwnLink}
               isBusy={signIn.isBusy}
-              onSignIn={() => void openWith(link)}
+              error={signIn.error}
+              onSignIn={() => signIn.run(link.email, link.code)}
             />
           ) : pending ? (
             <EnterCode
@@ -159,14 +159,22 @@ function EmailSignIn() {
   );
 }
 
+interface ArrivedProps {
+  email: string;
+  isOwnLink: boolean;
+  isBusy: boolean;
+  error: SignInAction['error'];
+  onSignIn: () => void;
+}
+
 /** Someone could send you a link into their account, so a link this browser did not ask for needs a yes. */
-function Arrived(props: { email: string; isOwnLink: boolean; isBusy: boolean; onSignIn: () => void }) {
-  const { email, isOwnLink, isBusy, onSignIn } = props;
-  if (isOwnLink) return <h1>{t`Opening the door…`}</h1>;
+function Arrived({ email, isOwnLink, isBusy, error, onSignIn }: ArrivedProps) {
+  if (isOwnLink && !error) return <h1>{t`Opening the door…`}</h1>;
   return (
     <>
       <h1>{t`Is this you?`}</h1>
       <p>{tx`This link signs you in as ${email}.`}</p>
+      <Problem error={error} />
       <button type="button" className="button" disabled={isBusy} onClick={onSignIn}>
         {isBusy ? t`Signing in…` : t`Yes, sign me in`}
       </button>
@@ -175,6 +183,7 @@ function Arrived(props: { email: string; isOwnLink: boolean; isBusy: boolean; on
 }
 
 type SendAction = ReturnType<typeof useAction<[string]>>;
+type SignInAction = ReturnType<typeof useAction<[string, string]>>;
 
 interface EnterEmailProps {
   onSend: (email: string) => void;
@@ -225,7 +234,7 @@ function EnterEmail({ onSend, isSending, error, isForAgent }: EnterEmailProps) {
 
 interface EnterCodeProps {
   email: string;
-  signIn: ReturnType<typeof useAction<[string, string]>>;
+  signIn: SignInAction;
   isSending: boolean;
   sendError: SendAction['error'];
   onSendAgain: () => void;
