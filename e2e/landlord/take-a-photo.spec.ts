@@ -1,5 +1,5 @@
 import { expect, type FileChooser, test } from '@playwright/test';
-import { addRental, newLandlord, newVisitor, op, opens } from './people.ts';
+import { addRental, localDay, newLandlord, newVisitor, op, opens } from './people.ts';
 
 const PHOTO = 'public/demo/sink-leak.jpg';
 
@@ -56,6 +56,46 @@ test.describe('on a phone', () => {
     expect(await isCamera(camera)).toBe(true);
     await camera.setFiles(PHOTO);
     await expect(page.getByRole('img', { name: 'Kitchen at move-in' })).toBeVisible();
+  });
+
+  test('a photo that didn’t get through is still there to send again', async ({ browser }) => {
+    const page = await newLandlord(browser);
+    const { leaseId } = await addRental(page, 'Dana Ruiz');
+    await page.goto(`/leases/${leaseId}/rooms`);
+    await expect(page.getByRole('button', { name: 'Take a photo of Kitchen at move-in' })).toBeVisible();
+    await page.context().setOffline(true);
+    await (await opens(page, 'Take a photo of Kitchen at move-in')).setFiles(PHOTO);
+    const again = page.getByRole('button', { name: 'Send 1 photo again' });
+    await expect(again).toBeVisible();
+
+    await page.context().setOffline(false);
+    await again.click();
+    await expect(page.getByRole('img', { name: 'Kitchen at move-in' })).toHaveCount(1);
+    await expect(again).toBeHidden();
+  });
+
+  test('a receipt for an expense waits on the phone until there is a signal', async ({ browser }) => {
+    const page = await newLandlord(browser);
+    const { propertyId } = await addRental(page, 'Dana Ruiz', { countFrom: localDay() });
+    const { clusters } = await op<{ clusters: [{ id: string }] }>(page, 'get_account');
+    const { id: expenseId } = await op<{ id: string }>(page, 'create_expense', {
+      clusterId: clusters[0].id,
+      propertyId,
+      category: 'improvement',
+      vendor: 'Hill Country Windows',
+      amount: '2400.00',
+      spentOn: localDay(),
+    });
+    const receipts = () => op<unknown[]>(page, 'list_files', { clusterId: clusters[0].id, expenseId });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /receipt for “Hill Country Windows”/ })).toBeVisible();
+    await page.context().setOffline(true);
+    await (await opens(page, 'Snap a receipt')).setFiles(PHOTO);
+    await expect(page.getByText(/1 receipt still on this device/)).toBeVisible();
+
+    await page.context().setOffline(false);
+    await expect.poll(receipts).toHaveLength(1);
+    await expect(page.getByRole('heading', { name: /receipt for “Hill Country Windows”/ })).toBeHidden();
   });
 });
 

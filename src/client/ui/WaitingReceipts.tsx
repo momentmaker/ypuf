@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { plural, t } from '../../shared/translate.ts';
 import { useAccount } from '../account.tsx';
-import { refresh, useAction } from '../data.ts';
+import { type Action, refresh, useAction } from '../data.ts';
 import { outbox } from '../device-outbox.ts';
 import type { WaitingReceipt } from '../outbox.ts';
 import { tx } from '../rich.tsx';
+import { keepAndSend } from '../take-receipts.ts';
 import { Confirm } from './Confirm.tsx';
 import { Problem } from './Field.tsx';
 import { Icon } from './Icon.tsx';
@@ -26,6 +28,38 @@ export function useWaitingReceipts(userId: string): WaitingReceipt[] {
     };
   }, [userId]);
   return waiting;
+}
+
+interface ReceiptsFor {
+  add: Action<[File[]]>;
+  /** How many of them are only on this device. */
+  waiting: number;
+}
+
+/** Receipts for an expense that is already in the books. `afterwards` only runs when all of them got through. */
+export function useReceiptsFor(
+  expenseId: string,
+  clusterId: string,
+  afterwards: () => Promise<void> = async () => {},
+): ReceiptsFor {
+  const { id: userId } = useAccount().user;
+  const isForThis = (receipt: WaitingReceipt) => receipt.expenseId === expenseId;
+  const waiting = useWaitingReceipts(userId).filter(isForThis).length;
+  const add = useAction(async (files: File[]) => {
+    await keepAndSend({ userId, clusterId }, files, expenseId);
+    if (!(await outbox.waitingFor(userId)).some(isForThis)) await afterwards();
+  });
+  return { add, waiting };
+}
+
+/** Where a receipt belongs that didn't get through yet. */
+export function StillHere({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p className="hint">
+      {tx`${plural(count, 'receipt')} still on this device. See why in ${<Link to="/mailbox">{t`your mailbox`}</Link>}.`}
+    </p>
+  );
 }
 
 /** Sends what waited on this device: when ypuf opens, when it's looked at again, and when the signal comes back. */

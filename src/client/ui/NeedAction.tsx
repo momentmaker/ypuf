@@ -1,18 +1,19 @@
 import { Link } from 'react-router';
-import type { BillNeed, Need } from '../../shared/home.ts';
+import type { BillNeed, Need, ReceiptNeed } from '../../shared/home.ts';
 import { NEED_PAGES } from '../../shared/need-words.ts';
 import type { FileRecord } from '../../shared/records.ts';
 import { t } from '../../shared/translate.ts';
 import { op } from '../api.ts';
 import { enterAmountPath, leaveTaxToLender } from '../bills.ts';
 import { useAction } from '../data.ts';
+import { takeBackEach } from '../many.ts';
 import { finishedWords } from '../street/words.ts';
-import { upload } from '../uploads.ts';
 import { AnswerOffer } from './AnswerOffer.tsx';
 import { CameraOrFile } from './CameraOrFile.tsx';
 import { Problem } from './Field.tsx';
 import { PaidButton } from './PaidButton.tsx';
 import { RemindByText } from './RemindByText.tsx';
+import { StillHere, useReceiptsFor } from './WaitingReceipts.tsx';
 
 export interface Finished {
   words: string;
@@ -126,31 +127,42 @@ export function NeedAction({
     );
   }
 
-  const attach = async (file: File) => {
-    const { id }: FileRecord = await upload(file, { clusterId, kind: 'receipt', expenseId: need.id });
-    return { words: finishedWords(need), undo: () => op('delete_file', { fileId: id }) };
-  };
-  const giveUp = async () => {
+  return <FindReceipt key={need.id} need={need} clusterId={clusterId} onFinish={onFinish} />;
+}
+
+interface FindReceiptProps extends Pick<NeedActionProps, 'clusterId' | 'onFinish'> {
+  need: ReceiptNeed;
+}
+
+function FindReceipt({ need, clusterId, onFinish }: FindReceiptProps) {
+  const { add, waiting } = useReceiptsFor(need.id, clusterId, async () => {
+    const files = await op<FileRecord[]>('list_files', { clusterId, expenseId: need.id });
+    const undo = takeBackEach(files, ({ id }) => op('delete_file', { fileId: id }));
+    onFinish({ words: finishedWords(need), undo });
+  });
+  const giveUp = useAction(async () => {
     await op('update_expense', { expenseId: need.id, noReceipt: true });
     const undo = () => op('update_expense', { expenseId: need.id, noReceipt: false });
-    return { words: t`OK, no receipt`, undo };
-  };
+    onFinish({ words: t`OK, no receipt`, undo });
+  });
+  const isBusy = add.isBusy || giveUp.isBusy;
+  if (waiting > 0 && !isBusy) return <StillHere count={waiting} />;
   return (
     <>
       <CameraOrFile
         className="do"
         camera={t`Snap a receipt`}
-        saved={t`A saved receipt`}
-        isBusy={finish.isBusy}
-        onPick={([file]) => file && finish.run(() => attach(file))}
+        saved={t`A saved one`}
+        isBusy={isBusy}
+        onPick={add.run}
       >{t`Add receipt`}</CameraOrFile>
       <button
         type="button"
         className="text-button"
-        disabled={finish.isBusy}
-        onClick={() => finish.run(giveUp)}
+        disabled={isBusy}
+        onClick={() => giveUp.run()}
       >{t`Don’t have it`}</button>
-      <Problem error={finish.error} />
+      <Problem error={add.error ?? giveUp.error} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FileKind, FileRecord } from '../shared/records.ts';
 import { t } from '../shared/translate.ts';
 import { askForUpload, sendTo, type UploadOptions } from './api.ts';
@@ -19,22 +19,27 @@ export interface Uploads extends Action<[File[]]> {
   words: string | undefined;
 }
 
-/** Sends the files somebody picked. `then` gets what was made of the ones that arrived, in the same order. */
+/**
+ * Sends the files somebody picked. `then` gets what was made of the ones that arrived, in the same order. Those don't
+ * go again when somebody sends the same files once more.
+ */
 export function useUploads(
   about: (file: File) => UploadOptions,
   then: (added: FileRecord[]) => Promise<unknown> = async () => {},
 ): Uploads {
   const [count, setCount] = useState({ done: 0, all: 0 });
-  const action = useAction(async (files: File[]) => {
+  const arrived = useRef(new WeakSet<File>());
+  const send = async (file: File) => {
+    const record = await upload(file, about(file));
+    arrived.current.add(file);
+    return record;
+  };
+  const action = useAction(async (picked: File[]) => {
+    const files = picked.filter((file) => !arrived.current.has(file));
     const all = files.length;
     setCount({ done: 0, all });
     try {
-      await sendAll(
-        files,
-        (file) => upload(file, about(file)),
-        (done) => setCount({ done, all }),
-        then,
-      );
+      await sendAll(files, send, (done) => setCount({ done, all }), then);
     } catch (error) {
       // Some of them may have arrived.
       await refresh();

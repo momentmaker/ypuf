@@ -217,6 +217,17 @@
   }
 }
 
+/* Keeps three short answers on one line, so that the question stays whole. */
+@media (max-width: 340px) {
+  .ask-do {
+    gap: 0 12px;
+  }
+
+  .ask-do .text-button {
+    font-size: 0.9375rem;
+  }
+}
+
 /* A short laptop has room for two short lines above the answer. */
 @media (max-height: 719px) and (min-width: 761px) {
   .ask h2 {

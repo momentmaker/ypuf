@@ -30,7 +30,8 @@ import { Page } from '../ui/Shell.tsx';
 import { TellTenant } from '../ui/TellTenant.tsx';
 import { Thing } from '../ui/Thing.tsx';
 import { ThingsToFix } from '../ui/ThingsToFix.tsx';
-import { kindOf, useUploads } from '../uploads.ts';
+import { StillHere, useReceiptsFor } from '../ui/WaitingReceipts.tsx';
+import { kindOf } from '../uploads.ts';
 import { Failed } from './Failed.tsx';
 
 const REPAIRS = { to: '/repairs', label: t`Repairs` };
@@ -486,7 +487,7 @@ function ExpenseReceipts({
   canWrite: boolean;
 }) {
   const { data: files, error } = useRead('list_files', { clusterId, expenseId });
-  const add = useUploads(() => ({ clusterId, expenseId, kind: 'receipt' }));
+  const { add, waiting } = useReceiptsFor(expenseId, clusterId);
   return (
     <>
       <ul className="receipts">
@@ -506,7 +507,6 @@ function ExpenseReceipts({
             camera={t`Snap a receipt`}
             saved={t`A saved receipt`}
             isBusy={add.isBusy}
-            busyWords={add.words}
             isMultiple
             onPick={add.run}
           >
@@ -514,6 +514,7 @@ function ExpenseReceipts({
           </CameraOrFile>
         </div>
       )}
+      {!add.isBusy && <StillHere count={waiting} />}
       <Problem error={add.error ?? error} />
     </>
   );

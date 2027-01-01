@@ -247,7 +247,7 @@ On the new-rent page the owner's mark is the number they type, and it slides alo
 
 ### Photos
 
-Wherever ypuf wants a photo or a receipt, a phone has two buttons (`ui/CameraOrFile.tsx`). The first one opens the camera right away. The one beside it is for what is already on the phone, and it's quieter. A computer has only one button, because there the first would show the same files. Chrome on newer Android phones leaves the camera out of a menu for photos, so without the first button there would be no camera at all. The small "Add receipt" on a row of the expenses table stays one button.
+Wherever ypuf wants a photo or a receipt, a phone has two buttons (`ui/CameraOrFile.tsx`). The first one opens the camera right away. The one beside it is for what is already on the phone, and it's quieter. A computer has only one button, because there the first would show the same files. Chrome on newer Android phones leaves the camera out of a menu for photos, so without the first button there would be no camera at all. Phones don't keep what a page takes with the camera, so it can't get lost: a receipt waits in the outbox until there is a signal, and any other photo stays beside the button, which then says "Send 1 photo again". The small "Add receipt" on a row of the expenses table stays one button.
 
 ### Pages behind a drawing
 Each one says its answer at the top instead of its name (`headings.ts`): "$2,195 isn't in yet.", "3 things to fix.", "Next: $285 by January 6." The browser tab keeps the short name.

@@ -4,13 +4,13 @@ import type { Expense } from '../../shared/records.ts';
 import { plural, t } from '../../shared/translate.ts';
 import { useRead } from '../data.ts';
 import { tx } from '../rich.tsx';
-import { useUploads } from '../uploads.ts';
 import { DeleteFile } from './DeleteFile.tsx';
 import { Problem } from './Field.tsx';
 import { FilePicker } from './FilePicker.tsx';
 import { FileThumb, fileUrl } from './FileThumb.tsx';
 import { Icon, LitWindow } from './Icon.tsx';
 import { JustDoneNote } from './JustDoneNote.tsx';
+import { useReceiptsFor } from './WaitingReceipts.tsx';
 
 /** Improvements lower the tax on a sale years later, so the home screen asks for their receipts. */
 const isMissing = ({ category, amount, noReceipt }: Expense) =>
@@ -20,11 +20,7 @@ const isMissing = ({ category, amount, noReceipt }: Expense) =>
 export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setOpen] = useState(false);
-  const add = useUploads(() => ({
-    clusterId: expense.clusterId,
-    kind: 'receipt',
-    expenseId: expense.id,
-  }));
+  const { add } = useReceiptsFor(expense.id, expense.clusterId);
   const title = expense.vendor ? `${dollars(expense.amount)}, ${expense.vendor}` : dollars(expense.amount);
 
   if (expense.fileCount === 0) {
@@ -70,7 +66,6 @@ export function Receipts({ expense, canWrite }: { expense: Expense; canWrite: bo
             <FilePicker
               className="button quiet"
               isBusy={add.isBusy}
-              busyWords={add.words}
               isMultiple
               onPick={add.run}
             >{t`Add another`}</FilePicker>

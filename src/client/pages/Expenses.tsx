@@ -28,7 +28,7 @@ import { Shelf, Standing } from '../ui/Shelf.tsx';
 import '../ui/shelf.css';
 import { Page } from '../ui/Shell.tsx';
 import { Thing } from '../ui/Thing.tsx';
-import { useWaitingReceipts } from '../ui/WaitingReceipts.tsx';
+import { StillHere, useWaitingReceipts } from '../ui/WaitingReceipts.tsx';
 import { type Went as Going, paidOnce, wentOut, whereItWent } from '../went.ts';
 import './expenses.css';
 
@@ -325,11 +325,7 @@ function Expenses({ cluster, clusters }: { cluster: Cluster; clusters: Cluster[]
           </div>
         )}
       </div>
-      {stuck.length > 0 && !send.isBusy && (
-        <p className="hint">
-          {tx`${plural(stuck.length, 'receipt')} still on this device. See why in ${<Link to="/mailbox">{t`your mailbox`}</Link>}.`}
-        </p>
-      )}
+      {!send.isBusy && <StillHere count={stuck.length} />}
       <Problem error={send.error ?? undo.error ?? error} />
       {error && !data && (
         <button type="button" className="button quiet" onClick={reload}>{t`Try again`}</button>
