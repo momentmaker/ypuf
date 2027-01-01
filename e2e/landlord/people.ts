@@ -38,6 +38,8 @@ export async function emailWith(...words: string[]): Promise<string> {
 
 export const linkIn = (email: string): string => /https?:\S+/.exec(email)?.[0] ?? '';
 
+export const codeIn = (email: string): string => /: (\d{6})/.exec(email)?.[1] ?? '';
+
 /** Signs in the way a new landlord does: with a code from an email, and then their name. */
 export async function newLandlord(browser: Browser, name = 'Sam Fox'): Promise<Page> {
   const page = await newVisitor(browser);
@@ -46,9 +48,7 @@ export async function newLandlord(browser: Browser, name = 'Sam Fox'): Promise<P
   await page.getByLabel('Your email').fill(email);
   await page.getByRole('button', { name: 'Send the link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email.' })).toBeVisible();
-  const [, code = ''] = /code: (\d{6})/.exec(await emailWith(encodeURIComponent(email))) ?? [];
-  await page.getByLabel('Code from the email').fill(code);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Code from the email').fill(codeIn(await emailWith(encodeURIComponent(email))));
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: 'That’s me' }).click();
   await expect(page.getByRole('link', { name: 'Add a property' })).toBeVisible();

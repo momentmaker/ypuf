@@ -316,7 +316,10 @@ function NoSignal({ me, tryAgain, onTaking }: NoSignalProps) {
   );
 }
 
-/** A demo opens from any page. Elsewhere, only the front page has something for a stranger, once there's a way in. */
+/**
+ * A demo opens from any page. Elsewhere, only the front page has something for a stranger, once there's a way in. Nobody
+ * with the icon is a stranger.
+ */
 function SignedOut() {
   const site = useSite();
   useEffect(() => {
@@ -325,7 +328,8 @@ function SignedOut() {
   }, []);
   const { pathname, search } = useLocation();
   const isFront = pathname === '/';
-  if (!site || site.isDemo || ((site.isOpen || site.isOpeningSoon) && isFront)) return <WelcomePage />;
+  const isStranger = isFront && !isInstalled();
+  if (!site || site.isDemo || ((site.isOpen || site.isOpeningSoon) && isStranger)) return <WelcomePage />;
   const next = isFront ? '' : `?${new URLSearchParams({ next: pathname + search })}`;
   return <Navigate to={`/sign-in${next}`} replace />;
 }

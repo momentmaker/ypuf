@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addRental, newLandlord, op, opens } from './people.ts';
+import { addRental, codeIn, emailWith, newLandlord, newVisitor, op, opens, unique } from './people.ts';
 
 const PUBLIC = join(import.meta.dirname, '..', '..', 'public');
 const RECEIPT = join(PUBLIC, 'preview.jpg');
@@ -98,6 +98,26 @@ test('offers its icon after the first receipt, shows where to tap, and never ask
   await expect(offer).toBeHidden();
   await page.goto('/settings');
   await expect(page.getByText('Tap the three dots, then Share.')).toBeVisible();
+});
+
+test('signs in from the icon with a code, also when the phone starts ypuf again in between', async ({
+  browser,
+}, { project }) => {
+  test.skip(project.name !== 'phone', 'A computer has no home screen');
+  const page = await newVisitor(browser);
+  await asIphone(page, true);
+  const email = `icon${unique()}@example.com`;
+
+  await page.goto('/');
+  await page.getByLabel('Your email').fill(email);
+  await page.getByRole('button', { name: 'Send the code' }).click();
+  await expect(page.getByText(`We sent a code to ${email}. Type it here.`)).toBeVisible();
+  const message = await emailWith(email);
+  expect(message).not.toContain('http');
+
+  await page.goto('/');
+  await page.getByLabel('Code from the email').fill(codeIn(message));
+  await expect(page.getByLabel('Your name')).toBeVisible();
 });
 
 test('goes on the home screen with one tap where the browser can do that', async ({ browser }, {

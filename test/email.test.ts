@@ -89,6 +89,17 @@ describe('the sign-in email', () => {
     expect(email.subject).toBe('Your ypuf code is 123456');
   });
 
+  it('has only the code for the home-screen icon, because a link would open the browser and use the code up', () => {
+    const { subject, text, html } = signInEmail('https://ypuf.com', 'sam@example.com', '123456', {
+      hasLink: false,
+    });
+    expect(subject).toBe('Your ypuf code is 123456');
+    for (const body of [text, html]) {
+      expect(body).toContain('123456');
+      expect(body).not.toContain('https://ypuf.com');
+    }
+  });
+
   it('cannot be used to send markup to someone', () => {
     const { html } = signInEmail('https://ypuf.com', '"<b>x</b>"@example.com', '123456');
     expect(html).not.toContain('<b>');

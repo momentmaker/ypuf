@@ -30,6 +30,15 @@ describe('signing in', () => {
     expect(message?.subject).toMatch(/^Your ypuf code is \d{6}$/);
   });
 
+  it('sends no link to somebody who opened ypuf from its icon', async () => {
+    const textFor = async (email: string, search?: string) => {
+      await browser().requestCode(email, search);
+      return sentEmails.findLast((m) => m.to === email)?.text;
+    };
+    expect(await textFor('fifth@example.com', '?from=icon')).not.toContain('/sign-in#');
+    expect(await textFor('sixth@example.com')).toContain('/sign-in#');
+  });
+
   it('says so when the email could not be sent', async () => {
     const response = await browser().requestCode(UNDELIVERABLE);
     expect(response.status).toBe(503);

@@ -60,7 +60,7 @@ export function AddByHand() {
         </li>
       </ol>
       {!isDemo && (
-        <p className="soft after">{t`It asks you to sign in once more. Type the code from the email there, because the link opens in your browser.`}</p>
+        <p className="soft after">{t`It asks you to sign in once more, with a code from an email.`}</p>
       )}
     </>
   );

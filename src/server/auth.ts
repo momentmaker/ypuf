@@ -1,6 +1,7 @@
 import { mcp } from '@better-auth/mcp';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { anonymous, emailOTP, jwt } from 'better-auth/plugins';
+import { CODE_LIFETIME_SECONDS } from '../shared/sign-in.ts';
 
 export const READ_SCOPE = 'ypuf:read';
 export const WRITE_SCOPE = 'ypuf:write';
@@ -12,8 +13,6 @@ const GUESTS_FROM_ONE_PLACE = { window: 60 * 60, max: 40 };
 const GUEST_NAME = 'Sam Rivera';
 /** Nobody can own an address at example.com, so nothing sent there reaches anyone. */
 const guestEmail = () => `sam-${crypto.randomUUID().slice(0, 8)}@example.com`;
-
-const CODE_LIFETIME_SECONDS = 600;
 
 export interface AuthConfig {
   database: BetterAuthOptions['database'];

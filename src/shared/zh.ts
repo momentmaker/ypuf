@@ -1659,8 +1659,8 @@ export const zh: Dictionary = {
     Android: '安卓',
     'Open ypuf in Chrome. Tap the three dots, then Add to home screen.':
       '用 Chrome 打开 ypuf，点右上角三个点，再点“添加到主屏幕”。',
-    'It asks you to sign in once more. Type the code from the email there, because the link opens in your browser.':
-      '它会让你再登录一次。请在那里输入邮件里的验证码，因为链接会在浏览器里打开。',
+    'It asks you to sign in once more, with a code from an email.':
+      '它会让你再登录一次，用邮件里的验证码就行。',
     'New lease': '新租约',
     'A lease needs a rental first.': '要先有出租房，才能有租约。',
     'Add a property': '添加房产',
@@ -2020,11 +2020,14 @@ export const zh: Dictionary = {
     'Come on in.': '请进。',
     'Sign in first, then you can connect your AI.': '先登录，然后就可以连接你的 AI。',
     'We’ll email you a link. New here? Same link.': '我们会发一个链接到你的邮箱。第一次来？也是同一个链接。',
+    'We’ll email you a code, even if you’re new here.': '我们会发一个验证码到你的邮箱，第一次来也一样。',
     'Your email': '你的邮箱',
+    'Send the code': '发送验证码',
     'Send the link': '发送链接',
     'signing in': '登录',
     'We sent a link to {0}. Tap it, or type the code from the email.':
       '我们给 {0} 发了一个链接。点它，或者输入邮件里的验证码。',
+    'We sent a code to {0}. Type it here.': '我们给 {0} 发了一个验证码。在这里输入。',
     'Code from the email': '邮件里的验证码',
     'The 6 numbers in the email': '邮件里的 6 位数字',
     'Send it again': '再发一次',
@@ -3114,9 +3117,11 @@ export const zh: Dictionary = {
     'If you didn’t ask for this, ignore it and nothing will happen.':
       '如果不是你要登录，忽略这封邮件就行，什么都不会发生。',
     'Both work for 10 minutes.': '两种方式 10 分钟内都有效。',
+    'It works for 10 minutes.': '10 分钟内有效。',
     'Your ypuf code is {0}': '你的 ypuf 验证码是 {0}',
     'Sign in to ypuf': '登录 ypuf',
     'Or type this code:': '或者输入这个验证码：',
+    'Type this code in ypuf to sign in as {0}:': '在 ypuf 里输入这个验证码，就能以 {0} 登录：',
     '{0} invited you to {1} on ypuf': '{0} 邀请你加入 ypuf 上的“{1}”',
     '{0} invited you to help with "{1}" on ypuf, as {2}.': '{0} 邀请你在 ypuf 上帮忙打理“{1}”，角色是{2}。',
     'Sign in with this email address to accept: {0}': '用这个邮箱登录就可以接受：{0}',

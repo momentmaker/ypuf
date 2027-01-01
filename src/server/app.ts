@@ -71,10 +71,17 @@ const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
 /** The period of the CHECKS limit in cloudflare.config.ts. */
 const CHECK_PERIOD_SECONDS = 60;
 
+/** What the sign-in library doesn't pass on, in either direction. */
+interface SignInOutcome {
+  problem: AppError | null;
+  language: Language;
+  hasLink: boolean;
+}
+
 export function createApp(dependencies: AppDependencies) {
   const app = new Hono<{ Bindings: Env }>();
   const auths = new WeakMap<Env, Auth>();
-  const signInEmails = new AsyncLocalStorage<{ problem: AppError | null; language: Language }>();
+  const signInEmails = new AsyncLocalStorage<SignInOutcome>();
 
   /**
    * Starts once for each server process. A start that failed would fail for everybody this process ever answers, so
@@ -101,7 +108,11 @@ export function createApp(dependencies: AppDependencies) {
       onUserCreated: (userId) => onUserCreated(env.DB, userId, new Date()),
       isDemo: readSettings(env).isDemo,
       sendSignInCode: async (email, code) => {
-        const outcome = signInEmails.getStore() ?? { problem: null, language: 'en' as const };
+        const outcome: SignInOutcome = signInEmails.getStore() ?? {
+          problem: null,
+          language: 'en',
+          hasLink: true,
+        };
         if (readSettings(env).isDemo) {
           outcome.problem = new AppError('forbidden', 'Nobody signs in to the demo. Just open it.');
           return;
@@ -114,7 +125,8 @@ export function createApp(dependencies: AppDependencies) {
           return;
         }
         try {
-          const message = inLanguage(outcome.language, () => signInEmail(env.APP_URL, email, code));
+          const { language, hasLink } = outcome;
+          const message = inLanguage(language, () => signInEmail(env.APP_URL, email, code, { hasLink }));
           await dependencies.sendEmail(env, message);
         } catch (error) {
           outcome.problem = new AppError(
@@ -145,7 +157,11 @@ export function createApp(dependencies: AppDependencies) {
 
   /** Better Auth keeps it to itself when no email went out. The person would wait for a code that never comes. */
   app.post('/api/auth/email-otp/send-verification-otp', async (c) => {
-    const outcome = { problem: null as AppError | null, language: languageOf(c.req.raw.headers) };
+    const outcome: SignInOutcome = {
+      problem: null,
+      language: languageOf(c.req.raw.headers),
+      hasLink: c.req.query('from') !== 'icon',
+    };
     const response = await signInEmails.run(outcome, async () => (await authFor(c.env)).handler(c.req.raw));
     if (outcome.problem) throw outcome.problem;
     return response;

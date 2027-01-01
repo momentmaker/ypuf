@@ -285,6 +285,8 @@ When ypuf can't be reached, the street is dark (`OnTheWay`) and offers the one t
 
 A notification says what happened in its title, where in its body, and nothing else. There are few, because a phone that buzzes for everything gets muted: something that can't wait, rent that somebody else wrote down, and a signature or a no. The red number, on the icon and on the card, is how many questions the home screen asks. It's the only red that isn't an error, because phones draw it that way.
 
+From the icon, signing in is only ever a code. A link in an email opens the browser on an iPhone, which has a sign-in of its own, and would use up the code that ypuf is waiting for. So the email has no link then, and the page never mentions one. The page waits for the code for as long as it works, also when the phone loads ypuf again in between, and the last number signs in without a tap.
+
 ### Packets
 A letter to the county (`.packet`) looks the same on the screen, up to 7.5in wide. Printing keeps only the letter, in black on white at any hour. Anything around it that belongs to the screen gets `.no-print`. Each letter starts a new page, and its evidence another. Addresses stay the way the county writes them there; everywhere else, use `readable`.
 

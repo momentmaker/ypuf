@@ -82,23 +82,42 @@ export function emailButton(url: string, label: string): string {
   return `<a href="${escapeHtml(url)}" style="display:inline-block;background:#ffd27a;color:#16203a;font-weight:600;text-decoration:none;border-radius:99px;padding:14px 28px">${escapeHtml(label)}</a>`;
 }
 
-/** The part after # never leaves the browser, so the code stays out of server logs. */
-export function signInEmail(appUrl: string, email: string, code: string): EmailMessage {
-  const link = new URL('/sign-in', appUrl);
-  link.hash = new URLSearchParams({ email, code }).toString();
+/**
+ * ypuf on a home screen gets no link. An iPhone would open it in the browser, which signs in there and uses up the code
+ * that ypuf is waiting for.
+ */
+export function signInEmail(
+  appUrl: string,
+  email: string,
+  code: string,
+  { hasLink = true }: { hasLink?: boolean } = {},
+): EmailMessage {
+  const link = signInLink(appUrl, email, code);
+  const typeIt = hasLink ? t`Or type this code:` : t`Type this code in ypuf to sign in as ${email}:`;
+  const lasts = hasLink ? t`Both work for 10 minutes.` : t`It works for 10 minutes.`;
   const ignore = t`If you didn’t ask for this, ignore it and nothing will happen.`;
-  const lasts = t`Both work for 10 minutes.`;
   return {
     to: email,
     subject: t`Your ypuf code is ${code}`,
-    text: `${t`Sign in to ypuf`}:\n${link}\n\n${t`Or type this code:`} ${code}\n\n${lasts} ${ignore}`,
+    text: [
+      ...(hasLink ? [`${t`Sign in to ypuf`}:\n${link}`] : []),
+      `${typeIt} ${code}`,
+      `${lasts} ${ignore}`,
+    ].join('\n\n'),
     html: emailPage([
-      `<p style="margin:0 0 24px">${emailButton(link.toString(), t`Sign in to ypuf`)}</p>`,
-      `<p style="margin:0 0 8px">${t`Or type this code:`}</p>`,
+      ...(hasLink ? [`<p style="margin:0 0 24px">${emailButton(link, t`Sign in to ypuf`)}</p>`] : []),
+      `<p style="margin:0 0 8px">${escapeHtml(typeIt)}</p>`,
       `<p style="margin:0 0 24px;font-size:32px;font-weight:600;letter-spacing:4px">${code}</p>`,
       `<p style="margin:0;color:#4c5875;font-size:14px">${lasts} ${ignore}</p>`,
     ]),
   };
+}
+
+/** The part after # never leaves the browser, so the code stays out of server logs. */
+function signInLink(appUrl: string, email: string, code: string): string {
+  const link = new URL('/sign-in', appUrl);
+  link.hash = new URLSearchParams({ email, code }).toString();
+  return link.toString();
 }
 
 const asParagraph = (words: string) => `<p style="margin:0 0 16px">${escapeHtml(words)}</p>`;

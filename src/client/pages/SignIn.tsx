@@ -3,6 +3,8 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { auth, demo } from '../api.ts';
 import { forgetEverything, useAction } from '../data.ts';
 import { safePath, safeReturn } from '../links.ts';
+import { isInstalled } from '../phone.ts';
+import { goOn, type Pending, whereTo } from '../signing-in.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -15,14 +17,6 @@ import { t } from '../../shared/translate.ts';
 import { tx } from '../rich.tsx';
 
 const PENDING_KEY = 'ypuf.signing-in';
-
-interface Pending {
-  email: string;
-  /** Where to go after signing in. */
-  next: string;
-  /** Set when an AI agent sent the person here to connect it. */
-  agentRequest: string | null;
-}
 
 function readPending(): Pending | null {
   try {
@@ -75,7 +69,9 @@ function EmailSignIn() {
   const { search, hash } = useLocation();
   const navigate = useNavigate();
   const [link] = useState(() => readLink(hash));
-  const [pending, setPending] = useState(() => (link ? readPending() : null));
+  const [pending, setPending] = useState(() =>
+    link ? readPending() : goOn(readPending(), search, Date.now()),
+  );
   const isOwnLink = link !== null && link.email === pending?.email;
   useDocumentTitle(t`Sign in`);
 
@@ -87,15 +83,11 @@ function EmailSignIn() {
     else navigate(safePath(pending?.next ?? null), { replace: true });
   });
   const send = useAction(async (email: string) => {
-    const params = new URLSearchParams(search);
-    const next: Pending = {
-      email,
-      next: safePath(params.get('next')),
-      agentRequest: params.has('sig') ? search.slice(1) : null,
-    };
-    await auth.sendCode(email);
-    localStorage.setItem(PENDING_KEY, JSON.stringify(next));
-    setPending(next);
+    const { next, agentRequest } = pending ?? whereTo(search);
+    await auth.sendCode(email, isInstalled());
+    const asked: Pending = { email, next, agentRequest, sentAt: Date.now() };
+    localStorage.setItem(PENDING_KEY, JSON.stringify(asked));
+    setPending(asked);
   });
 
   const hasStarted = useRef(false);
@@ -126,11 +118,15 @@ function EmailSignIn() {
             <EnterCode
               email={pending.email}
               signIn={signIn}
-              onSendAgain={() => send.run(pending.email)}
+              onSendAgain={() => {
+                signIn.clearError();
+                void send.run(pending.email);
+              }}
               isSending={send.isBusy}
               sendError={send.error}
               onStartOver={() => {
                 signIn.clearError();
+                localStorage.removeItem(PENDING_KEY);
                 setPending(null);
               }}
             />
@@ -173,7 +169,9 @@ function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolea
       <p>
         {isForAgent
           ? t`Sign in first, then you can connect your AI.`
-          : t`We’ll email you a link. New here? Same link.`}
+          : isInstalled()
+            ? t`We’ll email you a code, even if you’re new here.`
+            : t`We’ll email you a link. New here? Same link.`}
       </p>
       <form onSubmit={submit}>
         <label>
@@ -190,7 +188,7 @@ function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolea
           />
         </label>
         <button type="submit" className="button" disabled={send.isBusy}>
-          {send.isBusy ? t`Sending…` : t`Send the link`}
+          {send.isBusy ? t`Sending…` : isInstalled() ? t`Send the code` : t`Send the link`}
         </button>
       </form>
       <Problem error={send.error} />
@@ -216,10 +214,19 @@ function EnterCode({ email, signIn, isSending, sendError, onSendAgain, onStartOv
     event.preventDefault();
     void signIn.run(email, code);
   };
+  /** After a wrong code, somebody may change one number at a time, and there are only a few tries. */
+  const type = (digits: string) => {
+    setCode(digits);
+    if (digits.length === CODE_LENGTH && !signIn.isBusy && !signIn.error) void signIn.run(email, digits);
+  };
   return (
     <>
       <h1>{t`Check your email.`}</h1>
-      <p>{tx`We sent a link to ${email}. Tap it, or type the code from the email.`}</p>
+      <p>
+        {isInstalled()
+          ? tx`We sent a code to ${email}. Type it here.`
+          : tx`We sent a link to ${email}. Tap it, or type the code from the email.`}
+      </p>
       <form onSubmit={submit}>
         <label>
           <span className="unseen">{t`Code from the email`}</span>
@@ -234,7 +241,7 @@ function EnterCode({ email, signIn, isSending, sendError, onSendAgain, onStartOv
             placeholder="000000"
             required
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+            onChange={(event) => type(event.target.value.replace(/\D/g, ''))}
           />
         </label>
         <button type="submit" className="button" disabled={signIn.isBusy}>

@@ -376,8 +376,12 @@ interface Redirect {
 }
 
 export const auth = {
-  sendCode: (email: string) =>
-    postJson('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' }),
+  /** From a home-screen icon, the email has only the code, because a link would open somewhere else. */
+  sendCode: (email: string, isFromIcon = false) =>
+    postJson(`/api/auth/email-otp/send-verification-otp${isFromIcon ? '?from=icon' : ''}`, {
+      email,
+      type: 'sign-in',
+    }),
 
   /** `agentRequest` is the signed query an agent's connection arrived with. The answer says where to go on. */
   signIn: (email: string, otp: string, agentRequest: string | null) =>

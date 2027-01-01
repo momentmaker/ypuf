@@ -67,8 +67,8 @@ export class Browser {
     });
   }
 
-  requestCode(email: string): Promise<Response> {
-    return this.postJson('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' });
+  requestCode(email: string, search = ''): Promise<Response> {
+    return this.postJson(`/api/auth/email-otp/send-verification-otp${search}`, { email, type: 'sign-in' });
   }
 
   enterCode(email: string, otp: string): Promise<Response> {
