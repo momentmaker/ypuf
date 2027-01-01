@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goOn, type Pending, whereTo } from '../../src/client/signing-in.ts';
+import { goOn, type Pending, stillGood, whereTo } from '../../src/client/signing-in.ts';
 
 const SENT_AT = Date.parse('2027-01-01T15:00:00Z');
 const MINUTE = 60_000;
@@ -26,6 +26,20 @@ describe('a page that opens again while somebody looks up their code', () => {
       next: '/',
       agentRequest: 'client_id=claude&sig=abc',
     });
+  });
+});
+
+describe('an AI that sent somebody here to connect it', () => {
+  const REQUEST = `client_id=claude&exp=${SENT_AT / 1000 + 600}&sig=abc`;
+
+  it('is forgotten when they come back without it', () => {
+    expect(goOn({ ...ASKED, agentRequest: REQUEST }, '', SENT_AT)).toEqual(ASKED);
+  });
+
+  it('doesn’t keep them from signing in once its request is too old', () => {
+    expect(stillGood(REQUEST, SENT_AT + 9 * MINUTE)).toBe(REQUEST);
+    expect(stillGood(REQUEST, SENT_AT + 10 * MINUTE)).toBeNull();
+    expect(stillGood(null, SENT_AT)).toBeNull();
   });
 });
 

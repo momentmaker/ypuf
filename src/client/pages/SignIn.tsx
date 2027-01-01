@@ -4,7 +4,7 @@ import { auth, demo } from '../api.ts';
 import { forgetEverything, useAction } from '../data.ts';
 import { safePath, safeReturn } from '../links.ts';
 import { isInstalled } from '../phone.ts';
-import { goOn, type Pending, whereTo } from '../signing-in.ts';
+import { type Destination, goOn, type Pending, stillGood, whereTo } from '../signing-in.ts';
 import { useSite } from '../site.tsx';
 import { Backdrop, Say } from '../street/Backdrop.tsx';
 import { Problem } from '../ui/Field.tsx';
@@ -26,7 +26,12 @@ function readPending(): Pending | null {
   }
 }
 
-function readLink(hash: string): { email: string; code: string } | null {
+interface SignInLink {
+  email: string;
+  code: string;
+}
+
+function readLink(hash: string): SignInLink | null {
   const params = new URLSearchParams(hash.slice(1));
   const [email, code] = [params.get('email'), params.get('code')];
   return email && code ? { email, code } : null;
@@ -68,34 +73,45 @@ function DemoDoor() {
 function EmailSignIn() {
   const { search, hash } = useLocation();
   const navigate = useNavigate();
-  const [link] = useState(() => readLink(hash));
+  const [link, setLink] = useState(() => readLink(hash));
   const [pending, setPending] = useState(() =>
     link ? readPending() : goOn(readPending(), search, Date.now()),
   );
+  const [destination] = useState<Destination>(() => pending ?? whereTo(search));
   const isOwnLink = link !== null && link.email === pending?.email;
   useDocumentTitle(t`Sign in`);
 
   const signIn = useAction(async (email: string, code: string) => {
-    const { redirect, url } = await auth.signIn(email, code, pending?.agentRequest ?? null);
+    const { redirect, url } = await auth.signIn(email, code, stillGood(destination.agentRequest, Date.now()));
     localStorage.removeItem(PENDING_KEY);
     forgetEverything();
     if (redirect) window.location.assign(safeReturn(url, window.location.href));
-    else navigate(safePath(pending?.next ?? null), { replace: true });
+    else navigate(safePath(destination.next), { replace: true });
   });
   const send = useAction(async (email: string) => {
-    const { next, agentRequest } = pending ?? whereTo(search);
     await auth.sendCode(email, isInstalled());
-    const asked: Pending = { email, next, agentRequest, sentAt: Date.now() };
+    const asked: Pending = { ...destination, email, sentAt: Date.now() };
     localStorage.setItem(PENDING_KEY, JSON.stringify(asked));
     setPending(asked);
   });
+
+  const askForCode = (email: string) => {
+    signIn.clearError();
+    void send.run(email);
+  };
+  /** A link that didn't work would only be in the way of the next code, also after loading the page again. */
+  const openWith = async ({ email, code }: SignInLink) => {
+    if (await signIn.run(email, code)) return;
+    setLink(null);
+    navigate({ search }, { replace: true });
+  };
 
   const hasStarted = useRef(false);
   useEffect(() => {
     if (!isOwnLink || hasStarted.current) return;
     hasStarted.current = true;
-    void signIn.run(link.email, link.code);
-  }, [isOwnLink, link, signIn.run]);
+    void openWith(link);
+  });
 
   return (
     <Backdrop className="sign-in">
@@ -107,21 +123,19 @@ function EmailSignIn() {
       </header>
       <main>
         <Say>
-          {link && !signIn.error ? (
+          {link ? (
             <Arrived
               email={link.email}
               isOwnLink={isOwnLink}
               isBusy={signIn.isBusy}
-              onSignIn={() => signIn.run(link.email, link.code)}
+              onSignIn={() => void openWith(link)}
             />
           ) : pending ? (
             <EnterCode
+              key={pending.sentAt}
               email={pending.email}
               signIn={signIn}
-              onSendAgain={() => {
-                signIn.clearError();
-                void send.run(pending.email);
-              }}
+              onSendAgain={() => askForCode(pending.email)}
               isSending={send.isBusy}
               sendError={send.error}
               onStartOver={() => {
@@ -131,7 +145,12 @@ function EmailSignIn() {
               }}
             />
           ) : (
-            <EnterEmail send={send} isForAgent={new URLSearchParams(search).has('sig')} />
+            <EnterEmail
+              onSend={askForCode}
+              isSending={send.isBusy}
+              error={signIn.error ?? send.error}
+              isForAgent={destination.agentRequest !== null}
+            />
           )}
         </Say>
         <Neighbors />
@@ -157,11 +176,18 @@ function Arrived(props: { email: string; isOwnLink: boolean; isBusy: boolean; on
 
 type SendAction = ReturnType<typeof useAction<[string]>>;
 
-function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolean }) {
+interface EnterEmailProps {
+  onSend: (email: string) => void;
+  isSending: boolean;
+  error: SendAction['error'];
+  isForAgent: boolean;
+}
+
+function EnterEmail({ onSend, isSending, error, isForAgent }: EnterEmailProps) {
   const [email, setEmail] = useState('');
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void send.run(email.trim().toLowerCase());
+    onSend(email.trim().toLowerCase());
   };
   return (
     <>
@@ -187,11 +213,11 @@ function EnterEmail({ send, isForAgent }: { send: SendAction; isForAgent: boolea
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
-        <button type="submit" className="button" disabled={send.isBusy}>
-          {send.isBusy ? t`Sending…` : isInstalled() ? t`Send the code` : t`Send the link`}
+        <button type="submit" className="button" disabled={isSending}>
+          {isSending ? t`Sending…` : isInstalled() ? t`Send the code` : t`Send the link`}
         </button>
       </form>
-      <Problem error={send.error} />
+      <Problem error={error} />
       <Agreement by={t`signing in`} />
     </>
   );
@@ -210,14 +236,17 @@ const CODE_LENGTH = 6;
 
 function EnterCode({ email, signIn, isSending, sendError, onSendAgain, onStartOver }: EnterCodeProps) {
   const [code, setCode] = useState('');
+  const [hasTried, setTried] = useState(false);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void signIn.run(email, code);
   };
-  /** After a wrong code, somebody may change one number at a time, and there are only a few tries. */
+  /** Only the first time, because after a wrong code somebody may fix one number at a time, and the tries are few. */
   const type = (digits: string) => {
     setCode(digits);
-    if (digits.length === CODE_LENGTH && !signIn.isBusy && !signIn.error) void signIn.run(email, digits);
+    if (digits.length < CODE_LENGTH || hasTried || isSending) return;
+    setTried(true);
+    void signIn.run(email, digits);
   };
   return (
     <>
