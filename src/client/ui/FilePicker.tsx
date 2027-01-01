@@ -5,15 +5,17 @@ import { t } from '../../shared/translate.ts';
 export const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
 export const ACCEPTED_FILES = `${ACCEPTED_PHOTOS},application/pdf`;
 
-interface FilePickerProps {
+export interface FilePickerProps {
   children: ReactNode;
   className?: string;
   isBusy?: boolean;
   /** Such as "Uploading 3 of 20…". */
-  busyWords?: string | undefined;
+  busyWords?: ReactNode;
   isMultiple?: boolean;
   /** Everything in a folder, instead of one file at a time. */
   isFolder?: boolean;
+  /** Opens the camera instead. Phones only do that when `accept` has nothing but photos. */
+  isCamera?: boolean;
   /** What kinds of file, when it isn't a receipt, photo, or paper. */
   accept?: string;
   onPick: (files: File[]) => void;
@@ -30,6 +32,7 @@ export function FilePicker({
   busyWords = t`Uploading…`,
   isMultiple = false,
   isFolder = false,
+  isCamera = false,
   accept = ACCEPTED_FILES,
   onPick,
   onOpen,
@@ -58,6 +61,7 @@ export function FilePicker({
         accept={isFolder ? undefined : accept}
         multiple={isMultiple}
         {...(isFolder && { webkitdirectory: '' })}
+        {...(isCamera && { capture: 'environment' as const })}
         onChange={(event) => {
           const files = [...(event.target.files ?? [])];
           event.target.value = '';

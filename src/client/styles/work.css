@@ -1123,6 +1123,13 @@ form + .section,
   gap: 0 20px;
 }
 
+.camera-or-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
 .label-photo {
   display: flex;
   align-items: flex-start;
@@ -2340,7 +2347,8 @@ mark {
 
 .status .elsewhere {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
   margin-left: auto;
 }
 

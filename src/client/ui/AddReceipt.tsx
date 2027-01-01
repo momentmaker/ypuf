@@ -8,9 +8,9 @@ import { outbox } from '../device-outbox.ts';
 import { type Me, meIn } from '../me.ts';
 import type { Owner } from '../outbox.ts';
 import { keepAndSend, lightened } from '../take-receipts.ts';
+import { CameraOrFile } from './CameraOrFile.tsx';
 import { DropFiles } from './DropFiles.tsx';
 import { Problem } from './Field.tsx';
-import { FilePicker } from './FilePicker.tsx';
 
 interface AddReceiptProps {
   className: string;
@@ -91,14 +91,17 @@ export function TakeReceipts(props: TakeReceiptsProps) {
 
   return (
     <>
-      <FilePicker
+      <CameraOrFile
         className={className}
+        camera={t`Snap a receipt`}
+        saved={t`A saved receipt`}
+        savedClassName={whenNoSignal ? 'text-button' : className}
         isBusy={send.isBusy}
         isMultiple
         onPick={pick}
         onOpen={() => whenNoSignal?.(true)}
         onCancel={finish}
-      >{t`Add receipt`}</FilePicker>
+      >{t`Add receipt`}</CameraOrFile>
       {canDrop && <DropFiles where={instead?.where ?? t`your mailbox`} isBusy={send.isBusy} onDrop={pick} />}
       <dialog ref={dialog} className="dialog" aria-label={t`Add receipt`} onClose={finish}>
         {send.error ? (

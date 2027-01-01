@@ -6,7 +6,9 @@ import { BROKEN_THINGS, type BrokenThing, reportOf, type Trouble } from '../brok
 import { useAction } from '../data.ts';
 import { shrinkPhoto } from '../photos.ts';
 import { tx } from '../rich.tsx';
+import { CameraOrFile } from './CameraOrFile.tsx';
 import { Field, Problem } from './Field.tsx';
+import { ACCEPTED_PHOTOS } from './FilePicker.tsx';
 import './report-form.css';
 import { Section } from './Section.tsx';
 import { Thing } from './Thing.tsx';
@@ -276,21 +278,20 @@ function PhotoPicker({ photos, onChange }: PhotoPickerProps) {
         </ul>
       )}
       {room > 0 && (
-        <label className="button quiet pick">
-          {isBusy ? t`One moment…` : photos.length === 0 ? t`Add photos` : t`Add another photo`}
-          <input
-            type="file"
-            className="unseen"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            disabled={isBusy}
-            onChange={(event) => {
-              const files = [...(event.target.files ?? [])];
-              event.target.value = '';
-              if (files.length > 0) void add(files);
-            }}
-          />
-        </label>
+        <div className="camera-or-file">
+          <CameraOrFile
+            className="button quiet"
+            camera={photos.length === 0 ? t`Take a photo` : t`Take another photo`}
+            saved={t`Pick saved ones`}
+            accept={ACCEPTED_PHOTOS}
+            isBusy={isBusy}
+            busyWords={t`One moment…`}
+            isMultiple
+            onPick={add}
+          >
+            {photos.length === 0 ? t`Add photos` : t`Add another photo`}
+          </CameraOrFile>
+        </div>
       )}
       {photos.length === 0 && (
         <p className="hint">{tx`Up to ${MOST_REPORT_PHOTOS}. They help more than words.`}</p>

@@ -9,8 +9,8 @@ import { useAction } from '../data.ts';
 import { finishedWords } from '../street/words.ts';
 import { upload } from '../uploads.ts';
 import { AnswerOffer } from './AnswerOffer.tsx';
+import { CameraOrFile } from './CameraOrFile.tsx';
 import { Problem } from './Field.tsx';
-import { FilePicker } from './FilePicker.tsx';
 import { PaidButton } from './PaidButton.tsx';
 import { RemindByText } from './RemindByText.tsx';
 
@@ -137,11 +137,13 @@ export function NeedAction({
   };
   return (
     <>
-      <FilePicker
+      <CameraOrFile
         className="do"
+        camera={t`Snap a receipt`}
+        saved={t`A saved receipt`}
         isBusy={finish.isBusy}
         onPick={([file]) => file && finish.run(() => attach(file))}
-      >{t`Add receipt`}</FilePicker>
+      >{t`Add receipt`}</CameraOrFile>
       <button
         type="button"
         className="text-button"

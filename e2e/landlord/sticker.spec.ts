@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addRental, emailWith, linkIn, newLandlord, newVisitor, op } from './people.ts';
+import { addRental, emailWith, linkIn, newLandlord, newVisitor, op, opens } from './people.ts';
 
 test('a tenant taps what broke, and the landlord hears about it at once', async ({ browser }) => {
   const page = await newLandlord(browser);
@@ -27,7 +27,7 @@ test('the landlord’s photo of the valve is the first thing that a tenant sees'
   const { propertyId } = await addRental(page, 'Dana Ruiz');
   await page.goto(`/properties/${propertyId}/stickers`);
   await page.getByRole('button', { name: 'Make its sticker' }).click();
-  await page.locator('form input[type="file"]').setInputFiles('public/demo/sink-leak.jpg');
+  await (await opens(page, 'Take a photo of it')).setFiles('public/demo/sink-leak.jpg');
   await expect(page.getByRole('img', { name: 'Where the water shuts off' })).toBeVisible();
   await page.getByRole('button', { name: 'Make it' }).click();
   const url = await page.getByRole('link', { name: 'See what they see' }).getAttribute('href');
@@ -46,7 +46,7 @@ test('a tenant still finds the valve when the photo of it doesn’t load', async
   const { propertyId } = await addRental(page, 'Dana Ruiz');
   await page.goto(`/properties/${propertyId}/stickers`);
   await page.getByRole('button', { name: 'Make its sticker' }).click();
-  await page.locator('form input[type="file"]').setInputFiles('public/demo/sink-leak.jpg');
+  await (await opens(page, 'Take a photo of it')).setFiles('public/demo/sink-leak.jpg');
   await page.getByRole('button', { name: 'Make it' }).click();
   await expect(page.getByText(/Say it in words too/)).toBeVisible();
   const url = await page.getByRole('link', { name: 'See what they see' }).getAttribute('href');
@@ -67,7 +67,7 @@ test('a photo that the landlord leaves out again is gone', async ({ browser }) =
   const photos = () => op<unknown[]>(page, 'list_files', { clusterId: clusters[0].id, propertyId });
   await page.goto(`/properties/${propertyId}/stickers`);
   await page.getByRole('button', { name: 'Make its sticker' }).click();
-  await page.locator('form input[type="file"]').setInputFiles('public/demo/sink-leak.jpg');
+  await (await opens(page, 'Take a photo of it')).setFiles('public/demo/sink-leak.jpg');
   await expect(page.getByRole('img', { name: 'Where the water shuts off' })).toBeVisible();
   expect(await photos()).toHaveLength(1);
 

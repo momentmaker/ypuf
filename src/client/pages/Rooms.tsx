@@ -12,9 +12,10 @@ import { namesOf } from '../rent.ts';
 import { tx } from '../rich.tsx';
 import { notesAbout } from '../rooms.ts';
 import { signingWords } from '../signing.ts';
+import { CameraOrFile } from '../ui/CameraOrFile.tsx';
 import { DeleteFile } from '../ui/DeleteFile.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { FilePicker } from '../ui/FilePicker.tsx';
+import { ACCEPTED_PHOTOS } from '../ui/FilePicker.tsx';
 import { FileThumb } from '../ui/FileThumb.tsx';
 import { PhotoViewer } from '../ui/PhotoViewer.tsx';
 import { Section } from '../ui/Section.tsx';
@@ -165,6 +166,7 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
     if (note.trim() !== saved) void save.run();
   };
   const label = t`${known(room)} at ${MOMENT_WORDS[moment].toLowerCase()}`;
+  const ofRoom = <span className="unseen"> {tx`of ${label}`}</span>;
   return (
     <div className="room-then">
       <p className="moment">{MOMENT_WORDS[moment]}</p>
@@ -205,16 +207,20 @@ function RoomThen({ lease, room, moment, canWrite }: RoomThenProps) {
             onChange={(event) => setNote(event.target.value)}
             onBlur={saveIfChanged}
           />
-          <FilePicker
-            className="text-button"
-            accept="image/jpeg,image/png,image/webp"
-            isBusy={add.isBusy}
-            busyWords={add.words}
-            isMultiple
-            onPick={add.run}
-          >
-            {tx`Add photos${<span className="unseen"> {tx`of ${label}`}</span>}`}
-          </FilePicker>
+          <div className="camera-or-file">
+            <CameraOrFile
+              className="text-button"
+              camera={tx`Take a photo${ofRoom}`}
+              saved={tx`Pick saved ones${ofRoom}`}
+              accept={ACCEPTED_PHOTOS}
+              isBusy={add.isBusy}
+              busyWords={add.words}
+              isMultiple
+              onPick={add.run}
+            >
+              {tx`Add photos${ofRoom}`}
+            </CameraOrFile>
+          </div>
         </>
       ) : (
         <p>{saved}</p>

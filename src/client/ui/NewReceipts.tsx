@@ -1,5 +1,5 @@
 import { t } from '../../shared/translate.ts';
-import { FilePicker } from './FilePicker.tsx';
+import { CameraOrFile } from './CameraOrFile.tsx';
 import { Icon } from './Icon.tsx';
 import './new-receipts.css';
 
@@ -23,15 +23,17 @@ export function NewReceipts({ receipts, onChange, isSending }: NewReceiptsProps)
           </button>
         </span>
       ))}
-      <FilePicker
+      <CameraOrFile
         className="text-button"
+        camera={t`Snap a receipt`}
+        saved={t`A saved receipt`}
         isBusy={isSending}
         busyWords={t`Sending the receipt…`}
         isMultiple
         onPick={(picked) => onChange([...receipts, ...picked])}
       >
         {receipts.length === 0 ? t`Add its receipt` : t`Add another`}
-      </FilePicker>
+      </CameraOrFile>
     </div>
   );
 }

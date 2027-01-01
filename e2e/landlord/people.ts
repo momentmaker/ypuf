@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Browser, expect, type Page } from '@playwright/test';
+import { type Browser, expect, type FileChooser, type Page } from '@playwright/test';
 
 /** Where the local email service puts what would go out. */
 const MAIL = join(import.meta.dirname, '..', '..', '.cloudflare', 'tmp', 'email');
@@ -64,6 +64,13 @@ export async function op<Result>(page: Page, name: string, input: object = {}): 
   const answer: unknown = await response.json();
   if (!response.ok()) throw new Error(`${name}: ${JSON.stringify(answer)}`);
   return answer as Result;
+}
+
+/** What a button opens: the camera, or what is already on the device. */
+export async function opens(page: Page, name: string): Promise<FileChooser> {
+  const opening = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name, exact: true }).click();
+  return opening;
 }
 
 interface Rental {

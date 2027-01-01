@@ -14,9 +14,10 @@ import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { useOnlyIfSaved } from '../unsaved-photo.ts';
 import { upload } from '../uploads.ts';
+import { CameraOrFile } from './CameraOrFile.tsx';
 import { Confirm } from './Confirm.tsx';
 import { Field, Problem } from './Field.tsx';
-import { ACCEPTED_PHOTOS, FilePicker } from './FilePicker.tsx';
+import { ACCEPTED_PHOTOS } from './FilePicker.tsx';
 import { fileUrl } from './FileThumb.tsx';
 import { UnitSelect } from './UnitSelect.tsx';
 
@@ -122,6 +123,7 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
     onChange: (event: { target: { value: string } }) => change({ [field]: event.target.value }),
   });
 
+  const takeWords = photoId ? t`Take another photo` : t`Take a photo of the label`;
   return (
     <form className="inline-form narrow" onSubmit={submit}>
       <div className="wide label-photo">
@@ -131,14 +133,18 @@ export function EquipmentForm({ property, equipment, onClose }: EquipmentFormPro
           </a>
         )}
         <div>
-          <FilePicker
-            className="button quiet"
-            isBusy={take.isBusy}
-            accept={ACCEPTED_PHOTOS}
-            onPick={([file]) => file && take.run(file)}
-          >
-            {photoId ? t`Take another photo` : t`Take a photo of the label`}
-          </FilePicker>
+          <div className="camera-or-file">
+            <CameraOrFile
+              className="button quiet"
+              camera={takeWords}
+              saved={t`Pick a saved one`}
+              isBusy={take.isBusy}
+              accept={ACCEPTED_PHOTOS}
+              onPick={([file]) => file && take.run(file)}
+            >
+              {takeWords}
+            </CameraOrFile>
+          </div>
           <p className="hint" role="status">
             {labelNote({ isReading: take.isBusy || turnOn.isBusy, isOn: reading?.isOn === true, read })}
           </p>

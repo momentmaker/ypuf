@@ -5,8 +5,9 @@ import { say, t } from '../../shared/translate.ts';
 import { useAction } from '../data.ts';
 import { useOnlyIfSaved } from '../unsaved-photo.ts';
 import { upload } from '../uploads.ts';
+import { CameraOrFile } from './CameraOrFile.tsx';
 import { Field, Problem } from './Field.tsx';
-import { ACCEPTED_PHOTOS, FilePicker } from './FilePicker.tsx';
+import { ACCEPTED_PHOTOS } from './FilePicker.tsx';
 import { fileUrl } from './FileThumb.tsx';
 
 /** What is likely the same in the next unit. */
@@ -92,6 +93,7 @@ export function StickerForm({ place, start, yes, onSave, onClose }: StickerFormP
   };
   const change = (name: keyof Typed) => (value: string) => setTyped((now) => ({ ...now, [name]: value }));
   const line = (name: keyof Typed) => ({ value: typed[name], onChange: change(name) });
+  const takeWords = waterPhotoId ? t`Take another photo` : t`Take a photo of it`;
   return (
     <form className="inline-form narrow" onSubmit={submit}>
       <Field
@@ -118,14 +120,18 @@ export function StickerForm({ place, start, yes, onSave, onClose }: StickerFormP
           </a>
         )}
         <div>
-          <FilePicker
-            className="button quiet"
-            isBusy={take.isBusy}
-            accept={ACCEPTED_PHOTOS}
-            onPick={([file]) => file && take.run(file)}
-          >
-            {waterPhotoId ? t`Take another photo` : t`Take a photo of it`}
-          </FilePicker>
+          <div className="camera-or-file">
+            <CameraOrFile
+              className="button quiet"
+              camera={takeWords}
+              saved={t`Pick a saved one`}
+              isBusy={take.isBusy}
+              accept={ACCEPTED_PHOTOS}
+              onPick={([file]) => file && take.run(file)}
+            >
+              {takeWords}
+            </CameraOrFile>
+          </div>
           {waterPhotoId ? (
             <button type="button" className="text-button" onClick={leaveOut}>{t`Leave it out`}</button>
           ) : (

@@ -11,8 +11,9 @@ import { noteDone } from '../just-done.ts';
 import { bankPath } from '../links.ts';
 import { type Keeping, keepingEach, takeBackEach } from '../many.ts';
 import { keepAndSend } from '../take-receipts.ts';
+import { canTakePhoto } from '../ui/CameraOrFile.tsx';
 import { Problem } from '../ui/Field.tsx';
-import { FilePicker } from '../ui/FilePicker.tsx';
+import { ACCEPTED_PHOTOS, FilePicker } from '../ui/FilePicker.tsx';
 import { Shelf, Standing } from '../ui/Shelf.tsx';
 import '../ui/shelf.css';
 import { kindOf, upload } from '../uploads.ts';
@@ -59,20 +60,32 @@ interface FileTilesProps {
   onClose: () => void;
 }
 
-/** The three things that come as a file. */
+/** What comes as a photo or as a file. */
 export function FileTiles({ isBusy, onBring, onClose }: FileTilesProps) {
+  const hasCamera = canTakePhoto();
+  const receipts = {
+    className: 'on-shelf',
+    isBusy,
+    onPick: (files: File[]) => onBring({ files, as: 'receipt' }),
+  };
   return (
     <section>
       <h3>{t`Bring in`}</h3>
       <Shelf>
+        {hasCamera && (
+          <li>
+            <FilePicker {...receipts} isCamera accept={ACCEPTED_PHOTOS}>
+              <Standing thing="phone" label={t`Snap a receipt`} />
+            </FilePicker>
+          </li>
+        )}
         <li>
-          <FilePicker
-            className="on-shelf"
-            isMultiple
-            isBusy={isBusy}
-            onPick={(files) => onBring({ files, as: 'receipt' })}
-          >
-            <Standing thing="phone" label={t`A receipt`} />
+          <FilePicker {...receipts} isMultiple>
+            {hasCamera ? (
+              <Standing thing="receipt" label={t`A saved receipt`} />
+            ) : (
+              <Standing thing="phone" label={t`A receipt`} />
+            )}
           </FilePicker>
         </li>
         <li>

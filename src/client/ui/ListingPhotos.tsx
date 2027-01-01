@@ -4,8 +4,9 @@ import { op } from '../api.ts';
 import { useAction, useRead } from '../data.ts';
 import { movePhoto } from '../listings.ts';
 import { useUploads } from '../uploads.ts';
+import { CameraOrFile } from './CameraOrFile.tsx';
 import { Problem } from './Field.tsx';
-import { ACCEPTED_PHOTOS, FilePicker } from './FilePicker.tsx';
+import { ACCEPTED_PHOTOS } from './FilePicker.tsx';
 import { FileThumb, fileUrl } from './FileThumb.tsx';
 import { Icon } from './Icon.tsx';
 import { Section } from './Section.tsx';
@@ -29,14 +30,18 @@ export function ListingPhotos({ listing, canWrite }: { listing: ListingDetail; c
       title={t`Photos`}
       action={
         canWrite && (
-          <FilePicker
-            className="text-button"
-            accept={ACCEPTED_PHOTOS}
-            isBusy={add.isBusy}
-            busyWords={add.words}
-            isMultiple
-            onPick={add.run}
-          >{t`Add photos`}</FilePicker>
+          <span className="head-actions">
+            <CameraOrFile
+              className="text-button"
+              camera={t`Take a photo`}
+              saved={t`Add photos`}
+              accept={ACCEPTED_PHOTOS}
+              isBusy={add.isBusy}
+              busyWords={add.words}
+              isMultiple
+              onPick={add.run}
+            >{t`Add photos`}</CameraOrFile>
+          </span>
         )
       }
     >

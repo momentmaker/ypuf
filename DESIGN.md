@@ -229,7 +229,7 @@ A home's page is the house without its front wall (`OpenHouse`), with one room f
 - The rest of the page is things that open right there, one at a time (`Drawers`). A link to something in one opens it. A lease still has folds (`Fold`).
 
 ### The box
-"Everything" (`client/box/`) opens over any page on a computer, and fills the screen from the top on a phone, so that the keyboard never covers what it says. Empty, it's a map: the three things that come as a file, and every page as its drawing (`EverythingMap`), so that nothing is more than two taps away and nobody has to know which menu something is in. The field has an example with the owner's own tenant in it. With words in it, the box shows only what they mean.
+"Everything" (`client/box/`) opens over any page on a computer, and fills the screen from the top on a phone, so that the keyboard never covers what it says. Empty, it's a map: what comes as a photo or a file, and every page as its drawing (`EverythingMap`), so that nothing is more than two taps away and nobody has to know which menu something is in. The field has an example with the owner's own tenant in it. With words in it, the box shows only what they mean.
 
 - What ypuf understood is a headline, what follows from it is one line ("$745.00 stays open."), and one gold button writes it down. Enter only goes to the button. Afterwards a note says so, with Undo.
 - It asks only for what the words left out. A second meaning is a row below, never a question first.
@@ -244,6 +244,10 @@ A home's page is the house without its front wall (`OpenHouse`), with one room f
 One number among others like it (`ui/Spread.tsx`): a hairline of dollars with a dot for each similar home, a tick at the middle one, and the owner's own. The owner's mark is a lit window only while there is something to do; otherwise it is an ink dot. The two numbers that matter are written out, and a sentence for screen readers says the rest.
 
 On the new-rent page the owner's mark is the number they type, and it slides along as they type it. Words come from the page (`words`).
+
+### Photos
+
+Wherever ypuf wants a photo or a receipt, a phone has two buttons (`ui/CameraOrFile.tsx`). The first one opens the camera right away. The one beside it is for what is already on the phone, and it's quieter. A computer has only one button, because there the first would show the same files. Chrome on newer Android phones leaves the camera out of a menu for photos, so without the first button there would be no camera at all. The small "Add receipt" on a row of the expenses table stays one button.
 
 ### Pages behind a drawing
 Each one says its answer at the top instead of its name (`headings.ts`): "$2,195 isn't in yet.", "3 things to fix.", "Next: $285 by January 6." The browser tab keeps the short name.

@@ -16,11 +16,11 @@ import { expensesPath } from '../links.ts';
 import { houseOf, nameOf } from '../properties.ts';
 import { AT_DONE, AT_VISIT, URGENCY_WORDS, verdictWords } from '../repairs.ts';
 import { tx } from '../rich.tsx';
+import { CameraOrFile } from '../ui/CameraOrFile.tsx';
 import { Confirm } from '../ui/Confirm.tsx';
 import { DrawnRow, DrawnRows } from '../ui/DrawnRow.tsx';
 import { CategorySelect } from '../ui/ExpenseInputs.tsx';
 import { Field, Problem } from '../ui/Field.tsx';
-import { FilePicker } from '../ui/FilePicker.tsx';
 import { FileSection } from '../ui/FileSection.tsx';
 import { FileThumb, fileUrl } from '../ui/FileThumb.tsx';
 import { RepairForm } from '../ui/RepairForm.tsx';
@@ -500,17 +500,19 @@ function ExpenseReceipts({
         ))}
       </ul>
       {canWrite && files && (
-        <p className="after">
-          <FilePicker
+        <div className="after camera-or-file">
+          <CameraOrFile
             className="button quiet"
+            camera={t`Snap a receipt`}
+            saved={t`A saved receipt`}
             isBusy={add.isBusy}
             busyWords={add.words}
             isMultiple
             onPick={add.run}
           >
             {files.length === 0 ? t`Add the receipt` : t`Add another receipt`}
-          </FilePicker>
-        </p>
+          </CameraOrFile>
+        </div>
       )}
       <Problem error={add.error ?? error} />
     </>
