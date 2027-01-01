@@ -9,6 +9,10 @@ import { canNotify, isInstalled, isIphone, noteChange, useDevice } from './phone
 interface Kept {
   userId: string;
   endpoint: string;
+  /** Stays here once they're off, so that the next address takes the place of this one. */
+  isOn: boolean;
+  /** They tapped "Sign out", and the answer may have got lost. */
+  isLeaving?: boolean;
 }
 
 const KEPT_KEY = 'ypuf.notifications';
@@ -23,50 +27,46 @@ async function subscriptionHere(): Promise<PushSubscription | null> {
   return (await registration?.pushManager.getSubscription()) ?? null;
 }
 
-const toBase64Url = (bytes: ArrayBuffer): string =>
-  btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
-
+/** Always a new address, because one that was lying around may be dead, or belong to an old key of ypuf. */
 async function subscribe(publicKey: string): Promise<PushSubscription> {
   await navigator.serviceWorker.register('/sw.js');
   const { pushManager } = await navigator.serviceWorker.ready;
-  const old = await pushManager.getSubscription();
-  const oldKey = old?.options.applicationServerKey;
-  // ypuf has another key by now, and this browser only takes what comes with the one it knows.
-  if (oldKey && toBase64Url(oldKey) !== publicKey) await old.unsubscribe();
+  await (await pushManager.getSubscription())?.unsubscribe();
   return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
 }
 
-/** Says whether the first notification is on its way. */
 async function tellServer(
   subscription: PushSubscription,
   userId: string,
-  replaces?: string,
-): Promise<boolean> {
+  { isQuiet }: { isQuiet: boolean },
+): Promise<void> {
   const { endpoint, keys } = subscription.toJSON();
-  const { saidHello } = await op<{ saidHello: boolean }>('turn_on_notifications', {
+  const before = readKept()?.endpoint;
+  await op('turn_on_notifications', {
     endpoint,
     publicKey: keys?.p256dh,
     authSecret: keys?.auth,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    ...(replaces !== undefined && { replaces }),
+    isQuiet,
+    ...(before !== undefined && { replaces: before }),
   });
-  keep({ userId, endpoint: subscription.endpoint });
-  return saidHello;
+  keep({ userId, endpoint: subscription.endpoint, isOn: true });
 }
 
 /** Google takes up to ten seconds or so until it knows a new browser. */
-const MS_BETWEEN_TRIES = [3000, 6000, 12_000, 24_000];
+const MS_BETWEEN_TRIES = [2000, 3000, 5000, 8000];
 
-/** They are on already. This is only for the first one, which shows that it works. */
-async function sayHelloLater(subscription: PushSubscription, userId: string): Promise<void> {
+/** On means that the first notification got through. */
+async function tellOnceKnown(subscription: PushSubscription, userId: string): Promise<void> {
   for (const wait of MS_BETWEEN_TRIES) {
+    try {
+      return await tellServer(subscription, userId, { isQuiet: false });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'conflict')) throw error;
+    }
     await new Promise((resolve) => setTimeout(resolve, wait));
-    if (readKept()?.endpoint !== subscription.endpoint) return;
-    if (await tellServer(subscription, userId)) return;
   }
+  await tellServer(subscription, userId, { isQuiet: false });
 }
 
 /** Asks the phone first, because it only lets ypuf ask right after a tap. */
@@ -82,28 +82,24 @@ async function turnOn(userId: string, publicKey: string): Promise<void> {
     );
   });
   try {
-    if (!(await tellServer(subscription, userId))) {
-      void sayHelloLater(subscription, userId).catch(console.error);
-    }
+    await tellOnceKnown(subscription, userId);
   } catch (error) {
     await subscription.unsubscribe();
     throw error;
   }
 }
 
-/**
- * Ends it in this browser only, for somebody who just signed out, so that the next person here doesn't see what was
- * meant for them. The server notices the next time it sends something. Returns the address that is gone.
- */
-export async function forgetNotifications(): Promise<string | null> {
+/** Ends it in this browser. The server notices the next time it sends something. */
+async function endHere(): Promise<string | null> {
   const subscription = await subscriptionHere();
   await subscription?.unsubscribe();
-  localStorage.removeItem(KEPT_KEY);
+  const kept = readKept();
+  if (kept) keep({ userId: kept.userId, endpoint: kept.endpoint, isOn: false });
   return subscription?.endpoint ?? null;
 }
 
 async function turnOff(): Promise<void> {
-  const endpoint = await forgetNotifications();
+  const endpoint = await endHere();
   if (endpoint === null) return;
   await op('turn_off_notifications', { endpoint }).catch((error: unknown) => {
     // They were off on the server already.
@@ -111,19 +107,33 @@ async function turnOff(): Promise<void> {
   });
 }
 
+/** Signs somebody out, and ends their notifications here, so that the next person doesn't see them. */
+export async function endAfter(leave: () => Promise<unknown>): Promise<void> {
+  const kept = readKept();
+  if (kept) keep({ ...kept, isLeaving: true });
+  await leave();
+  await endHere().catch(console.error);
+}
+
+/** For the page that somebody sees when they are signed out. Whoever only stayed away for a while keeps theirs. */
+export async function endForWhoLeft(): Promise<void> {
+  if (readKept()?.isLeaving) await endHere();
+}
+
 /** Browsers change their address once in a while, and don't say so. */
 export async function keepNotifying(userId: string): Promise<void> {
   const kept = readKept();
-  if (!kept || !canNotify()) return;
+  if (!kept?.isOn || !canNotify()) return;
   if (kept.userId !== userId) {
-    await forgetNotifications();
+    await endHere();
     return;
   }
+  keep({ userId, endpoint: kept.endpoint, isOn: true });
   if (Notification.permission !== 'granted') return;
   const now = await subscriptionHere();
   if (now?.endpoint === kept.endpoint) return;
   const { publicKey } = await op<Reads['get_notifications']>('get_notifications', { endpoint: null });
-  await tellServer(now ?? (await subscribe(publicKey)), userId, kept.endpoint);
+  await tellServer(now ?? (await subscribe(publicKey)), userId, { isQuiet: true });
 }
 
 export interface Notifications {

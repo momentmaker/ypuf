@@ -32,8 +32,8 @@ const endpoint = z
 
 const base64Url = (length: number) => z.string().regex(new RegExp(`^[\\w-]{${length}}$`));
 
-/** The person looks at the phone that asks, so it shows that it works. False when it's too new to get anything. */
-async function sayHello(ctx: AccountContext, phone: PhoneAddress, timeZone: string): Promise<boolean> {
+/** The person looks at the phone that asks, so it shows right away that it works. */
+async function sayHello(ctx: AccountContext, phone: PhoneAddress, timeZone: string): Promise<void> {
   const { userId } = ctx.actor;
   const language = await languageOfAccount(ctx.db, userId);
   const outgoing = await addressTo(ctx, { userId, timeZone, language }, () => ({
@@ -41,10 +41,12 @@ async function sayHello(ctx: AccountContext, phone: PhoneAddress, timeZone: stri
     body: t`This is how ypuf tells you on this device.`,
     path: '/',
   }));
-  return sendToPhone(ctx, await pushKey(ctx), phone, outgoing).catch((error: unknown) => {
+  const isKnown = await sendToPhone(ctx, await pushKey(ctx), phone, outgoing).catch((error: unknown) => {
     console.error('A first notification did not go out', error instanceof Error ? error.message : 'unknown');
     throw new AppError('unavailable', 'ypuf can’t reach this browser right now. Try again in a minute.');
   });
+  if (!isKnown)
+    throw new AppError('conflict', 'This browser isn’t ready for notifications yet. Try again in a minute.');
 }
 
 export const phoneOperations = [
@@ -74,18 +76,16 @@ export const phoneOperations = [
       publicKey: base64Url(87),
       authSecret: base64Url(22),
       timeZone: z.string().max(64).refine(isTimeZone),
-      replaces: z
-        .string()
-        .max(1000)
-        .optional()
-        .describe('The address this browser had before. Then it doesn’t say hello again'),
+      replaces: z.string().max(1000).optional().describe('The address this browser had before'),
+      isQuiet: z
+        .boolean()
+        .default(false)
+        .describe('Leaves out the first notification, which shows that it works'),
     }),
     access: 'person',
-    async change(ctx, { replaces, timeZone, ...phone }) {
+    async change(ctx, { replaces, isQuiet, timeZone, ...phone }) {
       if (ctx.settings.isDemo) throw new AppError('forbidden', 'A demo sends no notifications.');
       const { userId } = ctx.actor;
-      // First, because a switch that is on and does nothing is worse than one that stays off.
-      const saidHello = replaces === undefined && (await sayHello(ctx, phone, timeZone));
       return {
         statements: [
           ctx.db
@@ -117,7 +117,9 @@ export const phoneOperations = [
         refused: notFound('person'),
         summary: null,
         targetId: userId,
-        result: { isOn: true, saidHello },
+        // A switch that is on and does nothing is worse than one that stays off.
+        ...(!isQuiet && { beforehand: () => sayHello(ctx, phone, timeZone) }),
+        result: { isOn: true },
       };
     },
   }),

@@ -8,7 +8,7 @@ import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { languageNow, switchLanguage } from '../language.ts';
 import { forgetMe } from '../me.ts';
-import { forgetNotifications } from '../notifications.ts';
+import { endAfter } from '../notifications.ts';
 import { forgetAnswers } from '../paper-answers.ts';
 import { addIcon, useDevice } from '../phone.ts';
 import { tx } from '../rich.tsx';
@@ -61,8 +61,7 @@ function You({ isDemo }: { isDemo: boolean }) {
   const [name, setName] = useState(user.name);
   const rename = useAction(() => auth.rename(name.trim()));
   const leave = useAction(async () => {
-    await auth.signOut();
-    await forgetNotifications().catch(console.error);
+    await endAfter(auth.signOut);
     forgetMe();
     forgetAnswers();
     navigate('/sign-in', { replace: true });
@@ -381,8 +380,7 @@ function DeleteAccount() {
         yes={t`Delete everything`}
         no={t`Stay`}
         onYes={async () => {
-          await op('delete_account');
-          await forgetNotifications().catch(console.error);
+          await endAfter(() => op('delete_account'));
           forgetMe();
           forgetAnswers();
           navigate('/sign-in', { replace: true });

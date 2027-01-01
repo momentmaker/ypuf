@@ -10,7 +10,7 @@ import { useRead } from './data.ts';
 import { DemoAi } from './demo/DemoAi.tsx';
 import { followAccount } from './language.ts';
 import { type Me, meIn, rememberMe, whoWasHere } from './me.ts';
-import { keepNotifying } from './notifications.ts';
+import { endForWhoLeft, keepNotifying } from './notifications.ts';
 import { openWithoutSignal } from './offline.ts';
 import { AheadPage } from './pages/Ahead.tsx';
 import { AiChangesPage } from './pages/AiChanges.tsx';
@@ -319,7 +319,10 @@ function NoSignal({ me, tryAgain, onTaking }: NoSignalProps) {
 /** A demo opens from any page. Elsewhere, only the front page has something for a stranger, once there's a way in. */
 function SignedOut() {
   const site = useSite();
-  useEffect(() => showOnIcon(0), []);
+  useEffect(() => {
+    showOnIcon(0);
+    endForWhoLeft().catch(console.error);
+  }, []);
   const { pathname, search } = useLocation();
   const isFront = pathname === '/';
   if (!site || site.isDemo || ((site.isOpen || site.isOpeningSoon) && isFront)) return <WelcomePage />;

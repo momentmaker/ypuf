@@ -838,6 +838,34 @@ describe('the phone of whoever sent it', () => {
     expect((await news()).slice(1)).toEqual([all]);
   });
 
+  it('says that everybody signed even when the copies have to wait', async () => {
+    // #given
+    const { clusterId, dana, lee, sign, detail, id, news, base } = await withPhone();
+    const helper = await createUser('Helper');
+    await addMember(clusterId, helper, 'manager');
+    await sign(dana, 'Dana Ruiz');
+    await sign(lee, 'Lee Park');
+    const { signers } = await detail(id);
+    const { id: signerId } = signers.find(({ role }: { role: string }) => role === 'Landlord');
+    const files = {
+      put: base.files.put.bind(base.files),
+      get: async () => {
+        throw new Error('The files are away');
+      },
+    } as unknown as R2Bucket;
+
+    // #when
+    const signed = asPerson(helper, { tools: { files } })('sign_paper', {
+      signingId: id,
+      signerId,
+      ...signature('Sam'),
+    });
+
+    // #then
+    await expect(signed).rejects.toThrow('The files are away');
+    expect((await news()).map(({ title }) => title)).toContain('Signed by everyone');
+  });
+
   it('stays quiet when their own signature was the last one', async () => {
     const { dana, lee, sign, signAsOwner, id, news } = await withPhone();
     await sign(dana, 'Dana Ruiz');

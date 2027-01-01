@@ -70,7 +70,7 @@ async function withNotifications(page: Page): Promise<object[]> {
   await page.route('**/api/op/turn_o*_notifications', async (route) => {
     isOn = route.request().url().includes('turn_on');
     asked.push(route.request().postDataJSON());
-    await route.fulfill({ json: { isOn, saidHello: true } });
+    await route.fulfill({ json: { isOn } });
   });
   return asked;
 }
@@ -153,7 +153,32 @@ test('says what went wrong when a phone that said yes still can’t get any', as
   showHouses();
   await expect(page.getByRole('link', { name: 'Add a property' })).toBeVisible();
   await expect(offer.getByText('Try again in a minute.')).toBeVisible();
+
+  // Settings has the same switch, so the card is done once somebody went there.
+  await page.getByRole('button', { name: 'Everything' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByRole('switch', { name: /Tells you on this phone/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Money' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(offer).toBeHidden();
+});
+
+test('doesn’t come between an owner and an AI that wants in, and takes a no for good', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'The offer is only for a home screen');
+  const page = await withoutWorker(browser, await newLandlord(browser));
+  await asIphone(page, true);
+  await withNotifications(page);
+  const offer = page.getByRole('complementary', { name: 'For your phone' });
+
+  await page.goto('/connect');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(offer).toBeHidden();
+  await page.goto('/');
   await offer.getByRole('button', { name: 'Not now' }).click();
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Add a property' })).toBeVisible();
   await expect(offer).toBeHidden();
 });
 
@@ -179,24 +204,23 @@ test('offers notifications from the icon, and turns them off in Settings', async
   expect(asked.at(-1)).toEqual({ endpoint: 'https://web.push.apple.com/a-phone' });
 });
 
-test('asks for the first notification again when a new browser isn’t known yet', async ({ browser }, {
-  project,
-}) => {
+test('waits until the company behind a new browser knows it', async ({ browser }, { project }) => {
   test.skip(project.name !== 'phone', 'One kind of browser is enough');
   const page = await withoutWorker(browser, await newLandlord(browser));
   await asIphone(page, true);
-  await withNotifications(page);
-  let tries = 0;
+  const asked = await withNotifications(page);
+  let isKnown = false;
   await page.route('**/api/op/turn_on_notifications', async (route) => {
-    tries += 1;
-    await route.fulfill({ json: { isOn: true, saidHello: tries > 1 } });
+    if (isKnown) return route.fallback();
+    isKnown = true;
+    await route.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'Not known yet.' } } });
   });
 
   await page.goto('/');
   await page.getByRole('button', { name: 'Turn on' }).click();
 
   await expect(page.getByRole('complementary', { name: 'For your phone' })).toBeHidden();
-  await expect.poll(() => tries, { timeout: 15_000 }).toBe(2);
+  expect(asked).toHaveLength(1);
 });
 
 test('stays on when signing out fails, and is off once it works', async ({ browser }, { project }) => {
@@ -219,6 +243,31 @@ test('stays on when signing out fails, and is off once it works', async ({ brows
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByLabel('Your email')).toBeVisible();
   expect(await isSubscribed()).toBe(false);
+});
+
+test('ends for whoever signed out, also when the answer to that got lost', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'One kind of browser is enough');
+  const page = await withoutWorker(browser, await newLandlord(browser));
+  await asIphone(page, true);
+  await withNotifications(page);
+  const isSubscribed = () => page.evaluate(() => sessionStorage.getItem('subscribed') !== null);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(isSubscribed).toBe(true);
+
+  await page.route('**/api/auth/sign-out', async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('Can’t reach ypuf.')).toBeVisible();
+  await page.reload();
+
+  await expect(page.getByLabel('Your email')).toBeVisible();
+  await expect.poll(isSubscribed).toBe(false);
 });
 
 test('a receipt arrives once, also when the phone has no room to remember anything', async ({ browser }, {

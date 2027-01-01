@@ -446,10 +446,10 @@ export async function declineByLink(base: Base, token: string, body: unknown): P
     refused: tooLate(),
     summary: `${me.name} said no to ${nameFor(signing)}`,
     targetId: signing.id,
-    afterwards: async () => {
-      await tellOwner(base, signing, (owner) => declinedEmail(base, owner, signing, me, reason));
-      await tellPhoneOf(base, signing, () => t`${me.name} didn’t sign`);
-    },
+    afterwards: () =>
+      tellOwner(base, signing, (owner) => declinedEmail(base, owner, signing, me, reason)).finally(() =>
+        tellPhoneOf(base, signing, () => t`${me.name} didn’t sign`),
+      ),
     result: null,
   };
   await applyChange(actingFor(base, signing, SIGNING_NAME), 'sign_paper', change, signing.clusterId);
@@ -483,8 +483,9 @@ export async function moveOn(base: Base, signingId: string, signedBy: string | n
   await askLandlords(base, loaded);
   const waiting = loaded.signers.filter(({ role, signedAt }) => role === 'Landlord' && signedAt === null);
   if (waiting.some(({ email }) => email === null)) {
-    await tellOwner(base, loaded.signing, (owner) => yourTurnEmail(base, owner, loaded));
-    await tellPhoneOf(base, loaded.signing, () => t`${tenantsIn(loaded)} signed. It’s your turn`);
+    await tellOwner(base, loaded.signing, (owner) => yourTurnEmail(base, owner, loaded)).finally(() =>
+      tellPhoneOf(base, loaded.signing, () => t`${tenantsIn(loaded)} signed. It’s your turn`),
+    );
   }
 }
 
@@ -867,9 +868,12 @@ async function finish(base: Base, loaded: Loaded, signedBy: string | null): Prom
     if (error === isAlreadyDone) return;
     throw error;
   }
-  if (!isInRecords) await tellOwner(base, signing, (owner) => notRenewedEmail(base, owner, signing));
-  await sendCopies(base, signing.id);
-  if (signedBy !== signing.senderId) await tellPhoneOf(base, signing, () => t`Signed by everyone`);
+  try {
+    if (!isInRecords) await tellOwner(base, signing, (owner) => notRenewedEmail(base, owner, signing));
+    await sendCopies(base, signing.id);
+  } finally {
+    if (signedBy !== signing.senderId) await tellPhoneOf(base, signing, () => t`Signed by everyone`);
+  }
 }
 
 /** The signed PDF, by email, to everyone who didn't get it yet. The Texas Property Code gives a landlord 3 days. */

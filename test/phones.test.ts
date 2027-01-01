@@ -87,23 +87,16 @@ describe('turning notifications on', () => {
     expect(await phonesOf(sam)).toEqual([]);
   });
 
-  it.each([404, 410])('is on all the same when a new browser isn’t known there yet (%i)', async (status) => {
-    // #given
-    const sam = await createUser();
-    const phone = await newPhone('fcm.googleapis.com');
-    const tools = { sendToPushService: async () => new Response('expired', { status }) };
-
-    // #when
-    const early = await asPerson(sam, { tools })('turn_on_notifications', phone.input);
-    const later = await asPerson(sam)('turn_on_notifications', phone.input);
-
-    // #then
-    expect([early, later]).toEqual([
-      { isOn: true, saidHello: false },
-      { isOn: true, saidHello: true },
-    ]);
-    expect(await phonesOf(sam)).toEqual([phone.endpoint]);
-  });
+  it.each([404, 410])(
+    'stays off while nobody there knows the browser, so that it can ask again (%i)',
+    async (status) => {
+      const sam = await createUser();
+      const phone = await newPhone('fcm.googleapis.com');
+      const tools = { sendToPushService: async () => new Response('expired', { status }) };
+      const attempt = asPerson(sam, { tools })('turn_on_notifications', phone.input);
+      expect([await errorCode(attempt), await phonesOf(sam)]).toEqual(['conflict', []]);
+    },
+  );
 
   it.each([
     ['somebody’s own server', 'https://push.example.com/abc'],
@@ -134,11 +127,23 @@ describe('turning notifications on', () => {
     const [before, after] = [await withPhone(sam), await newPhone()];
 
     // #when
-    await asPerson(sam)('turn_on_notifications', { ...after.input, replaces: before.endpoint });
+    await asPerson(sam)('turn_on_notifications', {
+      ...after.input,
+      replaces: before.endpoint,
+      isQuiet: true,
+    });
 
     // #then
     expect(await phonesOf(sam)).toEqual([after.endpoint]);
     expect(await after.messages(pushed)).toEqual([]);
+  });
+
+  it('takes the place of what the same browser had before somebody signed out', async () => {
+    const sam = await createUser();
+    const [before, after] = [await withPhone(sam), await newPhone()];
+    await asPerson(sam)('turn_on_notifications', { ...after.input, replaces: before.endpoint });
+    expect(await phonesOf(sam)).toEqual([after.endpoint]);
+    expect(await after.messages(pushed)).toHaveLength(1);
   });
 
   it('belongs to whoever turned it on last', async () => {

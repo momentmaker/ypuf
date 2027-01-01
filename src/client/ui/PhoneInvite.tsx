@@ -12,6 +12,9 @@ import { Problem } from './Field.tsx';
 import { Sheet } from './Sheet.tsx';
 import './phone-invite.css';
 
+/** Two have the same switch, and on the third somebody decides about something that matters more. */
+const PAGES_WITHOUT = ['/settings', '/by-itself', '/connect'];
+
 /**
  * Offers the icon or notifications once, at a moment when they make sense. Settings has both for later. It belongs to
  * no page, because what somebody started here goes on while they open another one.
@@ -23,7 +26,8 @@ export function PhoneInvite() {
   const invitation = isTurningOn ? 'notifications' : offered;
   const canWrite = useWritableClusters().length > 0;
   const isBusyWithSomething = useJustDone() !== null;
-  const isInSettings = useLocation().pathname === '/settings';
+  const isOutOfPlace = PAGES_WITHOUT.includes(useLocation().pathname);
+  if (isTurningOn && isOutOfPlace) setTurningOn(false);
   const [isShowingHow, setShowingHow] = useState(false);
   const closeGuide = () => {
     setShowingHow(false);
@@ -31,7 +35,7 @@ export function PhoneInvite() {
   };
   return (
     <>
-      {invitation && canWrite && !isBusyWithSomething && !isInSettings && (
+      {invitation && canWrite && !isBusyWithSomething && !isOutOfPlace && (
         <aside className="phone-invite" aria-label={t`For your phone`}>
           {invitation === 'icon' ? (
             <IconOffer onShowHow={() => setShowingHow(true)} />
@@ -89,7 +93,7 @@ function NotifyOffer({ onTry }: { onTry: (isTurningOn: boolean) => void }) {
             disabled={turn.isBusy || (!isDemo && isOn === undefined)}
             onClick={() => void (isDemo ? showExample() : turnOn())}
           >
-            {isDemo ? t`Show me one` : t`Turn on`}
+            {isDemo ? t`Show me one` : turn.isBusy ? t`One moment…` : t`Turn on`}
           </button>
           <NotNow invitation="notifications" onSaid={() => onTry(false)} />
         </p>

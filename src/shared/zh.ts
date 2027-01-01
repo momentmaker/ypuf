@@ -4353,6 +4353,8 @@ export const zh: Dictionary = {
     'Emailed receipts are already off.': '用邮件收收据已经关闭了。',
     'ypuf can’t reach this browser right now. Try again in a minute.':
       'ypuf 现在联系不上这个浏览器。过一分钟再试。',
+    'This browser isn’t ready for notifications yet. Try again in a minute.':
+      '这个浏览器还没准备好接收通知。过一分钟再试。',
     'A demo sends no notifications.': '演示版不会发通知。',
     'Notifications are already off in this browser.': '这个浏览器的通知已经关了。',
     'Turn on receipt reading in Settings first.': '请先在设置里打开读收据。',
