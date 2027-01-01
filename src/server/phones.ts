@@ -35,9 +35,15 @@ export interface Outgoing {
   language: string;
 }
 
+/** More than a phone shows, and short enough for the 4 KB that a message may have. */
+const LONGEST_BODY = 200;
+const shortened = (text: string): string =>
+  text.length <= LONGEST_BODY ? text : `${text.slice(0, LONGEST_BODY - 1)}…`;
+
 /** Newer iPhones show this by themselves, and every other browser leaves it to public/sw.js. */
-function messageFor({ note: { title, body, path }, count, language }: Outgoing, appUrl: string): string {
-  const navigate = new URL(path, appUrl).toString();
+function messageFor({ note, count, language }: Outgoing, appUrl: string): string {
+  const { title, body: whole, path } = note;
+  const [body, navigate] = [shortened(whole), new URL(path, appUrl).toString()];
   return JSON.stringify({
     web_push: 8030,
     app_badge: count,
@@ -164,8 +170,11 @@ interface Received {
 
 type Payer = Pick<LeaseRow, 'id' | 'street' | 'nickname' | 'unit'> & { tenantsJson: string };
 
-/** Tells everyone who runs the place, except for a person who wrote it down themselves. */
-export async function tellOfRent(ctx: ClusterContext, received: Received[]): Promise<void> {
+/** Tells everyone who runs the place, except for a person who wrote it down themselves. Never fails, either. */
+export const tellOfRent = (ctx: ClusterContext, received: Received[]): Promise<void> =>
+  tellOthers(ctx, received).catch(notTold);
+
+async function tellOthers(ctx: ClusterContext, received: Received[]): Promise<void> {
   const since = daysAfter(ctx.now.toISOString().slice(0, 10), -DAYS_OF_NEWS);
   const news = received.filter(({ on }) => on >= since);
   if (news.length === 0) return;
@@ -189,8 +198,8 @@ export async function tellOfRent(ctx: ClusterContext, received: Received[]): Pro
   await tellPhones(ctx, others, () => {
     const who =
       more.length === 0
-        ? t`${tenantNames(tenantsOf(only))} at ${placeOf(only)}`
-        : listOf(payers.map((payer) => tenantNames(tenantsOf(payer))));
+        ? t`From ${tenantNames(tenantsOf(only))} at ${placeOf(only)}`
+        : t`From ${listOf(payers.map((payer) => tenantNames(tenantsOf(payer))))}`;
     return {
       title: t`Rent came in: ${dollars(fromCents(total))}`,
       body: t`${who}. ${ctx.actor.agentName || name || t`Somebody`} wrote it down.`,

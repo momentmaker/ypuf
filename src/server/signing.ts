@@ -447,8 +447,8 @@ export async function declineByLink(base: Base, token: string, body: unknown): P
     summary: `${me.name} said no to ${nameFor(signing)}`,
     targetId: signing.id,
     afterwards: async () => {
-      await tellPhoneOf(base, signing, () => t`${me.name} didn’t sign`);
       await tellOwner(base, signing, (owner) => declinedEmail(base, owner, signing, me, reason));
+      await tellPhoneOf(base, signing, () => t`${me.name} didn’t sign`);
     },
     result: null,
   };
@@ -483,8 +483,8 @@ export async function moveOn(base: Base, signingId: string, signedBy: string | n
   await askLandlords(base, loaded);
   const waiting = loaded.signers.filter(({ role, signedAt }) => role === 'Landlord' && signedAt === null);
   if (waiting.some(({ email }) => email === null)) {
-    await tellPhoneOf(base, loaded.signing, () => t`${tenantsIn(loaded)} signed. It’s your turn`);
     await tellOwner(base, loaded.signing, (owner) => yourTurnEmail(base, owner, loaded));
+    await tellPhoneOf(base, loaded.signing, () => t`${tenantsIn(loaded)} signed. It’s your turn`);
   }
 }
 
@@ -521,7 +521,10 @@ async function tellOwner(
   await quietly(() => base.sendEmail(message));
 }
 
-/** The short way to say the same, on the phone of whoever sent the paper. */
+/**
+ * The short way to say the same, on the phone of whoever sent the paper. Always after the email, which nobody sends
+ * again when whoever signed closes the page in the meantime.
+ */
 async function tellPhoneOf(base: Base, signing: SigningRow, title: () => string): Promise<void> {
   if (signing.senderId === null) return;
   await tellPhones(base, [signing.senderId], () => ({
@@ -864,9 +867,9 @@ async function finish(base: Base, loaded: Loaded, signedBy: string | null): Prom
     if (error === isAlreadyDone) return;
     throw error;
   }
-  if (signedBy !== signing.senderId) await tellPhoneOf(base, signing, () => t`Signed by everyone`);
   if (!isInRecords) await tellOwner(base, signing, (owner) => notRenewedEmail(base, owner, signing));
   await sendCopies(base, signing.id);
+  if (signedBy !== signing.senderId) await tellPhoneOf(base, signing, () => t`Signed by everyone`);
 }
 
 /** The signed PDF, by email, to everyone who didn't get it yet. The Texas Property Code gives a landlord 3 days. */

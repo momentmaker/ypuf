@@ -766,8 +766,8 @@ describe('once everyone has signed', () => {
 });
 
 describe('the phone of whoever sent it', () => {
-  async function withPhone() {
-    const all = await setUp();
+  async function withPhone(tools = {}) {
+    const all = await setUp({ tools });
     const phone = await newPhone();
     await all.call('turn_on_notifications', phone.input);
     const { id } = await all.send();
@@ -800,6 +800,24 @@ describe('the phone of whoever sent it', () => {
     await declineByLink(base, linkOf(dana), { reason: 'Too much' });
     const no = { title: 'Dana Ruiz didn’t sign', body: `Lease renewal, ${PLACE}`, path };
     expect(await news()).toEqual([no]);
+  });
+
+  it('never holds up the email, because nothing sends that again', async () => {
+    // #given
+    const emailsBefore: number[] = [];
+    let isHello = true;
+    const sendToPushService = async () => {
+      if (!isHello) emailsBefore.push(all.mailTo(all.sam.email).length);
+      isHello = false;
+      return new Response(null, { status: 201 });
+    };
+    const all = await withPhone({ sendToPushService });
+
+    // #when
+    await declineByLink(all.base, all.linkOf(all.dana), { reason: '' });
+
+    // #then
+    expect(emailsBefore).toEqual([1]);
   });
 
   it('says when somebody else’s signature was the last one', async () => {

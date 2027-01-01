@@ -34,7 +34,6 @@ import { Gliding, MAILBOX } from '../ui/Gliding.tsx';
 import { LitWindow } from '../ui/Icon.tsx';
 import { JustDoneNote } from '../ui/JustDoneNote.tsx';
 import type { Finished } from '../ui/NeedAction.tsx';
-import { PhoneInvite } from '../ui/PhoneInvite.tsx';
 import { Tabs, TopBar, useDocumentTitle } from '../ui/Shell.tsx';
 import { useMatches } from '../ui/useMatches.ts';
 import { useSize } from '../ui/useSize.ts';
@@ -98,7 +97,6 @@ function Scene({ children, className, style }: SceneProps) {
       <TopBar name={NAME} />
       <main>{children}</main>
       <JustDoneNote />
-      <PhoneInvite />
       <Tabs />
     </Backdrop>
   );

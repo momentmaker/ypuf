@@ -71,13 +71,20 @@ async function turnOn(userId: string, publicKey: string): Promise<void> {
   }
 }
 
-/** Also before somebody signs out, so that the next person here doesn't see what was meant for them. */
-export async function stopNotifying(): Promise<void> {
-  localStorage.removeItem(KEPT_KEY);
+/**
+ * Ends it in this browser only, for somebody who just signed out, so that the next person here doesn't see what was
+ * meant for them. The server notices the next time it sends something. Returns the address that is gone.
+ */
+export async function forgetNotifications(): Promise<string | null> {
   const subscription = await subscriptionHere();
-  if (!subscription) return;
-  const { endpoint } = subscription;
-  await subscription.unsubscribe();
+  await subscription?.unsubscribe();
+  localStorage.removeItem(KEPT_KEY);
+  return subscription?.endpoint ?? null;
+}
+
+async function turnOff(): Promise<void> {
+  const endpoint = await forgetNotifications();
+  if (endpoint === null) return;
   await op('turn_off_notifications', { endpoint }).catch((error: unknown) => {
     // They were off on the server already.
     if (!(error instanceof ApiError && error.code === 'conflict')) throw error;
@@ -88,7 +95,10 @@ export async function stopNotifying(): Promise<void> {
 export async function keepNotifying(userId: string): Promise<void> {
   const kept = readKept();
   if (!kept || !canNotify()) return;
-  if (kept.userId !== userId) return stopNotifying();
+  if (kept.userId !== userId) {
+    await forgetNotifications();
+    return;
+  }
   if (Notification.permission !== 'granted') return;
   const now = await subscriptionHere();
   if (now?.endpoint === kept.endpoint) return;
@@ -117,7 +127,7 @@ export function useNotifications(): Notifications {
   const [publicKey, setPublicKey] = useState<string>();
   if (data && data.publicKey !== publicKey) setPublicKey(data.publicKey);
   const turn = useAction(async (isOn: boolean) => {
-    if (!isOn) await stopNotifying();
+    if (!isOn) await turnOff();
     else if (publicKey !== undefined) await turnOn(userId, publicKey);
     await look();
   });
@@ -140,7 +150,7 @@ export async function showExample(): Promise<void> {
   await navigator.serviceWorker.register('/sw.js');
   const registration = await navigator.serviceWorker.ready;
   await registration.showNotification(t`Can’t wait: ${t`Water under the kitchen sink`}`, {
-    body: t`${'Dana'} at ${'2210 Oakline Ave'}`,
+    body: t`From ${'Dana'} at ${'2210 Oakline Ave'}`,
     icon: '/icon-192.png',
     data: { navigate: `${location.origin}/repairs` },
   });

@@ -69,15 +69,20 @@ export function useDevice(): Device {
   return lookAtDevice();
 }
 
-export function noteReceiptTaken(): void {
-  localStorage.setItem(TOOK_RECEIPT_KEY, 'yes');
+/** A full phone forgets it, and at worst ypuf asks once more. That's no reason for anything else to fail. */
+function remember(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {
+    console.error(error);
+  }
   noteChange();
 }
 
-export function sayNo(invitation: Invitation): void {
-  localStorage.setItem(SAID_NO_KEY, [...new Set([...saidNo(), invitation])].join(' '));
-  noteChange();
-}
+export const noteReceiptTaken = (): void => remember(TOOK_RECEIPT_KEY, 'yes');
+
+export const sayNo = (invitation: Invitation): void =>
+  remember(SAID_NO_KEY, [...new Set([...saidNo(), invitation])].join(' '));
 
 /** Chrome's own question. Whatever somebody answers there, ypuf doesn't ask again. */
 export async function addIcon(): Promise<void> {

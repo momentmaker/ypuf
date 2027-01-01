@@ -1650,6 +1650,7 @@ export const zh: Dictionary = {
     'Waiting for a signal': '在等信号',
     'It’s only on this device, so it will be gone for good.': '它只在这台设备上，丢掉就再也找不回来了。',
     'On your phone': '在手机上',
+    'On your devices': '在你的设备上',
     'Put ypuf on your home screen, and it opens like an app. You can take receipts with no signal, too. They go up once you’re back.':
       '把 ypuf 放到手机主屏幕，就能像 App 一样打开。没有信号也能拍收据，等有信号了会自己上传。',
     iPhone: 'iPhone',
@@ -2463,6 +2464,7 @@ export const zh: Dictionary = {
     '{0} on {1}': '{0}在 {1}',
     '{0} leases end soon.': '有 {0} 份租约快到期。',
     'Can’t wait: {0}': '不能等：{0}',
+    'From {0} at {1}': '{1}，{0}',
     'Water under the kitchen sink': '厨房水槽下面漏水',
     'This browser didn’t turn them on. Brave, for one, first wants “Use Google services for push messaging” in its privacy settings.':
       '这个浏览器没能打开通知。比如 Brave，要先在隐私设置里打开 “Use Google services for push messaging”。',

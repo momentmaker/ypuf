@@ -217,12 +217,14 @@ describe('a report that can’t wait', () => {
       {
         notification: {
           title: 'Can’t wait: Water under the sink',
-          body: 'Dana at Creek',
+          body: 'From Dana at Creek',
           navigate: `${ORIGIN}/repairs/${repair.id}`,
         },
       },
     ]);
-    expect(await titlesOn(theirs)).toEqual(['不能等：Water under the sink']);
+    expect(await newsOn(theirs)).toMatchObject([
+      { notification: { title: '不能等：Water under the sink', body: 'Creek，Dana' } },
+    ]);
     expect(await titlesOn(onlyLooks)).toEqual([]);
   });
 
@@ -293,7 +295,7 @@ describe('rent that came in', () => {
       {
         notification: {
           title: 'Rent came in: $1,850.00',
-          body: 'Dana Ruiz at Creek. Helper wrote it down.',
+          body: 'From Dana Ruiz at Creek. Helper wrote it down.',
           navigate: `${ORIGIN}/leases/${leaseId}`,
         },
       },
@@ -306,7 +308,39 @@ describe('rent that came in', () => {
     const phone = await withPhone(sam);
     await asAgent(sam)('record_payment', { leaseId, ...payment });
     const [message] = await newsOn(phone);
-    expect(message.notification.body).toBe('Dana Ruiz at Creek. Claude wrote it down.');
+    expect(message.notification.body).toBe('From Dana Ruiz at Creek. Claude wrote it down.');
+  });
+
+  it('is in the books even when ypuf can’t find out whom to tell', async () => {
+    // #given
+    const { helper, leaseId } = await withTenants();
+    const prepare = (sql: string) => {
+      if (sql.includes('SELECT user_id AS id FROM memberships')) throw new Error('The database is away');
+      return env.DB.prepare(sql);
+    };
+    const db = { prepare, batch: env.DB.batch.bind(env.DB) } as unknown as D1Database;
+
+    // #when
+    const saved = await asPerson(helper, { tools: { db } })('record_payment', { leaseId, ...payment });
+
+    // #then
+    const { entries } = await asPerson(helper)('get_lease', { leaseId });
+    expect(entries.map(({ id }: { id: string }) => id)).toContain(saved.id);
+  });
+
+  it('stays short enough to go out, however many people pay', async () => {
+    // #given
+    const { sam, helper, call, leaseId } = await withTenants();
+    const tenants = Array.from({ length: 12 }, (_, i) => ({ name: `${'Long'.repeat(20)} Name ${i}` }));
+    await call('update_lease', { leaseId, tenants });
+    const phone = await withPhone(sam);
+
+    // #when
+    await asPerson(helper)('record_payment', { leaseId, ...payment });
+
+    // #then
+    const [{ notification } = { notification: null }] = await newsOn(phone);
+    expect([notification.body.length <= 200, notification.body.endsWith('…')]).toEqual([true, true]);
   });
 
   it('stays quiet about old payments that somebody brings in', async () => {
@@ -348,7 +382,7 @@ describe('rent that came in', () => {
       {
         notification: {
           title: 'Rent came in: $3,700.00',
-          body: 'Dana Ruiz and Lee Park. Helper wrote it down.',
+          body: 'From Dana Ruiz and Lee Park. Helper wrote it down.',
           navigate: `${ORIGIN}/rent`,
         },
       },

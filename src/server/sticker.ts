@@ -155,7 +155,7 @@ async function tellAtOnce(
       results.map(({ id }) => id),
       () => ({
         title: t`Can’t wait: ${known(report.title)}`,
-        body: t`${report.name ?? t`Somebody`} at ${placeWords(placeOf(anyone))}`,
+        body: t`From ${report.name ?? t`Somebody`} at ${placeWords(placeOf(anyone))}`,
         path,
       }),
     ),

@@ -8,7 +8,7 @@ import { auth, op } from '../api.ts';
 import { forgetEverything, useAction, useRead } from '../data.ts';
 import { languageNow, switchLanguage } from '../language.ts';
 import { forgetMe } from '../me.ts';
-import { stopNotifying } from '../notifications.ts';
+import { forgetNotifications } from '../notifications.ts';
 import { forgetAnswers } from '../paper-answers.ts';
 import { addIcon, useDevice } from '../phone.ts';
 import { tx } from '../rich.tsx';
@@ -61,8 +61,8 @@ function You({ isDemo }: { isDemo: boolean }) {
   const [name, setName] = useState(user.name);
   const rename = useAction(() => auth.rename(name.trim()));
   const leave = useAction(async () => {
-    await stopNotifying().catch(console.error);
     await auth.signOut();
+    await forgetNotifications().catch(console.error);
     forgetMe();
     forgetAnswers();
     navigate('/sign-in', { replace: true });
@@ -281,7 +281,7 @@ function OnYourPhone() {
   const { isInstalled, isPhone } = useDevice();
   const canWrite = useWritableClusters().length > 0;
   return (
-    <Section title={t`On your phone`}>
+    <Section title={isPhone ? t`On your phone` : t`On your devices`}>
       {canWrite && (
         <ul className="switches">
           <NotifySwitch />
@@ -382,6 +382,7 @@ function DeleteAccount() {
         no={t`Stay`}
         onYes={async () => {
           await op('delete_account');
+          await forgetNotifications().catch(console.error);
           forgetMe();
           forgetAnswers();
           navigate('/sign-in', { replace: true });

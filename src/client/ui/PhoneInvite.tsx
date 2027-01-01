@@ -12,7 +12,10 @@ import { Problem } from './Field.tsx';
 import { Sheet } from './Sheet.tsx';
 import './phone-invite.css';
 
-/** Offers the icon or notifications once, at a moment when they make sense. Settings has both for later. */
+/**
+ * Offers the icon or notifications once, at a moment when they make sense. Settings has both for later. It belongs to
+ * no page, because what somebody started here goes on while they open another one.
+ */
 export function PhoneInvite() {
   const offered = invitationFor(useDevice());
   // Once the phone said yes there is nothing to offer, but the rest can still go wrong.

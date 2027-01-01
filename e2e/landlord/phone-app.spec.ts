@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addRental, newLandlord, opens } from './people.ts';
+import { addRental, newLandlord, op, opens } from './people.ts';
 
 const PUBLIC = join(import.meta.dirname, '..', '..', 'public');
 const RECEIPT = join(PUBLIC, 'preview.jpg');
@@ -136,9 +136,22 @@ test('says what went wrong when a phone that said yes still can’t get any', as
     }),
   );
 
+  // The houses only show up after the tap.
+  let showHouses = () => {};
+  const isTime = new Promise<void>((resolve) => {
+    showHouses = resolve;
+  });
+  await page.route('**/api/op/get_home', async (route) => {
+    await isTime;
+    await route.continue();
+  });
+
   await page.goto('/');
   const offer = page.getByRole('complementary', { name: 'For your phone' });
   await offer.getByRole('button', { name: 'Turn on' }).click();
+  await expect(offer.getByText('Try again in a minute.')).toBeVisible();
+  showHouses();
+  await expect(page.getByRole('link', { name: 'Add a property' })).toBeVisible();
   await expect(offer.getByText('Try again in a minute.')).toBeVisible();
   await offer.getByRole('button', { name: 'Not now' }).click();
   await expect(offer).toBeHidden();
@@ -164,6 +177,52 @@ test('offers notifications from the icon, and turns them off in Settings', async
   await onThisPhone.click();
   await expect(onThisPhone).not.toBeChecked();
   expect(asked.at(-1)).toEqual({ endpoint: 'https://web.push.apple.com/a-phone' });
+});
+
+test('stays on when signing out fails, and is off once it works', async ({ browser }, { project }) => {
+  test.skip(project.name !== 'phone', 'One kind of browser is enough');
+  const page = await withoutWorker(browser, await newLandlord(browser));
+  await asIphone(page, true);
+  await withNotifications(page);
+  const isSubscribed = () => page.evaluate(() => sessionStorage.getItem('subscribed') !== null);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect.poll(isSubscribed).toBe(true);
+
+  await page.route('**/api/auth/sign-out', (route) => route.abort());
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('Can’t reach ypuf.')).toBeVisible();
+  expect(await isSubscribed()).toBe(true);
+
+  await page.unroute('**/api/auth/sign-out');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Your email')).toBeVisible();
+  expect(await isSubscribed()).toBe(false);
+});
+
+test('a receipt arrives once, also when the phone has no room to remember anything', async ({ browser }, {
+  project,
+}) => {
+  test.skip(project.name !== 'phone', 'A computer remembers nothing about it');
+  const page = await newLandlord(browser);
+  await addRental(page, 'Nora Quill');
+  await page.addInitScript(() => {
+    const keep = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'ypuf.took-receipt') throw new DOMException('Full', 'QuotaExceededError');
+      keep.call(this, key, value);
+    };
+  });
+  await page.goto('/mailbox');
+  await (await opens(page, 'Snap a receipt')).setFiles(RECEIPT);
+  await expect
+    .poll(
+      async () =>
+        (await op<{ mailbox: { unfiledReceipts: number } }>(page, 'get_home')).mailbox.unfiledReceipts,
+    )
+    .toBe(1);
+  await expect(page.getByRole('dialog', { name: 'Add receipt' })).toBeHidden();
 });
 
 test('says why an iPhone’s browser can’t turn them on', async ({ browser }, { project }) => {

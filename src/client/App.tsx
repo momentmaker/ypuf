@@ -86,6 +86,7 @@ import { SkyProvider } from './street/SkyProvider.tsx';
 import { StreetPage } from './street/Street.tsx';
 import { useSunsetForStrangers } from './street/useEvening.ts';
 import { TakeReceipts } from './ui/AddReceipt.tsx';
+import { PhoneInvite } from './ui/PhoneInvite.tsx';
 import { SendWaitingReceipts, useWaitingReceipts } from './ui/WaitingReceipts.tsx';
 import { arriveAt } from './ui/ways-back.ts';
 import { WeatherWatch } from './WeatherWatch.tsx';
@@ -214,6 +215,7 @@ function SignedIn() {
         <BoxProvider>
           <Outlet />
         </BoxProvider>
+        <PhoneInvite />
         {site?.isDemo && <DemoAi />}
       </AccountProvider>
     );
